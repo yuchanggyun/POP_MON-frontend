@@ -40,7 +40,8 @@
 .headerLeft {
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    gap: 2rem;
+    flex-wrap: wrap;
 }
 
 .title {
@@ -77,19 +78,19 @@
     border-bottom: none;
     backdrop-filter: blur(10px);
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    display: none;
 }
 
 .searchContent {
     width: 100%;
     margin: 0;
-    padding: 1.5rem 2rem;
+    padding: 0;
 }
 
 .buttonGroup {
     display: flex;
     align-items: center;
     gap: 1rem;
-    margin-bottom: 1rem;
 }
 
 .btn {
