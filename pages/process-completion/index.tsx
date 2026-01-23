@@ -239,6 +239,25 @@ export default function ProcessCompletionPage() {
                             <h1 className={styles.title}>공정 완료 현황 조회</h1>
                             <p className={styles.subtitle}>Process Completion Status</p>
                         </div>
+                        <div className={styles.buttonGroup}>
+                            <button
+                                onClick={handleSearch}
+                                disabled={loading}
+                                className={`${styles.btn} ${styles.btnPrimary}`}
+                            >
+                                {loading ? <LoaderIcon /> : <SearchIcon />}
+                                <span>{loading ? "조회중..." : "조회"}</span>
+                            </button>
+
+                            <button
+                                onClick={handleExcelDownload}
+                                disabled={data.length === 0}
+                                className={`${styles.btn} ${styles.btnSuccess}`}
+                            >
+                                <DownloadIcon />
+                                <span>Excel 다운로드</span>
+                            </button>
+                        </div>
                     </div>
                     <div className={styles.badge}>KSYSTEM</div>
                 </div>
@@ -247,25 +266,6 @@ export default function ProcessCompletionPage() {
             {/* 검색 조건 */}
             <div className={styles.searchSection}>
                 <div className={styles.searchContent}>
-                    <div className={styles.buttonGroup}>
-                        <button
-                            onClick={handleSearch}
-                            disabled={loading}
-                            className={`${styles.btn} ${styles.btnPrimary}`}
-                        >
-                            {loading ? <LoaderIcon /> : <SearchIcon />}
-                            <span>{loading ? "조회중..." : "조회"}</span>
-                        </button>
-
-                        <button
-                            onClick={handleExcelDownload}
-                            disabled={data.length === 0}
-                            className={`${styles.btn} ${styles.btnSuccess}`}
-                        >
-                            <DownloadIcon />
-                            <span>Excel 다운로드</span>
-                        </button>
-                    </div>
 
                     {/*<div className={styles.formGrid}>
                         <div className={styles.formGroup}>
@@ -361,7 +361,7 @@ export default function ProcessCompletionPage() {
                                 <tr className={styles.headerRow}>
                                     <th className={`${styles.th} ${styles.stickyCol1}`}>기종</th>
                                     <th className={`${styles.th} ${styles.stickyCol2}`}>호기</th>
-                                    <th className={`${styles.th} ${styles.stickyCol3}`}>생산계획번호</th>
+                                    <th className={`${styles.th} ${styles.stickyCol3}`}>생산완료여부 및 옵션정보</th>
                                     <th className={`${styles.th} ${styles.stickyCol4}`}>총공수</th>
                                     {columns.map((col, idx) => {
                                         const firstProcessName = data[0]?.processes[idx]?.process || "";
