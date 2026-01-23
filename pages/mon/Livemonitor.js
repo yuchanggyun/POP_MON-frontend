@@ -2,24 +2,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROC_MAP, transformApiData, parseCard, extractWorkers } from './Procmappingutils';
 
-// 자동차 제조업 컨셉 - 차분하고 전문적인 색상
-// 자동차 제조업 컨셉 - 차분하고 전문적인 색상
+// 다크톤 색상 조합 - 깔끔하고 세련된 가시성
 const COLORS = [
-    '#E8F4F8', '#E3F2E8', '#E8EEF4', '#F0EDE8', '#E8E8F0',
-    '#E3F4F4', '#F0F0E8', '#E8F4ED', '#F0E8EC',
-    '#E4F4FF', // 연한 스카이블루
-    '#E4FFF4', // 연한 민트
-    '#F4E8F0', // 연한 핑크그레이
-    '#F0F4E8', // 연한 옐로우그레이
+    '#2C3E50', '#34495E', '#2C4A5A', '#3D4E5F', '#3A3F54',
+    '#2E5266', '#415A61', '#3C4F5C', '#445566',
+    '#2B4858', // 다크 네이비
+    '#2F5D62', // 다크 틸
+    '#3E4A59', // 다크 슬레이트
+    '#3B4D5C', // 다크 블루그레이
 ];
 
 const ACCENT_COLORS = [
-    '#5B8C9F', '#6B9B7F', '#5B7C9F', '#9B8B6F', '#7B7B9F',
-    '#5B9B9B', '#9B9B6F', '#6B9B8B', '#9B6B7B',
-    '#4A7C9F', // 진한 블루
-    '#5B9B7F', // 진한 그린
-    '#9B6B8F', // 핑크그레이
-    '#9B9B5B', // 옐로우그린
+    '#64B5F6', '#81C784', '#FFB74D', '#BA68C8', '#4FC3F7',
+    '#AED581', '#FFD54F', '#9575CD', '#F06292',
+    '#4DD0E1', // 밝은 시안
+    '#7CB342', // 밝은 그린
+    '#E57373', // 밝은 레드
+    '#FFA726', // 밝은 오렌지
 ];
 
 const HEADER_H = 66;
@@ -309,7 +308,7 @@ export default function LiveMonitor() {
                             }}
                         >
                             <span className="headIcon">{p.icon}</span>
-                            <span style={{ color: '#2C3E50' }}>{p.title}</span>
+                            <span style={{ color: '#FFFFFF', fontWeight: 800 }}>{p.title}</span>
                         </div>
                     ))}
                 </div>
@@ -345,22 +344,22 @@ export default function LiveMonitor() {
                                     >
                                         {has ? (
                                             <div className="cardBody">
-                                                <div className="model" style={{ color: '#2C3E50' }}>
+                                                <div className="model">
                                                     {parsed.model} / {parsed.workNumber}
                                                 </div>
                                                 <div className="hr" style={{
-                                                    background: `${accentColor}40`
+                                                    background: accentColor
                                                 }} />
                                                 <div className="stats">
                                                     <div className="statItem">
-                            <span className="statIcon" style={{ color: accentColor }}>
+                            <span className="statIcon">
                               👷
                             </span>
                                                         <span className="statValue">{parsed.workers}</span>
                                                         <span className="statUnit">명</span>
                                                     </div>
                                                     <div className="statItem">
-                            <span className="statIcon" style={{ color: accentColor }}>
+                            <span className="statIcon">
                               ⏱
                             </span>
                                                         <span className="statValue">{parsed.hours}</span>
@@ -372,8 +371,7 @@ export default function LiveMonitor() {
                                                     <div className="workers">
                                                         {workerNames.map((name, idx) => (
                                                             <span key={idx} className="workerName" style={{
-                                                                background: `${accentColor}15`,
-                                                                borderColor: `${accentColor}40`,
+                                                                borderColor: accentColor,
                                                             }}>
                                                                 {name}
                                                             </span>
@@ -438,37 +436,39 @@ export default function LiveMonitor() {
                 * { box-sizing: border-box; }
 
                 .headCell {
-                    height: 82px;
-                    border: 2px solid;
-                    border-radius: 8px;
+                    height: 78px;
+                    border: 1.5px solid;
+                    border-radius: 10px;
                     display: flex;
                     flex-direction: column;
                     align-items: center;
                     justify-content: center;
-                    gap: 4px;
+                    gap: 6px;
                     font-weight: 800;
-                    font-size: clamp(15px, 1.1vw, 22px);
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+                    font-size: clamp(16px, 1.3vw, 24px);
+                    box-shadow: 0 3px 12px rgba(0,0,0,0.15);
                     transition: all 0.2s ease;
+                    letter-spacing: -0.3px;
                 }
                 .headCell:hover {
                     transform: translateY(-2px);
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+                    box-shadow: 0 5px 18px rgba(0,0,0,0.25);
                 }
                 .headIcon {
-                    font-size: clamp(19px, 1.3vw, 26px);
+                    font-size: clamp(22px, 1.5vw, 28px);
+                    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
                 }
 
                 .card {
-                    border: 2px solid transparent;
-                    border-radius: 8px;
+                    border: 1.5px solid;
+                    border-radius: 10px;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     padding: 14px;
                     transition: all 0.2s ease;
                     min-height: ${ROW_H - 2}px;
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+                    box-shadow: 0 3px 12px rgba(0,0,0,0.15);
                     animation: fadeInUp 0.3s ease;
                 }
                 .card--blank {
@@ -477,7 +477,7 @@ export default function LiveMonitor() {
                     box-shadow: none;
                 }
                 .card--skeleton {
-                    background: linear-gradient(90deg, #F0F2F5 25%, #E5E9ED 50%, #F0F2F5 75%);
+                    background: linear-gradient(90deg, #2C3E50 25%, #34495E 50%, #2C3E50 75%);
                     background-size: 2000px 100%;
                     animation: shimmer 2s infinite;
                     border-color: transparent;
@@ -486,8 +486,9 @@ export default function LiveMonitor() {
                     cursor: pointer;
                 }
                 .card--on:hover {
-                    transform: translateY(-2px);
-                    box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+                    transform: translateY(-3px);
+                    box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+                    filter: brightness(1.1);
                 }
 
                 .cardBody {
@@ -499,16 +500,19 @@ export default function LiveMonitor() {
                     gap: 10px;
                 }
                 .model {
-                    font-weight: 800;
-                    letter-spacing: -0.3px;
+                    font-weight: 900;
+                    letter-spacing: -0.5px;
                     line-height: 1.2;
-                    font-size: clamp(18px, 1.25vw, 18px);
+                    font-size: clamp(18px, 1.1vw, 20px);
                     white-space: pre-line;
+                    color: #FFFFFF;
+                    text-shadow: 0 2px 4px rgba(0,0,0,0.2);
                 }
                 .hr {
                     width: 75%;
                     height: 2px;
                     border-radius: 1px;
+                    opacity: 0.6;
                 }
                 .stats {
                     display: flex;
@@ -521,38 +525,43 @@ export default function LiveMonitor() {
                     align-items: center;
                     gap: 5px;
                     font-weight: 700;
-                    font-size: clamp(15px, 1.05vw, 19px);
-                    color: #2C3E50;
+                    font-size: clamp(15px, 1.1vw, 18px);
+                    color: #FFFFFF;
                 }
                 .statIcon {
-                    font-size: clamp(17px, 1.15vw, 21px);
+                    font-size: clamp(17px, 1.2vw, 20px);
+                    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2));
                 }
                 .statValue {
                     font-weight: 800;
+                    text-shadow: 0 1px 3px rgba(0,0,0,0.2);
                 }
                 .statUnit {
                     font-weight: 600;
                     font-size: 0.85em;
-                    color: #5F6C7B;
+                    color: rgba(255, 255, 255, 0.8);
                 }
                 .workers {
                     display: flex;
                     flex-wrap: wrap;
                     gap: 6px;
                     justify-content: center;
-                    margin-top: 6px;
+                    margin-top: 8px;
                 }
                 .workerName {
-                    padding: 4px 10px;
-                    border-radius: 12px;
+                    padding: 5px 12px;
+                    border-radius: 14px;
                     border: 1.5px solid;
-                    font-size: clamp(11px, 0.9vw, 12px);
-                    font-weight: 600;
-                    color: #2C3E50;
+                    font-size: clamp(11px, 0.95vw, 13px);
+                    font-weight: 700;
+                    color: #FFFFFF;
                     transition: all 0.2s ease;
+                    background: rgba(255, 255, 255, 0.1);
+                    backdrop-filter: blur(4px);
                 }
                 .workerName:hover {
                     transform: scale(1.05);
+                    background: rgba(255, 255, 255, 0.15);
                 }
             `}</style>
         </div>
