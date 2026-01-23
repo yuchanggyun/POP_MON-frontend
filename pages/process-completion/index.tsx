@@ -102,11 +102,40 @@ const RefreshIcon = () => (
     </svg>
 );
 
+const MoreIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="1"></circle>
+        <circle cx="12" cy="5" r="1"></circle>
+        <circle cx="12" cy="19" r="1"></circle>
+    </svg>
+);
+
+const ChevronLeftIcon = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <polyline points="15 18 9 12 15 6"></polyline>
+    </svg>
+);
+
+const ChevronRightIcon = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+);
+
+const SettingsIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M12 1v6m0 6v6M5.6 5.6l4.2 4.2m4.2 4.2l4.2 4.2M1 12h6m6 0h6M5.6 18.4l4.2-4.2m4.2-4.2l4.2-4.2"></path>
+    </svg>
+);
+
 export default function ProcessCompletionPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [columns, setColumns] = useState<ProcessColumn[]>([]);
     const [data, setData] = useState<ProductionPlan[]>([]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage] = useState(30);
 
     const [searchParams, setSearchParams] = useState({
         factUnit: "2",
@@ -115,6 +144,13 @@ export default function ProcessCompletionPage() {
         specSeq: "",
         workingEndDate: "202601",
     });
+
+    // 페이지네이션 계산
+    const totalItems = data.length;
+    const totalPages = Math.ceil(totalItems / itemsPerPage);
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    const currentData = data.slice(startIndex, endIndex);
 
     const monthValue = useMemo(() => {
         const y = searchParams.workingEndDate?.slice(0, 4) || "";
@@ -173,6 +209,7 @@ export default function ProcessCompletionPage() {
 
             setColumns(successResult.columns);
             setData(successResult.data);
+            setCurrentPage(1);
             setError(null);
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : "알 수 없는 오류";
@@ -375,13 +412,54 @@ export default function ProcessCompletionPage() {
                                             </th>
                                         );
                                     })}
+                                    <th className="th actions">
+                                        <SettingsIcon />
+                                    </th>
+                                </tr>
+                                {/* 필터 행 */}
+                                <tr className="filterRow">
+                                    <th className="filterCell stickyCol1">
+                                        <button className="filterBtn">
+                                            <SearchIcon />
+                                        </button>
+                                    </th>
+                                    <th className="filterCell stickyCol2">
+                                        <button className="filterBtn">
+                                            <SearchIcon />
+                                        </button>
+                                    </th>
+                                    <th className="filterCell stickyCol3">
+                                        <button className="filterBtn">
+                                            <SearchIcon />
+                                        </button>
+                                    </th>
+                                    <th className="filterCell stickyCol4">
+                                        <button className="filterBtn">
+                                            <SearchIcon />
+                                        </button>
+                                    </th>
+                                    {columns.map((col) => {
+                                        const firstProcessName = data[0]?.processes[columns.indexOf(col)]?.process || "";
+                                        const displayName = getProcessDisplayName(col.name, firstProcessName);
+
+                                        if (displayName === "비가동") return null;
+
+                                        return (
+                                            <th key={col.id} className="filterCell">
+                                                <button className="filterBtn">
+                                                    <SearchIcon />
+                                                </button>
+                                            </th>
+                                        );
+                                    })}
+                                    <th className="filterCell actions"></th>
                                 </tr>
                                 </thead>
 
                                 <tbody>
-                                {data.length === 0 ? (
+                                {currentData.length === 0 ? (
                                     <tr>
-                                        <td colSpan={4 + columns.length} className="noData">
+                                        <td colSpan={5 + columns.length} className="noData">
                                             <div className="noDataContent">
                                                 <AlertIcon />
                                                 <div>
@@ -392,20 +470,12 @@ export default function ProcessCompletionPage() {
                                         </td>
                                     </tr>
                                 ) : (
-                                    data.map((plan, rowIdx) => (
-                                        <tr key={plan.rowIdx ?? rowIdx} className={rowIdx % 2 === 0 ? "rowEven" : "rowOdd"}>
-                                            <td className="td stickyCol1">
-                                                <span className="badgeBlue">{plan.modelName}</span>
-                                            </td>
-                                            <td className="td stickyCol2">
-                                                <span className="badgeGray">{plan.serialNo}</span>
-                                            </td>
-                                            <td className="td stickyCol3 mono">
-                                                {plan.prodPlanNo}
-                                            </td>
-                                            <td className="td stickyCol4">
-                                                <span className="badgeTotal">{plan.totalWorkTime}</span>
-                                            </td>
+                                    currentData.map((plan, rowIdx) => (
+                                        <tr key={plan.rowIdx ?? rowIdx} className="dataRow">
+                                            <td className="td stickyCol1">{plan.modelName}</td>
+                                            <td className="td stickyCol2">{plan.serialNo}</td>
+                                            <td className="td stickyCol3">{plan.prodPlanNo}</td>
+                                            <td className="td stickyCol4">{plan.totalWorkTime}</td>
 
                                             {plan.processes.map((process) => {
                                                 const isCompleted = process.status === "완료";
@@ -414,27 +484,75 @@ export default function ProcessCompletionPage() {
                                                 // 비가동 컬럼 제외
                                                 if (processDisplayName === "비가동") return null;
 
+                                                // 상태에 따른 배지 색상 결정
+                                                let statusBadgeClass = "";
+                                                if (isCompleted) {
+                                                    statusBadgeClass = "statusInProgress";
+                                                } else if (process.status === "진행중") {
+                                                    statusBadgeClass = "statusPending";
+                                                } else if (process.status === "대기") {
+                                                    statusBadgeClass = "statusScheduled";
+                                                } else if (process.status === "완료") {
+                                                    statusBadgeClass = "statusDispatched";
+                                                } else {
+                                                    statusBadgeClass = "statusPending";
+                                                }
+
                                                 return (
-                                                    <td
-                                                        key={process.colId}
-                                                        className={`td ${isCompleted ? "processCompleted" : "processIncomplete"}`}
-                                                    >
-                                                        {process.process ? (
-                                                            <div className="processCell">
-                                                                <div className={isCompleted ? "dateCompleted" : "dateIncomplete"}>
+                                                    <td key={process.colId} className="td">
+                                                        {process.process && (
+                                                            <div className="statusCell">
+                                                                <span className={`statusBadge ${statusBadgeClass}`}>
+                                                                    {process.status}
+                                                                </span>
+                                                                <div className="dateText">
                                                                     {formatDate(process.date)}
                                                                 </div>
                                                             </div>
-                                                        ) : null}
+                                                        )}
                                                     </td>
                                                 );
                                             })}
+
+                                            <td className="td actions">
+                                                <button className="moreBtn">
+                                                    <MoreIcon />
+                                                </button>
+                                            </td>
                                         </tr>
                                     ))
                                 )}
                                 </tbody>
                             </table>
                         </div>
+
+                        {/* 페이지네이션 */}
+                        {totalItems > 0 && (
+                            <div className="pagination">
+                                <div className="paginationInfo">
+                                    Displaying {startIndex + 1} - {Math.min(endIndex, totalItems)} out of {totalItems}
+                                </div>
+                                <div className="paginationControls">
+                                    <div className="pageRange">
+                                        {startIndex + 1} – {Math.min(endIndex, totalItems)}
+                                    </div>
+                                    <button
+                                        className="pageBtn"
+                                        disabled={currentPage === 1}
+                                        onClick={() => setCurrentPage(currentPage - 1)}
+                                    >
+                                        <ChevronLeftIcon />
+                                    </button>
+                                    <button
+                                        className="pageBtn"
+                                        disabled={currentPage === totalPages}
+                                        onClick={() => setCurrentPage(currentPage + 1)}
+                                    >
+                                        <ChevronRightIcon />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>
@@ -457,7 +575,7 @@ export default function ProcessCompletionPage() {
                     display: flex;
                     flex-direction: column;
                     min-height: 100vh;
-                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    background: #f8f9fa;
                     width: 100%;
                     margin: 0;
                     padding: 0;
@@ -467,8 +585,8 @@ export default function ProcessCompletionPage() {
                 /* 헤더 */
                 .header {
                     background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
-                    border-bottom: none;
-                    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+                    border-bottom: 1px solid #e5e7eb;
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
                     position: relative;
                 }
 
@@ -478,8 +596,7 @@ export default function ProcessCompletionPage() {
                     bottom: 0;
                     left: 0;
                     right: 0;
-                    height: 4px;
-                    background: linear-gradient(90deg, #fbbf24, #f59e0b, #fbbf24);
+                    height: 0px;
                 }
 
                 .headerContent {
@@ -780,12 +897,11 @@ export default function ProcessCompletionPage() {
                 }
 
                 .tableWrapper {
-                    background: rgba(255, 255, 255, 0.95);
-                    border-radius: 1.5rem;
-                    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+                    background: white;
+                    border-radius: 8px;
+                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
                     overflow: hidden;
-                    backdrop-filter: blur(10px);
-                    border: 1px solid rgba(255, 255, 255, 0.5);
+                    border: 1px solid #e5e7eb;
                 }
 
                 .tableScroll {
@@ -801,29 +917,55 @@ export default function ProcessCompletionPage() {
 
                 /* 테이블 헤더 */
                 .headerRow {
-                    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-                    color: white;
-                    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+                    background: #f5f5f5;
+                    color: #374151;
+                    border-bottom: 1px solid #e5e7eb;
                 }
 
                 .th {
-                    padding: 1.25rem 1rem;
-                    text-align: center;
-                    font-size: 1rem;
-                    font-weight: 800;
-                    letter-spacing: 0.5px;
-                    border-right: 1px solid rgba(255, 255, 255, 0.15);
+                    padding: 1rem 1.5rem;
+                    text-align: left;
+                    font-size: 0.875rem;
+                    font-weight: 600;
+                    letter-spacing: 0.025em;
+                    border-right: 1px solid #e5e7eb;
                     min-width: 140px;
-                    width: 140px;
                     white-space: nowrap;
                     text-transform: uppercase;
-                    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
                 }
 
-                .thContent {
+                .th.actions {
+                    width: 60px;
+                    min-width: 60px;
+                    text-align: center;
+                    padding: 1rem 0.5rem;
+                }
+
+                /* 필터 행 */
+                .filterRow {
+                    background: white;
+                    border-bottom: 1px solid #e5e7eb;
+                }
+
+                .filterCell {
+                    padding: 0.5rem 1.5rem;
+                    border-right: 1px solid #e5e7eb;
+                }
+
+                .filterBtn {
+                    background: none;
+                    border: none;
+                    cursor: pointer;
+                    padding: 0.25rem;
+                    color: #9ca3af;
                     display: flex;
-                    flex-direction: column;
                     align-items: center;
+                    justify-content: center;
+                    transition: color 0.2s;
+                }
+
+                .filterBtn:hover {
+                    color: #374151;
                 }
 
                 /* Sticky 컬럼 */
@@ -831,178 +973,148 @@ export default function ProcessCompletionPage() {
                     position: sticky;
                     left: 0;
                     z-index: 20;
-                    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+                    background: inherit;
                     min-width: 120px;
-                    box-shadow: 3px 0 8px rgba(0, 0, 0, 0.15);
+                    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
                 }
 
                 .stickyCol2 {
                     position: sticky;
                     left: 120px;
                     z-index: 20;
-                    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+                    background: inherit;
                     min-width: 100px;
-                    box-shadow: 3px 0 8px rgba(0, 0, 0, 0.15);
+                    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
                 }
 
                 .stickyCol3 {
                     position: sticky;
                     left: 220px;
                     z-index: 20;
-                    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-                    min-width: 380px;
-                    box-shadow: 3px 0 8px rgba(0, 0, 0, 0.15);
-                }
-
-                /* 헤더는 중앙 정렬 */
-                .th.stickyCol3 {
-                    text-align: center;
-                }
-
-                /* 데이터 셀은 왼쪽 정렬 */
-                .td.stickyCol3 {
-                    text-align: left;
+                    background: inherit;
+                    min-width: 200px;
+                    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
                 }
 
                 .stickyCol4 {
                     position: sticky;
-                    left: 600px;
+                    left: 420px;
                     z-index: 20;
-                    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+                    background: inherit;
                     min-width: 120px;
-                    border-right: 3px solid #475569;
-                    box-shadow: 3px 0 8px rgba(0, 0, 0, 0.15);
+                    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
+                }
+
+                .headerRow .stickyCol1,
+                .headerRow .stickyCol2,
+                .headerRow .stickyCol3,
+                .headerRow .stickyCol4 {
+                    background: #f5f5f5;
+                }
+
+                .filterRow .stickyCol1,
+                .filterRow .stickyCol2,
+                .filterRow .stickyCol3,
+                .filterRow .stickyCol4 {
+                    background: white;
                 }
 
                 /* 테이블 바디 */
                 .td {
-                    padding: 1.25rem 0.5rem;
-                    font-size: 1rem;
-                    font-weight: 600;
-                    border-right: 1px solid rgba(229, 231, 235, 0.5);
-                    border-bottom: 1px solid rgba(229, 231, 235, 0.5);
+                    padding: 1rem 1.5rem;
+                    font-size: 0.875rem;
+                    font-weight: 400;
+                    border-right: 1px solid #e5e7eb;
+                    border-bottom: 1px solid #e5e7eb;
+                    text-align: left;
+                    color: #6b7280;
+                }
+
+                .td.actions {
                     text-align: center;
-                    transition: all 0.3s ease;
+                    padding: 1rem 0.5rem;
                 }
 
-                .rowEven {
-                    background-color: rgba(255, 255, 255, 0.8);
+                .dataRow {
+                    background-color: white;
+                    transition: background-color 0.2s;
                 }
 
-                .rowOdd {
-                    background-color: rgba(249, 250, 251, 0.8);
+                .dataRow:hover {
+                    background-color: #f9fafb;
                 }
 
-                .rowEven:hover,
-                .rowOdd:hover {
-                    background: #eff6ff;
-                    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.1);
+                .dataRow:hover .stickyCol1,
+                .dataRow:hover .stickyCol2,
+                .dataRow:hover .stickyCol3,
+                .dataRow:hover .stickyCol4 {
+                    background-color: #f9fafb;
                 }
 
-                .rowEven :global(.stickyCol1),
-                .rowEven :global(.stickyCol2),
-                .rowEven :global(.stickyCol3),
-                .rowEven :global(.stickyCol4) {
-                    background-color: rgba(255, 255, 255, 0.95);
+                .dataRow .stickyCol1,
+                .dataRow .stickyCol2,
+                .dataRow .stickyCol3,
+                .dataRow .stickyCol4 {
+                    background-color: white;
                 }
 
-                .rowOdd :global(.stickyCol1),
-                .rowOdd :global(.stickyCol2),
-                .rowOdd :global(.stickyCol3),
-                .rowOdd :global(.stickyCol4) {
-                    background-color: rgba(249, 250, 251, 0.95);
+                .moreBtn {
+                    background: none;
+                    border: none;
+                    cursor: pointer;
+                    padding: 0.25rem;
+                    color: #9ca3af;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: color 0.2s;
                 }
 
-                .rowEven:hover :global(.stickyCol1),
-                .rowEven:hover :global(.stickyCol2),
-                .rowEven:hover :global(.stickyCol3),
-                .rowEven:hover :global(.stickyCol4),
-                .rowOdd:hover :global(.stickyCol1),
-                .rowOdd:hover :global(.stickyCol2),
-                .rowOdd:hover :global(.stickyCol3),
-                .rowOdd:hover :global(.stickyCol4) {
-                    background: #eff6ff;
+                .moreBtn:hover {
+                    color: #374151;
                 }
 
-                /* 배지 */
-                .badgeBlue {
-                    display: inline-block;
-                    background: #3b82f6;
-                    color: #ffffff;
-                    font-weight: 700;
-                    font-size: 1rem;
-                    padding: 0.5rem 1rem;
-                    border-radius: 0.5rem;
-                    box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
-                    border: 1px solid rgba(59, 130, 246, 0.3);
-                }
-
-                .badgeGray {
-                    display: inline-block;
-                    background: #64748b;
-                    color: #ffffff;
-                    font-weight: 700;
-                    font-size: 1rem;
-                    padding: 0.5rem 1rem;
-                    border-radius: 0.5rem;
-                    box-shadow: 0 2px 4px rgba(71, 85, 105, 0.2);
-                    border: 1px solid rgba(100, 116, 139, 0.3);
-                }
-
-                .badgeTotal {
-                    display: inline-block;
-                    background: #f59e0b;
-                    color: #ffffff;
-                    font-weight: 700;
-                    font-size: 1rem;
-                    padding: 0.5rem 1rem;
-                    border-radius: 0.5rem;
-                    box-shadow: 0 2px 4px rgba(245, 158, 11, 0.2);
-                    border: 1px solid rgba(245, 158, 11, 0.3);
-                }
-
-                .mono {
-                    font-family: 'Courier New', Courier, monospace;
-                    font-size: 0.95rem;
-                    color: #1f2937;
-                    font-weight: 600;
-                    letter-spacing: 0.25px;
-                }
-
-                /* 공정 셀 */
-                .processCell {
-                    text-align: center;
+                /* 상태 셀 */
+                .statusCell {
                     display: flex;
                     flex-direction: column;
                     gap: 0.25rem;
-                    padding: 0.75rem;
-                    width: 65%;
-                    margin: 0 auto;
-                    border-radius: 0.5rem;
                 }
 
-                .processCompleted {
-                    background: #10b981;
-                    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
-                    border: 1px solid rgba(16, 185, 129, 0.3);
+                .statusBadge {
+                    display: inline-block;
+                    padding: 0.375rem 0.75rem;
+                    border-radius: 4px;
+                    font-size: 0.75rem;
+                    font-weight: 500;
+                    text-align: center;
+                    white-space: nowrap;
                 }
 
-                .processIncomplete {
-                    background: #f3f4f6;
-                    border: 1px solid #d1d5db;
+                .statusInProgress {
+                    background-color: #dbeafe;
+                    color: #1e40af;
                 }
 
-                .dateCompleted {
-                    color: #ffffff;
-                    font-weight: 700;
-                    font-size: 1rem;
-                    letter-spacing: 0.25px;
+                .statusPending {
+                    background-color: #fed7aa;
+                    color: #c2410c;
                 }
 
-                .dateIncomplete {
+                .statusScheduled {
+                    background-color: #fef3c7;
+                    color: #d97706;
+                }
+
+                .statusDispatched {
+                    background-color: #e9d5ff;
+                    color: #7c3aed;
+                }
+
+                .dateText {
                     color: #6b7280;
-                    font-weight: 600;
-                    font-size: 0.95rem;
+                    font-size: 0.75rem;
+                    margin-top: 0.25rem;
                 }
 
                 /* 데이터 없음 */
@@ -1042,11 +1154,62 @@ export default function ProcessCompletionPage() {
                     margin: 0.5rem 0 0 0;
                 }
 
+                /* 페이지네이션 */
+                .pagination {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    padding: 1rem 1.5rem;
+                    border-top: 1px solid #e5e7eb;
+                    background: white;
+                }
+
+                .paginationInfo {
+                    color: #6b7280;
+                    font-size: 0.875rem;
+                }
+
+                .paginationControls {
+                    display: flex;
+                    align-items: center;
+                    gap: 1rem;
+                }
+
+                .pageRange {
+                    color: #374151;
+                    font-size: 0.875rem;
+                    font-weight: 500;
+                }
+
+                .pageBtn {
+                    background: white;
+                    border: 1px solid #d1d5db;
+                    border-radius: 4px;
+                    padding: 0.5rem;
+                    cursor: pointer;
+                    color: #374151;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: all 0.2s;
+                }
+
+                .pageBtn:hover:not(:disabled) {
+                    background: #f3f4f6;
+                    border-color: #9ca3af;
+                }
+
+                .pageBtn:disabled {
+                    opacity: 0.4;
+                    cursor: not-allowed;
+                    background: white;
+                }
+
                 /* 푸터 */
                 .footer {
                     background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
-                    border-top: 4px solid #fbbf24;
-                    box-shadow: 0 -8px 25px rgba(0, 0, 0, 0.3);
+                    border-top: 1px solid #e5e7eb;
+                    box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.1);
                 }
 
                 .footerContent {
@@ -1059,23 +1222,21 @@ export default function ProcessCompletionPage() {
                 }
 
                 .footerLeft {
-                    font-size: 1.125rem;
-                    font-weight: 700;
+                    font-size: 0.875rem;
+                    font-weight: 500;
                     color: #dbeafe;
                 }
 
                 .count {
-                    font-weight: 800;
+                    font-weight: 600;
                     color: #fbbf24;
-                    font-size: 1.5rem;
-                    margin: 0 0.5rem;
-                    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
-                    display: inline-block;
+                    font-size: 1rem;
+                    margin: 0 0.25rem;
                 }
 
                 .footerRight {
-                    font-size: 0.9375rem;
-                    font-weight: 600;
+                    font-size: 0.875rem;
+                    font-weight: 500;
                     color: #bfdbfe;
                 }
 
@@ -1095,5 +1256,4 @@ export default function ProcessCompletionPage() {
             `}</style>
         </div>
     );
-}
 }
