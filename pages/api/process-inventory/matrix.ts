@@ -1,17 +1,50 @@
 // GET /api/process-inventory/matrix?companySeq=1&factUnit=0&fromDate=
 // 브레이커 기종×부품×공정 보유분·가공중 매트릭스. READ-ONLY.
-// 응답: { ok:true, data:{ cells, summary } } / { ok:false, error, code }
+// 응답: { ok:true, data:{ cells, summary }, meta:{ cachedAt, fresh, ageMs } } / { ok:false, error, code }
 // 각 cell / summary 는 두 금액을 노출한다:
 //   amount    = 단독(이 공정 외주단가 × 수량)
 //   cumAmount = 누적(가공…이 공정 per-unit 외주단가 합 × 수량)
+//
+// [2026-07-02 PERF] 매트릭스 결과 캐시 (module-scope, per Node process):
+//   key = `${companySeq}|${factUnit}`, TTL_MS = 25초 (화면 30초 폴링보다 짧게 — 폴링마다 갱신 유도).
+//   stale-while-revalidate: TTL 경과 시 스테일 응답을 즉시 반환(fresh:false)하고 백그라운드로 재계산.
+//   → 최초 1회 이후 사용자는 대기 없음. meta.cachedAt / meta.fresh 로 데이터 시각 노출.
+//   원천 소스 캐시(마스터 10분 / 라이브 20초)는 lib/breakerInventory.mjs cachedFetch 담당.
 import type { NextApiRequest, NextApiResponse } from 'next';
 // @ts-ignore — ESM .mjs 공통 모듈(런타임 webpack이 해석; 타입은 런타임 계약으로 충분)
 import { getPool } from '../../../lib/db.mjs';
 // @ts-ignore
 import { queryMatrix } from '../../../lib/breakerInventory.mjs';
 
-type Ok = { ok: true; data: { cells: any[]; summary: any[]; completed?: any[]; completedSummary?: any; allWan?: any[]; rowCounts?: any; negativeReport?: any; reconciliation?: any; revisionSeparation?: any; kijongCoverage?: any; amountCoverage?: any; powerCellCoverage?: any } };
+type Ok = {
+  ok: true;
+  data: { cells: any[]; summary: any[]; completed?: any[]; completedSummary?: any; allWan?: any[]; rowCounts?: any; negativeReport?: any; reconciliation?: any; revisionSeparation?: any; kijongCoverage?: any; amountCoverage?: any; powerCellCoverage?: any };
+  meta: { cachedAt: string; fresh: boolean; ageMs: number };
+};
 type Err = { ok: false; error: string; code: string };
+
+const TTL_MS = 25_000;
+type CacheEntry = { data: any; cachedAt: number };
+const matrixCache = new Map<string, CacheEntry>();          // key → 최신 결과
+const refreshing = new Map<string, Promise<CacheEntry>>();  // key → in-flight 재계산 (dedup)
+
+/** 실 계산 1회 수행 후 캐시에 저장. 동시 호출은 같은 Promise 를 공유한다. */
+function computeAndStore(key: string, companySeq: number, factUnit: number, fromDate: string): Promise<CacheEntry> {
+  const inflight = refreshing.get(key);
+  if (inflight) return inflight;
+  const p = (async () => {
+    const pool = await getPool();
+    const data = await queryMatrix(pool, { companySeq, factUnit, fromDate });
+    const entry: CacheEntry = { data, cachedAt: Date.now() };
+    matrixCache.set(key, entry);
+    return entry;
+  })();
+  refreshing.set(key, p);
+  p.finally(() => {
+    if (refreshing.get(key) === p) refreshing.delete(key);
+  }).catch(() => { /* 백그라운드 재계산 실패는 다음 요청에서 재시도 — 스테일 캐시 유지 */ });
+  return p;
+}
 
 function toInt(v: unknown, dflt: number): number {
   if (v == null || v === '') return dflt;
@@ -43,10 +76,38 @@ export default async function handler(
     return res.status(400).json({ ok: false, error: 'fromDate must be empty or YYYYMMDD', code: 'BAD_REQUEST' });
   }
 
+  const key = `${companySeq}|${factUnit}`;
+
   try {
-    const pool = await getPool();
-    const data = await queryMatrix(pool, { companySeq, factUnit, fromDate });
-    return res.status(200).json({ ok: true, data });
+    const cached = matrixCache.get(key);
+    const now = Date.now();
+
+    if (cached && now - cached.cachedAt <= TTL_MS) {
+      // 신선한 캐시 — 즉시 응답.
+      return res.status(200).json({
+        ok: true,
+        data: cached.data,
+        meta: { cachedAt: new Date(cached.cachedAt).toISOString(), fresh: true, ageMs: now - cached.cachedAt },
+      });
+    }
+
+    if (cached) {
+      // 스테일 — 즉시 응답 + 백그라운드 재계산 (stale-while-revalidate).
+      computeAndStore(key, companySeq, factUnit, fromDate);
+      return res.status(200).json({
+        ok: true,
+        data: cached.data,
+        meta: { cachedAt: new Date(cached.cachedAt).toISOString(), fresh: false, ageMs: now - cached.cachedAt },
+      });
+    }
+
+    // 콜드 미스 — 계산 완료까지 대기 (프로세스 기동 후 첫 요청만).
+    const entry = await computeAndStore(key, companySeq, factUnit, fromDate);
+    return res.status(200).json({
+      ok: true,
+      data: entry.data,
+      meta: { cachedAt: new Date(entry.cachedAt).toISOString(), fresh: true, ageMs: Date.now() - entry.cachedAt },
+    });
   } catch (error: any) {
     const msg = error?.message || 'Unknown error';
     // 접속/풀 오류는 503, 그 외 서버오류 500.
