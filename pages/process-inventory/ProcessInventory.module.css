@@ -286,13 +286,22 @@
     border: 1px solid #e2e8f0;
 }
 
+/* 데이터 영역만 세로 스크롤 — 헤더행/좌측 라벨열은 sticky로 고정, 바디만 스크롤.
+   Change 4(sticky 헤더 고정): 스크롤 컨테이너를 명시적 높이로 경계짓고(bounded), 이 요소가 유일한
+   overflow:auto 스크롤러가 되게 한다. thead th 는 position:sticky; top:0 (border-collapse:separate 필수,
+   collapse면 sticky 헤더 경계선이 스크롤로 사라짐). 부모 .tableWrapper 의 overflow:hidden 이
+   sticky 컨테이닝 체인을 끊지 않도록 스크롤러(.tableScroll)를 sticky 기준으로 유지. */
 .tableScroll {
-    overflow-x: auto;
+    overflow: auto;
+    max-height: calc(100vh - 300px);
+    min-height: 200px;
+    position: relative;
 }
 
 .table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate; /* sticky 헤더 필수: collapse면 헤더 border가 스크롤 시 사라짐 */
+    border-spacing: 0;
 }
 
 .headerRow {
@@ -300,7 +309,13 @@
     color: #2d3748;
 }
 
+/* 헤더 1행(그룹) — 세로 sticky(top:0). 스크롤해도 상단 고정. */
 .groupRow th {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 2.3rem;
+    box-sizing: border-box;
     background: #edf2f7;
     color: #2d3748;
     padding: 0.6rem 0.5rem;
@@ -312,7 +327,11 @@
     letter-spacing: 0.02em;
 }
 
+/* 헤더 2행(하위) — 그룹행 바로 아래(top=그룹행 높이)에 sticky. */
 .subRow th {
+    position: sticky;
+    top: 2.3rem;
+    z-index: 20;
     padding: 0.5rem 0.4rem;
     font-size: 0.78rem;
     font-weight: 700;
@@ -341,10 +360,15 @@
     border-left: 2px solid #9ae6b4;
 }
 
+/* 좌상단 라벨 헤더(기종/파워셀품번/연삭품번) — rowSpan=2, 세로+가로 동시 sticky(코너 고정).
+   z-index를 헤더행(20)보다 높여 스크롤 시 코너에 항상 최상단으로 남는다.
+   컬럼 순서(2026-07-01 재그룹): 기종(thModel) → 파워셀품번(thPc) → 연삭품번(thWan). */
 .thModel,
-.thPart {
+.thPc,
+.thWan {
     position: sticky;
-    z-index: 15;
+    top: 0;
+    z-index: 30;
     background: #f7fafc;
     padding: 0.5rem 0.6rem;
     font-size: 0.85rem;
@@ -362,15 +386,33 @@
     width: 96px;
 }
 
-.thPart {
+/* 파워셀 품번 헤더(2번째 sticky 컬럼) — 어셈블리 라벨 보라 틴트. */
+.groupRow th.thPc {
     left: 96px;
-    min-width: 96px;
-    width: 96px;
+    min-width: 116px;
+    width: 116px;
+    color: #44337a;
+    background: #efeaf7;
+}
+
+.thWan {
+    left: 212px;
+    min-width: 150px;
+    width: 150px;
+}
+
+/* 부품 헤더(연삭품번 뒤, Change 5) — 비-sticky 일반 컬럼. 세로만 sticky(top:0)로 스크롤 시 상단 고정. */
+.groupRow th.thPart {
+    min-width: 64px;
+    width: 64px;
+    color: #2b4c6f;
+    background: #eef2f8;
 }
 
 /* ── 매트릭스 바디 ────────────────────────────────────────── */
 .tdModel,
-.tdPart {
+.tdPc,
+.tdWan {
     position: sticky;
     z-index: 10;
     padding: 0.45rem 0.6rem;
@@ -390,17 +432,64 @@
     width: 96px;
     font-size: 0.9rem;
     color: #1f4040;
+    vertical-align: middle;
 }
 
+.tdWan {
+    left: 212px;
+    min-width: 150px;
+    width: 150px;
+    font-size: 0.82rem;
+    color: #2b4c6f;
+    font-weight: 700;
+    vertical-align: middle;
+    text-align: left;
+}
+
+/* 부품 셀(연삭품번 뒤, Change 5) — 비-sticky 일반 컬럼. 실린더/피스톤/프론트헤드/백헤드. */
 .tdPart {
-    left: 96px;
-    min-width: 96px;
-    width: 96px;
-    color: #4a5568;
+    padding: 0.45rem 0.5rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #2b4c6f;
+    border-right: 1px solid #cbd5e0;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: center;
+    white-space: nowrap;
+    min-width: 64px;
+    width: 64px;
+    vertical-align: middle;
+}
+
+/* 연삭품번 행 라벨: 품번(진하게) + 품명(회색, 부품 노출). */
+.wanNoLabel {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #2b4c6f;
+    line-height: 1.2;
+}
+
+.wanNameLabel {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #718096;
+    line-height: 1.2;
+    margin-top: 0.1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 148px;
+}
+
+.wanRawFlag {
+    color: #dd6b20;
+    font-weight: 700;
+    cursor: help;
 }
 
 .rowOdd .tdModel,
-.rowOdd .tdPart {
+.rowOdd .tdPc,
+.rowOdd .tdWan {
     background: #f7fafc;
 }
 
@@ -417,7 +506,8 @@
 }
 
 .dataRow:hover .tdModel,
-.dataRow:hover .tdPart {
+.dataRow:hover .tdPc,
+.dataRow:hover .tdWan {
     background-color: #eef5fb;
 }
 
@@ -443,6 +533,135 @@
     font-weight: 500;
 }
 
+/* 파워셀 품번 셀(2번째 sticky 컬럼, 기종과 연삭품번 사이) — 어셈블리 라벨. rowSpan으로 연삭품번 묶음 표시. */
+.tdPc {
+    left: 96px;
+    min-width: 116px;
+    width: 116px;
+    font-size: 0.82rem;
+    color: #553c9a;
+    background: #f5f0fb;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.rowOdd .tdPc {
+    background: #f2ecfa;
+}
+
+/* 가공 셀 워크센터(업체)별 분해 라인 (Change 3): "워크센터명 : 수량" 다중 라인. */
+.vendorLines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    align-items: stretch;
+    text-align: left;
+}
+
+.vendorLine {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #2c5282;
+    line-height: 1.25;
+}
+
+.vendorName {
+    color: #4a5568;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 130px;
+}
+
+.vendorQty {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #2c5282;
+    flex-shrink: 0;
+}
+
+.cellTotal {
+    margin-top: 0.15rem;
+    padding-top: 0.15rem;
+    border-top: 1px dashed #cbd5e0;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #1a365d;
+    text-align: right;
+}
+
+/* 셀 외주금액(Change 1) — 수량 아래 작은 회색 금액. */
+.cellAmount {
+    margin-top: 0.15rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #718096;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* 셀 금액 2종(단독/누적) 스택 — 수량 아래. */
+.cellAmounts {
+    margin-top: 0.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    align-items: stretch;
+}
+
+.cellAmountLine {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.3rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #718096;
+    line-height: 1.2;
+}
+
+/* 누적 라인 — 단독과 구분되도록 진한 청록/굵게. */
+.cellAmountCum {
+    color: #2b6cb0;
+    font-weight: 800;
+    border-top: 1px dashed #d6e4f0;
+    padding-top: 0.1rem;
+}
+
+.amountTag {
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: #a0aec0;
+    flex-shrink: 0;
+    letter-spacing: -0.02em;
+}
+
+.cellAmountCum .amountTag {
+    color: #4299e1;
+}
+
+.amountVal {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* 밴드 외주금액 값(Change 1). */
+.flowMetricAmount {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #4a5568;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 밴드 누적금액 값 — 단독과 구분(진한 청록). */
+.flowMetricCum {
+    color: #2b6cb0;
+}
+
 /* 완성재고 셀 — 완성(finished) 초록 틴트. 재공(파랑)과 대비. */
 .cellComplete {
     background: #eef8f1;
@@ -455,6 +674,32 @@
     background: #f4faf6;
     color: #b6d8c2;
     font-weight: 500;
+}
+
+/* 미가격 수량 마커 (STAGE B C5/M4) — 누적금액에서 제외된 수량의 명시 표기. */
+.cellUnpriced {
+    margin-top: 0.15rem;
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #b7791f;
+    text-align: right;
+    line-height: 1.2;
+}
+
+/* 밴드 미가격 커버리지 값. */
+.flowMetricUnpriced {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #b7791f;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 드릴다운 공정품번 아래 공정품명(작은 회색). */
+.traceItemName {
+    font-size: 0.68rem;
+    color: #a0aec0;
+    line-height: 1.25;
 }
 
 .clickable {
@@ -647,6 +892,18 @@
     padding: 0.1rem 0.5rem;
     border-radius: 999px;
     font-weight: 600;
+}
+
+.panelNote {
+    background-color: #fffaf0;
+    border: 1px solid #f6ad55;
+    border-left-width: 4px;
+    color: #7b341e;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    padding: 0.6rem 0.85rem;
+    border-radius: 0.4rem;
+    margin-bottom: 0.85rem;
 }
 
 .closeBtn {

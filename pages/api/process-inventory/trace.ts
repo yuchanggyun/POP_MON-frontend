@@ -33,12 +33,15 @@ export default async function handler(
   const companySeq = toInt(req.query.companySeq, 1);
   const model = toStr(req.query.model, '');
   const part = toStr(req.query.part, '');
+  // 완성품번(선택 필터). 빈값이면 기종·부품만으로 드릴다운.
+  const wanNo = toStr(req.query.wanNo, '');
   const procRaw = toStr(req.query.proc, '');
-  const fromDate = toStr(req.query.fromDate, '');
 
   // 입력 검증(시스템 경계).
-  if (!model || !part) {
-    return res.status(400).json({ ok: false, error: 'model and part are required', code: 'BAD_REQUEST' });
+  //   행 그룹이 연삭품번(wanNo) 리비전 단위(2026-07-01). model + (part 또는 wanNo) 필수.
+  //   wanNo 지정 시 = 유일 행 키(model 필터는 queryTrace 내부에서 건너뜀 — 파워셀 기종 표시와 오탈락 방지).
+  if (!model || (!part && !wanNo)) {
+    return res.status(400).json({ ok: false, error: 'model and (part or wanNo) are required', code: 'BAD_REQUEST' });
   }
   // proc 은 정수 공정(256/257/258/266) 또는 완성재고 가상 컬럼('완성').
   const isCompleted = procRaw === COMPLETED_PROC;
@@ -46,14 +49,11 @@ export default async function handler(
   if (!isCompleted && !(procNum in PROC_MAP)) {
     return res.status(400).json({ ok: false, error: 'proc must be one of 256/257/258/266 or 완성', code: 'BAD_REQUEST' });
   }
-  if (fromDate !== '' && !/^\d{8}$/.test(fromDate)) {
-    return res.status(400).json({ ok: false, error: 'fromDate must be empty or YYYYMMDD', code: 'BAD_REQUEST' });
-  }
 
   try {
     const pool = await getPool();
     const proc = isCompleted ? COMPLETED_PROC : procNum;
-    const data = await queryTrace(pool, { companySeq, model, part, proc, fromDate });
+    const data = await queryTrace(pool, { companySeq, model, part, wanNo, proc });
     return res.status(200).json({ ok: true, data });
   } catch (error: any) {
     const msg = error?.message || 'Unknown error';

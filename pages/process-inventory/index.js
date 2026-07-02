@@ -1,8 +1,9 @@
 // 브레이커 외주 공정별 재고 모니터링 — 메인 페이지 (Task 5 + 6)
 // 매트릭스(기종→부품 × 가공/열처리/연삭 × 진행대기수량) + 공정흐름 밴드 + 필터 + 30초 폴링 + 셀 드릴다운.
 // Consumes: GET /api/process-inventory/matrix, GET /api/process-inventory/trace.
-// 진행대기수량 소스(공정별 상이, 비중첩 순차 파이프라인):
-//   가공 = 작업지시−생산입고(미입고 WO), 열처리 = 미성외주창고 실재고, 연삭 = 신진외주창고 실재고.
+// 진행대기수량 = 생산계획 기준(2026-07-01 재설계), per (연삭품번 리비전, 생산계획번호), floor@0:
+//   가공 = 지시256−입고256, 열처리 = 입고256−입고257, 연삭 = 입고257−입고258 (SFC 생산입고 체인).
+//   셀 = Σ per-PlanNo floored 진행대기 = 드릴다운(생산계획) 합계와 정확히 일치.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./ProcessInventory.module.css";
 import DrilldownPanel from "./DrilldownPanel";
@@ -27,6 +28,15 @@ const COMPANY_SEQ = 1;
 const FACT_UNIT = 0;
 
 const fmtNum = (n) => Number(n || 0).toLocaleString("ko-KR");
+// 금액(원) 축약 표기: null(단가 미등록)=대시, 0=0, 그 외 천단위 콤마.
+const fmtAmount = (n) => (n == null ? "—" : Number(n).toLocaleString("ko-KR"));
+// 셀의 그룹 파워셀 품번(없으면 완성품번 폴백) / 그룹 기종(파워셀 기종 우선, 없으면 셀 기종).
+//   kijongFromMaster 행(완성재고 전용/유니버스 전용)은 품목 마스터 기종을 그대로 사용 (M6).
+const groupPcOf = (c) => (c.powerCell && c.powerCell.pcNo ? c.powerCell.pcNo : c.wanNo);
+const groupKijongOf = (c) =>
+    c.kijongFromMaster
+        ? c.model
+        : (c.powerCell && c.powerCell.kijong ? c.powerCell.kijong : c.model);
 
 export default function ProcessInventoryPage() {
     const [loading, setLoading] = useState(true);
@@ -35,6 +45,7 @@ export default function ProcessInventoryPage() {
     const [summary, setSummary] = useState([]);
     const [completed, setCompleted] = useState([]);
     const [completedSummary, setCompletedSummary] = useState(null);
+    const [allWan, setAllWan] = useState([]);
     const [updatedAt, setUpdatedAt] = useState(null);
 
     // 필터 상태
@@ -43,6 +54,8 @@ export default function ProcessInventoryPage() {
         PART_ORDER.reduce((acc, p) => ({ ...acc, [p]: true }), {})
     );
     const [custFilter, setCustFilter] = useState("전체");
+    // 활동(대기/완성재고) 없는 연삭품번 행 숨김 — 기본 ON. OFF 시 전 유니버스(allWan) 행 표시.
+    const [hideInactive, setHideInactive] = useState(true);
     const [autoRefresh, setAutoRefresh] = useState(true);
 
     // 드릴다운 상태
@@ -70,6 +83,7 @@ export default function ProcessInventoryPage() {
             setSummary(Array.isArray(data.summary) ? data.summary : []);
             setCompleted(Array.isArray(data.completed) ? data.completed : []);
             setCompletedSummary(data.completedSummary || null);
+            setAllWan(Array.isArray(data.allWan) ? data.allWan : []);
             setUpdatedAt(new Date());
         } catch (err) {
             setError(err instanceof Error ? err.message : "알 수 없는 오류");
@@ -90,77 +104,149 @@ export default function ProcessInventoryPage() {
     }, [autoRefresh, fetchMatrix]);
 
     // ── 파생 데이터: 기종 목록, 부품 필터, 피벗 ───────────────
-    // 완성재고 전용 기종도 필터에 노출되도록 cells + completed 를 합집합.
+    // 기종 = 파워셀 기종(폴백 셀 기종). 완성재고 전용 기종도 노출되도록 cells + completed 합집합.
+    // 활동 없는 품번 표시 시(hideInactive=false)에는 유니버스(allWan) 기종도 포함.
     const modelOptions = useMemo(() => {
-        const set = new Set(cells.map((c) => c.model).filter(Boolean));
-        for (const c of completed) if (c.model) set.add(c.model);
+        const set = new Set();
+        for (const c of cells) { const m = groupKijongOf(c); if (m) set.add(m); }
+        for (const c of completed) { const m = groupKijongOf(c); if (m) set.add(m); }
+        if (!hideInactive) {
+            for (const c of allWan) { const m = groupKijongOf(c); if (m) set.add(m); }
+        }
         return Array.from(set).sort((a, b) => a.localeCompare(b, "ko-KR"));
-    }, [cells, completed]);
+    }, [cells, completed, allWan, hideInactive]);
 
     const activeParts = useMemo(
         () => PART_ORDER.filter((p) => partChecks[p]),
         [partChecks]
     );
 
-    // (기종|부품) → {proc → cell} 피벗. 필터(기종/부품) 적용.
-    // WIP(가공/열처리/연삭) 셀뿐 아니라 완성재고만 있는 (기종|부품)도 행으로 포함한다
-    //   — 완성재고의 ~50%가 진행중 WIP이 없어(이미 완성돼 창고 적재) WIP 셀에 없기 때문.
+    // (기종|파워셀|연삭품번 리비전) → {proc → cell} 3단 피벗. 필터(기종/부품) 적용.
+    //   행 그룹 = 기종 → 파워셀 품번 → 연삭품번(리비전 포함, 예 B032-1001J). 각 리비전 = 한 행.
+    //   백엔드 셀은 이미 (연삭품번 리비전, 공정)당 단일 집계(진행대기 = Σ per-PlanNo floored, byPlan=드릴다운 행).
+    //   기종 = 파워셀의 기종(없으면 셀 기종 폴백). 중간 그룹 키 = 파워셀 품번(없으면 연삭품번 폴백).
+    //   WIP(가공/열처리/연삭)뿐 아니라 완성재고만 있는 조합(wanNo)도 행으로 포함.
     const pivot = useMemo(() => {
-        const byModel = new Map();
-        const ensurePart = (model, part) => {
+        const byModel = new Map(); // model → Map(pc → Map(wanNo → {procCells, itemName}))
+        const ensureWan = (model, pc, wanNo) => {
             if (!byModel.has(model)) byModel.set(model, new Map());
-            const partMap = byModel.get(model);
-            if (!partMap.has(part)) partMap.set(part, {});
-            return partMap.get(part);
+            const pcMap = byModel.get(model);
+            if (!pcMap.has(pc)) pcMap.set(pc, new Map());
+            const wanMap = pcMap.get(pc);
+            if (!wanMap.has(wanNo)) wanMap.set(wanNo, { procCells: {}, itemName: "", ownPart: "", displayNo: "" });
+            return wanMap.get(wanNo);
         };
         for (const c of cells) {
-            if (modelFilter !== "전체" && c.model !== modelFilter) continue;
+            const model = groupKijongOf(c);
+            const pc = groupPcOf(c);
+            if (modelFilter !== "전체" && model !== modelFilter) continue;
             if (!activeParts.includes(c.part)) continue;
-            ensurePart(c.model, c.part)[c.proc] = c;
+            if (!c.wanNo) continue;
+            const grp = ensureWan(model, pc, c.wanNo);
+            // 리비전 분리로 (연삭품번, 공정)당 셀은 유일 — 그대로 배치.
+            grp.procCells[c.proc] = {
+                model: c.model, wanNo: c.wanNo, proc: c.proc, procName: c.procName,
+                pendingQty: Number(c.pendingQty || 0),
+                amount: c.amount == null ? null : Number(c.amount),         // 단독(내 단가, priced portion)
+                cumAmount: c.cumAmount == null ? null : Number(c.cumAmount), // 누적(전 단계 가격산정 수량만)
+                unpricedQty: Number(c.unpricedQty || 0),                     // 누적 제외 미가격 수량 (C5/M4)
+            };
+            if (!grp.itemName && c.itemName) grp.itemName = c.itemName;
+            if (!grp.ownPart && c.ownPart) grp.ownPart = c.ownPart; // 부품 컬럼(연삭품번 OWN 품명 분류)
+            if (!grp.displayNo && c.wanDisplayNo) grp.displayNo = c.wanDisplayNo;
         }
-        // 완성재고 전용 (기종|부품) 행 병합(WIP 없이 완성만 있는 경우).
+        // 완성재고 전용 (기종|파워셀|연삭품번) 행 병합(WIP 없이 완성만 있는 경우).
         for (const c of completed) {
-            if (modelFilter !== "전체" && c.model !== modelFilter) continue;
+            const model = groupKijongOf(c);
+            const pc = groupPcOf(c);
+            if (modelFilter !== "전체" && model !== modelFilter) continue;
             if (!activeParts.includes(c.part)) continue;
-            ensurePart(c.model, c.part); // procCells 없이 빈 객체로 존재 보장
+            if (!c.wanNo) continue;
+            const grp = ensureWan(model, pc, c.wanNo); // procCells 없이 존재 보장
+            if (!grp.itemName && c.itemName) grp.itemName = c.itemName;
+            if (!grp.ownPart && c.ownPart) grp.ownPart = c.ownPart;
+            if (!grp.displayNo && c.wanDisplayNo) grp.displayNo = c.wanDisplayNo;
         }
-        // 정렬된 행 배열 생성
+        // [C3] 활동 없는 품번 표시(토글 OFF): 전 연삭품번 유니버스(allWan) 행 병합 — 전 수치 0으로 표현.
+        if (!hideInactive) {
+            for (const c of allWan) {
+                const model = groupKijongOf(c);
+                const pc = groupPcOf(c);
+                if (modelFilter !== "전체" && model !== modelFilter) continue;
+                if (!activeParts.includes(c.part)) continue;
+                if (!c.wanNo) continue;
+                const grp = ensureWan(model, pc, c.wanNo);
+                if (!grp.itemName && c.itemName) grp.itemName = c.itemName;
+                if (!grp.ownPart && c.ownPart) grp.ownPart = c.ownPart;
+                if (!grp.displayNo && c.wanDisplayNo) grp.displayNo = c.wanDisplayNo;
+            }
+        }
+        // 정렬된 행 배열 생성 (기종 asc → 파워셀 asc → 연삭품번 asc)
         const rows = [];
         const models = Array.from(byModel.keys()).sort((a, b) => a.localeCompare(b, "ko-KR"));
         for (const model of models) {
-            const partMap = byModel.get(model);
-            const parts = PART_ORDER.filter((p) => partMap.has(p));
-            parts.forEach((part, idx) => {
-                rows.push({
-                    model,
-                    part,
-                    procCells: partMap.get(part),
-                    isFirstOfModel: idx === 0,
-                    modelRowSpan: parts.length,
+            const pcMap = byModel.get(model);
+            const pcs = Array.from(pcMap.keys()).sort((a, b) => a.localeCompare(b, "ko-KR"));
+            // 기종 rowSpan = 그 기종 전체 (파워셀×연삭품번) 행 수
+            const modelRowSpan = pcs.reduce((n, p) => n + pcMap.get(p).size, 0);
+            let modelPlaced = false;
+            for (const pc of pcs) {
+                const wanMap = pcMap.get(pc);
+                const wanNos = Array.from(wanMap.keys()).sort((a, b) => a.localeCompare(b, "ko-KR"));
+                wanNos.forEach((wanNo, idx) => {
+                    const grp = wanMap.get(wanNo);
+                    rows.push({
+                        model,
+                        powerCell: pc,
+                        wanNo,
+                        displayNo: grp.displayNo || wanNo, // 리비전 포함 실 연삭품번
+                        itemName: grp.itemName || "",
+                        ownPart: grp.ownPart || "",
+                        procCells: grp.procCells,
+                        isFirstOfModel: !modelPlaced,
+                        modelRowSpan,
+                        isFirstOfPc: idx === 0,
+                        pcRowSpan: wanNos.length,
+                    });
+                    modelPlaced = true;
                 });
-            });
+            }
         }
         return rows;
-    }, [cells, completed, modelFilter, activeParts]);
+    }, [cells, completed, allWan, hideInactive, modelFilter, activeParts]);
 
-    // 완성재고 조회 맵 — (기종|부품) → 수량. 셀 렌더/드릴다운에서 사용.
+    // 완성재고 조회 맵 — (기종|파워셀|연삭품번) → {수량, 재고금액, 미가격수량}. 셀 렌더/드릴다운에서 사용.
+    //   부품 필터는 completed 셀 단계에서 적용(연삭품번당 부품 셀 합산).
+    //   재고금액 = 수량 × 누적 외주가공비(가공+열처리+연삭 단가 합) — 단가 미비 품목은 미가격으로 별도 집계.
     const completedMap = useMemo(() => {
         const m = new Map();
         for (const c of completed) {
-            m.set(`${c.model}|${c.part}`, Number(c.completedQty || 0));
+            if (!activeParts.includes(c.part)) continue;
+            const key = `${groupKijongOf(c)}|${groupPcOf(c)}|${c.wanNo}`;
+            const prev = m.get(key) || { qty: 0, amount: 0, amountKnown: false, unpricedQty: 0 };
+            m.set(key, {
+                qty: prev.qty + Number(c.completedQty || 0),
+                amount: prev.amount + (c.stockAmount != null ? Number(c.stockAmount) : 0),
+                amountKnown: prev.amountKnown || c.stockAmount != null,
+                unpricedQty: prev.unpricedQty + (c.stockAmount == null ? Number(c.completedQty || 0) : 0),
+            });
         }
         return m;
-    }, [completed]);
+    }, [completed, activeParts]);
 
-    // 공정별 요약(밴드) — 진행대기수량 총합. summary를 표시 순서로 정렬. 완성재고 chip 추가.
+    // 공정별 요약(밴드) — 진행대기수량 + 외주금액 총합 + 미가격 커버리지. 완성재고 chip 추가.
+    //   unpricedQty = 전 단계 단가 미비로 누적금액에서 제외된 수량(0원 흡수 금지 — 정직 커버리지, C5/M4).
     const flowSummary = useMemo(() => {
         const byProc = new Map(summary.map((s) => [s.proc, s]));
         const procRow = PROC_COLUMNS.map((col) => {
-            const s = byProc.get(col.proc) || { pendingQty: 0 };
+            const s = byProc.get(col.proc) || { pendingQty: 0, amount: 0, cumAmount: 0, unpricedQty: 0 };
             return {
                 proc: col.proc,
                 name: col.name,
                 pendingQty: s.pendingQty || 0,
+                amount: s.amount || 0,
+                cumAmount: s.cumAmount || 0,
+                unpricedQty: s.unpricedQty || 0,
                 completed: false,
             };
         });
@@ -168,6 +254,10 @@ export default function ProcessInventoryPage() {
             proc: COMPLETED_PROC,
             name: COMPLETED_NAME,
             pendingQty: completedSummary ? Number(completedSummary.pendingQty || 0) : 0,
+            // 완성재고 재고금액 = 수량 × 누적 외주가공비(가공+열처리+연삭) — 매트릭스와 동일 리졸버.
+            amount: completedSummary ? Number(completedSummary.stockAmount || 0) : 0,
+            cumAmount: 0,
+            unpricedQty: completedSummary ? Number(completedSummary.unpricedQty || 0) : 0,
             completed: true,
         });
         return procRow;
@@ -179,12 +269,13 @@ export default function ProcessInventoryPage() {
     }, []);
 
     // ── 드릴다운 ─────────────────────────────────────────────
-    const openTrace = useCallback(async (model, part, proc, procName) => {
+    const openTrace = useCallback(async (model, wanNo, part, proc, procName, displayNo) => {
         if (abortRef.current) abortRef.current.abort();
         const ctrl = new AbortController();
         abortRef.current = ctrl;
 
-        setTraceTarget({ model, part, proc, procName });
+        // wanNo(base) 로 조회, displayNo(최신 리비전 실 연삭품번)는 패널 표시용.
+        setTraceTarget({ model, wanNo, displayNo: displayNo || wanNo, part, proc, procName });
         setTraceLoading(true);
         setTraceError(null);
         setTraceRows([]);
@@ -192,6 +283,7 @@ export default function ProcessInventoryPage() {
             const qs = new URLSearchParams({
                 companySeq: String(COMPANY_SEQ),
                 model,
+                wanNo,
                 part,
                 proc: String(proc),
             });
@@ -218,30 +310,61 @@ export default function ProcessInventoryPage() {
         setTraceError(null);
     }, []);
 
-    // ── 렌더: 매트릭스 셀 (공정별 단일 진행대기수량) ──────────
-    const renderMetricCell = (cell, model, part, proc, procName) => {
+    // ── 렌더: 매트릭스 셀 (진행대기수량 + 금액) ──────────
+    //   셀 값 = 그 연삭품번(리비전)·공정의 진행대기 = Σ per-PlanNo floored. 클릭 시 생산계획 드릴다운(Σ==셀).
+    //   openTrace 는 셀 자신의 model/wanNo(리비전 연삭품번)로 호출 — 그 품번의 공정별 PlanNo 추적.
+    const renderMetricCell = (cell, proc, procName, displayNo, wanNo, model) => {
         const value = cell ? cell.pendingQty : 0;
+        const amount = cell ? cell.amount : null;         // 단독(내 단가, priced portion)
+        const cumAmount = cell ? cell.cumAmount : null;   // 누적(전 단계 가격산정 수량만)
+        const unpricedQty = cell ? Number(cell.unpricedQty || 0) : 0; // 누적 제외 미가격 수량
         const clickable = value > 0;
         const classNames = [styles.cell];
         if (value === 0) classNames.push(styles.cellZero);
         else classNames.push(styles.cellPending);
         if (clickable) classNames.push(styles.clickable);
 
-        const hint = proc === 256 ? "클릭하여 생산계획(WO) 추적" : "클릭하여 외주창고 재고 품목 보기";
+        const hint = "클릭하여 생산계획 추적 (셀 = 드릴다운 진행대기 합계)";
+        const hasAmt = amount != null && amount > 0;
+        const hasCum = cumAmount != null && cumAmount > 0;
         return (
             <td
                 className={classNames.join(" ")}
-                onClick={clickable ? () => openTrace(model, part, proc, procName) : undefined}
+                onClick={clickable ? () => openTrace(model, wanNo, "", proc, procName, displayNo) : undefined}
                 title={clickable ? hint : undefined}
             >
-                {fmtNum(value)}
+                <div>{fmtNum(value)}</div>
+                {(hasAmt || hasCum) && (
+                    <div className={styles.cellAmounts}>
+                        {hasAmt && (
+                            <div className={styles.cellAmountLine} title="단독 = 이 공정 외주단가 × 수량 (단가 있는 수량만)">
+                                <span className={styles.amountTag}>단독</span>
+                                <span className={styles.amountVal}>₩{fmtAmount(amount)}</span>
+                            </div>
+                        )}
+                        {hasCum && (
+                            <div className={`${styles.cellAmountLine} ${styles.cellAmountCum}`} title="누적 = 가공~이 공정 단가 합 × 수량 (전 단계 단가가 모두 있는 수량만 — 미가격 0원 합산 없음)">
+                                <span className={styles.amountTag}>누적</span>
+                                <span className={styles.amountVal}>₩{fmtAmount(cumAmount)}</span>
+                            </div>
+                        )}
+                    </div>
+                )}
+                {unpricedQty > 0 && (
+                    <div className={styles.cellUnpriced} title="가공~이 공정 단가가 미비해 누적금액에서 제외된 수량 (0원으로 숨기지 않고 명시)">
+                        미가격 {fmtNum(unpricedQty)}
+                    </div>
+                )}
             </td>
         );
     };
 
     // ── 렌더: 완성재고 셀 (자사 제품자재창고 실재고, 연삭 오른쪽) ──
-    const renderCompletedCell = (model, part) => {
-        const value = completedMap.get(`${model}|${part}`) || 0;
+    //   트레이스는 (기종|연삭품번)으로 조회. 완성재고 trace는 model/wanNo 필터(part는 비움 = 전 부품).
+    const renderCompletedCell = (model, powerCell, wanNo, displayNo) => {
+        const e = completedMap.get(`${model}|${powerCell}|${wanNo}`)
+            || { qty: 0, amount: 0, amountKnown: false, unpricedQty: 0 };
+        const value = e.qty;
         const clickable = value > 0;
         const classNames = [styles.cell, styles.cellComplete];
         if (value === 0) classNames.push(styles.cellZero);
@@ -249,10 +372,23 @@ export default function ProcessInventoryPage() {
         return (
             <td
                 className={classNames.join(" ")}
-                onClick={clickable ? () => openTrace(model, part, COMPLETED_PROC, COMPLETED_NAME) : undefined}
+                onClick={clickable ? () => openTrace(model, wanNo, "", COMPLETED_PROC, COMPLETED_NAME, displayNo) : undefined}
                 title={clickable ? "클릭하여 제품자재창고 완성재고 품목 보기" : undefined}
             >
-                {fmtNum(value)}
+                <div>{fmtNum(value)}</div>
+                {e.amountKnown && e.amount > 0 && (
+                    <div className={styles.cellAmounts}>
+                        <div className={`${styles.cellAmountLine} ${styles.cellAmountCum}`} title="재고금액 = 수량 × 누적 외주가공비(가공+열처리+연삭 단가 합) — 장부금액 아님">
+                            <span className={styles.amountTag}>금액</span>
+                            <span className={styles.amountVal}>₩{fmtAmount(e.amount)}</span>
+                        </div>
+                    </div>
+                )}
+                {e.unpricedQty > 0 && (
+                    <div className={styles.cellUnpriced} title="누적단가(가공+열처리+연삭) 미비로 재고금액에서 제외된 수량">
+                        미가격 {fmtNum(e.unpricedQty)}
+                    </div>
+                )}
             </td>
         );
     };
@@ -337,6 +473,20 @@ export default function ProcessInventoryPage() {
                         <option value="전체">전체</option>
                     </select>
                 </div>
+
+                <div className={styles.filterGroup}>
+                    <label className={styles.checkItem} title="OFF 시 진행대기·완성재고가 모두 0인 연삭품번(전체 이력 품번)도 행으로 표시합니다">
+                        <input
+                            type="checkbox"
+                            checked={hideInactive}
+                            onChange={() => setHideInactive((v) => !v)}
+                        />
+                        활동 없는 품번 숨기기
+                    </label>
+                    <span className={styles.filterLabel}>
+                        표시 {fmtNum(pivot.length)}행 / 전체 {fmtNum(allWan.length)}품번
+                    </span>
+                </div>
             </div>
 
             {/* 공정 흐름 요약 밴드 */}
@@ -353,6 +503,31 @@ export default function ProcessInventoryPage() {
                                     <span className={styles.flowMetricLabel}>{f.completed ? "완성재고수량" : "진행대기수량"}</span>
                                     <span className={`${styles.flowMetricValue} ${f.completed ? styles.completeVal : styles.pendingVal}`}>{fmtNum(f.pendingQty)}</span>
                                 </div>
+                                {f.amount > 0 && (
+                                    <div className={styles.flowMetric}>
+                                        <span className={styles.flowMetricLabel}>{f.completed ? "재고금액(₩)" : "단독금액(₩)"}</span>
+                                        <span className={f.completed ? `${styles.flowMetricAmount} ${styles.flowMetricCum}` : styles.flowMetricAmount}>{fmtAmount(f.amount)}</span>
+                                    </div>
+                                )}
+                                {!f.completed && f.cumAmount > 0 && (
+                                    <div className={styles.flowMetric}>
+                                        <span className={styles.flowMetricLabel}>누적금액(₩)</span>
+                                        <span className={`${styles.flowMetricAmount} ${styles.flowMetricCum}`}>{fmtAmount(f.cumAmount)}</span>
+                                    </div>
+                                )}
+                                {f.unpricedQty > 0 && (
+                                    <div className={styles.flowMetric}>
+                                        <span className={styles.flowMetricLabel}>미가격(단가미비)</span>
+                                        <span
+                                            className={styles.flowMetricUnpriced}
+                                            title={f.completed
+                                                ? "누적단가(가공+열처리+연삭) 미비로 재고금액에서 제외된 수량 — 0원 합산 없이 명시 보고"
+                                                : "전 단계 단가 미비로 누적금액에서 제외된 수량 — 0원 합산 없이 명시 보고"}
+                                        >
+                                            {fmtNum(f.unpricedQty)}개 제외
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                         </div>
                         {idx < flowSummary.length - 1 && (
@@ -406,6 +581,8 @@ export default function ProcessInventoryPage() {
                                 <thead>
                                     <tr className={styles.groupRow}>
                                         <th className={styles.thModel} rowSpan={2}>기종</th>
+                                        <th className={styles.thPc} rowSpan={2}>파워셀 품번</th>
+                                        <th className={styles.thWan} rowSpan={2}>연삭품번</th>
                                         <th className={styles.thPart} rowSpan={2}>부품</th>
                                         {PROC_COLUMNS.map((col) => (
                                             <th key={col.proc}>{col.name}</th>
@@ -414,7 +591,7 @@ export default function ProcessInventoryPage() {
                                     </tr>
                                     <tr className={styles.subRow}>
                                         {PROC_COLUMNS.map((col) => (
-                                            <th key={col.proc} className={styles.subPending}>진행대기수량</th>
+                                            <th key={col.proc} className={styles.subPending}>진행대기수량 / 단독·누적금액</th>
                                         ))}
                                         <th className={styles.subComplete}>실재고</th>
                                     </tr>
@@ -422,7 +599,7 @@ export default function ProcessInventoryPage() {
                                 <tbody>
                                     {pivot.map((row, i) => (
                                         <tr
-                                            key={`${row.model}-${row.part}`}
+                                            key={`${row.model}-${row.powerCell}-${row.wanNo}`}
                                             className={`${styles.dataRow} ${i % 2 === 0 ? styles.rowEven : styles.rowOdd}`}
                                         >
                                             {row.isFirstOfModel && (
@@ -430,16 +607,29 @@ export default function ProcessInventoryPage() {
                                                     {row.model}
                                                 </td>
                                             )}
-                                            <td className={styles.tdPart}>{row.part}</td>
+                                            {row.isFirstOfPc && (
+                                                <td className={styles.tdPc} rowSpan={row.pcRowSpan}>
+                                                    {row.powerCell}
+                                                </td>
+                                            )}
+                                            <td className={styles.tdWan}>
+                                                <div className={styles.wanNoLabel}>
+                                                    {row.displayNo || row.wanNo}
+                                                </div>
+                                                {row.itemName && (
+                                                    <div className={styles.wanNameLabel}>{row.itemName}</div>
+                                                )}
+                                            </td>
+                                            <td className={styles.tdPart}>{row.ownPart || "-"}</td>
                                             {PROC_COLUMNS.map((col) => {
                                                 const cell = row.procCells[col.proc];
                                                 return (
                                                     <React.Fragment key={col.proc}>
-                                                        {renderMetricCell(cell, row.model, row.part, col.proc, col.name)}
+                                                        {renderMetricCell(cell, col.proc, col.name, row.displayNo, row.wanNo, row.model)}
                                                     </React.Fragment>
                                                 );
                                             })}
-                                            {renderCompletedCell(row.model, row.part)}
+                                            {renderCompletedCell(row.model, row.powerCell, row.wanNo, row.displayNo)}
                                         </tr>
                                     ))}
                                 </tbody>

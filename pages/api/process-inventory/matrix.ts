@@ -1,13 +1,16 @@
 // GET /api/process-inventory/matrix?companySeq=1&factUnit=0&fromDate=
 // 브레이커 기종×부품×공정 보유분·가공중 매트릭스. READ-ONLY.
 // 응답: { ok:true, data:{ cells, summary } } / { ok:false, error, code }
+// 각 cell / summary 는 두 금액을 노출한다:
+//   amount    = 단독(이 공정 외주단가 × 수량)
+//   cumAmount = 누적(가공…이 공정 per-unit 외주단가 합 × 수량)
 import type { NextApiRequest, NextApiResponse } from 'next';
 // @ts-ignore — ESM .mjs 공통 모듈(런타임 webpack이 해석; 타입은 런타임 계약으로 충분)
 import { getPool } from '../../../lib/db.mjs';
 // @ts-ignore
 import { queryMatrix } from '../../../lib/breakerInventory.mjs';
 
-type Ok = { ok: true; data: { cells: any[]; summary: any[]; completed?: any[]; completedSummary?: any } };
+type Ok = { ok: true; data: { cells: any[]; summary: any[]; completed?: any[]; completedSummary?: any; allWan?: any[]; rowCounts?: any; negativeReport?: any; reconciliation?: any; revisionSeparation?: any; kijongCoverage?: any; amountCoverage?: any; powerCellCoverage?: any } };
 type Err = { ok: false; error: string; code: string };
 
 function toInt(v: unknown, dflt: number): number {
