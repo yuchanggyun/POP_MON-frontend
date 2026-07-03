@@ -17,6 +17,8 @@ const fmtNum = (n) => Number(n || 0).toLocaleString("ko-KR");
 function PlanView({ rows }) {
     const prevLabel = rows.length > 0 && rows[0].prevLabel ? rows[0].prevLabel : "이전공정입고";
     const thisLabel = rows.length > 0 && rows[0].thisLabel ? rows[0].thisLabel : "이공정입고";
+    // [2026-07-03] 이전 공정품번 컬럼 — 열처리/연삭 행에만 존재 (창고 실물 조회 키: 실물은 이전공정 품번으로 창고에 적재).
+    const hasPrevItem = rows.some((r) => r.prevItemNo != null);
     const totalPrev = rows.reduce((s, r) => s + Number(r.prevIn || 0), 0);
     const totalThis = rows.reduce((s, r) => s + Number(r.thisIn || 0), 0);
     const totalPending = rows.reduce((s, r) => s + Number(r.pendingQty || 0), 0);
@@ -63,6 +65,11 @@ function PlanView({ rows }) {
                 <thead>
                     <tr>
                         <th className={styles.thLeft}>생산계획번호</th>
+                        {hasPrevItem && (
+                            <th className={styles.thLeft} title="이전 공정 산출품번 (생산계획 체인) — 창고 실물은 이 품번으로 적재되어 있어 창고재고 조회 시 이 품번으로 검색">
+                                이전공정품번
+                            </th>
+                        )}
                         <th className={styles.thLeft}>공정품번</th>
                         <th className={styles.thLeft}>외주처</th>
                         <th>{prevLabel}</th>
@@ -89,6 +96,12 @@ function PlanView({ rows }) {
                                     </span>
                                 )}
                             </td>
+                            {hasPrevItem && (
+                                <td className={styles.tdLeft}>
+                                    <div>{r.prevItemNo || "-"}</div>
+                                    {r.prevItemName && <div className={styles.traceItemName}>{r.prevItemName}</div>}
+                                </td>
+                            )}
                             <td className={styles.tdLeft}>
                                 <div>{r.itemNo || "-"}</div>
                                 {r.itemName && <div className={styles.traceItemName}>{r.itemName}</div>}
