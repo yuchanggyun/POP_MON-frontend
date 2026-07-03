@@ -76,7 +76,19 @@ function PlanView({ rows }) {
                 <tbody>
                     {rows.map((r, i) => (
                         <tr key={`${r.prodPlanNo}-${r.itemNo}-${i}`}>
-                            <td className={styles.tdLeft}>{r.prodPlanNo || "-"}</td>
+                            <td className={styles.tdLeft}>
+                                {r.prodPlanNo || "-"}
+                                {r.isFossil && (
+                                    <span
+                                        className={styles.fossilBadge}
+                                        title={r.fossilReason === "cancelled"
+                                            ? "기록잔재(취소마감): 수취 전량이 취소지시 귀속 + 하류 공정 기록 전무"
+                                            : "기록잔재(방치): 최종 작업일 2013-12-31 이전"}
+                                    >
+                                        잔재
+                                    </span>
+                                )}
+                            </td>
                             <td className={styles.tdLeft}>
                                 <div>{r.itemNo || "-"}</div>
                                 {r.itemName && <div className={styles.traceItemName}>{r.itemName}</div>}

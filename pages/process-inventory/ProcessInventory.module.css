@@ -702,6 +702,30 @@
     line-height: 1.25;
 }
 
+/* [R2/R3] 셀 내 기록잔재 기여분 표기 ("기록잔재 포함" 토글 ON일 때만 >0). */
+.cellFossil {
+    margin-top: 0.15rem;
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #718096;
+    text-align: right;
+    line-height: 1.2;
+}
+
+/* [R2/R3] 드릴다운 기록잔재 행 배지 (isFossil). */
+.fossilBadge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background-color: #edf2f7;
+    border: 1px solid #cbd5e0;
+    color: #4a5568;
+    font-size: 0.62rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
 .clickable {
     cursor: pointer;
 }

@@ -56,6 +56,8 @@ export default function ProcessInventoryPage() {
     const [custFilter, setCustFilter] = useState("전체");
     // 활동(대기/완성재고) 없는 연삭품번 행 숨김 — 기본 ON. OFF 시 전 유니버스(allWan) 행 표시.
     const [hideInactive, setHideInactive] = useState(true);
+    // [R2/R3] 기록잔재 포함 — 기본 OFF(제외/분리). ON 시 전량취소마감·≤2013 방치 lot 포함 집계.
+    const [includeFossil, setIncludeFossil] = useState(false);
     const [autoRefresh, setAutoRefresh] = useState(true);
 
     // 드릴다운 상태
@@ -63,16 +65,18 @@ export default function ProcessInventoryPage() {
     const [traceLoading, setTraceLoading] = useState(false);
     const [traceError, setTraceError] = useState(null);
     const [traceRows, setTraceRows] = useState([]);
+    const [fossilReport, setFossilReport] = useState(null);
 
     const abortRef = useRef(null);
 
     // ── 매트릭스 로드 ─────────────────────────────────────────
+    // includeFossil 은 API 쿼리에 그대로 전달 — trace 호출과 동일 값이라 셀==Σ드릴다운 유지.
     const fetchMatrix = useCallback(async (silent = false) => {
         if (!silent) setLoading(true);
         setError(null);
         try {
             const res = await fetch(
-                `/api/process-inventory/matrix?companySeq=${COMPANY_SEQ}&factUnit=${FACT_UNIT}`
+                `/api/process-inventory/matrix?companySeq=${COMPANY_SEQ}&factUnit=${FACT_UNIT}&includeFossil=${includeFossil ? 1 : 0}`
             );
             const json = await res.json();
             if (!res.ok || !json.ok) {
@@ -84,13 +88,14 @@ export default function ProcessInventoryPage() {
             setCompleted(Array.isArray(data.completed) ? data.completed : []);
             setCompletedSummary(data.completedSummary || null);
             setAllWan(Array.isArray(data.allWan) ? data.allWan : []);
+            setFossilReport(data.fossilReport || null);
             setUpdatedAt(new Date());
         } catch (err) {
             setError(err instanceof Error ? err.message : "알 수 없는 오류");
         } finally {
             if (!silent) setLoading(false);
         }
-    }, []);
+    }, [includeFossil]);
 
     useEffect(() => {
         fetchMatrix(false);
@@ -150,6 +155,7 @@ export default function ProcessInventoryPage() {
                 amount: c.amount == null ? null : Number(c.amount),         // 단독(내 단가, priced portion)
                 cumAmount: c.cumAmount == null ? null : Number(c.cumAmount), // 누적(전 단계 가격산정 수량만)
                 unpricedQty: Number(c.unpricedQty || 0),                     // 누적 제외 미가격 수량 (C5/M4)
+                fossilQty: Number(c.fossilQty || 0),                         // 기록잔재 기여분 (토글 ON일 때만 >0)
             };
             if (!grp.itemName && c.itemName) grp.itemName = c.itemName;
             if (!grp.ownPart && c.ownPart) grp.ownPart = c.ownPart; // 부품 컬럼(연삭품번 OWN 품명 분류)
@@ -286,6 +292,8 @@ export default function ProcessInventoryPage() {
                 wanNo,
                 part,
                 proc: String(proc),
+                // 기록잔재 토글과 동일 게이트 — 셀==Σ드릴다운 불변식 유지 (두 토글 상태 공통).
+                includeFossil: includeFossil ? "1" : "0",
             });
             const res = await fetch(`/api/process-inventory/trace?${qs.toString()}`, {
                 signal: ctrl.signal,
@@ -301,7 +309,7 @@ export default function ProcessInventoryPage() {
         } finally {
             setTraceLoading(false);
         }
-    }, []);
+    }, [includeFossil]);
 
     const closeTrace = useCallback(() => {
         if (abortRef.current) abortRef.current.abort();
@@ -318,6 +326,7 @@ export default function ProcessInventoryPage() {
         const amount = cell ? cell.amount : null;         // 단독(내 단가, priced portion)
         const cumAmount = cell ? cell.cumAmount : null;   // 누적(전 단계 가격산정 수량만)
         const unpricedQty = cell ? Number(cell.unpricedQty || 0) : 0; // 누적 제외 미가격 수량
+        const fossilQty = cell ? Number(cell.fossilQty || 0) : 0;     // 기록잔재 기여분(토글 ON)
         const clickable = value > 0;
         const classNames = [styles.cell];
         if (value === 0) classNames.push(styles.cellZero);
@@ -353,6 +362,11 @@ export default function ProcessInventoryPage() {
                 {unpricedQty > 0 && (
                     <div className={styles.cellUnpriced} title="가공~이 공정 단가가 미비해 누적금액에서 제외된 수량 (0원으로 숨기지 않고 명시)">
                         미가격 {fmtNum(unpricedQty)}
+                    </div>
+                )}
+                {fossilQty > 0 && (
+                    <div className={styles.cellFossil} title="기록잔재(전량취소마감 또는 2013년 이전 방치 lot) 기여 수량 — '기록잔재 포함' 토글 ON이라 집계에 포함됨">
+                        잔재 {fmtNum(fossilQty)}
                     </div>
                 )}
             </td>
@@ -482,6 +496,23 @@ export default function ProcessInventoryPage() {
                             onChange={() => setHideInactive((v) => !v)}
                         />
                         활동 없는 품번 숨기기
+                    </label>
+                    <label
+                        className={styles.checkItem}
+                        title={
+                            "ON 시 기록잔재 lot(수취 전량 취소지시 마감 또는 2013년 이전 방치)도 집계에 포함합니다. " +
+                            "기본 OFF = 분리(삭제 아님)." +
+                            (fossilReport && Array.isArray(fossilReport.byProc)
+                                ? " 현재 분리량: " + fossilReport.byProc.map((b) => `${b.procName} ${fmtNum(b.qty)}`).join(" / ")
+                                : "")
+                        }
+                    >
+                        <input
+                            type="checkbox"
+                            checked={includeFossil}
+                            onChange={() => setIncludeFossil((v) => !v)}
+                        />
+                        기록잔재 포함
                     </label>
                     <span className={styles.filterLabel}>
                         표시 {fmtNum(pivot.length)}행 / 전체 {fmtNum(allWan.length)}품번

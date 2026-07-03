@@ -1,5 +1,6 @@
-// GET /api/process-inventory/trace?model=&part=&proc=&companySeq=1&fromDate=
+// GET /api/process-inventory/trace?model=&part=&proc=&companySeq=1&fromDate=&includeFossil=0|1
 // 셀(기종·부품·공정) 드릴다운 — 생산계획번호 단위 추적. READ-ONLY.
+// includeFossil 은 매트릭스 호출과 동일 값이어야 셀==Σ드릴다운 불변식이 성립 (기본 0 = 잔재 제외).
 // 응답: { ok:true, data:{ rows } } / { ok:false, error, code }
 import type { NextApiRequest, NextApiResponse } from 'next';
 // @ts-ignore — ESM .mjs 공통 모듈
@@ -36,6 +37,9 @@ export default async function handler(
   // 완성품번(선택 필터). 빈값이면 기종·부품만으로 드릴다운.
   const wanNo = toStr(req.query.wanNo, '');
   const procRaw = toStr(req.query.proc, '');
+  // [R2/R3] 기록잔재 포함 토글 — matrix 와 동일 게이트 (기본 0 = 제외).
+  const rawFossil = toStr(req.query.includeFossil, '0');
+  const includeFossil = rawFossil === '1' || rawFossil.toLowerCase() === 'true';
 
   // 입력 검증(시스템 경계).
   //   행 그룹이 연삭품번(wanNo) 리비전 단위(2026-07-01). model + (part 또는 wanNo) 필수.
@@ -53,7 +57,7 @@ export default async function handler(
   try {
     const pool = await getPool();
     const proc = isCompleted ? COMPLETED_PROC : procNum;
-    const data = await queryTrace(pool, { companySeq, model, part, wanNo, proc });
+    const data = await queryTrace(pool, { companySeq, model, part, wanNo, proc, includeFossil });
     return res.status(200).json({ ok: true, data });
   } catch (error: any) {
     const msg = error?.message || 'Unknown error';

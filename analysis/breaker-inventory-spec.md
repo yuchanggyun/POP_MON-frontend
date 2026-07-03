@@ -1,8 +1,9 @@
 # 브레이커 외주 공정별 재고 모니터링 — 시스템 명세서
 
-> 작성: 2026-07-02 · 대상 독자: 유지보수 개발자 / ERP 운영자 / 검증자
+> 작성: 2026-07-02 · 갱신: 2026-07-03 (R1/R2/R3 기록잔재 규칙) · 대상 독자: 유지보수 개발자 / ERP 운영자 / 검증자
 > 코드: `frontend/lib/breakerInventory.mjs`(엔진) · `frontend/pages/process-inventory/`(UI) · `frontend/pages/api/process-inventory/`(API)
 > 검증 이력: 레드팀 감사 `.tmp/redteam/INTEGRITY_REPORT.md` · 데이터모델 검증 `frontend/analysis/breaker-inventory-verified.md`
+> 화석(기록잔재) 판정: `.tmp/fossil/FOSSIL_VERDICT.md` · 창고 실물 대사: `.tmp/fossil/WAREHOUSE_RECON.md`
 > 관련 커밋: `0e39cd8`(초기) → `d921641`(재정의+감사수정) → `27f49bd`(성능)
 
 ---
@@ -33,7 +34,7 @@
 
 ```
 [요약 밴드]  가공 → 열처리 → 연삭 → 완성재고   (각: 진행대기수량 / 단독·누적금액)
-[필터]      기종 / 부품 4종 체크 / 외주처 / 활동없는품번 숨기기 토글
+[필터]      기종 / 부품 4종 체크 / 외주처 / 활동없는품번 숨기기 토글 / 기록잔재 포함 토글(기본 OFF)
 [매트릭스]  행 = 기종 › 파워셀품번 › 연삭품번(리비전) › 부품   (헤더 sticky 고정)
             열 = 가공 | 열처리 | 연삭 | 완성재고
 [드릴다운]  셀 클릭 → 생산계획번호별 추적 패널
@@ -59,9 +60,9 @@
 로트(생산계획 체인, 연삭품번 리비전)별로 계산 후 셀로 합산한다.
 
 ```
-지시256 = Σ 작업지시수량(가공 WO, 취소 제외)
-g256   = Σ 생산입고(가공)     ── 취소 지시라도 '실물 입고'는 집계 (M1 보정)
-g257   = Σ 생산입고(열처리)
+지시256 = Σ 작업지시수량(가공+266번들 WO, 취소 제외)   ── 266 지시는 가공 컬럼 귀속
+g256   = Σ 생산입고(가공) + Σ 생산입고(266번들)  ── 취소 지시라도 '실물 입고'는 집계 (M1 보정)
+g257   = Σ 생산입고(열처리) + Σ 생산입고(266번들)  ── [R1] 266 입고는 열처리 크레딧도 됨
 g258   = Σ 생산입고(연삭)
 
 [단조 보정 — 중간공정 입고 미기록으로 인한 유령대기 제거 (C1/C2 보정)]
@@ -73,8 +74,46 @@ g256' = max(g256, g257')       # 열처리입고가 있으면 가공은 끝난 �
 연삭   진행대기 = max(0, g257' − g258)
 ```
 - floor(max 0)는 **보정 이후** 적용. 원시 음수 규모는 `negativeReport`로 전량 노출(M7).
-- 266(가공+열처리 번들 공정)은 **가공 컬럼에 합산** (귀속 변경은 업무 결정 대기 — 코드 주석 참조).
-- **불변식(검증 게이트): 모든 셀 값 == Σ(그 셀 드릴다운 행의 진행대기)** — 수량·단독·누적 각각.
+- **불변식(검증 게이트): 모든 셀 값 == Σ(그 셀 드릴다운 행의 진행대기)** — 수량·단독·누적 각각,
+  기록잔재 토글 ON/OFF **양쪽 상태 모두**에서 성립.
+
+### 3.1a R1 — 266 번들 입고 = 열처리 크레딧 (2026-07-03, 무조건 적용)
+`_TPDBaseProcess` 실측으로 266 = **"ATT 외주가공+열처리" 번들 공정** 확정(FOSSIL_VERDICT Lens B/C).
+266 WO의 생산입고는 가공과 열처리를 **한 번에 통과**한 물리적 기록이므로:
+- **입고**: 가공(폴드)과 열처리 **양쪽 크레딧** (`g257eff = g257 + g266`).
+- **지시/대표행**: 현행대로 가공(256) 컬럼 귀속 유지.
+- 효과: 구식 폴드(입고를 가공에만)가 제조하던 **가짜 열처리대기 6,664 소멸**, 상당량이 연삭대기로
+  이동(물리적으로 연삭 대기였던 물량 — 266 GoodItemSeq=연삭품번). 266 방식은 2011~13에만 운영.
+  이것으로 INTEGRITY_REPORT Q1(266 귀속) 결정 완료.
+
+### 3.1b R2/R3 — 기록잔재(fossil) 분리 (2026-07-03, 전 컬럼 일관 적용)
+2011~13년 생산계획 잔재가 진행대기의 대부분을 차지하던 문제(FOSSIL_VERDICT: 실물은 97~98% 소진
+확인)를 lot 분류로 해결한다. **분리이지 삭제가 아님** — 수량은 `fossilReport`로 항상 노출.
+
+| 규칙 | 정의 (lot = 연삭품번×PlanNo) | 사유 코드 |
+|---|---|---|
+| **R2 취소마감** | 수취(256/266 입고) > 0 전량이 `IsCancel='1'` WO 귀속 **AND** 하류(257/258) WO 기록 전무 | `cancelled` |
+| **R3 방치** | R2 아님 + 전 WO(취소 포함, 전 공정)의 **최대 WorkDate ≤ 2013-12-31** | `aged` |
+
+- 기본 뷰(`includeFossil=false`): fossil lot 은 cells/summary/드릴다운에서 **일관 제외**
+  (가공·열처리·연삭 전 컬럼). UI 토글 **"기록잔재 포함"**(기본 OFF) ON 시 포함 집계 +
+  셀 `잔재 N` 표기 + 드릴다운 행 `잔재` 배지.
+- **R3 컷은 2013 고정.** 2022~24 "제2화석층"(연삭 2,935개)은 실물 혼재율 ~36%라 자동 숨김 절대 금지
+  — rolling 컷 확장 시 실물 1,044개 오은닉 실측(WAREHOUSE_RECON w4). WorkDate 전무 lot 도 aged
+  판정 금지(현행 WIP 오분류 방지).
+- 근거 체인: FOSSIL_VERDICT §iv 권장 3단 규칙 → WAREHOUSE_RECON 4변형 lot 단위 재구현으로
+  창고 실물 대비 검증(열처리 실증률 8.6%→60.3%, 규칙이 실물 재고를 잘못 감춘 사례 ≈10개/0.3%뿐).
+
+### 3.1c 총량 (2026-07-03 실측, 라이브 스냅샷)
+| 뷰 | 가공 | 열처리 | 연삭 | 완성재고 |
+|---|---|---|---|---|
+| 종전(폴드+잔재 포함, ~07-02) | 5,652 | 10,276 | 9,215 | 1,708 |
+| R1만(=토글 ON, 잔재 포함) | 5,652 | 3,612 | 15,879 | 1,708 |
+| **기본 뷰(R1+R2+R3)** | **4,722** | **1,450** | **5,965** | 1,708 |
+- R1은 열처리→연삭으로 이동만 시키므로 3컬럼 총합 25,143 불변. R2/R3 분리량: 가공 930 /
+  열처리 2,162 / 연삭 9,914 (lot 기준 cancelled 114 / aged 520).
+- 창고 실물 대사(07-03): 열처리 1,450 vs 미성(WH214) 906 = **1.60배** (종전 11.3배),
+  연삭 5,965 vs 신진+지큐 2,447 = **2.44배** (잔여 갭 = 현행 기록시차 + 제2화석층, §6 참조).
 
 ### 3.2 금액
 ```
@@ -144,60 +183,78 @@ _TPDBaseWorkCenter    워크센터 (키 CompanySeq+FactUnit+WorkCenterSeq, CustS
 
 ## 5. API 명세
 
-### GET `/api/process-inventory/matrix?companySeq=1&factUnit=4`
+### GET `/api/process-inventory/matrix?companySeq=1&factUnit=4&includeFossil=0|1`
 ```jsonc
 { "ok": true, "data": {
     "cells": [ { "model", "cellKijong", "kijongFromMaster", "wanNo", "wanDisplayNo",
                  "part", "ownPart", "itemName", "powerCell": {"pcNo","kijong"},
                  "proc": 256, "procName": "가공",
                  "pendingQty", "amount", "cumAmount", "unpricedQty",
+                 "fossilQty",                                                 // 잔재 기여분(토글 ON시 >0)
                  "byVendor": [{"workCenterName","custSeq","qty","amount"}],   // 가공만
-                 "byPlan":   [{ /* 드릴다운과 동일 grain — 정합 검증용 */ }] } ],
+                 "byPlan":   [{ /* 드릴다운과 동일 grain + isFossil/fossilReason */ }] } ],
     "summary":  [ {"proc","procName","pendingQty","amount","cumAmount","unpricedQty"} ],
     "completed":[ {"wanNo","completedQty","stockAmount","stockUnitPrice", ...} ],
     "allWan":   [ /* 전 품번 유니버스(활동 0 포함) — 토글 OFF 시 행 생성용 */ ],
+    "fossilReport": { "included", "agedCutoff": "20131231",
+                      "byProc": [{"proc","procName","lots","qty","amount"}],  // 토글 무관 항상 노출
+                      "byReason": {"cancelled":{"lots","qty"},"aged":{"lots","qty"}} },
     "rowCounts": {"default","full"}, "negativeReport": { ... }, "amountCoverage": { ... },
     "meta": {"cachedAt","fresh","ageMs"} } }
 ```
+- `includeFossil`(기본 0): 1이면 기록잔재 lot 포함 집계(§3.1b). cells/summary/byPlan 이 함께 바뀐다.
 
-### GET `/api/process-inventory/trace?companySeq=1&factUnit=4&model=&wanNo=&proc=`
+### GET `/api/process-inventory/trace?companySeq=1&factUnit=4&model=&wanNo=&proc=&includeFossil=0|1`
 - proc=256/257/258: 생산계획번호별 행 `{prodPlanNo, itemNo(공정품번), itemName, wanNo, vendorName,
-  prevIn, thisIn, pendingQty, unitPrice, amount, cumUnitPrice, cumAmount, workDate}`.
+  prevIn, thisIn, pendingQty, unitPrice, amount, cumUnitPrice, cumAmount, workDate, isFossil, fossilReason}`.
   라벨: prevLabel/thisLabel (예: 열처리 = 가공완료입고/열처리완료입고).
 - proc=완성: 제품자재창고 품목 행.
-- **불변식: Σ(rows.pendingQty) == 해당 셀 pendingQty** (금액도 동일).
+- `includeFossil` 은 matrix 호출과 **동일 값**으로 넘겨야 셀==Σ드릴다운 불변식 성립 (UI가 자동 동기화).
+- **불변식: Σ(rows.pendingQty) == 해당 셀 pendingQty** (금액도 동일) — 토글 양쪽 상태 모두.
 
 ### 캐시 (27f49bd)
 | 계층 | TTL | 방식 |
 |---|---|---|
-| API 결과 | 25초 | key=`companySeq\|factUnit`, stale-while-revalidate, in-flight dedup |
+| API 결과 | 25초 | key=`companySeq\|factUnit\|F{0\|1}` (includeFossil 포함), stale-while-revalidate, in-flight dedup |
 | 라이브(플랜체인/완성재고) | 20초 | 매트릭스·트레이스가 동일 스냅샷 공유(정합 유지) |
 | 마스터(단가/BOM/기종/워크센터) | 10분 | 변경 빈도 낮음 |
 - 실측: 첫 로드 ~1.1s, 캐시 히트 ~35ms. 검증 시 `opts.noCache`로 우회 가능.
 
 ---
 
-## 6. 검증 상태 (레드팀 감사, 2026-07-02)
+## 6. 검증 상태 (레드팀 감사 2026-07-02 · R1~R3 검증 2026-07-03)
 
 8에이전트 6공격조(정합/독립재계산/배타성/완전성/금액/음수) 감사 → CRITICAL 6·MAJOR 10 발견
 → **전부 수정 반영**(d921641). 상세: `.tmp/redteam/INTEGRITY_REPORT.md`.
+R1~R3은 3렌즈 화석 판정(`FOSSIL_VERDICT.md`) + 창고 실물 대사(`WAREHOUSE_RECON.md`) 후 적용.
 
 | 검증 항목 | 결과 |
 |---|---|
-| 셀 == Σ드릴다운 (수량/단독/누적) | 972/972 셀 **0 mismatch** |
-| 독립 SQL 재계산 대조 | 전 plan 벡터 비트 일치 |
+| 셀 == Σ드릴다운 (수량/단독/누적) | 기본 631셀 + 토글ON 972셀 — 양쪽 **0 mismatch** (셀 내부 + trace API 교차) |
+| R1~R3 목표치 재현 | 열처리 1,450 / 연삭 5,965 — WAREHOUSE_RECON 변형(d) **정확 일치** |
+| 토글 ON(잔재 포함) | 가공 5,652 / 열처리 3,612 / 연삭 15,879 = RECON 변형(b) 정확 일치, 3컬럼 총합 25,143 보존 |
+| Δ(토글ON−기본) == fossilReport | 3공정 모두 MATCH (930 / 2,162 / 9,914) |
+| Ground truth (현행 lot 보호) | 2026 lot(AT202605180024=32, AT202604140189=24, AT202601090030, AT202604010122) 기본 뷰 유지; AT202209290080 등 유령케이스 여전히 0; 리비전 분리 유지 (B032-1001F·B054-1001_F01은 잔재 물량만 보유 → 기본 뷰 셀 없음·allWan/토글ON 존재 = 의도) |
+| 독립 SQL 재계산 대조 | 전 plan 벡터 비트 일치 (d921641) |
 | 결정성 (동일 입력 2회) | 동일 |
 | 유령대기 (연삭완료 로트의 상류 대기) | 10/10 케이스 제거 확인 |
 | 리비전 분리 / 전 품번 표시 | 961/961 연삭품번 유니버스 포함 |
-| 단위 테스트 | `node --test lib/breakerInventory.test.mjs` 42/42 |
+| 단위 테스트 | `node --test lib/breakerInventory.test.mjs` **58/58** (R1 4·R2/R3 12 추가) |
+| 완성재고 | 1,708 불변 (R1~R3 무영향 — 창고 실재고 소스) |
 
 ### 알려진 한계 / 운영 이슈 (숨기지 않고 노출 중)
-1. **기록 잔재(fossil)**: 진행대기에 ERP 기록 미비 잔재 포함 — 열처리 10,276 중 **8,818(86%)**,
-   연삭 3,323(36%), 가공 941(17%)이 2013년 이전/작업지시 기록 없음. 외주창고 실물재고와 교차하면
-   **최근 연도 물량 ≈ 실물**(신진 ~2,43x ↔ 연삭 2025~26 2,439). → 기본 기간필터 정책은 업무 결정 대기.
-2. **미가격**: 단가 미등록 수량 가공 2,468/열처리 8,721/연삭 3,033, 완성재고 26품목 — 단가 등록 필요.
-3. **미성 열처리 입고 지연/미기록** 진행형(2024+ 132플랜) — 운영 프로세스 이슈.
-4. **266 번들 귀속**(현재 가공), **258단독 미결지시 546건**(수량 미가산, 행만 표시) — 업무 결정 대기.
+1. **제2화석층(2022~24, 연삭 ~2,935개)**: last-touch 2022~24 lot 222건 — 이 중 ~1,044개는 실물이
+   신진에 실재(노후재고), 나머지는 소비완료-258입고 미기록 추정. **실물 혼재율 ~36%라 R3 컷 확장으로
+   자동 분리 불가** — 품목 단위 실사 후 운영 정리 대상 (WAREHOUSE_RECON §4-4/5).
+2. **현행 기록시차**: 기본 열처리 1,450 중 미실증 ~575개 — 실물이 이미 열처리에 투입/통과했는데
+   257입고 미기록(예: XP-AB-00002498 56개 전창고 재고 0, XP-AB-00002414 실물 53/장부 101),
+   지시일이 미래인 계획 선행분 포함 — 운영 프로세스 이슈 (진행형).
+3. **컷오프 경계 잔재**: R3(≤2013)을 수 주 차이로 비껴가는 화석 존재(예: XB054H1002D 잔여 50,
+   최종터치 2014-01-10, 전창고 재고 0) — 하류기록/실물 zero-stock 교차검증형 보조 규칙 후보.
+4. **미가격**: 단가 미등록 수량(기본 뷰 가공 1,625/열처리 126/연삭 445), 완성재고 26품목 — 단가 등록 필요.
+5. **258단독 미결지시 546건**(수량 미가산, 행만 표시) — 업무 결정 대기. (266 번들 귀속은 R1로 결정 완료.)
+6. **WH119(외주생산창고 공용)-재공에 열처리완료품 156개+** — 연삭대기 실물 일부가 신진 외 공용창고
+   소재. 창고 대사 시 스코프 주의 (WAREHOUSE_RECON Caveats).
 
 ---
 
@@ -206,7 +263,7 @@ _TPDBaseWorkCenter    워크센터 (키 CompanySeq+FactUnit+WorkCenterSeq, CustS
 ```bash
 cd g:/KSYSTEM_AGENT/frontend
 npx next dev -H 0.0.0.0 -p 3300        # LAN 접근: http://<서버IP>:3300/process-inventory
-node --test lib/breakerInventory.test.mjs   # 단위 테스트 42개
+node --test lib/breakerInventory.test.mjs   # 단위 테스트 58개
 node ../.tmp/stageb_verify.mjs              # 정합성 전수 검증 (직접 lib 호출)
 ```
 - 방화벽 인바운드 TCP 3300 허용 필요 (규칙명 NextDev3300 등록됨).
@@ -219,9 +276,9 @@ node ../.tmp/stageb_verify.mjs              # 정합성 전수 검증 (직접 li
 
 | 파일 | 역할 |
 |---|---|
-| `lib/breakerInventory.mjs` | 엔진: SQL·계산·캐시·기종/파워셀/단가 리졸버 (모든 규칙의 원본) |
+| `lib/breakerInventory.mjs` | 엔진: SQL·계산·캐시·기종/파워셀/단가 리졸버 + R1/R2/R3 잔재 분류 (모든 규칙의 원본) |
 | `lib/db.mjs` | mssql 풀 (env 자체 파싱 — bare node에서도 동작) |
-| `lib/breakerInventory.test.mjs` | 단위 테스트 42 (단조보정/단가결정성/분류 계약) |
+| `lib/breakerInventory.test.mjs` | 단위 테스트 58 (단조보정/단가결정성/분류 계약/R1 크레딧/R2·R3 잔재) |
 | `pages/api/process-inventory/matrix.ts` / `trace.ts` | API 래퍼 + 결과 캐시 |
 | `pages/process-inventory/index.js` | 매트릭스 UI (pivot, 토글, 폴링 30s, sticky) |
 | `pages/process-inventory/DrilldownPanel.js` | 생산계획 추적 패널 |
