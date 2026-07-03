@@ -1,9 +1,10 @@
 # 브레이커 외주 공정별 재고 모니터링 — 시스템 명세서
 
-> 작성: 2026-07-02 · 갱신: 2026-07-03 (R1/R2/R3 기록잔재 규칙) · 대상 독자: 유지보수 개발자 / ERP 운영자 / 검증자
+> 작성: 2026-07-02 · 갱신: 2026-07-03 (R1/R2/R3 기록잔재 규칙 + C1 실증/기록만 분리 + RC8b 하류완결) · 대상 독자: 유지보수 개발자 / ERP 운영자 / 검증자
 > 코드: `frontend/lib/breakerInventory.mjs`(엔진) · `frontend/pages/process-inventory/`(UI) · `frontend/pages/api/process-inventory/`(API)
 > 검증 이력: 레드팀 감사 `.tmp/redteam/INTEGRITY_REPORT.md` · 데이터모델 검증 `frontend/analysis/breaker-inventory-verified.md`
 > 화석(기록잔재) 판정: `.tmp/fossil/FOSSIL_VERDICT.md` · 창고 실물 대사: `.tmp/fossil/WAREHOUSE_RECON.md`
+> 연삭 갭 판정(C1/RC8b 근거): `.tmp/ys/YEONSAK_VERDICT.md` (+ BASIS_COMPARE.md / GAP_LOTS.md / YEONSAK_BRIDGE.md — 3렌즈 bit-exact)
 > 관련 커밋: `0e39cd8`(초기) → `d921641`(재정의+감사수정) → `27f49bd`(성능)
 
 ---
@@ -45,8 +46,10 @@
 | 기종 | 어떤 브레이커 모델의 부품인지 (출고 계획의 기준 축) |
 | 파워셀품번 | 4부품을 하나로 묶는 상위 조립체 — "이 파워셀을 만들 수 있는가"를 한눈에 |
 | 연삭품번 | 관리 단위(=완성 반제품 품번). 리비전별 분리 — 리비전마다 도면/호환성이 다름 |
-| 가공 셀 | `워크센터명 : 수량` 다중 라인 — 가공은 복수 업체에 분산되므로 업체별 표시 |
-| 열처리/연삭 셀 | 단일 수량 — 업체가 사실상 1개(미성/신진)라 업체 표기 생략 |
+| 가공 셀 | `워크센터명 : 수량` 다중 라인 — 가공은 복수 업체에 분산되므로 업체별 표시 (실증/기록만 분리 비대상 — 창고 매핑 없음) |
+| 열처리/연삭 셀 | **주 숫자 = 실행가능(실증)** — 외주창고 실물이 뒷받침하는 수량. 초과분은 `기록만 m` 서브라인(감춤 금지). 업무 규칙(사용자 확정 2026-07-03): "실제 창고에 존재하는 수량만큼만 작업이 진행 가능하다" — 실행가능 대기의 상한은 창고 실물 (§3.1d C1) |
+| 컬럼 서브헤더 (열처리/연삭) | `실행가능(실증) / 기록만 · 금액(실증)` — 셀 주 금액도 실증수량 기준, 전체 대기 기준 총액은 툴팁 |
+| 요약 카드 (열처리/연삭) | 주 숫자 = 실증 합(= `warehouseActual.matchQty` 와 구조적 동치), 서브 = `기록만 m` + 창고실물·장부실증 배지. 연삭 카드 툴팁에 불용(2300) 실물·실증 기여분(≈141) 분리 경고 |
 | 단독금액 | 수량 × **이 공정** 외주단가 ("내 단가" — 이 공정에 지불할 금액) |
 | 누적금액 | 수량 × (**가공부터 이 공정까지** 단가 합) — 대기 물량에 이미 투입된 총 외주비 |
 | 미가격 N | 단가 미등록 수량 — 0원으로 섞지 않고 명시 (금액 과소표시 방지) |
@@ -111,11 +114,52 @@ g256' = max(g256, g257')       # 열처리입고가 있으면 가공은 끝난 �
 |---|---|---|---|---|
 | 종전(폴드+잔재 포함, ~07-02) | 5,652 | 10,276 | 9,215 | 1,708 |
 | R1만(=토글 ON, 잔재 포함) | 5,652 | 3,612 | 15,879 | 1,708 |
-| **기본 뷰(R1+R2+R3)** | **4,722** | **1,450** | **5,965** | 1,708 |
+| 기본 뷰(R1+R2+R3, ~07-03 오전) | 4,722 | 1,450 | 5,965 | 1,708 |
+| **기본 뷰(R1+R2+R3+RC8b, 07-03 오후)** | 4,921* | 1,450 (실증 908) | **3,958 (실증 2,521)** | 1,933* |
 - R1은 열처리→연삭으로 이동만 시키므로 3컬럼 총합 25,143 불변. R2/R3 분리량: 가공 930 /
-  열처리 2,162 / 연삭 9,914 (lot 기준 cancelled 114 / aged 520).
-- 창고 실물 대사(07-03): 열처리 1,450 vs 미성(WH214) 906 = **1.60배** (종전 11.3배),
-  연삭 5,965 vs 신진+지큐 2,447 = **2.44배** (잔여 갭 = 현행 기록시차 + 제2화석층, §6 참조).
+  열처리 2,162 / 연삭 9,914 (lot 기준 cancelled 114 / aged 520). RC8b 분리량: 연삭 2,007 (187 lots).
+- (*) 가공 4,722→4,921 / 완성 1,708→1,933 은 규칙 변경이 아니라 라이브 드리프트·불용창고 스캔 포함
+  (07-03 사용자 지시 2189 등) 반영 수치 — RC8b/C1 은 가공·완성재고에 영향 없음(실측 불변 확인).
+- 창고 실물 대사(07-03): 열처리 1,450 vs 미성 계열(214+2299) 939 → 실증 908 (장부실증 62.6%),
+  연삭 3,958 vs 신진 계열(219+2497+2300) 2,615 → 실증 2,521 (장부실증 63.7%, RC8b 분리 전 42.3%).
+  잔여 기록만 = 현행(2025~26) 기록시차 1,168 + 슬리피지 269 — 분리 금지, '실물부족' 배지로 운영 표출.
+
+### 3.1d C1 — 실증(실행가능)/기록만 분리 표기 (2026-07-03, 열처리·연삭)
+업무 규칙(사용자 확정): **"실제 창고에 존재하는 수량만큼만 작업이 진행 가능하다"** — 실행가능
+대기의 상한은 창고 실물. 기준(basis)은 plan-flow 유지(창고실물 기준 전환은 기각 —
+lot 귀속 75% 불가·불변식 파괴·운영신호 소멸, `BASIS_COMPARE.md` §4~6), 대신 셀 내 분리 표기.
+```
+품목(이전공정품번)별 외주창고 실물(STAGE_WH, 불용 포함)을 그 품목의 lot 들에
+newest-first 로 배분:  lot lastTouch desc → PlanNo desc → key desc  (결정적)
+row.backedQty = 배분량(≤ pendingQty), row.paperQty = pendingQty − backedQty
+셀/카드 = Σ(rows) — 불변식: cell.backedQty == Σ(rows.backedQty), backed+paper == pending
+```
+- **newest-first 근거**: FIFO 소비 하에서 잔존 실물은 최신 lot 귀속 가정 (YEONSAK_VERDICT
+  Caveat ② — lot 귀속은 구조적 근사이나 품목 합계 Σbacked = min(실물, Σ대기) 는 가정 무관
+  정확 = `warehouseActual.matchQty` 와 구조적 동치, 검증 게이트).
+- 주 금액(단독/누적)도 실증수량 기준 `backedAmount`/`backedCumAmount` 를 병행 산출해 전면 표기,
+  전체 대기 기준 총액은 툴팁/서브 유지. 단가 정책(결정적 리졸버·0원 블렌드 금지)은 §3.2 그대로.
+- 가공(256)은 창고 매핑이 없어(소재 미추적) 분리 비대상 — `backedQty=null`, 기존 표기 유지.
+- 드릴다운: 행별 실증/기록만 컬럼 + 현행(lastTouch ≥ 2025) `paperQty>0` 행에 **'실물부족' 배지**
+  (실물0 배지와 구분 — SCM 실적 기록 독촉 루프, 제3화석층 형성 차단).
+
+### 3.1e RC8b — 기록잔재(하류완결 `downstream`) 자동분리 (2026-07-03, 연삭 258 한정)
+연삭 갭 3렌즈 판정(`YEONSAK_VERDICT.md` §3, `GAP_LOTS.md` §3)의 채택 규칙. lot(연삭품번×PlanNo)의
+연삭대기가 다음 3조건을 **모두** 만족하면 '기록잔재(하류완결)' 로 분리:
+1. **증거충분(E1s∪E2s)**: 그 연삭품번의 완성창고(WH3+불용 5개) 도착(E1) 또는 파워셀 조립소비
+   (`_TPDSFCMatinput`, E2)가 lot 최종활동일 '이후' lot 전량 이상 실측 — 물량이 연삭을 물리적으로
+   통과한 증거 (분리 사유 감사 추적: `fossilReport` + lot별 e1After/e2After).
+2. **era 가드**: lot 최종활동(lastTouch) ≤ `2024-12-31` — 2025~26 현행 gap(1,168)은 닫히는 중인
+   기록시차라 자동 분리 금지(운영신호 보존).
+3. **실물 하한 보전(floor)**: 품목 내 오래된 lot 부터 분리하되 잔존 장부가 그 품목 실물 아래로
+   내려가는 분리는 skip(lot 원자성) — **오분리(실물 은닉) 0 을 구조적으로 보장** (matched 2,521
+   전량 보존 실측). 나이브 증거 규칙(RC1~3)·era 단독(RC0)은 오분리 1,185~2,081 실측으로 금지.
+- 실측(07-03): 분리 2,007 / 187 lots (연대: 2022 756 / 2023 516 / 2024 386 / 2014~21 349) →
+  연삭 기본뷰 5,965 → **3,958**.
+- R2/R3 와 동일 문법(분리이지 삭제 아님, `includeFossil` 토글 복구, fossilReport 항상 노출,
+  드릴다운 `잔재(하류완결)` 배지). **단 lot 전체가 아니라 연삭(258) 컬럼 기여분만 분리** — 같은
+  lot 의 가공/열처리 대기는 유지. 열처리(257)는 대응 증거 조작화가 verdict 에 미정의라 RC8b
+  미적용(R2/R3 만) — 향후 미성 브리지 기반 별도 판정 필요.
 
 ### 3.2 금액
 ```
@@ -198,18 +242,22 @@ _TPDBaseWorkCenter    워크센터 (키 CompanySeq+FactUnit+WorkCenterSeq, CustS
                  "part", "ownPart", "itemName", "powerCell": {"pcNo","kijong"},
                  "proc": 256, "procName": "가공",
                  "pendingQty", "amount", "cumAmount", "unpricedQty",
+                 "backedQty", "paperQty",                                     // [C1] 실증/기록만 (257/258만; 256은 null)
+                 "backedAmount", "backedCumAmount",                           // [C1] 실증수량 기준 금액(주 표기)
                  "fossilQty",                                                 // 잔재 기여분(토글 ON시 >0)
                  "byVendor": [{"workCenterName","custSeq","qty","amount"}],   // 가공만
                  "byPlan":   [{ /* 드릴다운과 동일 grain + isFossil/fossilReason */ }] } ],
     "summary":  [ {"proc","procName","pendingQty","amount","cumAmount","unpricedQty"} ],
     "completed":[ {"wanNo","completedQty","stockAmount","stockUnitPrice", ...} ],
     "allWan":   [ /* 전 품번 유니버스(활동 0 포함) — 토글 OFF 시 행 생성용 */ ],
-    "fossilReport": { "included", "agedCutoff": "20131231",
+    "fossilReport": { "included", "agedCutoff": "20131231", "downstreamEraCutoff": "20241231",
                       "byProc": [{"proc","procName","lots","qty","amount"}],  // 토글 무관 항상 노출
-                      "byReason": {"cancelled":{"lots","qty"},"aged":{"lots","qty"}} },
+                      "byReason": {"cancelled":{"lots","qty"},"aged":{"lots","qty"},
+                                   "downstream":{"lots","qty"}} },            // [RC8b] 258 컬럼 기여분만
     "warehouseActual": {                                                      // [2026-07-03] 창고실물 대조
-      "257": { "physicalQty", "matchQty", "matchPct",                        // 열처리: 미성 214+2299 실재고,
-               "byWh": [{"whSeq","whName","qty"}] },                          //   match=Σ품목 min(화면,실물)
+      "257": { "physicalQty", "matchQty", "matchPct", "screenQty", "screenPct",
+               "disusedPhysicalQty", "disusedMatchQty",                       // [C1] 불용창고 실물·실증 기여분
+               "byWh": [{"whSeq","whName","qty"}] },                          //   match=Σ품목 min(화면,실물) == Σbacked
       "258": { /* 연삭: 신진 219 + 지큐 2497 + 2300 */ } },                   // 화면 기대는 요청의 includeFossil 게이트와 동일 lot set
     "rowCounts": {"default","full"}, "negativeReport": { ... }, "amountCoverage": { ... },
     "meta": {"cachedAt","fresh","ageMs"} } }
@@ -218,8 +266,9 @@ _TPDBaseWorkCenter    워크센터 (키 CompanySeq+FactUnit+WorkCenterSeq, CustS
 
 ### GET `/api/process-inventory/trace?companySeq=1&factUnit=4&model=&wanNo=&proc=&includeFossil=0|1`
 - proc=256/257/258: 생산계획번호별 행 `{prodPlanNo, itemNo(공정품번), itemName,
-  prevItemNo, prevItemName, prevItemStock, wanNo, vendorName,
-  prevIn, thisIn, pendingQty, unitPrice, amount, cumUnitPrice, cumAmount, workDate, isFossil, fossilReason}`.
+  prevItemNo, prevItemName, prevItemStock, wanNo, vendorName, prevIn, thisIn, pendingQty,
+  backedQty, paperQty(C1 — 257/258만), lastTouch,
+  unitPrice, amount, cumUnitPrice, cumAmount, workDate, isFossil, fossilReason('cancelled'|'aged'|'downstream')}`.
   라벨: prevLabel/thisLabel (예: 열처리 = 가공완료입고/열처리완료입고).
   `prevItemNo/prevItemStock`(열처리/연삭 행만, 가공 행 null): 이전 공정 산출품번과 그 품번의 외주창고
   (STAGE_WH — 열처리=214+2299 / 연삭=219+2497+2300, 불용 포함) 현재 실재고. 실재고 0 + 진행대기>0 → UI `실물0` 배지.
@@ -254,8 +303,9 @@ R1~R3은 3렌즈 화석 판정(`FOSSIL_VERDICT.md`) + 창고 실물 대사(`WARE
 | 결정성 (동일 입력 2회) | 동일 |
 | 유령대기 (연삭완료 로트의 상류 대기) | 10/10 케이스 제거 확인 |
 | 리비전 분리 / 전 품번 표시 | 961/961 연삭품번 유니버스 포함 |
-| 단위 테스트 | `node --test lib/breakerInventory.test.mjs` **58/58** (R1 4·R2/R3 12 추가) |
+| 단위 테스트 | `node --test lib/breakerInventory.test.mjs` **77/77** (R1 4·R2/R3 12·C1/RC8b 15 추가) |
 | 완성재고 | 1,708 불변 (R1~R3 무영향 — 창고 실재고 소스) |
+| C1/RC8b (07-03 오후, 라이브) | 연삭 기본 3,958 (RC8b 분리 2,007/187 lots) · 실증 2,521 == matchQty(오분리 **0**, matched 전량 보존) · 열처리 실증 908 · 불용2300 실증 기여 141 · 셀==Σ드릴다운 (pending/backed/paper 각각) 기본 561셀+토글ON 980셀 **0 mismatch** + trace 교차(257/258 전수 361+728) 0 mismatch · noCache 2회 결정성 PASS · GT: AB062-0165A 열처리 실증0/기록만56·실물0 배지 유지 |
 
 ### 알려진 한계 / 운영 이슈 (숨기지 않고 노출 중)
 1. **제2화석층(2022~24, 연삭 ~2,935개)**: last-touch 2022~24 lot 222건 — 이 중 ~1,044개는 실물이

@@ -749,6 +749,40 @@
     vertical-align: middle;
 }
 
+/* [C1] 셀 '기록만' 서브라인 — 창고 실물이 뒷받침하지 않는 장부 대기 (muted). */
+.cellPaper {
+    margin-top: 0.15rem;
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #a0aec0;
+    text-align: right;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+/* [C1] 밴드 '기록만' 값 — 실증(주 숫자)과 구분되는 muted 표기. */
+.flowMetricPaper {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #a0aec0;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* [C1] 드릴다운 '실물부족' 배지 — 현행(2025~) lot 인데 실물이 대기수량 미달 (amber, 실물0 배지와 구분). */
+.stockShortBadge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background-color: #fffaf0;
+    border: 1px solid #fbd38d;
+    color: #b7791f;
+    font-size: 0.62rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
 .clickable {
     cursor: pointer;
 }

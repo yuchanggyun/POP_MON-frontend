@@ -21,9 +21,13 @@ function PlanView({ rows }) {
     const thisLabel = rows.length > 0 && rows[0].thisLabel ? rows[0].thisLabel : "이공정입고";
     // [2026-07-03] 이전 공정품번 컬럼 — 열처리/연삭 행에만 존재 (창고 실물 조회 키: 실물은 이전공정 품번으로 창고에 적재).
     const hasPrevItem = rows.some((r) => r.prevItemNo != null);
+    // [C1] 실증/기록만 컬럼 — 열처리/연삭 행에만 존재 (backedQty = 창고 실물 newest-first 배분).
+    const hasSplit = rows.some((r) => r.backedQty != null);
     const totalPrev = rows.reduce((s, r) => s + Number(r.prevIn || 0), 0);
     const totalThis = rows.reduce((s, r) => s + Number(r.thisIn || 0), 0);
     const totalPending = rows.reduce((s, r) => s + Number(r.pendingQty || 0), 0);
+    const totalBacked = rows.reduce((s, r) => s + (r.backedQty != null ? Number(r.backedQty) : 0), 0);
+    const totalPaper = rows.reduce((s, r) => s + (r.paperQty != null ? Number(r.paperQty) : 0), 0);
     const totalAmount = rows.reduce((s, r) => s + (r.amount != null ? Number(r.amount) : 0), 0);
     const totalCumAmount = rows.reduce((s, r) => s + (r.cumAmount != null ? Number(r.cumAmount) : 0), 0);
     const totalUnpriced = rows.reduce((s, r) => s + (r.cumAmount == null ? Number(r.pendingQty || 0) : 0), 0);
@@ -47,6 +51,18 @@ function PlanView({ rows }) {
                     <span className={styles.panelStatLabel}>진행대기 합계 (=셀)</span>
                     <span className={styles.panelStatValue}>{fmtNum(totalPending)}</span>
                 </div>
+                {hasSplit && (
+                    <div className={styles.panelStatItem}>
+                        <span className={styles.panelStatLabel}>실증(실행가능) 합계</span>
+                        <span className={styles.panelStatValue}>{fmtNum(totalBacked)}</span>
+                    </div>
+                )}
+                {hasSplit && totalPaper > 0 && (
+                    <div className={styles.panelStatItem}>
+                        <span className={styles.panelStatLabel}>기록만 합계</span>
+                        <span className={styles.panelStatValue}>{fmtNum(totalPaper)}</span>
+                    </div>
+                )}
                 <div className={styles.panelStatItem}>
                     <span className={styles.panelStatLabel}>단독금액 합계(₩)</span>
                     <span className={styles.panelStatValue}>{fmtNum(totalAmount)}</span>
@@ -82,6 +98,16 @@ function PlanView({ rows }) {
                         <th>{prevLabel}</th>
                         <th>{thisLabel}</th>
                         <th>진행대기</th>
+                        {hasSplit && (
+                            <th title="실증 = 이전공정품번의 외주창고 실물을 최신 lot 부터 배분한 실행가능 수량 (실제 창고에 존재하는 수량만큼만 작업 진행 가능)">
+                                실증
+                            </th>
+                        )}
+                        {hasSplit && (
+                            <th title="기록만 = 창고 실물이 뒷받침하지 않는 장부 대기 (실행 불가 — 과거층 기록잔존/SCM 실적 기록시차)">
+                                기록만
+                            </th>
+                        )}
                         <th>외주단가</th>
                         <th>단독금액</th>
                         <th>누적금액</th>
@@ -97,9 +123,11 @@ function PlanView({ rows }) {
                                         className={styles.fossilBadge}
                                         title={r.fossilReason === "cancelled"
                                             ? "기록잔재(취소마감): 수취 전량이 취소지시 귀속 + 하류 공정 기록 전무"
-                                            : "기록잔재(방치): 최종 작업일 2013-12-31 이전"}
+                                            : r.fossilReason === "downstream"
+                                                ? "기록잔재(하류완결): 이 연삭품번의 완성창고 도착/조립 소비가 lot 최종활동 이후 lot 전량 이상 실측 + 최종활동 ≤2024 + 실물 하한 보전(창고 실물을 감추지 않는 lot만) — RC8b 자동분리"
+                                                : "기록잔재(방치): 최종 작업일 2013-12-31 이전"}
                                     >
-                                        잔재
+                                        {r.fossilReason === "downstream" ? "잔재(하류완결)" : "잔재"}
                                     </span>
                                 )}
                             </td>
@@ -120,6 +148,16 @@ function PlanView({ rows }) {
                                             실물0
                                         </span>
                                     )}
+                                    {r.prevItemStock != null && r.prevItemStock > 0
+                                        && Number(r.paperQty || 0) > 0
+                                        && String(r.lastTouch || "") >= "20250101" && (
+                                        <span
+                                            className={styles.stockShortBadge}
+                                            title="실물 미달: 현행(2025~) lot 인데 창고 실물이 대기수량을 다 채우지 못함 — SCM 외주실적(입고) 기록 지연/미기록 추적 대상 (제3화석층 형성 차단 루프)"
+                                        >
+                                            실물부족
+                                        </span>
+                                    )}
                                 </td>
                             )}
                             <td className={styles.tdLeft}>
@@ -130,6 +168,14 @@ function PlanView({ rows }) {
                             <td className={styles.traceNum}>{fmtNum(r.prevIn)}</td>
                             <td className={styles.traceNum}>{fmtNum(r.thisIn)}</td>
                             <td className={styles.traceNum}>{fmtNum(r.pendingQty)}</td>
+                            {hasSplit && (
+                                <td className={styles.traceNum}>{r.backedQty != null ? fmtNum(r.backedQty) : "-"}</td>
+                            )}
+                            {hasSplit && (
+                                <td className={styles.traceNum}>
+                                    {r.paperQty != null ? fmtNum(r.paperQty) : "-"}
+                                </td>
+                            )}
                             <td className={styles.traceNum}>{r.unitPrice != null ? fmtNum(r.unitPrice) : "-"}</td>
                             <td className={styles.traceNum}>{r.amount != null ? fmtNum(r.amount) : "-"}</td>
                             <td className={styles.traceNum}>{r.cumAmount != null ? fmtNum(r.cumAmount) : "미가격"}</td>
@@ -221,9 +267,10 @@ export default function DrilldownPanel({ target, loading, error, rows, onClose }
         ? "제품자재창고 완성재고 추적"
         : "생산계획 추적";
 
-    // 2026-07-01 재설계 + 2026-07-02 STAGE B: 셀 수량·단독금액·누적금액 = Σ(드릴다운 행) 정확 일치.
+    // 2026-07-01 재설계 + 2026-07-02 STAGE B + 2026-07-03 C1: 셀 수량(실증/기록만 포함)·금액 = Σ(드릴다운 행) 정확 일치.
     const reconNote =
-        "셀 진행대기수량·단독금액·누적금액 = 아래 생산계획별 값의 합계입니다. " +
+        "셀 진행대기수량(실증/기록만 각각)·단독금액·누적금액 = 아래 생산계획별 값의 합계입니다. " +
+        "실증 = 외주창고 실물을 최신 lot 부터 배분한 실행가능 수량, 기록만 = 실물 없는 장부 대기. " +
         "누적금액은 가공~이 공정 단가가 모두 있는 행만 산정하며, 미비 행은 '미가격'으로 표시됩니다(0원 합산 없음).";
 
     return (

@@ -157,6 +157,11 @@ export default function ProcessInventoryPage() {
             grp.procCells[c.proc] = {
                 model: c.model, wanNo: c.wanNo, proc: c.proc, procName: c.procName,
                 pendingQty: Number(c.pendingQty || 0),
+                // [C1] 실증(창고 실물 배분)/기록만 — 열처리/연삭만 (가공은 null = 분리 비대상).
+                backedQty: c.backedQty == null ? null : Number(c.backedQty),
+                paperQty: c.paperQty == null ? null : Number(c.paperQty),
+                backedAmount: c.backedAmount == null ? null : Number(c.backedAmount),
+                backedCumAmount: c.backedCumAmount == null ? null : Number(c.backedCumAmount),
                 amount: c.amount == null ? null : Number(c.amount),         // 단독(내 단가, priced portion)
                 cumAmount: c.cumAmount == null ? null : Number(c.cumAmount), // 누적(전 단계 가격산정 수량만)
                 unpricedQty: Number(c.unpricedQty || 0),                     // 누적 제외 미가격 수량 (C5/M4)
@@ -256,6 +261,11 @@ export default function ProcessInventoryPage() {
                 proc: col.proc,
                 name: col.name,
                 pendingQty: s.pendingQty || 0,
+                // [C1] 실증/기록만 합 — 열처리/연삭만 (가공 null → 기존 표기 유지).
+                backedQty: s.backedQty == null ? null : Number(s.backedQty),
+                paperQty: s.paperQty == null ? null : Number(s.paperQty),
+                backedAmount: Number(s.backedAmount || 0),
+                backedCumAmount: Number(s.backedCumAmount || 0),
                 amount: s.amount || 0,
                 cumAmount: s.cumAmount || 0,
                 unpricedQty: s.unpricedQty || 0,
@@ -330,40 +340,60 @@ export default function ProcessInventoryPage() {
     // ── 렌더: 매트릭스 셀 (진행대기수량 + 금액) ──────────
     //   셀 값 = 그 연삭품번(리비전)·공정의 진행대기 = Σ per-PlanNo floored. 클릭 시 생산계획 드릴다운(Σ==셀).
     //   openTrace 는 셀 자신의 model/wanNo(리비전 연삭품번)로 호출 — 그 품번의 공정별 PlanNo 추적.
+    //   [C1 2026-07-03] 열처리/연삭: 주 숫자 = 실증(backedQty — 창고 실물이 뒷받침하는 실행가능 수량),
+    //   초과분은 '기록만 m' 서브라인(숨김 금지). 주 금액도 실증수량 기준(총액은 툴팁).
+    //   업무 규칙: "실제 창고에 존재하는 수량만큼만 작업이 진행 가능하다".
     const renderMetricCell = (cell, proc, procName, displayNo, wanNo, model) => {
         const value = cell ? cell.pendingQty : 0;
-        const amount = cell ? cell.amount : null;         // 단독(내 단가, priced portion)
-        const cumAmount = cell ? cell.cumAmount : null;   // 누적(전 단계 가격산정 수량만)
+        const backed = cell && cell.backedQty != null ? Number(cell.backedQty) : null; // 실증(실행가능)
+        const paper = cell && cell.paperQty != null ? Number(cell.paperQty) : 0;       // 기록만
+        const amount = cell ? cell.amount : null;         // 단독(내 단가, priced portion) — 전체 대기 기준
+        const cumAmount = cell ? cell.cumAmount : null;   // 누적(전 단계 가격산정 수량만) — 전체 대기 기준
+        const backedAmount = cell ? cell.backedAmount : null;       // 단독 — 실증수량 기준(주 표기)
+        const backedCumAmount = cell ? cell.backedCumAmount : null; // 누적 — 실증수량 기준(주 표기)
         const unpricedQty = cell ? Number(cell.unpricedQty || 0) : 0; // 누적 제외 미가격 수량
         const fossilQty = cell ? Number(cell.fossilQty || 0) : 0;     // 기록잔재 기여분(토글 ON)
+        const split = backed != null; // 열처리/연삭 셀 — 실증/기록만 분리 표기
         const clickable = value > 0;
         const classNames = [styles.cell];
         if (value === 0) classNames.push(styles.cellZero);
         else classNames.push(styles.cellPending);
         if (clickable) classNames.push(styles.clickable);
 
-        const hint = "클릭하여 생산계획 추적 (셀 = 드릴다운 진행대기 합계)";
-        const hasAmt = amount != null && amount > 0;
-        const hasCum = cumAmount != null && cumAmount > 0;
+        const hint = "클릭하여 생산계획 추적 (셀 = 드릴다운 진행대기 합계)"
+            + (split ? ` · 실증 ${fmtNum(backed)} + 기록만 ${fmtNum(paper)} = 총 대기 ${fmtNum(value)}` : "");
+        const dispAmt = split ? backedAmount : amount;
+        const dispCum = split ? backedCumAmount : cumAmount;
+        const hasAmt = dispAmt != null && dispAmt > 0;
+        const hasCum = dispCum != null && dispCum > 0;
         return (
             <td
                 className={classNames.join(" ")}
                 onClick={clickable ? () => openTrace(model, wanNo, "", proc, procName, displayNo) : undefined}
                 title={clickable ? hint : undefined}
             >
-                <div>{fmtNum(value)}</div>
+                <div>{fmtNum(split ? backed : value)}</div>
+                {split && paper > 0 && (
+                    <div className={styles.cellPaper} title="기록만 = 창고 실물이 뒷받침하지 않는 장부 대기(실행 불가) — 실물은 최신 lot 부터 배분">
+                        기록만 {fmtNum(paper)}
+                    </div>
+                )}
                 {(hasAmt || hasCum) && (
                     <div className={styles.cellAmounts}>
                         {hasAmt && (
-                            <div className={styles.cellAmountLine} title="단독 = 이 공정 외주단가 × 수량 (단가 있는 수량만)">
+                            <div className={styles.cellAmountLine} title={split
+                                ? `단독 = 이 공정 외주단가 × 실증수량 (전체 대기 기준 총액 ₩${fmtAmount(amount)})`
+                                : "단독 = 이 공정 외주단가 × 수량 (단가 있는 수량만)"}>
                                 <span className={styles.amountTag}>단독</span>
-                                <span className={styles.amountVal}>₩{fmtAmount(amount)}</span>
+                                <span className={styles.amountVal}>₩{fmtAmount(dispAmt)}</span>
                             </div>
                         )}
                         {hasCum && (
-                            <div className={`${styles.cellAmountLine} ${styles.cellAmountCum}`} title="누적 = 가공~이 공정 단가 합 × 수량 (전 단계 단가가 모두 있는 수량만 — 미가격 0원 합산 없음)">
+                            <div className={`${styles.cellAmountLine} ${styles.cellAmountCum}`} title={split
+                                ? `누적 = 가공~이 공정 단가 합 × 실증수량 (전체 대기 기준 총액 ₩${fmtAmount(cumAmount)} — 전 단계 단가가 모두 있는 수량만)`
+                                : "누적 = 가공~이 공정 단가 합 × 수량 (전 단계 단가가 모두 있는 수량만 — 미가격 0원 합산 없음)"}>
                                 <span className={styles.amountTag}>누적</span>
-                                <span className={styles.amountVal}>₩{fmtAmount(cumAmount)}</span>
+                                <span className={styles.amountVal}>₩{fmtAmount(dispCum)}</span>
                             </div>
                         )}
                     </div>
@@ -514,10 +544,14 @@ export default function ProcessInventoryPage() {
                     <label
                         className={styles.checkItem}
                         title={
-                            "ON 시 기록잔재 lot(수취 전량 취소지시 마감 또는 2013년 이전 방치)도 집계에 포함합니다. " +
+                            "ON 시 기록잔재 lot(수취 전량 취소지시 마감 / 2013년 이전 방치 / 연삭 하류완결[RC8b: " +
+                            "완성도착·조립소비 증거 전량 + ≤2024 + 실물 하한 보전])도 집계에 포함합니다. " +
                             "기본 OFF = 분리(삭제 아님)." +
                             (fossilReport && Array.isArray(fossilReport.byProc)
                                 ? " 현재 분리량: " + fossilReport.byProc.map((b) => `${b.procName} ${fmtNum(b.qty)}`).join(" / ")
+                                : "") +
+                            (fossilReport && fossilReport.byReason && fossilReport.byReason.downstream
+                                ? ` (그중 하류완결 ${fmtNum(fossilReport.byReason.downstream.qty)})`
                                 : "")
                         }
                     >
@@ -545,9 +579,28 @@ export default function ProcessInventoryPage() {
                             </div>
                             <div className={styles.flowMetrics}>
                                 <div className={styles.flowMetric}>
-                                    <span className={styles.flowMetricLabel}>{f.completed ? "완성재고수량" : "진행대기수량"}</span>
-                                    <span className={`${styles.flowMetricValue} ${f.completed ? styles.completeVal : styles.pendingVal}`}>{fmtNum(f.pendingQty)}</span>
+                                    <span className={styles.flowMetricLabel}>{f.completed ? "완성재고수량" : (f.backedQty != null ? "실행가능(실증)" : "진행대기수량")}</span>
+                                    <span
+                                        className={`${styles.flowMetricValue} ${f.completed ? styles.completeVal : styles.pendingVal}`}
+                                        title={f.backedQty != null
+                                            ? `총 진행대기 ${fmtNum(f.pendingQty)} = 실증 ${fmtNum(f.backedQty)} + 기록만 ${fmtNum(f.paperQty)}. ` +
+                                              "실증 = 창고 실물이 뒷받침하는 실행가능 수량 (실제 창고에 존재하는 수량만큼만 작업 진행 가능)"
+                                            : undefined}
+                                    >
+                                        {fmtNum(f.backedQty != null ? f.backedQty : f.pendingQty)}
+                                    </span>
                                 </div>
+                                {!f.completed && f.backedQty != null && f.paperQty > 0 && (
+                                    <div className={styles.flowMetric}>
+                                        <span className={styles.flowMetricLabel}>기록만</span>
+                                        <span
+                                            className={styles.flowMetricPaper}
+                                            title="창고 실물이 뒷받침하지 않는 장부 대기(실행 불가) — 과거층 기록잔존 + SCM 실적 기록시차. 총 진행대기 = 실증 + 기록만"
+                                        >
+                                            {fmtNum(f.paperQty)}
+                                        </span>
+                                    </div>
+                                )}
                                 {!f.completed && f.wa && (
                                     <div className={styles.flowMetric}>
                                         <span className={styles.flowMetricLabel}>창고실물 · 장부실증</span>
@@ -555,12 +608,15 @@ export default function ProcessInventoryPage() {
                                             className={styles.flowMetricActual}
                                             title={
                                                 "창고실물 = 외주창고 표준 실재고(불용 포함). " +
-                                                "장부실증 = 화면 진행대기 중 실물로 뒷받침되는 비율(품목단위 대조) — 낮을수록 기록만 남은 대기가 많다는 경보. " +
+                                                "장부실증 = 화면 진행대기 중 실물로 뒷받침되는 비율(품목단위 대조 — 실증합/대기합) — 낮을수록 기록만 남은 대기가 많다는 경보. " +
                                                 `(실물커버: 실물 중 화면에 잡힌 비율 ${Math.round((f.wa.matchPct || 0) * 100)}%) ` +
                                                 "차이 원인: 기록만 잔존한 과거층 + SCM 외주실적 기록시차, 일부 불용이동/기타·이동. 창고별: " +
                                                 (Array.isArray(f.wa.byWh) && f.wa.byWh.length > 0
                                                     ? f.wa.byWh.map((w) => `${w.whName} ${fmtNum(w.qty)}`).join(" / ")
-                                                    : "-")
+                                                    : "-") +
+                                                (f.wa.disusedPhysicalQty > 0
+                                                    ? `. ⚠ 불용창고 실물 ${fmtNum(f.wa.disusedPhysicalQty)} 중 ${fmtNum(f.wa.disusedMatchQty)}개가 실증에 포함 — 불용 소재는 '진행 가능'으로 읽지 말 것`
+                                                    : "")
                                             }
                                         >
                                             {fmtNum(f.wa.physicalQty)} · {Math.round((f.wa.screenPct || 0) * 100)}%
@@ -569,14 +625,24 @@ export default function ProcessInventoryPage() {
                                 )}
                                 {f.amount > 0 && (
                                     <div className={styles.flowMetric}>
-                                        <span className={styles.flowMetricLabel}>{f.completed ? "재고금액(₩)" : "단독금액(₩)"}</span>
-                                        <span className={f.completed ? `${styles.flowMetricAmount} ${styles.flowMetricCum}` : styles.flowMetricAmount}>{fmtAmount(f.amount)}</span>
+                                        <span className={styles.flowMetricLabel}>{f.completed ? "재고금액(₩)" : (f.backedQty != null ? "단독금액(실증)(₩)" : "단독금액(₩)")}</span>
+                                        <span
+                                            className={f.completed ? `${styles.flowMetricAmount} ${styles.flowMetricCum}` : styles.flowMetricAmount}
+                                            title={!f.completed && f.backedQty != null ? `전체 대기 기준 총액 ₩${fmtAmount(f.amount)}` : undefined}
+                                        >
+                                            {fmtAmount(f.completed ? f.amount : (f.backedQty != null ? f.backedAmount : f.amount))}
+                                        </span>
                                     </div>
                                 )}
                                 {!f.completed && f.cumAmount > 0 && (
                                     <div className={styles.flowMetric}>
-                                        <span className={styles.flowMetricLabel}>누적금액(₩)</span>
-                                        <span className={`${styles.flowMetricAmount} ${styles.flowMetricCum}`}>{fmtAmount(f.cumAmount)}</span>
+                                        <span className={styles.flowMetricLabel}>{f.backedQty != null ? "누적금액(실증)(₩)" : "누적금액(₩)"}</span>
+                                        <span
+                                            className={`${styles.flowMetricAmount} ${styles.flowMetricCum}`}
+                                            title={f.backedQty != null ? `전체 대기 기준 총액 ₩${fmtAmount(f.cumAmount)}` : undefined}
+                                        >
+                                            {fmtAmount(f.backedQty != null ? f.backedCumAmount : f.cumAmount)}
+                                        </span>
                                     </div>
                                 )}
                                 {f.completed && f.disusedQty > 0 && (
@@ -678,7 +744,15 @@ export default function ProcessInventoryPage() {
                                     </tr>
                                     <tr className={styles.subRow}>
                                         {PROC_COLUMNS.map((col) => (
-                                            <th key={col.proc} className={styles.subPending}>진행대기수량 / 단독·누적금액</th>
+                                            <th
+                                                key={col.proc}
+                                                className={styles.subPending}
+                                                title={col.proc !== 256
+                                                    ? "실행가능(실증) = 외주창고 실물이 뒷받침하는 수량(주 숫자). 기록만 = 실물 없는 장부 대기(분리 표기). 금액은 실증수량 기준"
+                                                    : undefined}
+                                            >
+                                                {col.proc === 256 ? "진행대기수량 / 단독·누적금액" : "실행가능(실증) / 기록만 · 금액(실증)"}
+                                            </th>
                                         ))}
                                         <th className={styles.subComplete}>실재고</th>
                                     </tr>
