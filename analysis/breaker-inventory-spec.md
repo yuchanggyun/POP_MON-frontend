@@ -51,6 +51,8 @@
 | 누적금액 | 수량 × (**가공부터 이 공정까지** 단가 합) — 대기 물량에 이미 투입된 총 외주비 |
 | 미가격 N | 단가 미등록 수량 — 0원으로 섞지 않고 명시 (금액 과소표시 방지) |
 | 완성재고 | 연삭까지 완료되어 자사 제품자재창고에 있는 실물 재고 + **재고금액**(누적단가×수량) |
+| 창고실물 배지 (열처리/연삭 카드) | 그 공정 대기 실물이 앉는 외주창고(열처리=미성 214+불용 2299, 연삭=신진 219+지큐 2497+불용 2300) 표준 실재고와 화면 대기수량의 **품목단위 대조** — `창고실물 N · 일치 P%`. 차이는 대부분 SCM 실적 기록시차 → 일치율 급락 = 기록지연 경보. 툴팁에 창고별 분해 |
+| 드릴다운 `실물` 컬럼 + `실물0` 배지 | 이전공정품번의 외주창고 현재 실재고(열처리/연삭 행만). **0인데 진행대기>0** = 실물은 이미 다음 공정으로 갔는데 이 공정 실적(입고) 미기록 후보 lot — 화면에서 즉시 식별(MISUNG_BRIDGE B1 갭 해소 루프) |
 
 ---
 
@@ -205,15 +207,22 @@ _TPDBaseWorkCenter    워크센터 (키 CompanySeq+FactUnit+WorkCenterSeq, CustS
     "fossilReport": { "included", "agedCutoff": "20131231",
                       "byProc": [{"proc","procName","lots","qty","amount"}],  // 토글 무관 항상 노출
                       "byReason": {"cancelled":{"lots","qty"},"aged":{"lots","qty"}} },
+    "warehouseActual": {                                                      // [2026-07-03] 창고실물 대조
+      "257": { "physicalQty", "matchQty", "matchPct",                        // 열처리: 미성 214+2299 실재고,
+               "byWh": [{"whSeq","whName","qty"}] },                          //   match=Σ품목 min(화면,실물)
+      "258": { /* 연삭: 신진 219 + 지큐 2497 + 2300 */ } },                   // 화면 기대는 요청의 includeFossil 게이트와 동일 lot set
     "rowCounts": {"default","full"}, "negativeReport": { ... }, "amountCoverage": { ... },
     "meta": {"cachedAt","fresh","ageMs"} } }
 ```
 - `includeFossil`(기본 0): 1이면 기록잔재 lot 포함 집계(§3.1b). cells/summary/byPlan 이 함께 바뀐다.
 
 ### GET `/api/process-inventory/trace?companySeq=1&factUnit=4&model=&wanNo=&proc=&includeFossil=0|1`
-- proc=256/257/258: 생산계획번호별 행 `{prodPlanNo, itemNo(공정품번), itemName, wanNo, vendorName,
+- proc=256/257/258: 생산계획번호별 행 `{prodPlanNo, itemNo(공정품번), itemName,
+  prevItemNo, prevItemName, prevItemStock, wanNo, vendorName,
   prevIn, thisIn, pendingQty, unitPrice, amount, cumUnitPrice, cumAmount, workDate, isFossil, fossilReason}`.
   라벨: prevLabel/thisLabel (예: 열처리 = 가공완료입고/열처리완료입고).
+  `prevItemNo/prevItemStock`(열처리/연삭 행만, 가공 행 null): 이전 공정 산출품번과 그 품번의 외주창고
+  (STAGE_WH — 열처리=214+2299 / 연삭=219+2497+2300, 불용 포함) 현재 실재고. 실재고 0 + 진행대기>0 → UI `실물0` 배지.
 - proc=완성: 제품자재창고 품목 행.
 - `includeFossil` 은 matrix 호출과 **동일 값**으로 넘겨야 셀==Σ드릴다운 불변식 성립 (UI가 자동 동기화).
 - **불변식: Σ(rows.pendingQty) == 해당 셀 pendingQty** (금액도 동일) — 토글 양쪽 상태 모두.

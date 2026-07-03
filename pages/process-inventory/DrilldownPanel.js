@@ -11,8 +11,10 @@ const fmtNum = (n) => Number(n || 0).toLocaleString("ko-KR");
 
 // 가공/열처리/연삭: 생산계획번호 단위 진행대기 추적 테이블 + 통계.
 //   진행대기 = per-PlanNo floored (가공=지시256-입고256, 열처리=입고256-입고257, 연삭=입고257-입고258).
-//   컬럼: 생산계획번호, 공정품번(그 공정 산출품목 — 가공=XP-AB 가공품/열처리=열처리품/연삭=연삭품번),
+//   컬럼: 생산계획번호, 이전공정품번(+실물 = 그 품번의 외주창고 실재고 — 열처리/연삭 행만),
+//         공정품번(그 공정 산출품목 — 가공=XP-AB 가공품/열처리=열처리품/연삭=연삭품번),
 //         외주처, 이전공정입고, 이공정입고, 진행대기, 외주단가, 단독금액, 누적금액.
+//   실물0 배지: 이전공정품번 실재고 0 + 진행대기>0 = 이 공정 실적(입고) 미기록 후보 (MISUNG_BRIDGE B1).
 //   누적금액: 전 단계(가공~이 공정) 단가가 모두 있는 행만 산정 — 미비 행은 "미가격"(0원 합산 없음).
 function PlanView({ rows }) {
     const prevLabel = rows.length > 0 && rows[0].prevLabel ? rows[0].prevLabel : "이전공정입고";
@@ -70,6 +72,11 @@ function PlanView({ rows }) {
                                 이전공정품번
                             </th>
                         )}
+                        {hasPrevItem && (
+                            <th title="이전공정품번의 외주창고(열처리=미성 계열/연삭=신진·지큐 계열, 불용 포함) 현재 실재고 — 0인데 진행대기>0이면 이 공정 실적(입고) 미기록 후보">
+                                실물
+                            </th>
+                        )}
                         <th className={styles.thLeft}>공정품번</th>
                         <th className={styles.thLeft}>외주처</th>
                         <th>{prevLabel}</th>
@@ -100,6 +107,19 @@ function PlanView({ rows }) {
                                 <td className={styles.tdLeft}>
                                     <div>{r.prevItemNo || "-"}</div>
                                     {r.prevItemName && <div className={styles.traceItemName}>{r.prevItemName}</div>}
+                                </td>
+                            )}
+                            {hasPrevItem && (
+                                <td className={styles.traceNum}>
+                                    {r.prevItemStock == null ? "-" : fmtNum(r.prevItemStock)}
+                                    {r.prevItemStock === 0 && Number(r.pendingQty || 0) > 0 && (
+                                        <span
+                                            className={styles.stockZeroBadge}
+                                            title="이전공정품번의 외주창고 실재고 0 — 실물은 이미 다음 공정으로 이동했는데 이 공정 실적(입고)이 미기록일 가능성"
+                                        >
+                                            실물0
+                                        </span>
+                                    )}
                                 </td>
                             )}
                             <td className={styles.tdLeft}>

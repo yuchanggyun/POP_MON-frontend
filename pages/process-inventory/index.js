@@ -67,6 +67,8 @@ export default function ProcessInventoryPage() {
     const [traceRows, setTraceRows] = useState([]);
     const [fossilReport, setFossilReport] = useState(null);
     const [disusedWip, setDisusedWip] = useState([]); // 외주 불용창고 재공 실물 (정보성 — 대기 미가산)
+    // [2026-07-03] 창고실물 대조 — 열처리/연삭 카드 배지 {257:{physicalQty,matchQty,matchPct,byWh},258:{...}}
+    const [warehouseActual, setWarehouseActual] = useState(null);
 
     const abortRef = useRef(null);
 
@@ -91,6 +93,7 @@ export default function ProcessInventoryPage() {
             setAllWan(Array.isArray(data.allWan) ? data.allWan : []);
             setFossilReport(data.fossilReport || null);
             setDisusedWip(Array.isArray(data.disusedWipReport) ? data.disusedWipReport : []);
+            setWarehouseActual(data.warehouseActual || null);
             setUpdatedAt(new Date());
         } catch (err) {
             setError(err instanceof Error ? err.message : "알 수 없는 오류");
@@ -256,6 +259,8 @@ export default function ProcessInventoryPage() {
                 amount: s.amount || 0,
                 cumAmount: s.cumAmount || 0,
                 unpricedQty: s.unpricedQty || 0,
+                // [2026-07-03] 창고실물 대조(열처리/연삭 카드만 존재) — 가공 카드는 null.
+                wa: warehouseActual ? warehouseActual[col.proc] || null : null,
                 completed: false,
             };
         });
@@ -271,7 +276,7 @@ export default function ProcessInventoryPage() {
             completed: true,
         });
         return procRow;
-    }, [summary, completedSummary]);
+    }, [summary, completedSummary, warehouseActual]);
 
     // ── 필터 핸들러 ──────────────────────────────────────────
     const togglePart = useCallback((part) => {
@@ -543,6 +548,24 @@ export default function ProcessInventoryPage() {
                                     <span className={styles.flowMetricLabel}>{f.completed ? "완성재고수량" : "진행대기수량"}</span>
                                     <span className={`${styles.flowMetricValue} ${f.completed ? styles.completeVal : styles.pendingVal}`}>{fmtNum(f.pendingQty)}</span>
                                 </div>
+                                {!f.completed && f.wa && (
+                                    <div className={styles.flowMetric}>
+                                        <span className={styles.flowMetricLabel}>창고실물</span>
+                                        <span
+                                            className={styles.flowMetricActual}
+                                            title={
+                                                "외주창고 표준 실재고(불용창고 포함) 기준 대조. " +
+                                                "화면 대기수량과의 차이는 대부분 SCM 외주실적 기록시차(자재불출·입고 미기록)이며, " +
+                                                "일부는 불용창고 이동/기타·이동 거래에서 발생합니다. 창고별: " +
+                                                (Array.isArray(f.wa.byWh) && f.wa.byWh.length > 0
+                                                    ? f.wa.byWh.map((w) => `${w.whName} ${fmtNum(w.qty)}`).join(" / ")
+                                                    : "-")
+                                            }
+                                        >
+                                            {fmtNum(f.wa.physicalQty)} · 일치 {Math.round((f.wa.matchPct || 0) * 100)}%
+                                        </span>
+                                    </div>
+                                )}
                                 {f.amount > 0 && (
                                     <div className={styles.flowMetric}>
                                         <span className={styles.flowMetricLabel}>{f.completed ? "재고금액(₩)" : "단독금액(₩)"}</span>

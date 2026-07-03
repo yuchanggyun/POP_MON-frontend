@@ -21,7 +21,7 @@ import { queryMatrix } from '../../../lib/breakerInventory.mjs';
 
 type Ok = {
   ok: true;
-  data: { cells: any[]; summary: any[]; completed?: any[]; completedSummary?: any; allWan?: any[]; rowCounts?: any; fossilReport?: any; negativeReport?: any; reconciliation?: any; revisionSeparation?: any; kijongCoverage?: any; amountCoverage?: any; powerCellCoverage?: any };
+  data: { cells: any[]; summary: any[]; completed?: any[]; completedSummary?: any; allWan?: any[]; rowCounts?: any; fossilReport?: any; warehouseActual?: any; negativeReport?: any; reconciliation?: any; revisionSeparation?: any; kijongCoverage?: any; amountCoverage?: any; powerCellCoverage?: any };
   meta: { cachedAt: string; fresh: boolean; ageMs: number };
 };
 type Err = { ok: false; error: string; code: string };
