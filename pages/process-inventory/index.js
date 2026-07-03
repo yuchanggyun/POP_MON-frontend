@@ -550,19 +550,20 @@ export default function ProcessInventoryPage() {
                                 </div>
                                 {!f.completed && f.wa && (
                                     <div className={styles.flowMetric}>
-                                        <span className={styles.flowMetricLabel}>창고실물</span>
+                                        <span className={styles.flowMetricLabel}>창고실물 · 장부실증</span>
                                         <span
                                             className={styles.flowMetricActual}
                                             title={
-                                                "외주창고 표준 실재고(불용창고 포함) 기준 대조. " +
-                                                "화면 대기수량과의 차이는 대부분 SCM 외주실적 기록시차(자재불출·입고 미기록)이며, " +
-                                                "일부는 불용창고 이동/기타·이동 거래에서 발생합니다. 창고별: " +
+                                                "창고실물 = 외주창고 표준 실재고(불용 포함). " +
+                                                "장부실증 = 화면 진행대기 중 실물로 뒷받침되는 비율(품목단위 대조) — 낮을수록 기록만 남은 대기가 많다는 경보. " +
+                                                `(실물커버: 실물 중 화면에 잡힌 비율 ${Math.round((f.wa.matchPct || 0) * 100)}%) ` +
+                                                "차이 원인: 기록만 잔존한 과거층 + SCM 외주실적 기록시차, 일부 불용이동/기타·이동. 창고별: " +
                                                 (Array.isArray(f.wa.byWh) && f.wa.byWh.length > 0
                                                     ? f.wa.byWh.map((w) => `${w.whName} ${fmtNum(w.qty)}`).join(" / ")
                                                     : "-")
                                             }
                                         >
-                                            {fmtNum(f.wa.physicalQty)} · 일치 {Math.round((f.wa.matchPct || 0) * 100)}%
+                                            {fmtNum(f.wa.physicalQty)} · {Math.round((f.wa.screenPct || 0) * 100)}%
                                         </span>
                                     </div>
                                 )}
