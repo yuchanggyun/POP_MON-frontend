@@ -66,6 +66,7 @@ export default function ProcessInventoryPage() {
     const [traceError, setTraceError] = useState(null);
     const [traceRows, setTraceRows] = useState([]);
     const [fossilReport, setFossilReport] = useState(null);
+    const [disusedWip, setDisusedWip] = useState([]); // 외주 불용창고 재공 실물 (정보성 — 대기 미가산)
 
     const abortRef = useRef(null);
 
@@ -89,6 +90,7 @@ export default function ProcessInventoryPage() {
             setCompletedSummary(data.completedSummary || null);
             setAllWan(Array.isArray(data.allWan) ? data.allWan : []);
             setFossilReport(data.fossilReport || null);
+            setDisusedWip(Array.isArray(data.disusedWipReport) ? data.disusedWipReport : []);
             setUpdatedAt(new Date());
         } catch (err) {
             setError(err instanceof Error ? err.message : "알 수 없는 오류");
@@ -229,12 +231,13 @@ export default function ProcessInventoryPage() {
         for (const c of completed) {
             if (!activeParts.includes(c.part)) continue;
             const key = `${groupKijongOf(c)}|${groupPcOf(c)}|${c.wanNo}`;
-            const prev = m.get(key) || { qty: 0, amount: 0, amountKnown: false, unpricedQty: 0 };
+            const prev = m.get(key) || { qty: 0, amount: 0, amountKnown: false, unpricedQty: 0, disusedQty: 0 };
             m.set(key, {
                 qty: prev.qty + Number(c.completedQty || 0),
                 amount: prev.amount + (c.stockAmount != null ? Number(c.stockAmount) : 0),
                 amountKnown: prev.amountKnown || c.stockAmount != null,
                 unpricedQty: prev.unpricedQty + (c.stockAmount == null ? Number(c.completedQty || 0) : 0),
+                disusedQty: prev.disusedQty + Number(c.disusedQty || 0), // 불용창고분 (포함+구분표기)
             });
         }
         return m;
@@ -264,6 +267,7 @@ export default function ProcessInventoryPage() {
             amount: completedSummary ? Number(completedSummary.stockAmount || 0) : 0,
             cumAmount: 0,
             unpricedQty: completedSummary ? Number(completedSummary.unpricedQty || 0) : 0,
+            disusedQty: completedSummary ? Number(completedSummary.disusedQty || 0) : 0, // 불용창고분 포함 표시
             completed: true,
         });
         return procRow;
@@ -377,7 +381,7 @@ export default function ProcessInventoryPage() {
     //   트레이스는 (기종|연삭품번)으로 조회. 완성재고 trace는 model/wanNo 필터(part는 비움 = 전 부품).
     const renderCompletedCell = (model, powerCell, wanNo, displayNo) => {
         const e = completedMap.get(`${model}|${powerCell}|${wanNo}`)
-            || { qty: 0, amount: 0, amountKnown: false, unpricedQty: 0 };
+            || { qty: 0, amount: 0, amountKnown: false, unpricedQty: 0, disusedQty: 0 };
         const value = e.qty;
         const clickable = value > 0;
         const classNames = [styles.cell, styles.cellComplete];
@@ -396,6 +400,11 @@ export default function ProcessInventoryPage() {
                             <span className={styles.amountTag}>금액</span>
                             <span className={styles.amountVal}>₩{fmtAmount(e.amount)}</span>
                         </div>
+                    </div>
+                )}
+                {e.disusedQty > 0 && (
+                    <div className={styles.cellUnpriced} title="불용창고(제품자재_불용 등) 실재고 — 완성재고 총계에 포함, 구분 표기">
+                        불용 {fmtNum(e.disusedQty)}
                     </div>
                 )}
                 {e.unpricedQty > 0 && (
@@ -544,6 +553,29 @@ export default function ProcessInventoryPage() {
                                     <div className={styles.flowMetric}>
                                         <span className={styles.flowMetricLabel}>누적금액(₩)</span>
                                         <span className={`${styles.flowMetricAmount} ${styles.flowMetricCum}`}>{fmtAmount(f.cumAmount)}</span>
+                                    </div>
+                                )}
+                                {f.completed && f.disusedQty > 0 && (
+                                    <div className={styles.flowMetric}>
+                                        <span className={styles.flowMetricLabel}>불용창고분</span>
+                                        <span
+                                            className={styles.flowMetricUnpriced}
+                                            title="불용창고(제품자재_불용 등) 실재고 — 완성재고 총계에 포함, 구분 표기"
+                                        >
+                                            {fmtNum(f.disusedQty)}개 포함
+                                        </span>
+                                    </div>
+                                )}
+                                {f.completed && disusedWip.length > 0 && (
+                                    <div className={styles.flowMetric}>
+                                        <span className={styles.flowMetricLabel}>외주불용 재공</span>
+                                        <span
+                                            className={styles.flowMetricUnpriced}
+                                            title={"외주 불용창고의 가공·열처리 산출품 실물 — 진행대기 컬럼과 이중계상하지 않도록 별도 표기: "
+                                                + disusedWip.map((w) => `${w.whName} ${fmtNum(w.qty)}`).join(" / ")}
+                                        >
+                                            {fmtNum(disusedWip.reduce((s, w) => s + (w.qty || 0), 0))}개 별도
+                                        </span>
                                     </div>
                                 )}
                                 {f.unpricedQty > 0 && (
