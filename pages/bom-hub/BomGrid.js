@@ -23,7 +23,7 @@ function fmtNum(v) {
 
 export default function BomGrid({ rows, loading, error }) {
   if (error) return <div className={styles.error}>{error}</div>;
-  if (loading) return <div className={styles.loading}>자재생산BOM 조회 중… (약 10~15초 소요)</div>;
+  if (loading) return <div className={styles.loading}><span className={styles.spinner} /> 자재생산BOM 조회 중… (약 10~15초 소요)</div>;
   if (!rows) return <div className={styles.empty}>좌측에서 생산계획(호기)을 선택하세요</div>;
   if (rows.length === 0) return <div className={styles.empty}>해당 조건의 BOM 데이터가 없습니다</div>;
   return (

@@ -1,5 +1,5 @@
 // /bom-hub — BOMHub조회-호기별 웹 조회 화면 (원본 FrmPDGroupStructureQMergeOne_evdm 재현, 조회 전용)
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
 import styles from './BomHub.module.css';
 import { LeftPane, FilterBar } from './FilterPanel';
@@ -19,6 +19,7 @@ export default function BomHubPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [meta, setMeta] = useState(null);
+  const bomReqSeq = useRef(0); // pbom 요청 시퀀스 토큰 — 늦게 도착한 이전 응답이 최신 상태를 덮어쓰는 레이스 방지
 
   useEffect(() => {
     fetch('/api/bom-hub/spec-structures')
@@ -37,6 +38,7 @@ export default function BomHubPage() {
 
   const loadBom = useCallback((order, f) => {
     if (!order) return;
+    const seq = ++bomReqSeq.current; // 이 요청의 토큰 — 응답 도착 시 최신 요청만 상태 반영
     setLoading(true); setError(null);
     const q = new URLSearchParams({
       bizUnit: String(order.BizUnit), specSeq: String(order.SpecSeq),
@@ -48,10 +50,17 @@ export default function BomHubPage() {
     fetch(`/api/bom-hub/pbom?${q}`)
       .then((r) => r.json())
       .then((j) => {
+        if (seq !== bomReqSeq.current) return; // 뒤늦은 이전 응답 폐기
         if (j.ok) { setBomRows(j.data.rows); setMeta(j.meta); } else { setError(j.error); }
       })
-      .catch(() => setError('BOM 조회 실패'))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (seq !== bomReqSeq.current) return;
+        setError('BOM 조회 실패');
+      })
+      .finally(() => {
+        if (seq !== bomReqSeq.current) return;
+        setLoading(false);
+      });
   }, []);
 
   const onSpec = (specSeq) => { setSelectedSpec(specSeq); loadOrders(specSeq, inOutCheckYN); };
@@ -70,7 +79,7 @@ export default function BomHubPage() {
           inOutCheckYN={inOutCheckYN} onInOutCheckYN={onInOut} />
         <div className={styles.rightPane}>
           <FilterBar filters={filters} onChange={onFilters} disabled={!selectedOrder || loading} />
-          {meta && bomRows && !loading && (
+          {meta && bomRows && !loading && !error && (
             <div>총 {meta.rowCount.toLocaleString()}행 · 조회 {Math.round(meta.elapsedMs / 100) / 10}s
               {selectedOrder ? ` · ${selectedOrder.ModelName}/${selectedOrder.SerialNo}` : ''}</div>
           )}

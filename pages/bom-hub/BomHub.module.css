@@ -15,5 +15,7 @@
 .badgeOn { color: #1660c9; font-weight: 700; }
 .badgeOff { color: #c2c9d2; }
 .loading { padding: 24px; text-align: center; color: #556; }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid #d9dee5; border-top-color: #1660c9; border-radius: 50%; animation: bhspin 0.9s linear infinite; margin-right: 8px; vertical-align: -4px; }
+@keyframes bhspin { to { transform: rotate(360deg); } }
 .error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
 .empty { padding: 24px; text-align: center; color: #889; }
