@@ -1,6 +1,6 @@
 // 자재생산BOM 플랫 그리드 — BOMLevel 들여쓰기 + 읽기전용 뱃지 + Lua 후처리 행 색상.
 // Task 8: 원본 ERP 그리드 전체 컬럼(PBOM_GRID_COLS, 97개) + 마우스 컬럼 폭 조절 + 표시 컬럼 선택 연동.
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './BomHub.module.css';
 import { PBOM_GRID_COLS, pbomRowColor } from '../../lib/bomHubCodes.mjs';
 
@@ -28,29 +28,47 @@ const initialWidths = () => Object.fromEntries(PBOM_GRID_COLS.map((c) => [c.key,
 export default function BomGrid({ rows, loading, error, visibleKeys }) {
   // 컬럼 폭(마우스 리사이즈) — key 기반 객체로 관리해 표시/숨김 토글에도 폭 유지 (Task 8 §D/§F)
   const [widths, setWidths] = useState(initialWidths);
+  const tableRef = useRef(null); // 드래그 중 <col> DOM 직접 갱신용 (state 미경유 — 전체 재렌더 방지)
+  const dragCleanupRef = useRef(null); // 진행 중 드래그의 리스너 해제 함수 (unmount 시 잔존 방지)
+
+  // 표시 컬럼 필터 — 행 렌더마다 재계산 방지
+  const cols = useMemo(
+    () => (visibleKeys ? PBOM_GRID_COLS.filter((c) => visibleKeys.has(c.key)) : PBOM_GRID_COLS),
+    [visibleKeys],
+  );
+
+  // unmount 시 잔존 mousemove/mouseup 리스너 정리 (드래그 도중 화면 전환 대비)
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
 
   if (error) return <div className={styles.error}>{error}</div>;
   if (loading) return <div className={styles.loading}><span className={styles.spinner} /> 자재생산BOM 조회 중… (약 10~15초 소요)</div>;
   if (!rows) return <div className={styles.empty}>좌측에서 생산계획(호기)을 선택하세요</div>;
   if (rows.length === 0) return <div className={styles.empty}>해당 조건의 BOM 데이터가 없습니다</div>;
 
-  const cols = visibleKeys ? PBOM_GRID_COLS.filter((c) => visibleKeys.has(c.key)) : PBOM_GRID_COLS;
-
-  // 마우스 드래그로 컬럼 폭 조절 (Task 8 §D — 구현 방식 고정)
-  const startResize = (key) => (e) => {
+  // 마우스 드래그로 컬럼 폭 조절 (Task 8 §D + 리뷰 반영: 드래그 중 DOM 직결, mouseup에만 state 커밋)
+  const startResize = (key, colIdx) => (e) => {
     e.preventDefault();
     const startX = e.clientX;
     const startWidth = widths[key] ?? 80;
+    // colgroup의 해당 <col> — 드래그 중에는 이 DOM 폭만 직접 갱신 (6,725행×97컬럼 재렌더 회피)
+    const colEl = tableRef.current?.querySelectorAll('col')[colIdx] ?? null;
+    let finalWidth = startWidth;
     document.body.style.userSelect = 'none';
     const onMove = (ev) => {
-      const dx = ev.clientX - startX;
-      setWidths((w) => ({ ...w, [key]: Math.max(40, startWidth + dx) }));
+      finalWidth = Math.max(40, startWidth + (ev.clientX - startX));
+      if (colEl) colEl.style.width = `${finalWidth}px`;
     };
-    const onUp = () => {
+    const cleanup = () => {
       document.body.style.userSelect = '';
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
+      dragCleanupRef.current = null;
     };
+    const onUp = () => {
+      cleanup();
+      setWidths((w) => ({ ...w, [key]: finalWidth })); // 최종 폭만 state 커밋 (표시/숨김 토글 후에도 유지)
+    };
+    dragCleanupRef.current = cleanup;
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   };
@@ -65,16 +83,16 @@ export default function BomGrid({ rows, loading, error, visibleKeys }) {
           </span>
         ))}
       </div>
-      <table className={styles.grid} style={{ tableLayout: 'fixed' }}>
+      <table ref={tableRef} className={styles.grid} style={{ tableLayout: 'fixed' }}>
         <colgroup>
           {cols.map((c) => <col key={c.key} style={{ width: widths[c.key] ?? c.width }} />)}
         </colgroup>
         <thead>
           <tr>
-            {cols.map((c) => (
+            {cols.map((c, i) => (
               <th key={c.key} className={styles.thResizable}>
                 <span className={styles.thLabel}>{c.label}</span>
-                <span className={styles.resizer} onMouseDown={startResize(c.key)} />
+                <span className={styles.resizer} onMouseDown={startResize(c.key, i)} />
               </th>
             ))}
           </tr>
