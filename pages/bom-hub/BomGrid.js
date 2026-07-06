@@ -1,11 +1,12 @@
 // 자재생산BOM 플랫 그리드 — BOMLevel 들여쓰기 + 읽기전용 뱃지 + Lua 후처리 행 색상.
 // Task 8: 원본 ERP 그리드 전체 컬럼(PBOM_GRID_COLS, 97개) + 마우스 컬럼 폭 조절 + 표시 컬럼 선택 연동.
+// Task 10: 표시 컬럼을 순서 있는 배열(visibleCols)로 렌더 + 행 클릭 세부창 연동.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './BomHub.module.css';
 import { PBOM_GRID_COLS, pbomRowColor } from '../../lib/bomHubCodes.mjs';
 
-/** 범례 — pbomRowColor 규칙 순서와 동일 (마지막 항목이 최우선) */
-const LEGEND = [
+/** 범례 — pbomRowColor 규칙 순서와 동일 (마지막 항목이 최우선). RowDetailModal도 재사용 (export). */
+export const LEGEND = [
   ['#FDE9D9', '비구매'],
   ['#FFFF99', '품의미완'],
   ['#66FF99', '입고대기'],
@@ -17,24 +18,27 @@ const LEGEND = [
 function indentOf(bomLevel) {
   return ((String(bomLevel ?? '').split('-').length - 1) * 14);
 }
-function fmtNum(v) {
+/** 콤마 포맷 (RowDetailModal도 재사용 — export) */
+export function fmtNum(v) {
   if (v === null || v === undefined || v === '') return '';
   const n = Number(v);
   return Number.isFinite(n) ? n.toLocaleString('ko-KR', { maximumFractionDigits: 2 }) : String(v);
 }
 
 const initialWidths = () => Object.fromEntries(PBOM_GRID_COLS.map((c) => [c.key, c.width]));
+// key→컬럼정의 조회 테이블 (Task 10 §B) — PBOM_GRID_COLS는 불변이므로 모듈 스코프에서 1회만 생성
+const COL_BY_KEY = Object.fromEntries(PBOM_GRID_COLS.map((c) => [c.key, c]));
 
-export default function BomGrid({ rows, loading, error, visibleKeys }) {
-  // 컬럼 폭(마우스 리사이즈) — key 기반 객체로 관리해 표시/숨김 토글에도 폭 유지 (Task 8 §D/§F)
+export default function BomGrid({ rows, loading, error, visibleCols, onRowClick }) {
+  // 컬럼 폭(마우스 리사이즈) — key 기반 객체로 관리해 표시/숨김 토글·순서변경에도 폭 유지 (Task 8 §D/§F, Task 10 §B)
   const [widths, setWidths] = useState(initialWidths);
   const tableRef = useRef(null); // 드래그 중 <col> DOM 직접 갱신용 (state 미경유 — 전체 재렌더 방지)
   const dragCleanupRef = useRef(null); // 진행 중 드래그의 리스너 해제 함수 (unmount 시 잔존 방지)
 
-  // 표시 컬럼 필터 — 행 렌더마다 재계산 방지
+  // 표시 컬럼 — visibleCols(배열) 순서 그대로 렌더 (Task 10 §B, 알 수 없는 key는 방어적으로 무시)
   const cols = useMemo(
-    () => (visibleKeys ? PBOM_GRID_COLS.filter((c) => visibleKeys.has(c.key)) : PBOM_GRID_COLS),
-    [visibleKeys],
+    () => visibleCols.map((k) => COL_BY_KEY[k]).filter(Boolean),
+    [visibleCols],
   );
 
   // unmount 시 잔존 mousemove/mouseup 리스너 정리 (드래그 도중 화면 전환 대비)
@@ -48,6 +52,7 @@ export default function BomGrid({ rows, loading, error, visibleKeys }) {
   // 마우스 드래그로 컬럼 폭 조절 (Task 8 §D + 리뷰 반영: 드래그 중 DOM 직결, mouseup에만 state 커밋)
   const startResize = (key, colIdx) => (e) => {
     e.preventDefault();
+    e.stopPropagation(); // 리사이즈 핸들 조작이 행 클릭(onRowClick)으로 오발화하지 않도록 (Task 10 §D)
     const startX = e.clientX;
     const startWidth = widths[key] ?? 80;
     // colgroup의 해당 <col> — 드래그 중에는 이 DOM 폭만 직접 갱신 (6,725행×97컬럼 재렌더 회피)
@@ -101,7 +106,8 @@ export default function BomGrid({ rows, loading, error, visibleKeys }) {
           {rows.map((r, i) => {
             const c = pbomRowColor(r);
             return (
-              <tr key={`${r.Chknum}-${r.ItemNo}-${i}`}
+              <tr key={`${r.Chknum}-${r.ItemNo}-${i}`} className={styles.rowClickable}
+                onClick={() => onRowClick?.(r)}
                 style={{ background: c ?? undefined, color: c === '#F61D52' ? '#fff' : undefined }}>
                 {cols.map((col) => {
                   if (col.kind === 'flag') {

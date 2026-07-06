@@ -5,10 +5,13 @@ import styles from './BomHub.module.css';
 import { LeftPane, FilterBar } from './FilterPanel';
 import BomGrid from './BomGrid';
 import ColumnPicker from './ColumnPicker';
-import { PBOM_GRID_COLS } from '../../lib/bomHubCodes.mjs';
+import RowDetailModal from './RowDetailModal';
+import { PBOM_GRID_COLS, DEFAULT_GRID_KEYS } from '../../lib/bomHubCodes.mjs';
 
 const DEFAULT_FILTERS = { poYn: false, isStop: false, poChk: false, poStatus: 2000279001 };
-const VISIBLE_COLS_STORAGE_KEY = 'bomhub.visibleCols.v1'; // Task 8 §F — 표시 컬럼 선택 상태 저장
+// Task 10 §B — 표시 컬럼 상태를 Set(visibleKeys)→순서 있는 배열(visibleCols)로 전환. v1은 더 이상 읽지 않고 삭제.
+const VISIBLE_COLS_STORAGE_KEY_V1 = 'bomhub.visibleCols.v1';
+const VISIBLE_COLS_STORAGE_KEY = 'bomhub.visibleCols.v2';
 
 export default function BomHubPage() {
   const [specs, setSpecs] = useState([]);
@@ -22,29 +25,32 @@ export default function BomHubPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [meta, setMeta] = useState(null);
-  const [visibleKeys, setVisibleKeys] = useState(null); // null=전체표시 (Task 8 §F, SSR-safe 초기값)
+  const [visibleCols, setVisibleCols] = useState(DEFAULT_GRID_KEYS); // Task 10 §B — 초기값=기본 10컬럼 (SSR-safe)
+  const [detailRow, setDetailRow] = useState(null); // Task 10 §D — 행 클릭 세부창 대상 row (null=닫힘)
+  const isFirstColsMount = useRef(true); // 마운트 직후 저장 useEffect가 복원 전 기본값으로 덮어쓰는 것 방지
   const bomReqSeq = useRef(0); // pbom 요청 시퀀스 토큰 — 늦게 도착한 이전 응답이 최신 상태를 덮어쓰는 레이스 방지
 
   // 표시 컬럼 선택 상태 복원 (localStorage — 새로고침 후 유지, GRID_COLS에 없는 저장 키는 무시)
   useEffect(() => {
     try {
+      localStorage.removeItem(VISIBLE_COLS_STORAGE_KEY_V1); // Task 10 §B — 기존 v1 키는 더 이상 사용 안 함, 삭제
       const raw = localStorage.getItem(VISIBLE_COLS_STORAGE_KEY);
       if (!raw) return;
       const arr = JSON.parse(raw);
       if (!Array.isArray(arr) || arr.length === 0) return;
       const validKeys = new Set(PBOM_GRID_COLS.map((c) => c.key));
       const filtered = arr.filter((k) => validKeys.has(k));
-      if (filtered.length > 0) setVisibleKeys(new Set(filtered));
-    } catch { /* localStorage 접근 불가 시 기본값(전체표시) 유지 */ }
+      if (filtered.length > 0) setVisibleCols(filtered);
+    } catch { /* localStorage 접근 불가 시 기본값(DEFAULT_GRID_KEYS) 유지 */ }
   }, []);
 
-  // 표시 컬럼 선택 상태 저장 (사용자가 실제로 변경한 뒤부터 — 초기 null 상태는 저장 skip)
+  // 표시 컬럼 선택 상태 저장 (변경 시마다 v2 저장 — 단, 마운트 직후 첫 실행은 skip해 위 복원 effect와의 레이스 방지)
   useEffect(() => {
-    if (visibleKeys === null) return;
+    if (isFirstColsMount.current) { isFirstColsMount.current = false; return; }
     try {
-      localStorage.setItem(VISIBLE_COLS_STORAGE_KEY, JSON.stringify([...visibleKeys]));
+      localStorage.setItem(VISIBLE_COLS_STORAGE_KEY, JSON.stringify(visibleCols));
     } catch { /* ignore */ }
-  }, [visibleKeys]);
+  }, [visibleCols]);
 
   // 하위 컨텍스트 일괄 리셋 — 진행 중 pbom 응답 무효화 포함
   const resetDownstream = () => {
@@ -107,8 +113,8 @@ export default function BomHubPage() {
   return (
     <>
       <Head><title>BOMHub 조회 - 호기별</title></Head>
+      {/* Task 10 §C — layout 열 순서: 좌 패널 / 메인 / 우측 ColumnPicker (grid-template-columns: 320px 1fr auto) */}
       <div className={styles.layout}>
-        <ColumnPicker visibleKeys={visibleKeys} onChange={setVisibleKeys} />
         <LeftPane specs={specs} bizUnit={bizUnit}
           onBizUnit={(v) => {
             // 컨텍스트 변경 — 진행 중 pbom 응답 무효화 (고아 BOM 렌더 방지)
@@ -125,9 +131,11 @@ export default function BomHubPage() {
               {selectedOrder ? ` · ${selectedOrder.ModelName}/${selectedOrder.SerialNo}` : ''}
               {selectedOrder?.DvDate ? <span className={styles.shippedBadge}>출하 완료된 제품 (조회만 가능)</span> : null}</div>
           )}
-          <BomGrid rows={bomRows} loading={loading} error={error} visibleKeys={visibleKeys} />
+          <BomGrid rows={bomRows} loading={loading} error={error} visibleCols={visibleCols} onRowClick={setDetailRow} />
         </div>
+        <ColumnPicker visibleCols={visibleCols} onChange={setVisibleCols} />
       </div>
+      <RowDetailModal row={detailRow} onClose={() => setDetailRow(null)} />
     </>
   );
 }
