@@ -105,10 +105,12 @@ export default function BomHubPage() {
       });
   }, []);
 
-  const onSpec = (specSeq) => { setSelectedSpec(specSeq); loadOrders(specSeq, inOutCheckYN); };
-  const onInOut = (v) => { setInOutCheckYN(v); if (selectedSpec) loadOrders(selectedSpec, v); };
-  const onOrder = (o) => { setSelectedOrder(o); loadBom(o, filters); };
-  const onFilters = (f) => { setFilters(f); loadBom(selectedOrder, f); };
+  // 컨텍스트 변경 시 행 세부창 닫기 — 그리드는 새 결과로 바뀌는데 모달이 이전 행(stale)을 계속 표시하는 것 방지
+  const onSpec = (specSeq) => { setDetailRow(null); setSelectedSpec(specSeq); loadOrders(specSeq, inOutCheckYN); };
+  const onInOut = (v) => { setDetailRow(null); setInOutCheckYN(v); if (selectedSpec) loadOrders(selectedSpec, v); };
+  const onOrder = (o) => { setDetailRow(null); setSelectedOrder(o); loadBom(o, filters); };
+  const onFilters = (f) => { setDetailRow(null); setFilters(f); loadBom(selectedOrder, f); };
+  const closeDetail = useCallback(() => setDetailRow(null), []); // 참조 안정화 — 모달 ESC 리스너 불필요 재등록 방지
 
   return (
     <>
@@ -117,7 +119,8 @@ export default function BomHubPage() {
       <div className={styles.layout}>
         <LeftPane specs={specs} bizUnit={bizUnit}
           onBizUnit={(v) => {
-            // 컨텍스트 변경 — 진행 중 pbom 응답 무효화 (고아 BOM 렌더 방지)
+            // 컨텍스트 변경 — 진행 중 pbom 응답 무효화 (고아 BOM 렌더 방지) + 행 세부창 닫기 (stale 방지)
+            setDetailRow(null);
             resetDownstream();
             setBizUnit(v); setSelectedSpec(null); setOrders([]);
           }}
@@ -135,7 +138,7 @@ export default function BomHubPage() {
         </div>
         <ColumnPicker visibleCols={visibleCols} onChange={setVisibleCols} />
       </div>
-      <RowDetailModal row={detailRow} onClose={() => setDetailRow(null)} />
+      <RowDetailModal row={detailRow} onClose={closeDetail} />
     </>
   );
 }
