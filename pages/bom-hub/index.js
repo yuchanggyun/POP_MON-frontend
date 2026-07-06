@@ -21,6 +21,16 @@ export default function BomHubPage() {
   const [meta, setMeta] = useState(null);
   const bomReqSeq = useRef(0); // pbom 요청 시퀀스 토큰 — 늦게 도착한 이전 응답이 최신 상태를 덮어쓰는 레이스 방지
 
+  // 하위 컨텍스트 일괄 리셋 — 진행 중 pbom 응답 무효화 포함
+  const resetDownstream = () => {
+    bomReqSeq.current += 1;
+    setSelectedOrder(null);
+    setBomRows(null);
+    setMeta(null);
+    setError(null);
+    setLoading(false);
+  };
+
   useEffect(() => {
     fetch('/api/bom-hub/spec-structures')
       .then((r) => r.json())
@@ -30,8 +40,7 @@ export default function BomHubPage() {
 
   const loadOrders = useCallback((specSeq, inOut) => {
     // 컨텍스트 변경 — 진행 중 pbom 응답 무효화 (고아 BOM 렌더 방지)
-    bomReqSeq.current += 1; setLoading(false);
-    setSelectedOrder(null); setBomRows(null); setError(null);
+    resetDownstream();
     fetch(`/api/bom-hub/order-info?bizUnit=${bizUnit}&specSeq=${specSeq}&inOutCheckYN=${inOut ? 1 : 0}`)
       .then((r) => r.json())
       .then((j) => (j.ok ? setOrders(j.data.rows) : setError(j.error)))
@@ -77,8 +86,8 @@ export default function BomHubPage() {
         <LeftPane specs={specs} bizUnit={bizUnit}
           onBizUnit={(v) => {
             // 컨텍스트 변경 — 진행 중 pbom 응답 무효화 (고아 BOM 렌더 방지)
-            bomReqSeq.current += 1; setLoading(false);
-            setBizUnit(v); setSelectedSpec(null); setOrders([]); setBomRows(null);
+            resetDownstream();
+            setBizUnit(v); setSelectedSpec(null); setOrders([]);
           }}
           selectedSpec={selectedSpec} onSpec={onSpec}
           orders={orders} selectedOrder={selectedOrder} onOrder={onOrder}
