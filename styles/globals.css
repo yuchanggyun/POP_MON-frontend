@@ -1,4 +1,226 @@
-html, body, #__next { height: 100%; margin:0; padding:0; font-family: Inter, Arial, sans-serif; }
-input { padding:10px; border:1px solid #d0d7df; border-radius:6px; }
-button { padding:10px 14px; border-radius:6px; }
+/* Design Tokens as CSS Variables */
+:root {
+  /* Primary Colors */
+  --color-primary-dark: #1F4040;
+  --color-primary-border: #2C5555;
+
+  /* Semantic Colors - Success */
+  --color-success-main: #2E7D32;
+  --color-success-bg: #E8F5E9;
+  --color-success-border: #81C784;
+
+  /* Semantic Colors - Info */
+  --color-info-main: #42A5F5;
+  --color-info-bg: #E8F4F8;
+  --color-info-border: #90CAF9;
+
+  /* Semantic Colors - Warning */
+  --color-warning-main: #E65100;
+  --color-warning-bg: #FFF4E6;
+  --color-warning-border: #FFD54F;
+
+  /* Neutral Colors */
+  --color-text-primary: #2C3E50;
+  --color-text-secondary: #5F6C7B;
+  --color-text-muted: #95A5B8;
+  --color-background-main: #F5F7FA;
+  --color-background-card: #FFFFFF;
+
+  /* Spacing */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 20px;
+  --spacing-xxl: 24px;
+
+  /* Font Sizes */
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 24px;
+  --font-size-xxl: 32px;
+
+  /* Border Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 2px 6px rgba(44, 62, 80, 0.08);
+  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.12);
+
+  /* Focus Ring */
+  --focus-ring-color: #42A5F5;
+  --focus-ring-offset: 2px;
+}
+
+/* Base Styles */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html, body, #__next {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+input {
+  padding: 10px;
+  border: 1px solid #d0d7df;
+  border-radius: var(--radius-md);
+}
+
+button {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Focus Styles for Accessibility */
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+
+/* Skip Link for Keyboard Navigation */
+.skip-link {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  padding: var(--spacing-sm) var(--spacing-md);
+  background-color: var(--color-primary-dark);
+  color: white;
+  text-decoration: none;
+  z-index: 9999;
+  transition: top 0.2s ease;
+}
+
+.skip-link:focus {
+  top: 0;
+}
+
+/* Screen Reader Only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Animations */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Utility Classes */
+.text-success { color: var(--color-success-main); }
+.text-info { color: var(--color-info-main); }
+.text-warning { color: var(--color-warning-main); }
+.text-muted { color: var(--color-text-muted); }
+
+.bg-success { background-color: var(--color-success-bg); }
+.bg-info { background-color: var(--color-info-bg); }
+.bg-warning { background-color: var(--color-warning-bg); }
+
+/* Card Component Base */
+.card {
+  background-color: var(--color-background-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: var(--spacing-lg);
+}
+
+/* Badge Base */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+}
+
+/* Status Indicator Dot */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.status-dot--active {
+  animation: pulse 1.5s ease-in-out infinite;
+}
 

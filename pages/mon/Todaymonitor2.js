@@ -1,21 +1,17 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROC_MAP, transformApiData, parseCard, extractWorkers } from './Procmappingutils';
+import { StatBadge } from '../../component';
+import {
+    COLORS as DESIGN_COLORS,
+    PROC_COLORS,
+    PROC_ACCENT_COLORS,
+    SPACING,
+    RADIUS,
+    LAYOUT
+} from '../../styles/design-tokens';
 
-/** ===== 설정 ===== */
-const COLORS = [
-    '#E8F4F8', '#E3F2E8', '#E8EEF4', '#F0EDE8', '#E8E8F0',
-    '#E3F4F4', '#F0F0E8', '#E8F4ED', '#F0E8EC',
-    '#E4F4FF', '#E4FFF4', '#F4E8F0', '#F0F4E8',
-];
-
-const ACCENT_COLORS = [
-    '#5B8C9F', '#6B9B7F', '#5B7C9F', '#9B8B6F', '#7B7B9F',
-    '#5B9B9B', '#9B9B6F', '#6B9B8B', '#9B6B7B',
-    '#4A7C9F', '#5B9B7F', '#9B6B8F', '#9B9B5B',
-];
-
-const REFRESH_MS = 10_000;
+const REFRESH_MS = LAYOUT.refreshMs;
 
 // 레이아웃 구조 정의 - key 기반 매핑
 const LAYOUT_SECTIONS = [
@@ -273,8 +269,8 @@ export default function TodayMonitor() {
             return {
                 ...section,
                 cards,
-                color: COLORS[sectionIdx % COLORS.length],
-                accentColor: ACCENT_COLORS[sectionIdx % ACCENT_COLORS.length],
+                color: PROC_COLORS[sectionIdx % PROC_COLORS.length],
+                accentColor: PROC_ACCENT_COLORS[sectionIdx % PROC_ACCENT_COLORS.length],
             };
         });
     }, [rows]);
@@ -284,11 +280,11 @@ export default function TodayMonitor() {
             height: '100vh',
             display: 'flex',
             flexDirection: 'column',
-            background: '#F5F7FA'
+            background: DESIGN_COLORS.background.main
         }}>
             {/* 상단 헤더 */}
-            <div style={{
-                padding: '10px 16px',
+            <header style={{
+                padding: `${SPACING.sm + 2}px ${SPACING.lg}px`,
                 background: '#2B3740',
                 borderBottom: '2px solid #1E2933',
                 display: 'flex',
@@ -298,9 +294,9 @@ export default function TodayMonitor() {
                 <div style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 12,
+                    gap: SPACING.md,
                 }}>
-                    <span style={{ fontSize: 18, color: '#95A5B6' }}>⚙️</span>
+                    <span style={{ fontSize: 18, color: DESIGN_COLORS.text.muted }} aria-hidden="true">⚙️</span>
                     <h1 style={{
                         margin: 0,
                         fontWeight: 700,
@@ -312,24 +308,24 @@ export default function TodayMonitor() {
                     </h1>
                 </div>
 
-                <span style={{
+                <time style={{
                     fontSize: 11,
                     color: '#7F8FA0',
                     fontWeight: 600,
                     fontFamily: 'monospace'
-                }}>
+                }} aria-label={`보고일: ${lastText}`}>
                     보고일 | {lastText}
-                </span>
-            </div>
+                </time>
+            </header>
 
             {/* 통계 바 */}
-            <div style={{
-                padding: '8px 16px',
+            <nav style={{
+                padding: `${SPACING.sm}px ${SPACING.lg}px`,
                 background: '#2B3740',
                 borderBottom: '1px solid #1E2933',
                 display: 'flex',
-                gap: 10,
-            }}>
+                gap: SPACING.sm + 2,
+            }} role="group" aria-label="통계 정보">
                 <StatBox
                     icon="⚙️"
                     label="활성 공정"
@@ -348,22 +344,22 @@ export default function TodayMonitor() {
                     value={`${stats.totalWorkers}명`}
                     color="#FF5252"
                 />
-            </div>
+            </nav>
 
             {/* 메인 그리드 영역 */}
-            <div style={{
+            <main style={{
                 flex: 1,
                 overflow: 'auto',
-                padding: 8,
-                background: '#F5F7FA',
-            }}>
+                padding: SPACING.sm,
+                background: DESIGN_COLORS.background.main,
+            }} role="main">
                 <div style={{
                     display: 'grid',
                     gridTemplateColumns: 'repeat(9, 1fr)',
                     gridTemplateRows: 'auto',
-                    gap: 8,
+                    gap: SPACING.sm,
                     height: '100%',
-                }}>
+                }} role="grid">
                     {sectionData.map((section, idx) => (
                         <ProcessSection key={`section_${idx}`} section={section} />
                     ))}
@@ -374,14 +370,14 @@ export default function TodayMonitor() {
                     <div style={{
                         textAlign: 'center',
                         padding: '60px 20px',
-                        color: '#7F8FA0',
+                        color: DESIGN_COLORS.text.muted,
                         fontSize: 15,
                         fontWeight: 600,
-                    }}>
+                    }} role="status" aria-label="데이터 없음">
                         📋 표시할 작업 데이터가 없습니다
                     </div>
                 )}
-            </div>
+            </main>
 
             <style jsx global>{`
                 * { box-sizing: border-box; }
@@ -411,17 +407,17 @@ function StatBox({ icon, label, value, color }) {
         <div style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 8,
-            padding: '6px 14px',
+            gap: SPACING.sm,
+            padding: `${SPACING.xs + 2}px ${SPACING.md + 2}px`,
             background: '#34424E',
-            borderRadius: 6,
+            borderRadius: RADIUS.md,
             border: '1px solid #1E2933',
-        }}>
-            <span style={{ fontSize: 16, color }}>{icon}</span>
+        }} role="status" aria-label={`${label}: ${value}`}>
+            <span style={{ fontSize: 16, color }} aria-hidden="true">{icon}</span>
             <div style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 8,
+                gap: SPACING.sm,
             }}>
                 <span style={{
                     fontSize: 11,
@@ -447,18 +443,18 @@ function ProcessSection({ section }) {
     const { title, icon, gridArea, cardCols, cardRows, cards, color, accentColor, keys } = section;
 
     return (
-        <div style={{
+        <section style={{
             gridArea: gridArea,
             display: 'flex',
             flexDirection: 'column',
-            background: '#FFFFFF',
+            background: DESIGN_COLORS.background.card,
             border: `2px solid ${accentColor}`,
-            borderRadius: 8,
+            borderRadius: RADIUS.lg,
             overflow: 'hidden',
-        }}>
+        }} aria-labelledby={`section-${title}`}>
             {/* 헤더 */}
             <div style={{
-                padding: '8px 12px',
+                padding: `${SPACING.sm}px ${SPACING.md}px`,
                 background: color,
                 borderBottom: `2px solid ${accentColor}`,
                 display: 'flex',
@@ -468,13 +464,13 @@ function ProcessSection({ section }) {
                 <div style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 6,
+                    gap: SPACING.xs + 2,
                 }}>
-                    <span style={{ fontSize: 16 }}>{icon}</span>
-                    <span style={{
+                    <span style={{ fontSize: 16 }} aria-hidden="true">{icon}</span>
+                    <span id={`section-${title}`} style={{
                         fontWeight: 700,
                         fontSize: 13,
-                        color: '#2C3E50',
+                        color: DESIGN_COLORS.text.primary,
                         letterSpacing: '-0.3px',
                     }}>
                         {title}
@@ -483,8 +479,8 @@ function ProcessSection({ section }) {
                 <span style={{
                     fontSize: 11,
                     fontWeight: 600,
-                    color: '#5F6C7B',
-                }}>
+                    color: DESIGN_COLORS.text.secondary,
+                }} aria-label={`${cards.length}건의 작업`}>
                     {cards.length}건
                 </span>
             </div>
@@ -492,13 +488,13 @@ function ProcessSection({ section }) {
             {/* 카드 그리드 */}
             <div style={{
                 flex: 1,
-                padding: 6,
+                padding: SPACING.xs + 2,
                 display: 'grid',
                 gridTemplateColumns: `repeat(${cardCols}, 1fr)`,
                 gridTemplateRows: `repeat(${cardRows}, 1fr)`,
-                gap: 6,
+                gap: SPACING.xs + 2,
                 overflow: 'auto',
-            }}>
+            }} role="list">
                 {cards.map((card, idx) => (
                     <ProcCard
                         key={`${card.procKey}_${card.rowIndex}`}
@@ -513,31 +509,32 @@ function ProcessSection({ section }) {
                     <div
                         key={`empty_${idx}`}
                         style={{
-                            background: '#F8F9FA',
+                            background: DESIGN_COLORS.background.main,
                             border: '2px dashed #D5DDE5',
-                            borderRadius: 6,
+                            borderRadius: RADIUS.md,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             minHeight: 80,
                         }}
+                        aria-hidden="true"
                     >
-                        <span style={{ color: '#B0BEC5', fontSize: 11 }}>대기</span>
+                        <span style={{ color: DESIGN_COLORS.text.muted, fontSize: 11 }}>대기</span>
                     </div>
                 ))}
             </div>
-        </div>
+        </section>
     );
 }
 
 // 공정 카드 컴포넌트
 function ProcCard({ card, color, accentColor }) {
     return (
-        <div style={{
+        <article style={{
             background: color,
             border: `2px solid ${accentColor}`,
-            borderRadius: 6,
-            padding: 10,
+            borderRadius: RADIUS.md,
+            padding: SPACING.sm + 2,
             transition: 'all 0.2s ease',
             cursor: 'pointer',
             minHeight: 80,
@@ -546,13 +543,15 @@ function ProcCard({ card, color, accentColor }) {
             justifyContent: 'space-between',
         }}
              className="procCard"
+             role="listitem"
+             aria-label={`${card.parsed.model} 작업`}
         >
             {/* 모델명 */}
             <div style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#2C3E50',
-                marginBottom: 4,
+                color: DESIGN_COLORS.text.primary,
+                marginBottom: SPACING.xs,
                 lineHeight: 1.2,
             }}>
                 {card.parsed.model}
@@ -562,8 +561,8 @@ function ProcCard({ card, color, accentColor }) {
             <div style={{
                 fontSize: 10,
                 fontWeight: 600,
-                color: '#5F6C7B',
-                marginBottom: 6,
+                color: DESIGN_COLORS.text.secondary,
+                marginBottom: SPACING.xs + 2,
             }}>
                 {card.parsed.workNumber}
             </div>
@@ -571,16 +570,16 @@ function ProcCard({ card, color, accentColor }) {
             {/* 통계 */}
             <div style={{
                 display: 'flex',
-                gap: 8,
-                marginBottom: 6,
+                gap: SPACING.sm,
+                marginBottom: SPACING.xs + 2,
             }}>
                 <div style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 3,
                 }}>
-                    <span style={{ fontSize: 11, color: accentColor }}>👷</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#2C3E50' }}>
+                    <span style={{ fontSize: 11, color: accentColor }} aria-hidden="true">👷</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: DESIGN_COLORS.text.primary }} aria-label={`작업인원 ${card.parsed.workers}명`}>
                         {card.parsed.workers}
                     </span>
                 </div>
@@ -589,8 +588,8 @@ function ProcCard({ card, color, accentColor }) {
                     alignItems: 'center',
                     gap: 3,
                 }}>
-                    <span style={{ fontSize: 11, color: accentColor }}>⏱</span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#2C3E50' }}>
+                    <span style={{ fontSize: 11, color: accentColor }} aria-hidden="true">⏱</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: DESIGN_COLORS.text.primary }} aria-label={`투입공수 ${card.parsed.hours}시간`}>
                         {card.parsed.hours}h
                     </span>
                 </div>
@@ -613,7 +612,7 @@ function ProcCard({ card, color, accentColor }) {
                                 border: `1px solid ${accentColor}40`,
                                 fontSize: 9,
                                 fontWeight: 600,
-                                color: '#2C3E50',
+                                color: DESIGN_COLORS.text.primary,
                             }}
                         >
                             {name}
@@ -621,6 +620,6 @@ function ProcCard({ card, color, accentColor }) {
                     ))}
                 </div>
             )}
-        </div>
+        </article>
     );
 }

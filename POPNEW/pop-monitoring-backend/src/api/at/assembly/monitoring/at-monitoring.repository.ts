@@ -1,0 +1,32 @@
+import {
+  AtGridRowDbDto,
+  AtLocationDbDto,
+  AtPlanRowDbDto,
+  AtProcRowDbDto,
+} from './dto/internal/at-monitoring.db.dto';
+
+export abstract class AtMonitoringRepository {
+  /** 금일 작업 카드 그리드 (evdm_TPDPOPDailyWorkProcDailyWorkingQueryAt) */
+  abstract findTodayGrid(factUnit: number): Promise<AtGridRowDbDto[]>;
+
+  /** 실시간 작업 카드 그리드 (evdm_TPDPOPLiveWorkStatusQueryAT — 시작시간 포함) */
+  abstract findLiveStatus(factUnit: number): Promise<AtGridRowDbDto[]>;
+
+  /** 작업로케이션 목록 (EVDM_SPDCodeHelpPOPWorkLocation) */
+  abstract findLocations(factUnit: number): Promise<AtLocationDbDto[]>;
+
+  /** 로케이션별 생산계획 목록 (evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery) */
+  abstract findPlans(
+    factUnit: number,
+    procLocSeq: number,
+    startDate: string,
+    endDate: string,
+  ): Promise<AtPlanRowDbDto[]>;
+
+  /** 플랜×로케이션 공정별 수량/상태 (evdm_SPDPOPDailyWorkProcQuery_AT) */
+  abstract findProcRows(
+    factUnit: number,
+    procLocSeq: number,
+    prodPlanSeq: number,
+  ): Promise<AtProcRowDbDto[]>;
+}

@@ -1,5 +1,11 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    COLORS as DESIGN_COLORS,
+    PROC_COLORS,
+    SPACING,
+    LAYOUT
+} from '../../styles/design-tokens';
 
 /** ===== 설정 ===== */
 const PROC_MAP = [
@@ -14,13 +20,11 @@ const PROC_MAP = [
     { key: 'PROC_9',  title: '확인검사' },
 ];
 
-const COLORS = ['#FFF4C6','#E9FFD3','#E8F3FF','#FFF0E0','#F3E8FF','#E3FBFF','#FDF2CF','#E9FFF1','#FFE6F4'];
-
 const HEADER_H = 64;
-const GAP = 12;
+const GAP = SPACING.md;
 const ROW_H = 170;
-const PADDING_H = 12;
-const REFRESH_MS = 10_000;
+const PADDING_H = SPACING.md;
+const REFRESH_MS = LAYOUT.refreshMs;
 
 /** ===== 도우미 ===== */
 function parseCard(text) {
@@ -225,8 +229,8 @@ export default function TodayMonitor() {
                             key={p.key}
                             className="headCell"
                             style={{
-                                background: COLORS[idx],
-                                borderColor: COLORS[idx],
+                                background: PROC_COLORS[idx % PROC_COLORS.length],
+                                borderColor: PROC_COLORS[idx % PROC_COLORS.length],
                             }}
                         >
                             {p.title}
@@ -250,7 +254,7 @@ export default function TodayMonitor() {
                                 const raw = r?.[p.key];
                                 const parsed = parseCard(raw);
                                 const has = !!parsed && parsed.lineCount >= 1;
-                                const colBg = COLORS[ci];
+                                const colBg = PROC_COLORS[ci % PROC_COLORS.length];
 
                                 return (
                                     <div

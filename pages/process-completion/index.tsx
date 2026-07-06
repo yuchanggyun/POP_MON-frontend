@@ -115,13 +115,27 @@ const ChevronRightIcon = () => (
     </svg>
 );
 
+const PlayIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+    </svg>
+);
+
+const PauseIcon = () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <rect x="6" y="4" width="4" height="16"></rect>
+        <rect x="14" y="4" width="4" height="16"></rect>
+    </svg>
+);
+
 export default function ProcessCompletionPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [columns, setColumns] = useState<ProcessColumn[]>([]);
     const [data, setData] = useState<ProductionPlan[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 30;
+    const [isAutoRotate, setIsAutoRotate] = useState(true);
+    const itemsPerPage = 27;
 
     const [searchParams, setSearchParams] = useState({
         factUnit: "2",
@@ -137,6 +151,22 @@ export default function ProcessCompletionPage() {
         if (!y || !m) return "";
         return `${y}-${m}`;
     }, [searchParams.workingEndDate]);
+
+    // 자동 순환 기능
+    useEffect(() => {
+        if (!isAutoRotate || totalPages <= 1) return;
+
+        const interval = setInterval(() => {
+            setCurrentPage((prev) => {
+                if (prev >= totalPages) {
+                    return 1; // 마지막 페이지면 첫 페이지로
+                }
+                return prev + 1;
+            });
+        }, 5000); // 5초마다 페이지 전환
+
+        return () => clearInterval(interval);
+    }, [isAutoRotate, data.length]);
 
     useEffect(() => {
         fetchData();
@@ -218,7 +248,7 @@ export default function ProcessCompletionPage() {
     const handleExcelDownload = () => {
         if (data.length === 0) return;
 
-        const headers = ["기종", "호기", "생산계획번호", "총공수", ...columns.map((c) => getProcessDisplayName(c.name, ""))];
+        const headers = ["기종", "호기", "생산완료여부 및 옵션정보 ★완료예상일★", "총공수", ...columns.map((c) => getProcessDisplayName(c.name, ""))];
         const rows = data.map((plan) => [
             plan.modelName,
             plan.serialNo,
@@ -255,6 +285,10 @@ export default function ProcessCompletionPage() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
+    const toggleAutoRotate = () => {
+        setIsAutoRotate(!isAutoRotate);
+    };
+
     return (
         <div className={styles.container}>
             {/* 헤더 */}
@@ -274,6 +308,15 @@ export default function ProcessCompletionPage() {
                         >
                             {loading ? <LoaderIcon /> : <SearchIcon />}
                             <span>{loading ? "조회중..." : "조회"}</span>
+                        </button>
+
+                        <button
+                            onClick={toggleAutoRotate}
+                            disabled={totalPages <= 1}
+                            className={`${styles.btn} ${isAutoRotate ? styles.btnWarning : styles.btnSecondary}`}
+                        >
+                            {isAutoRotate ? <PauseIcon /> : <PlayIcon />}
+                            <span>{isAutoRotate ? "자동순환 중지" : "자동순환 시작"}</span>
                         </button>
 
                         <button
@@ -328,7 +371,7 @@ export default function ProcessCompletionPage() {
                                     <tr className={styles.headerRow}>
                                         <th className={`${styles.th} ${styles.stickyCol1}`}>기종</th>
                                         <th className={`${styles.th} ${styles.stickyCol2}`}>호기</th>
-                                        <th className={`${styles.th} ${styles.stickyCol3}`}>생산계획번호</th>
+                                        <th className={`${styles.th} ${styles.stickyCol3}`}>생산완료여부 및 옵션정보 ★완료예상일★</th>
                                         <th className={`${styles.th} ${styles.stickyCol4}`}>총공수</th>
                                         {columns.map((col, idx) => {
                                             const firstProcessName = data[0]?.processes[idx]?.process || "";
@@ -359,38 +402,44 @@ export default function ProcessCompletionPage() {
                                             </td>
                                         </tr>
                                     ) : (
-                                        currentData.map((plan, rowIdx) => (
-                                            <tr key={plan.rowIdx ?? rowIdx} className={rowIdx % 2 === 0 ? styles.rowEven : styles.rowOdd}>
-                                                <td className={`${styles.td} ${styles.stickyCol1}`}>
-                                                    {plan.modelName}
-                                                </td>
-                                                <td className={`${styles.td} ${styles.stickyCol2}`}>
-                                                    {plan.serialNo}
-                                                </td>
-                                                <td className={`${styles.td} ${styles.stickyCol3}`}>
-                                                    {plan.prodPlanNo}
-                                                </td>
-                                                <td className={`${styles.td} ${styles.stickyCol4}`}>
-                                                    {plan.totalWorkTime}
-                                                </td>
+                                        currentData.map((plan, rowIdx) => {
+                                            // 생산완료여부 판별
+                                            const isProduction = plan.prodPlanNo.startsWith("1. ");
+                                            const isCompleted = plan.prodPlanNo.startsWith("2. ");
 
-                                                {plan.processes.map((process) => {
-                                                    const isCompleted = process.status === "완료";
-                                                    const processDisplayName = process.process ? process.process.replace(/^BP_/, "") : "";
+                                            return (
+                                                <tr key={plan.rowIdx ?? rowIdx} className={rowIdx % 2 === 0 ? styles.rowEven : styles.rowOdd}>
+                                                    <td className={`${styles.td} ${styles.stickyCol1} ${isProduction ? styles.production : ''} ${isCompleted ? styles.completed : ''}`}>
+                                                        {plan.modelName}
+                                                    </td>
+                                                    <td className={`${styles.td} ${styles.stickyCol2} ${isProduction ? styles.production : ''} ${isCompleted ? styles.completed : ''}`}>
+                                                        {plan.serialNo}
+                                                    </td>
+                                                    <td className={`${styles.td} ${styles.stickyCol3} ${isProduction ? styles.production : ''} ${isCompleted ? styles.completed : ''}`}>
+                                                        {plan.prodPlanNo}
+                                                    </td>
+                                                    <td className={`${styles.td} ${styles.stickyCol4}`}>
+                                                        {plan.totalWorkTime}
+                                                    </td>
 
-                                                    if (processDisplayName === "비가동") return null;
+                                                    {plan.processes.map((process) => {
+                                                        const isProcessCompleted = process.status === "완료";
+                                                        const processDisplayName = process.process ? process.process.replace(/^BP_/, "") : "";
 
-                                                    return (
-                                                        <td
-                                                            key={process.colId}
-                                                            className={`${styles.td} ${isCompleted ? styles.processCompleted : styles.processIncomplete}`}
-                                                        >
-                                                            {process.process && formatDate(process.date)}
-                                                        </td>
-                                                    );
-                                                })}
-                                            </tr>
-                                        ))
+                                                        if (processDisplayName === "비가동") return null;
+
+                                                        return (
+                                                            <td
+                                                                key={process.colId}
+                                                                className={`${styles.td} ${isProcessCompleted ? styles.processCompleted : styles.processIncomplete}`}
+                                                            >
+                                                                {process.process && formatDate(process.date)}
+                                                            </td>
+                                                        );
+                                                    })}
+                                                </tr>
+                                            );
+                                        })
                                     )}
                                     </tbody>
                                 </table>
@@ -412,7 +461,7 @@ export default function ProcessCompletionPage() {
                                         <ChevronLeftIcon />
                                     </button>
                                     <span className={styles.pageInfo}>
-                                        {currentPage} - {totalPages}
+                                        {currentPage} / {totalPages}
                                     </span>
                                     <button
                                         onClick={() => handlePageChange(currentPage + 1)}

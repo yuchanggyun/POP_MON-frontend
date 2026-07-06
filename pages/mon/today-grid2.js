@@ -1,5 +1,12 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+    COLORS as DESIGN_COLORS,
+    PROC_COLORS,
+    PROC_ACCENT_COLORS,
+    SPACING,
+    LAYOUT
+} from '../../styles/design-tokens';
 
 /** ===== 설정 ===== */
 const PROC_MAP = [
@@ -14,36 +21,11 @@ const PROC_MAP = [
     { key: 'PROC_9', title: '확인검사', icon: '✓' },
 ];
 
-// 자동차 제조업 컨셉 - 차분하고 전문적인 색상
-const COLORS = [
-    '#E8F4F8', // 연한 청록
-    '#E3F2E8', // 연한 민트
-    '#E8EEF4', // 연한 블루그레이
-    '#F0EDE8', // 연한 베이지
-    '#E8E8F0', // 연한 라벤더그레이
-    '#E3F4F4', // 연한 시안
-    '#F0F0E8', // 연한 아이보리
-    '#E8F4ED', // 연한 그린그레이
-    '#F0E8EC', // 연한 로즈그레이
-];
-
-const ACCENT_COLORS = [
-    '#5B8C9F', // 청록
-    '#6B9B7F', // 민트그린
-    '#5B7C9F', // 블루그레이
-    '#9B8B6F', // 브라운그레이
-    '#7B7B9F', // 퍼플그레이
-    '#5B9B9B', // 틸
-    '#9B9B6F', // 올리브
-    '#6B9B8B', // 시그린
-    '#9B6B7B', // 로즈그레이
-];
-
 const HEADER_H = 72;
-const GAP = 12;
+const GAP = SPACING.md;
 const ROW_H = 180;
-const PADDING_H = 16;
-const REFRESH_MS = 10_000;
+const PADDING_H = SPACING.lg;
+const REFRESH_MS = LAYOUT.refreshMs;
 
 /** ===== 도우미 ===== */
 function parseCard(text) {
@@ -334,9 +316,9 @@ export default function TodayMonitor() {
                             key={p.key}
                             className="headCell"
                             style={{
-                                background: COLORS[idx],
-                                borderColor: ACCENT_COLORS[idx],
-                                color: ACCENT_COLORS[idx],
+                                background: PROC_COLORS[idx % PROC_COLORS.length],
+                                borderColor: PROC_ACCENT_COLORS[idx % PROC_ACCENT_COLORS.length],
+                                color: PROC_ACCENT_COLORS[idx % PROC_ACCENT_COLORS.length],
                             }}
                         >
                             <span className="headIcon">{p.icon}</span>
@@ -359,8 +341,8 @@ export default function TodayMonitor() {
                                 const raw = r?.[p.key];
                                 const parsed = parseCard(raw);
                                 const has = !!parsed && parsed.lineCount >= 1;
-                                const colBg = COLORS[ci];
-                                const accentColor = ACCENT_COLORS[ci];
+                                const colBg = PROC_COLORS[ci % PROC_COLORS.length];
+                                const accentColor = PROC_ACCENT_COLORS[ci % PROC_ACCENT_COLORS.length];
 
                                 return (
                                     <div

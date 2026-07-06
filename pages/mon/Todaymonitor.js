@@ -1,34 +1,22 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROC_MAP, transformApiData, parseCard, extractWorkers } from './Procmappingutils';
+import {
+    COLORS as DESIGN_COLORS,
+    PROC_COLORS,
+    PROC_ACCENT_COLORS,
+    SPACING,
+    LAYOUT
+} from '../../styles/design-tokens';
 
 /** ===== 설정 ===== */
 // PROC_MAP은 utils에서 import
 
-// 자동차 제조업 컨셉 - 차분하고 전문적인 색상
-const COLORS = [
-    '#E8F4F8', '#E3F2E8', '#E8EEF4', '#F0EDE8', '#E8E8F0',
-    '#E3F4F4', '#F0F0E8', '#E8F4ED', '#F0E8EC',
-    '#E4F4FF', // 연한 스카이블루
-    '#E4FFF4', // 연한 민트
-    '#F4E8F0', // 연한 핑크그레이
-    '#F0F4E8', // 연한 옐로우그린
-];
-
-const ACCENT_COLORS = [
-    '#5B8C9F', '#6B9B7F', '#5B7C9F', '#9B8B6F', '#7B7B9F',
-    '#5B9B9B', '#9B9B6F', '#6B9B8B', '#9B6B7B',
-    '#4A7C9F', // 진한 블루
-    '#5B9B7F', // 진한 그린
-    '#9B6B8F', // 핑크그레이
-    '#9B9B5B', // 옐로우그린
-];
-
 const HEADER_H = 66;
-const GAP = 8;
+const GAP = SPACING.md;
 const ROW_H = 220;
-const PADDING_H = 8;
-const REFRESH_MS = 10_000;
+const PADDING_H = SPACING.sm;
+const REFRESH_MS = LAYOUT.refreshMs;
 
 export default function TodayMonitor() {
     const [rows, setRows] = useState([]);
@@ -403,9 +391,9 @@ export default function TodayMonitor() {
                             key={p.key}
                             className="headCell"
                             style={{
-                                background: COLORS[idx],
-                                borderColor: ACCENT_COLORS[idx],
-                                color: ACCENT_COLORS[idx],
+                                background: PROC_COLORS[idx % PROC_COLORS.length],
+                                borderColor: PROC_ACCENT_COLORS[idx % PROC_ACCENT_COLORS.length],
+                                color: PROC_ACCENT_COLORS[idx % PROC_ACCENT_COLORS.length],
                             }}
                         >
                             <span className="headIcon">{p.icon}</span>
@@ -428,8 +416,8 @@ export default function TodayMonitor() {
                                 const raw = r?.[p.key];
                                 const parsed = parseCard(raw);
                                 const has = !!parsed && parsed.lineCount >= 1;
-                                const colBg = COLORS[ci];
-                                const accentColor = ACCENT_COLORS[ci];
+                                const colBg = PROC_COLORS[ci % PROC_COLORS.length];
+                                const accentColor = PROC_ACCENT_COLORS[ci % PROC_ACCENT_COLORS.length];
 
                                 // 작업자 이름 추출 (utils의 extractWorkers 사용)
                                 const workerNames = raw ? extractWorkers(raw) : [];

@@ -19,7 +19,7 @@
 .headerContent {
     width: 100%;
     margin: 0;
-    padding: 1rem 1.5rem;
+    padding: 1rem 0.5rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -29,16 +29,18 @@
     display: flex;
     align-items: center;
     gap: 1rem;
+    padding-left: 1rem;
 }
 
 .headerRight {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.75rem;
+    padding-right: 1rem;
 }
 
 .title {
-    font-size: 1.25rem;
+    font-size: 1.55rem;
     font-weight: 600;
     color: #ffffff;
     margin: 0;
@@ -93,6 +95,24 @@
 
 .btnSuccess:hover:not(:disabled) {
     background-color: #38a169;
+}
+
+.btnSecondary {
+    background-color: #718096;
+    color: white;
+}
+
+.btnSecondary:hover:not(:disabled) {
+    background-color: #4a5568;
+}
+
+.btnWarning {
+    background-color: #ed8936;
+    color: white;
+}
+
+.btnWarning:hover:not(:disabled) {
+    background-color: #dd6b20;
 }
 
 /* 에러 */
@@ -222,7 +242,7 @@
 .th {
     padding: 0.75rem 0.5rem;
     text-align: center;
-    font-size: 0.75rem;
+    font-size: 1.0rem;
     font-weight: 700;
     letter-spacing: 0.025em;
     border-right: 1px solid #e2e8f0;
@@ -240,7 +260,9 @@
     z-index: 20;
     background: #f7fafc;
     min-width: 100px;
+    width: 100px;
     border-right: 1px solid #cbd5e0;
+    font-size: 1.2rem;
 }
 
 .stickyCol2 {
@@ -248,39 +270,45 @@
     left: 100px;
     z-index: 20;
     background: #f7fafc;
-    min-width: 80px;
+    min-width: 50px;
+    width: 50px;
     border-right: 1px solid #cbd5e0;
+    font-size: 1.2rem;
 }
 
 .stickyCol3 {
     position: sticky;
-    left: 180px;
+    left: 150px;
     z-index: 20;
     background: #f7fafc;
-    min-width: 350px;
+    min-width: 680px;
+    width: 680px;
     text-align: left;
     padding-left: 1rem;
     border-right: 1px solid #cbd5e0;
+    font-size: 1.2rem;
 }
 
 .stickyCol4 {
     position: sticky;
-    left: 530px;
+    left: 830px;
     z-index: 20;
     background: #f7fafc;
-    min-width: 100px;
+    min-width: 80px;
+    width: 80px;
     border-right: 2px solid #cbd5e0;
+    font-size: 1.2rem;
 }
 
 /* 테이블 바디 */
 .td {
     padding: 0.5rem 0.5rem;
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     border-right: 1px solid #e2e8f0;
     border-bottom: 1px solid #e2e8f0;
     text-align: center;
     color: #2d3748;
-    font-weight: 500;
+    font-weight: 700;
 }
 
 .rowEven {
@@ -438,4 +466,15 @@
 
 .spinner {
     animation: spin 1s linear infinite;
+}
+
+/* 생산 상태별 색상 */
+.production {
+    color: #2563eb !important;  /* 파란색 - "1. 생산중" */
+    font-weight: 700 !important;
+}
+
+.completed {
+    color: #125115 !important;  /* 초록색 - "2. 생산완료" */
+    font-weight: 700 !important;
 }

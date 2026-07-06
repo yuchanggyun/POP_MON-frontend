@@ -1,0 +1,235 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { AtMonitoringRepository } from './at-monitoring.repository';
+import { AtFactUnitQueryDto } from './dto/request';
+import {
+  AtLocationResponseDto,
+  AtPlanRowResponseDto,
+  AtProcRowResponseDto,
+  AtProcStatusResponseDto,
+} from './dto/response';
+import {
+  AtGridRowDbDto,
+  AtPlanRowDbDto,
+  AtProcRowDbDto,
+} from './dto/internal/at-monitoring.db.dto';
+
+/** AT 브레이커 라인 공장단위 (실측: FactUnit=4) */
+const DEFAULT_FACT_UNIT = 4;
+/** 플랜 조회 윈도우 (금일 포함 과거 일수) */
+const PLAN_WINDOW_DAYS = 14;
+/** 로케이션당 공정 상세를 조회할 활성 플랜 상한 (DB 보호) */
+const MAX_ACTIVE_PLANS_PER_LOCATION = 12;
+/** proc-status 서버 캐시 TTL (ms) — 다중 클라이언트 SP 폭주 방지 */
+const PROC_STATUS_CACHE_TTL_MS = 8_000;
+/** 진행중으로 간주하는 플랜 종합상태 */
+const ACTIVE_STATUSES = new Set(['작업중', '공정이상', '부분진행']);
+
+const toYmd = (date: Date): string => {
+  const y = String(date.getFullYear()).padStart(4, '0');
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+};
+
+const toNumber = (value: unknown): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const toTrimmed = (value: unknown): string =>
+  value == null ? '' : String(value).trim();
+
+const mapPlanRow = (row: AtPlanRowDbDto): AtPlanRowResponseDto => ({
+  prodPlanSeq: toNumber(row.ProdPlanSeq),
+  prodPlanNo: toTrimmed(row.ProdPlanNo),
+  procLocSeq: toNumber(row.ProcLocSeq),
+  modelSeq: toNumber(row.ModelSeq),
+  modelName: toTrimmed(row.ModelName),
+  serialNo: toTrimmed(row.SerialNo),
+  itemSeq: row.ItemSeq == null ? null : toNumber(row.ItemSeq),
+  itemNo: toTrimmed(row.ItemNo),
+  itemName: toTrimmed(row.ItemName),
+  plannedQty: toNumber(row.PlannedQty),
+  actualQty: toNumber(row.ActualQty),
+  workStatusName: toTrimmed(row.WorkStatusName),
+});
+
+const mapProcRow = (row: AtProcRowDbDto): AtProcRowResponseDto => ({
+  prodPlanSeq: toNumber(row.ProdPlanSeq),
+  prodPlanNo: toTrimmed(row.ProdPlanNo),
+  procLocSeq: toNumber(row.ProcLocSeq),
+  modelSeq: toNumber(row.ModelSeq),
+  modelName: toTrimmed(row.ModelName),
+  serialNo: toTrimmed(row.SerialNo),
+  procTypeProcNo: row.ProcTypeProcNo == null ? null : toTrimmed(row.ProcTypeProcNo),
+  procTypeSeq: row.ProcTypeSeq == null ? null : toNumber(row.ProcTypeSeq),
+  procTypeName: toTrimmed(row.ProcTypeName),
+  procSeq: row.ProcSeq == null ? null : toNumber(row.ProcSeq),
+  procName: toTrimmed(row.ProcName),
+  workStatusName: toTrimmed(row.WorkStatusName) || '미진행',
+  procError: toTrimmed(row.ProcErrorYN) !== '',
+  workingStDate: row.WorkingSTDate == null ? null : toTrimmed(row.WorkingSTDate),
+  workingEndDate:
+    row.WorkingENDDate == null ? null : toTrimmed(row.WorkingENDDate),
+  startDate: row.StartDate == null ? null : toTrimmed(row.StartDate),
+  totalWorkingHour:
+    row.TotalWorkingHour == null ? null : toTrimmed(row.TotalWorkingHour),
+  plannedQty: toNumber(row.PlannedQty),
+  completedQty: toNumber(row.CompletedQty),
+});
+
+type ProcStatusCacheEntry = {
+  expiresAt: number;
+  promise: Promise<AtProcStatusResponseDto>;
+};
+
+@Injectable()
+export class AtMonitoringService {
+  private readonly procStatusCache = new Map<number, ProcStatusCacheEntry>();
+
+  constructor(
+    private readonly repository: AtMonitoringRepository,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(AtMonitoringService.name);
+  }
+
+  private resolveFactUnit(query: AtFactUnitQueryDto): number {
+    return query.factUnit ?? DEFAULT_FACT_UNIT;
+  }
+
+  /** 금일 작업 카드 그리드 (raw PROC_* row — 구버전 /api/TodatAT 동일) */
+  async findTodayGrid(query: AtFactUnitQueryDto): Promise<AtGridRowDbDto[]> {
+    return this.repository.findTodayGrid(this.resolveFactUnit(query));
+  }
+
+  /** 실시간 작업 카드 그리드 (raw PROC_* row — 구버전 /api/liveAT 동일) */
+  async findLiveStatus(query: AtFactUnitQueryDto): Promise<AtGridRowDbDto[]> {
+    return this.repository.findLiveStatus(this.resolveFactUnit(query));
+  }
+
+  /** 작업로케이션 목록 */
+  async findLocations(
+    query: AtFactUnitQueryDto,
+  ): Promise<AtLocationResponseDto[]> {
+    const rows = await this.repository.findLocations(
+      this.resolveFactUnit(query),
+    );
+    return rows.map((row) => ({
+      procLocSeq: toNumber(row.ProcLocSeq),
+      procLocName: toTrimmed(row.ProcLocName),
+    }));
+  }
+
+  /**
+   * 수량/진행상태 종합 조회.
+   * 짧은 TTL 캐시 + in-flight 공유로 10초 폴링 클라이언트 다수여도
+   * SP 호출량을 TTL당 1회 파이프라인으로 제한한다.
+   */
+  async findProcStatus(
+    query: AtFactUnitQueryDto,
+  ): Promise<AtProcStatusResponseDto> {
+    const factUnit = this.resolveFactUnit(query);
+    const cached = this.procStatusCache.get(factUnit);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.promise;
+    }
+
+    const promise = this.buildProcStatus(factUnit);
+    this.procStatusCache.set(factUnit, {
+      expiresAt: Date.now() + PROC_STATUS_CACHE_TTL_MS,
+      promise,
+    });
+    promise.catch(() => this.procStatusCache.delete(factUnit));
+
+    return promise;
+  }
+
+  /**
+   * 활성 플랜 선정 기준 (SP 실측 근거):
+   * - evdm_SPDPOPDailyWorkProcQuery_AT는 ProdPlanSeq/ProcLocSeq 강제 등치라
+   *   플랜×로케이션 단위로만 호출 가능 → 활성 플랜만 선별해 호출한다.
+   * - 활성 = 로케이션 종합상태가 작업중/공정이상/부분진행 이거나 금일 시작 플랜
+   *   (ProdPlanNo = 'AT' + yyyymmdd + seq 실측 패턴).
+   */
+  private async buildProcStatus(
+    factUnit: number,
+  ): Promise<AtProcStatusResponseDto> {
+    const now = new Date();
+    const windowEnd = toYmd(now);
+    const windowStart = toYmd(
+      new Date(now.getTime() - (PLAN_WINDOW_DAYS - 1) * 86_400_000),
+    );
+
+    const locationRows = await this.repository.findLocations(factUnit);
+    const locations: AtLocationResponseDto[] = locationRows.map((row) => ({
+      procLocSeq: toNumber(row.ProcLocSeq),
+      procLocName: toTrimmed(row.ProcLocName),
+    }));
+
+    const plansPerLocation = await Promise.all(
+      locations.map(async (location) => {
+        const rows = await this.repository.findPlans(
+          factUnit,
+          location.procLocSeq,
+          windowStart,
+          windowEnd,
+        );
+        return rows.map(mapPlanRow);
+      }),
+    );
+
+    const todayPrefix = `AT${windowEnd}`;
+    const activePlans = plansPerLocation.flatMap((planRows, index) => {
+      const active = planRows.filter(
+        (plan) =>
+          ACTIVE_STATUSES.has(plan.workStatusName) ||
+          plan.prodPlanNo.startsWith(todayPrefix),
+      );
+      if (active.length > MAX_ACTIVE_PLANS_PER_LOCATION) {
+        this.logger.warn(
+          {
+            event: 'svc.at_proc_status.capped',
+            procLocSeq: locations[index].procLocSeq,
+            activeCount: active.length,
+            cap: MAX_ACTIVE_PLANS_PER_LOCATION,
+          },
+          'active plans capped',
+        );
+      }
+      return active.slice(0, MAX_ACTIVE_PLANS_PER_LOCATION);
+    });
+
+    const procRowsNested = await Promise.all(
+      activePlans.map((plan) =>
+        this.repository.findProcRows(
+          factUnit,
+          plan.procLocSeq,
+          plan.prodPlanSeq,
+        ),
+      ),
+    );
+    const procs = procRowsNested.flat().map(mapProcRow);
+
+    this.logger.debug(
+      {
+        event: 'svc.at_proc_status.built',
+        factUnit,
+        locationCount: locations.length,
+        activePlanCount: activePlans.length,
+        procRowCount: procs.length,
+      },
+      'proc status built',
+    );
+
+    return {
+      generatedAt: now.toISOString(),
+      windowStart,
+      windowEnd,
+      locations,
+      plans: activePlans,
+      procs,
+    };
+  }
+}

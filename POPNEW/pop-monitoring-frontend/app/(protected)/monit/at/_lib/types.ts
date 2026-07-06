@@ -1,0 +1,116 @@
+// app/(protected)/monit/at/_lib/types.ts
+
+import type { AtLocationDef } from "./constants";
+
+/** 백엔드 raw row: PROC_N 컬럼 → 카드 텍스트 | 행번호 | null */
+export type AtGridRow = Record<string, string | number | null>;
+
+export type AtLocation = {
+  procLocSeq: number;
+  procLocName: string;
+};
+
+/** 활성 생산계획 (로케이션별) — plannedQty=계획, actualQty=실적(완성단위 MIN) */
+export type AtPlanRow = {
+  prodPlanSeq: number;
+  prodPlanNo: string;
+  procLocSeq: number;
+  modelSeq: number;
+  modelName: string;
+  serialNo: string;
+  itemSeq: number | null;
+  itemNo: string;
+  itemName: string;
+  plannedQty: number;
+  actualQty: number;
+  workStatusName: string;
+};
+
+/** 공정별 수량/상태 — plannedQty=계획, completedQty=완성 */
+export type AtProcRow = {
+  prodPlanSeq: number;
+  prodPlanNo: string;
+  procLocSeq: number;
+  modelSeq: number;
+  modelName: string;
+  serialNo: string;
+  procTypeProcNo: string | null;
+  procTypeSeq: number | null;
+  procTypeName: string;
+  procSeq: number | null;
+  procName: string;
+  workStatusName: string;
+  procError: boolean;
+  workingStDate: string | null;
+  workingEndDate: string | null;
+  startDate: string | null;
+  totalWorkingHour: string | null;
+  plannedQty: number;
+  completedQty: number;
+};
+
+export type AtProcStatus = {
+  generatedAt: string;
+  windowStart: string;
+  windowEnd: string;
+  locations: AtLocation[];
+  plans: AtPlanRow[];
+  procs: AtProcRow[];
+};
+
+/** 카드 텍스트 파싱 결과 (1줄=모델/품번/품명, 2줄=세부공정) */
+export type AtParsedCard = {
+  model: string;
+  itemNo: string;
+  itemName: string;
+  /** AT_ 접두 제거 정규화 공정명 */
+  procName: string;
+  /** 원문 공정명 */
+  rawProcName: string;
+  /** live 카드의 시작시간 (없으면 '') */
+  startTime: string;
+  /** 표시용 문자열 — 추출 실패 시 "-" */
+  workers: string;
+  /** 표시용 문자열 — 추출 실패 시 "-" */
+  hours: string;
+  workerNames: string[];
+};
+
+/** 수량 병합 결과 (proc-status 매칭 성공 시) */
+export type AtCardQuantity = {
+  plannedQty: number;
+  /** 플랜 레벨 실적수량 — 플랜 미매칭 시 null */
+  actualQty: number | null;
+  completedQty: number;
+  statusName: string;
+  procError: boolean;
+  prodPlanNo: string;
+};
+
+/** 병합 완료 카드 (위치 배치 + 수량) */
+export type AtCard = AtParsedCard & {
+  isLive: boolean;
+  sourceKey: string;
+  quantity: AtCardQuantity | null;
+  /** 매칭된 공정 행의 ProcLocSeq — 미매칭 시 null */
+  procLocSeq: number | null;
+};
+
+export type AtSectionVM = {
+  def: AtLocationDef;
+  cards: AtCard[];
+};
+
+export type AtMergeCounts = {
+  cardCount: number;
+  liveCount: number;
+  procRowCount: number;
+  matchedCount: number;
+  unmatchedCount: number;
+};
+
+export type AtMergeResult = {
+  sections: AtSectionVM[];
+  unmatched: AtCard[];
+  counts: AtMergeCounts;
+};

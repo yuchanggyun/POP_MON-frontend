@@ -1,32 +1,20 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PROC_MAP, transformApiData, parseCard, extractWorkers } from './Procmappingutils';
+import { StatBadge, StatusIndicator, ErrorAlert } from '../../component';
+import {
+    COLORS as DESIGN_COLORS,
+    PROC_COLORS,
+    PROC_ACCENT_COLORS,
+    STAT_COLORS,
+    SPACING,
+    LAYOUT
+} from '../../styles/design-tokens';
 
-// 자동차 제조업 컨셉 - 차분하고 전문적인 색상
-// 자동차 제조업 컨셉 - 차분하고 전문적인 색상
-const COLORS = [
-    '#E8F4F8', '#E3F2E8', '#E8EEF4', '#F0EDE8', '#E8E8F0',
-    '#E3F4F4', '#F0F0E8', '#E8F4ED', '#F0E8EC',
-    '#E4F4FF', // 연한 스카이블루
-    '#E4FFF4', // 연한 민트
-    '#F4E8F0', // 연한 핑크그레이
-    '#F0F4E8', // 연한 옐로우그레이
-];
-
-const ACCENT_COLORS = [
-    '#5B8C9F', '#6B9B7F', '#5B7C9F', '#9B8B6F', '#7B7B9F',
-    '#5B9B9B', '#9B9B6F', '#6B9B8B', '#9B6B7B',
-    '#4A7C9F', // 진한 블루
-    '#5B9B7F', // 진한 그린
-    '#9B6B8F', // 핑크그레이
-    '#9B9B5B', // 옐로우그린
-];
-
-const HEADER_H = 66;
-const GAP = 8;
+const GAP = SPACING.sm;
 const ROW_H = 220;
-const PADDING_H = 8;
-const REFRESH_MS = 10_000;
+const PADDING_H = SPACING.sm;
+const REFRESH_MS = LAYOUT.refreshMs;
 
 export default function LiveMonitor() {
     const [rows, setRows] = useState([]);
@@ -170,16 +158,16 @@ export default function LiveMonitor() {
             height: '100vh',
             display: 'flex',
             flexDirection: 'column',
-            background: '#F5F7FA'
+            background: DESIGN_COLORS.background.main
         }}>
             {/* 상단 타이틀 + 통계 */}
-            <div
+            <header
                 style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 12,
-                    padding: '16px 20px',
-                    background: '#1F4040',
+                    gap: SPACING.md,
+                    padding: `${SPACING.lg}px ${SPACING.xl}px`,
+                    background: DESIGN_COLORS.background.dark,
                     borderBottom: '2px solid transparent',
                     position: 'sticky',
                     top: 0,
@@ -213,34 +201,12 @@ export default function LiveMonitor() {
                     </div>
 
                     {/* 상태 표시 */}
-                    <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10
-                    }}>
-            <span style={{
-                padding: '5px 14px',
-                borderRadius: 6,
-                background: isPaused
-                    ? '#FFF4E6'
-                    : (isUpdating ? '#E8F4F8' : '#E8F5E9'),
-                border: `1.5px solid ${isPaused ? '#FFD54F' : (isUpdating ? '#5B8C9F' : '#66BB6A')}`,
-                fontWeight: 700,
-                fontSize: 20,
-                color: isPaused ? '#E65100' : (isUpdating ? '#1B5E6F' : '#2E7D32'),
-                letterSpacing: '0.5px',
-            }}>
-              {isPaused ? '⏸ 일시정지' : (isUpdating ? '↻ 갱신중' : '● 실시간')}
-            </span>
-                        <span style={{
-                            fontSize: 13,
-                            color: '#5F6C7B',
-                            fontWeight: 600,
-                            fontFamily: 'monospace'
-                        }}>
-              ⏱ {lastText}
-            </span>
-                    </div>
+                    <StatusIndicator
+                        isPaused={isPaused}
+                        isUpdating={isUpdating}
+                        isLoading={loading}
+                        lastUpdatedText={lastText}
+                    />
                 </div>
 
                 {/* 통계 행 - 한 줄로 간결하게 */}
@@ -253,63 +219,53 @@ export default function LiveMonitor() {
                         icon="⚙️"
                         label="활성 공정"
                         value={`${stats.activeProcs}개`}
-                        color="#2C5282"
+                        color={STAT_COLORS.process}
                     />
                     <StatBadge
                         icon="👷"
                         label="총 작업인원"
                         value={`${stats.totalWorkers}명`}
-                        color="#C05621"
+                        color={STAT_COLORS.workers}
                     />
                     <StatBadge
                         icon="⏱"
                         label="총 투입공수"
                         value={`${stats.totalHours.toFixed(1)}h`}
-                        color="#B83280"
+                        color={STAT_COLORS.hours}
                     />
                 </div>
 
                 {/* 에러 표시 */}
-                {error && (
-                    <div style={{
-                        padding: '10px 14px',
-                        background: '#FFEBEE',
-                        border: '1.5px solid #EF5350',
-                        borderRadius: 6,
-                        color: '#C62828',
-                        fontSize: 13,
-                        fontWeight: 600,
-                    }}>
-                        ⚠️ {error}
-                    </div>
-                )}
-            </div>
+                <ErrorAlert message={error} onDismiss={() => setError(null)} />
+            </header>
 
             {/* 본문 */}
-            <div style={{ flex: 1, overflow: 'auto', background: '#1F4040' }}>
+            <main style={{ flex: 1, overflow: 'auto', background: DESIGN_COLORS.background.dark }} role="main">
                 {/* 헤더 */}
                 <div style={{
                     ...gridColsStyle,
                     display: 'grid',
                     gap: GAP,
-                    padding: `${PADDING_H}px 20px`,
+                    padding: `${PADDING_H}px ${SPACING.xl}px`,
                     position: 'sticky',
                     top: 0,
                     zIndex: 5,
-                    background: '#1F4040'
-                }}>
+                    background: DESIGN_COLORS.background.dark
+                }} role="row">
                     {PROC_MAP.map((p, idx) => (
                         <div
                             key={p.key}
                             className="headCell"
+                            role="columnheader"
+                            aria-label={`${p.title} 공정`}
                             style={{
-                                background: COLORS[idx],
-                                borderColor: ACCENT_COLORS[idx],
-                                color: ACCENT_COLORS[idx],
+                                background: PROC_COLORS[idx % PROC_COLORS.length],
+                                borderColor: PROC_ACCENT_COLORS[idx % PROC_ACCENT_COLORS.length],
+                                color: PROC_ACCENT_COLORS[idx % PROC_ACCENT_COLORS.length],
                             }}
                         >
-                            <span className="headIcon">{p.icon}</span>
-                            <span style={{ color: '#2C3E50' }}>{p.title}</span>
+                            <span className="headIcon" aria-hidden="true">{p.icon}</span>
+                            <span style={{ color: DESIGN_COLORS.text.primary }}>{p.title}</span>
                         </div>
                     ))}
                 </div>
@@ -319,17 +275,17 @@ export default function LiveMonitor() {
                     ...gridColsStyle,
                     display: 'grid',
                     gap: GAP,
-                    padding: `0 20px ${PADDING_H + 10}px`,
+                    padding: `0 ${SPACING.xl}px ${PADDING_H + 10}px`,
                     gridAutoRows: ROW_H,
-                }}>
+                }} role="grid">
                     {rows.map((r, ri) => (
                         <React.Fragment key={`row_${ri}`}>
                             {PROC_MAP.map((p, ci) => {
                                 const raw = r?.[p.key];
                                 const parsed = parseCard(raw);
                                 const has = !!parsed && parsed.lineCount >= 1;
-                                const colBg = COLORS[ci];
-                                const accentColor = ACCENT_COLORS[ci];
+                                const colBg = PROC_COLORS[ci % PROC_COLORS.length];
+                                const accentColor = PROC_ACCENT_COLORS[ci % PROC_ACCENT_COLORS.length];
 
                                 // 작업자 이름 추출 (utils의 extractWorkers 사용)
                                 const workerNames = raw ? extractWorkers(raw) : [];
@@ -345,7 +301,7 @@ export default function LiveMonitor() {
                                     >
                                         {has ? (
                                             <div className="cardBody">
-                                                <div className="model" style={{ color: '#2C3E50' }}>
+                                                <div className="model" style={{ color: DESIGN_COLORS.text.primary }}>
                                                     {parsed.model} / {parsed.workNumber}
                                                 </div>
                                                 <div className="hr" style={{
@@ -399,19 +355,23 @@ export default function LiveMonitor() {
 
                     {/* 빈 상태 */}
                     {!loading && rows.length === 0 && (
-                        <div style={{
-                            gridColumn: '1 / -1',
-                            textAlign: 'center',
-                            padding: '60px 20px',
-                            color: '#95A5B8',
-                            fontSize: 17,
-                            fontWeight: 600,
-                        }}>
+                        <div
+                            style={{
+                                gridColumn: '1 / -1',
+                                textAlign: 'center',
+                                padding: '60px 20px',
+                                color: DESIGN_COLORS.text.muted,
+                                fontSize: 17,
+                                fontWeight: 600,
+                            }}
+                            role="status"
+                            aria-label="데이터 없음"
+                        >
                             📋 표시할 작업 데이터가 없습니다
                         </div>
                     )}
                 </div>
-            </div>
+            </main>
 
             <style jsx global>{`
                 @keyframes pulse {
@@ -555,40 +515,6 @@ export default function LiveMonitor() {
                     transform: scale(1.05);
                 }
             `}</style>
-        </div>
-    );
-}
-
-// 통계 배지 컴포넌트 - 한 줄로 간결하게
-function StatBadge({ icon, label, value, color }) {
-    return (
-        <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 14,
-            padding: '12px 20px',
-            background: '#FFFFFF',
-            border: `2px solid ${color}30`,
-            borderRadius: 8,
-            flex: 1,
-            minWidth: 220,
-            boxShadow: '0 2px 6px rgba(0,0,0,0.06)',
-        }}>
-            <span style={{
-                fontSize: 32,
-                lineHeight: 1,
-            }}>
-                {icon}
-            </span>
-            <div style={{
-                fontSize: 28,
-                fontWeight: 800,
-                color: color,
-                letterSpacing: '-0.5px',
-                lineHeight: 1,
-            }}>
-                {label} {value}
-            </div>
         </div>
     );
 }
