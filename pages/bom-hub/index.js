@@ -29,6 +29,8 @@ export default function BomHubPage() {
   }, []);
 
   const loadOrders = useCallback((specSeq, inOut) => {
+    // 컨텍스트 변경 — 진행 중 pbom 응답 무효화 (고아 BOM 렌더 방지)
+    bomReqSeq.current += 1; setLoading(false);
     setSelectedOrder(null); setBomRows(null); setError(null);
     fetch(`/api/bom-hub/order-info?bizUnit=${bizUnit}&specSeq=${specSeq}&inOutCheckYN=${inOut ? 1 : 0}`)
       .then((r) => r.json())
@@ -73,7 +75,11 @@ export default function BomHubPage() {
       <Head><title>BOMHub 조회 - 호기별</title></Head>
       <div className={styles.layout}>
         <LeftPane specs={specs} bizUnit={bizUnit}
-          onBizUnit={(v) => { setBizUnit(v); setSelectedSpec(null); setOrders([]); setBomRows(null); }}
+          onBizUnit={(v) => {
+            // 컨텍스트 변경 — 진행 중 pbom 응답 무효화 (고아 BOM 렌더 방지)
+            bomReqSeq.current += 1; setLoading(false);
+            setBizUnit(v); setSelectedSpec(null); setOrders([]); setBomRows(null);
+          }}
           selectedSpec={selectedSpec} onSpec={onSpec}
           orders={orders} selectedOrder={selectedOrder} onOrder={onOrder}
           inOutCheckYN={inOutCheckYN} onInOutCheckYN={onInOut} />
