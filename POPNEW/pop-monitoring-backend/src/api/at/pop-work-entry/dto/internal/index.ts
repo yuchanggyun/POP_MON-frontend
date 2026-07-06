@@ -68,6 +68,36 @@ export interface PopWorkEntryProcRow {
   CompletedQty: number | null;
 }
 
+/** evdm_SPDPOPDailyWorkPBOMQuery 행 (부품목록 팝업) */
+export interface PopPbomRow {
+  Color: number;
+  SpecDetailNameK: string | null;
+  TopItemNo: string | null;
+  AssyItemNo: string | null;
+  ItemNo: string | null;
+  ItemName: string | null;
+  Qty: number | null;
+  BomQty: number | null;
+  OrderQty: number | null;
+  Spec: string | null;
+  Material: string | null;
+}
+
+/** evdm_TPDPOPDailyWorkProcTypeWorkEndQuery 3결과셋 (공정진행현황 팝업) */
+export interface PopProcTypeStatusResult {
+  columns: { ColIDX: number; Title: string | null }[];
+  rows: {
+    RowIDX: number;
+    ProdPlanSeq: number | null;
+    ModelSeq: number | null;
+    SerialNo: string | null;
+    ModelName: string | null;
+    ProdPlanNo: string | null;
+    TotWorkTime: string | null;
+  }[];
+  cells: { RowIDX: number; ColIDX: number; StatusValue: string | null }[];
+}
+
 /** evdm_SPDPOPDailyWorkerQry 행 (SS5 투입 작업자) */
 export interface PopWorkEntryProcWorkerRow {
   WorkSeq: number;

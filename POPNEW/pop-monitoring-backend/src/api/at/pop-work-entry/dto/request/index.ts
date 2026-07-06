@@ -106,6 +106,47 @@ export class PopProcsQueryDto {
   serialNo?: string;
 }
 
+/** GET /pbom — evdm_SPDPOPDailyWorkPBOMQuery (부품목록 팝업) */
+export class PopPbomQueryDto {
+  @ApiProperty({ description: '생산계획 ProdPlanSeq' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  prodPlanSeq!: number;
+
+  @ApiProperty({ description: '공정흐름 ProcTypeSeq' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  procTypeSeq!: number;
+}
+
+/** GET /proc-type-status — evdm_TPDPOPDailyWorkProcTypeWorkEndQuery (공정진행현황 팝업) */
+export class PopProcTypeStatusQueryDto {
+  @ApiPropertyOptional({ description: '생산사업장 (기본 4=ATT, 0=전체)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  factUnit?: number;
+
+  @ApiPropertyOptional({ description: '기종 ModelSeq (0=전체)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  modelSeq?: number;
+
+  @ApiPropertyOptional({ description: '호기 (빈값=전체)' })
+  @IsOptional()
+  @IsString()
+  serialNo?: string;
+
+  @ApiPropertyOptional({ description: '사양구조 SpecSeq (0=전체)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  specSeq?: number;
+}
+
 /** GET /proc-workers — evdm_SPDPOPDailyWorkerQry */
 export class PopProcWorkersQueryDto {
   @ApiPropertyOptional({ description: '생산사업장 (기본 4=ATT)', example: 4 })

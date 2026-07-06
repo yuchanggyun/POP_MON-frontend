@@ -14,6 +14,20 @@ export const POP_WORK_ENTRY_SP_WHITELIST = {
   evdm_SPDPOPDailyWorkModelSerialQuery: { serviceSeq: 2003127 },
   evdm_SPDPOPDailyWorkProcQuery_AT: { serviceSeq: 2003221 },
   evdm_SPDPOPDailyWorkerQry: { serviceSeq: 2003221 },
+  // 팝업: 부품목록(2003734) — svc 2003127/42, DML 0건 검사 통과 (popup_2003734.md)
+  evdm_SPDPOPDailyWorkPBOMQuery: { serviceSeq: 2003127 },
+  // 팝업: 공정흐름별 완료확인(2003812) — svc 2003127/48, 3결과셋, 영구 DML 0건 (popup_2003812.md)
+  evdm_TPDPOPDailyWorkProcTypeWorkEndQuery: { serviceSeq: 2003127 },
+  // 팝업: 공정이상입력(2003747) 이력 조회 — svc 2003221/63, DML 0건 (popup_2003747.md)
+  evdm_SPDPOPProcErrorQuery: { serviceSeq: 2003221 },
+  // 팝업: 시간수정(2003750) 단건 조회 — svc 2003221/64, DML 0건 (popup_2003750.md)
+  evdm_SPDPOPWorkerInfoQry: { serviceSeq: 2003221 },
+  // 팝업: 비가동입력(2003806) 초기 조회 — svc 2003279/1, DML 0건 (popup_2003806.md)
+  evdm_SPDPOPDownTimeinitQuery: { serviceSeq: 2003279 },
+  // 팝업: 멀티작업관리(2003759) 조회 3종 — svc 2003221/49·54·55, DML 0건 (popup_2003759.md)
+  evdm_SPDNewPOPDailyMultiWorkerListQuery: { serviceSeq: 2003221 },
+  evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery: { serviceSeq: 2003221 },
+  evdm_SPDPOPDailyMultiWorkProcQuery: { serviceSeq: 2003221 },
 } as const;
 
 export type PopWorkEntryWhitelistedSp =

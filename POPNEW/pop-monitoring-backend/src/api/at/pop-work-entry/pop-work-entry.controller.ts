@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PopWorkEntryService } from './pop-work-entry.service';
 import {
@@ -7,11 +7,28 @@ import {
   PopPlansQueryDto,
   PopProcsQueryDto,
   PopProcWorkersQueryDto,
+  PopPbomQueryDto,
+  PopProcTypeStatusQueryDto,
 } from './dto/request';
+import { PopWorkSaveDto, PopWorkerDeleteDto } from './dto/request/write.dto';
+import {
+  PopProcErrorHistoryQueryDto,
+  PopProcErrorSaveDto,
+  PopProcErrorCancelDto,
+  PopWorkerInfoQueryDto,
+  PopWorkerTimeSaveDto,
+  PopDownTimeInitQueryDto,
+  PopDownTimeSaveDto,
+  PopMultiListQueryDto,
+  PopMultiProdPlansQueryDto,
+  PopMultiProcsQueryDto,
+  PopMultiActionDto,
+} from './dto/request/popup.dto';
 
 /**
- * POP 공정실적등록(N)_evdm (PgmSeq 2003741) 웹 버전 — 조회 전용 API.
- * 쓰기(시작/종료/실적삭제 등)는 승인 전까지 엔드포인트 미제공 (읽기 전용 게이트).
+ * POP 공정실적등록(N)_evdm (PgmSeq 2003741) 웹 버전 API.
+ * 조회 5종 + 쓰기 2종(시작/종료, 실적삭제 — 2026-07-06 사용자 승인,
+ * env POP_WORKENTRY_WRITE_ENABLED=true 게이트).
  */
 @ApiTags('AT POP Work Entry')
 @Controller('/api/at/pop-work-entry')
@@ -51,5 +68,101 @@ export class PopWorkEntryController {
   @ApiOperation({ summary: '투입 작업자 목록 (공정별)' })
   fetchProcWorkers(@Query() query: PopProcWorkersQueryDto) {
     return this.service.fetchProcWorkers(query);
+  }
+
+  /** 부품목록 팝업 — PgmSeq 2003734 */
+  @Get('/pbom')
+  @ApiOperation({ summary: '부품목록 조회 (POP부품목록조회 팝업)' })
+  fetchPbom(@Query() query: PopPbomQueryDto) {
+    return this.service.fetchPbom(query);
+  }
+
+  /** 공정흐름별 완료확인 팝업 — PgmSeq 2003812 (3결과셋 크로스탭) */
+  @Get('/proc-type-status')
+  @ApiOperation({ summary: '공정흐름별 완료확인 크로스탭 조회' })
+  fetchProcTypeStatus(@Query() query: PopProcTypeStatusQueryDto) {
+    return this.service.fetchProcTypeStatus(query);
+  }
+
+  /** 시작/종료 저장 — Btn_Start/Btn_End (Check→ATSave→IndividualSave 트랜잭션) */
+  @Post('/work-save')
+  @ApiOperation({ summary: '작업 시작/종료 저장 (원화면 2003220/4 체인)' })
+  saveWork(@Body() dto: PopWorkSaveDto) {
+    return this.service.saveWork(dto);
+  }
+
+  /** 실적삭제 — Btn_Del (StopSave→IndividualSave 트랜잭션, State='Del') */
+  @Post('/worker-delete')
+  @ApiOperation({ summary: '투입 작업자 실적삭제 (원화면 2003220/5 체인)' })
+  deleteWorkers(@Body() dto: PopWorkerDeleteDto) {
+    return this.service.deleteWorkers(dto);
+  }
+
+  /* ---------------- 팝업 (2단계) ---------------- */
+
+  @Get('/proc-error-history')
+  @ApiOperation({ summary: '공정이상 이력 조회 (팝업 2003747)' })
+  fetchProcErrorHistory(@Query() query: PopProcErrorHistoryQueryDto) {
+    return this.service.fetchProcErrorHistory(query);
+  }
+
+  @Post('/proc-error')
+  @ApiOperation({ summary: '공정이상 발생 등록 (작업중단 동반 선택)' })
+  saveProcError(@Body() dto: PopProcErrorSaveDto) {
+    return this.service.saveProcError(dto);
+  }
+
+  @Post('/proc-error-cancel')
+  @ApiOperation({ summary: '공정이상 해제' })
+  cancelProcError(@Body() dto: PopProcErrorCancelDto) {
+    return this.service.cancelProcError(dto);
+  }
+
+  @Get('/worker-info')
+  @ApiOperation({ summary: '투입 작업자 단건 조회 (시간수정 팝업 2003750)' })
+  fetchWorkerInfo(@Query() query: PopWorkerInfoQueryDto) {
+    return this.service.fetchWorkerInfo(query);
+  }
+
+  @Post('/worker-time')
+  @ApiOperation({ summary: '작업 시간/실적 수정 (State=Edit)' })
+  saveWorkerTime(@Body() dto: PopWorkerTimeSaveDto) {
+    return this.service.saveWorkerTime(dto);
+  }
+
+  @Get('/downtime-init')
+  @ApiOperation({ summary: '비가동 초기 조회 (공통 생산계획/공정, 팝업 2003806)' })
+  fetchDownTimeInit(@Query() query: PopDownTimeInitQueryDto) {
+    return this.service.fetchDownTimeInit(query);
+  }
+
+  @Post('/downtime')
+  @ApiOperation({ summary: '비가동(생산외) 등록 (4단 체인, WorkStatus=2000278005)' })
+  saveDownTime(@Body() dto: PopDownTimeSaveDto) {
+    return this.service.saveDownTime(dto);
+  }
+
+  @Get('/multi/list')
+  @ApiOperation({ summary: '멀티작업 목록 (팝업 2003759)' })
+  fetchMultiList(@Query() query: PopMultiListQueryDto) {
+    return this.service.fetchMultiList(query);
+  }
+
+  @Get('/multi/prod-plans')
+  @ApiOperation({ summary: '멀티작업 생산계획 조회' })
+  fetchMultiProdPlans(@Query() query: PopMultiProdPlansQueryDto) {
+    return this.service.fetchMultiProdPlans(query);
+  }
+
+  @Get('/multi/procs')
+  @ApiOperation({ summary: '멀티작업 공정 조회' })
+  fetchMultiProcs(@Query() query: PopMultiProcsQueryDto) {
+    return this.service.fetchMultiProcs(query);
+  }
+
+  @Post('/multi/action')
+  @ApiOperation({ summary: '멀티작업 시작/중단/종료/실적수정/그룹삭제' })
+  multiAction(@Body() dto: PopMultiActionDto) {
+    return this.service.multiAction(dto);
   }
 }

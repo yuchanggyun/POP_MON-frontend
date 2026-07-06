@@ -4,6 +4,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { GroupBox } from "./_components/GroupBox";
 import { MessageDialog, type DialogState } from "./_components/MessageDialog";
 import {
@@ -25,9 +26,30 @@ import {
   DEFAULT_FACT_UNIT,
   defaultDateRange,
   MSG,
-  READ_ONLY_NOTICE,
 } from "./_lib/constants";
-import type { PlanRow, ProcRow } from "./_lib/types";
+import {
+  postWorkSave,
+  postWorkerDelete,
+  type ProcContextPayload,
+  type WriteResult,
+} from "./_lib/api";
+import { PbomModal, ProcStatusModal } from "./_components/popups";
+import {
+  ProcErrorModal,
+  TimeEditModal,
+  DownTimeModal,
+} from "./_components/dialogs";
+import { MultiWorkModal } from "./_components/MultiWorkModal";
+import type { PlanRow, ProcRow, ProcWorkerRow } from "./_lib/types";
+
+type PopupState =
+  | { type: "pbom" }
+  | { type: "procStatus" }
+  | { type: "procError"; workers: ProcWorkerRow[] }
+  | { type: "timeEdit"; worker: ProcWorkerRow }
+  | { type: "downtime" }
+  | { type: "multi" }
+  | null;
 
 const BTN_CLS =
   "h-[56px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-3 text-[15px] font-bold text-[#1b2430] shadow-sm hover:from-[#f2f6fb] hover:to-[#cfd6de] active:translate-y-px";
@@ -66,6 +88,12 @@ export default function PopWorkEntryClient() {
     Record<string, string>
   >({});
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [popup, setPopup] = useState<PopupState>(null);
+
+  const showMessage = (message: string, title?: string) =>
+    setDialog({ title, message });
+  const confirmDialog = (message: string, onYes: () => void) =>
+    setDialog({ message, confirm: true, onYes });
 
   // 데이터
   const zonesQ = useZonesQuery(factUnit, apiBase);
@@ -177,19 +205,86 @@ export default function PopWorkEntryClient() {
     return Number.isFinite(n) ? n : 0;
   };
 
-  const readOnlyGate = (action: string) =>
-    setDialog({
-      title: action,
-      message: READ_ONLY_NOTICE,
-    });
+  const selectedProcWorkers = () =>
+    procWorkers.filter((w) =>
+      procWorkerSel.has(`${w.WorkSeq}-${w.WorkSerl}-${w.EmpSerl}`),
+    );
 
-  const popupGate = (action: string, target: string) =>
-    setDialog({
-      title: action,
-      message: `'${target}' 팝업 화면은 2단계 구현 범위입니다.\n(원화면은 별도 팝업으로 이동)`,
-    });
+  // ---- 쓰기 실행 공통 (원화면 K-WF 결과 처리 재현) ----
+  const [busy, setBusy] = useState(false);
+  const queryClient = useQueryClient();
 
-  // Btn_Start: 수량합 검증 → 작업자 선택 검증 → 저장(게이트)
+  const refreshAfterWrite = () => {
+    void queryClient.invalidateQueries({ queryKey: ["popWorkEntryPlans"] });
+    void queryClient.invalidateQueries({ queryKey: ["popWorkEntryProcs"] });
+    void queryClient.invalidateQueries({
+      queryKey: ["popWorkEntryProcWorkers"],
+    });
+    // Lua Btn_* 마무리: SS2/SS5 선택 해제
+    setWorkerSel(new Set());
+    setProcWorkerSel(new Set());
+  };
+
+  const runWrite = async (
+    title: string,
+    exec: () => Promise<WriteResult>,
+    successMessage?: string,
+  ) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await exec();
+      const errs = result.rows
+        .filter((r) => Number(r.Status ?? 0) !== 0)
+        .map((r) => r.Result ?? "")
+        .filter(Boolean);
+      if (!result.ok || errs.length) {
+        // Lua: Status != 0 행의 Result를 모아 MessageBox
+        setDialog({ title, message: errs.join("\n") || "저장에 실패했습니다." });
+      } else if (successMessage) {
+        setDialog({ title, message: successMessage });
+      }
+      refreshAfterWrite();
+    } catch (err) {
+      setDialog({
+        title,
+        message: err instanceof Error ? err.message : "요청 실패",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const procPayload = (row: ProcRow): ProcContextPayload => ({
+    factUnit: row.FactUnit,
+    prodPlanSeq: row.ProdPlanSeq,
+    poPProcSeq: row.PoPProcSeq,
+    procTypeSeq: row.ProcTypeSeq,
+    procSeq: row.ProcSeq,
+    procName: row.ProcName ?? "",
+    workSeq: row.WorkSeq ?? 0,
+    actualQty: currentActualQty(row),
+  });
+
+  /** SS2 목록에서 empSeq → {deptSeq, empName} */
+  const workerInfoMap = useMemo(() => {
+    const map = new Map<number, { deptSeq: number; empName: string }>();
+    for (const r of workersQ.data ?? []) {
+      if (r.LeftEmpSeq != null)
+        map.set(r.LeftEmpSeq, {
+          deptSeq: r.LeftDeptSeq ?? 0,
+          empName: r.LeftEmpName ?? "",
+        });
+      if (r.RightEmpSeq != null)
+        map.set(r.RightEmpSeq, {
+          deptSeq: r.RightDeptSeq ?? 0,
+          empName: r.RightEmpName ?? "",
+        });
+    }
+    return map;
+  }, [workersQ.data]);
+
+  // Btn_Start: 수량합 검증 → 작업자 선택 검증 → Check→ATSave→IndividualSave
   const onStart = () => {
     if (!selectedProc) {
       setDialog({ message: "공정을 선택하여 주시기 바랍니다." });
@@ -206,10 +301,20 @@ export default function PopWorkEntryClient() {
       setDialog({ message: MSG.SELECT_WORKER });
       return;
     }
-    readOnlyGate("시작");
+    const workers = [...workerSel].map((k) => {
+      const empSeq = Number(k);
+      const info = workerInfoMap.get(empSeq);
+      return { empSeq, deptSeq: info?.deptSeq ?? 0, empName: info?.empName ?? "" };
+    });
+    void runWrite("시작", () =>
+      postWorkSave(
+        { action: "start", proc: procPayload(selectedProc), workers },
+        apiBase,
+      ),
+    );
   };
 
-  // Btn_End: 미시작 검증 → 수량합 검증 → 저장(게이트)
+  // Btn_End: 미시작 검증 → 수량합 검증 → 종료 저장
   const onEnd = () => {
     if (!selectedProc || !selectedProc.WorkSeq) {
       setDialog({ message: MSG.END_NOT_STARTED });
@@ -222,25 +327,55 @@ export default function PopWorkEntryClient() {
       setDialog({ message: MSG.QTY_SUM_OVER_PLAN });
       return;
     }
-    readOnlyGate("종료");
+    void runWrite(
+      "종료",
+      () =>
+        postWorkSave({ action: "end", proc: procPayload(selectedProc) }, apiBase),
+      // Lua Btn_End #8 고정 안내
+      "멀티작업 진행중인 건은 제외하고 종료합니다.",
+    );
   };
 
-  // PEOut: 투입 작업자 선택 검증 → 공정이상 팝업(2단계)
+  // PEOut: 투입 작업자 선택 검증 → 공정이상 팝업 (2003747)
   const onProcError = () => {
     if (procWorkerSel.size === 0) {
       setDialog({ message: MSG.SELECT_PROC_WORKER });
       return;
     }
-    popupGate("공정이상/해제", "POP 공정이상입력");
+    if (!selectedProc) {
+      setDialog({ message: "공정을 선택하여 주시기 바랍니다." });
+      return;
+    }
+    setPopup({ type: "procError", workers: selectedProcWorkers() });
   };
 
-  // Btn_Del: 투입 작업자 선택 검증 → 삭제(게이트)
+  // Btn_Del: 투입 작업자 선택 검증 → StopSave(State='Del')→IndividualSave
   const onDelete = () => {
-    if (procWorkerSel.size === 0) {
+    if (procWorkerSel.size === 0 || !selectedProc) {
       setDialog({ message: MSG.SELECT_PROC_WORKER });
       return;
     }
-    readOnlyGate("실적삭제");
+    const rows = procWorkers.filter((w) =>
+      procWorkerSel.has(`${w.WorkSeq}-${w.WorkSerl}-${w.EmpSerl}`),
+    );
+    void runWrite("실적삭제", () =>
+      postWorkerDelete(
+        {
+          proc: procPayload(selectedProc),
+          workers: rows.map((w) => ({
+            workSeq: w.WorkSeq,
+            workSerl: w.WorkSerl,
+            empSeq: w.EmpSeq,
+            empSerl: w.EmpSerl,
+            workingDate: (w.WorkingDate ?? "").trim() || undefined,
+            workingHourFr: (w.WorkingHourFr ?? "").trim() || undefined,
+            workingHourTo: (w.WorkingHourTo ?? "").trim() || undefined,
+            actualQty: w.ActualQty ?? undefined,
+          })),
+        },
+        apiBase,
+      ),
+    );
   };
 
   const toggleWorker = (empSeq: number) =>
@@ -275,10 +410,11 @@ export default function PopWorkEntryClient() {
         <h1 className="text-[15px] font-bold text-white">
           POP 공정실적등록(N)_evdm
         </h1>
-        <span className="rounded-sm bg-[#f6c14b] px-2 py-0.5 text-[11px] font-bold text-[#4a3200]">
-          읽기 전용 (쓰기 승인 대기)
+        <span className="rounded-sm bg-[#5cb85c] px-2 py-0.5 text-[11px] font-bold text-white">
+          실적등록 활성
         </span>
         <span className="ml-auto text-[11px] text-[#c8d6e8]">
+          {busy ? "저장 중… · " : ""}
           {isHidden ? "자동갱신 일시정지" : "생산계획 5초 자동갱신"}
           {plansQ.isFetching ? " · 갱신중…" : ""}
         </span>
@@ -429,7 +565,7 @@ export default function PopWorkEntryClient() {
             <button
               type="button"
               className={`${BTN_CLS} w-[112px] text-[13px]`}
-              onClick={() => popupGate("비가동(생산외)", "POP 비가동입력")}
+              onClick={() => setPopup({ type: "downtime" })}
             >
               비가동(생산외)
             </button>
@@ -439,14 +575,14 @@ export default function PopWorkEntryClient() {
             <button
               type="button"
               className={`${BTN_CLS} w-[104px] text-[13px]`}
-              onClick={() => popupGate("공정진행현황", "POP 공정흐름별 완료확인")}
+              onClick={() => setPopup({ type: "procStatus" })}
             >
               공정진행현황
             </button>
             <button
               type="button"
               className={`${BTN_CLS} w-[116px] text-[14px]`}
-              onClick={() => popupGate("멀티작업관리", "POP 멀티작업관리")}
+              onClick={() => setPopup({ type: "multi" })}
             >
               멀티작업관리
             </button>
@@ -454,14 +590,20 @@ export default function PopWorkEntryClient() {
               <button
                 type="button"
                 className={`${BTN_CLS} h-[26px] w-[110px] text-[13px]`}
-                onClick={() => popupGate("부품목록", "POP 부품목록조회")}
+                onClick={() => {
+                  if (!selectedProc) {
+                    showMessage("공정을 선택하여 주시기 바랍니다.");
+                    return;
+                  }
+                  setPopup({ type: "pbom" });
+                }}
               >
                 부품목록
               </button>
               <button
                 type="button"
                 className={`${BTN_CLS} h-[26px] w-[110px] text-[13px]`}
-                onClick={() => popupGate("도면", "도면 조회")}
+                onClick={() => showMessage("도면 조회는 ERP 클라이언트에서만 지원됩니다.", "도면")}
               >
                 도면
               </button>
@@ -491,6 +633,10 @@ export default function PopWorkEntryClient() {
                 rows={procWorkers}
                 selected={procWorkerSel}
                 onToggle={toggleProcWorker}
+                onRowDoubleClick={(w) => {
+                  if (!selectedProc) return;
+                  setPopup({ type: "timeEdit", worker: w });
+                }}
                 loading={procWorkersQ.isLoading}
               />
             )}
@@ -498,6 +644,59 @@ export default function PopWorkEntryClient() {
         </div>
       </div>
 
+      {popup?.type === "pbom" && selectedProc ? (
+        <PbomModal proc={selectedProc} apiBase={apiBase} onClose={() => setPopup(null)} />
+      ) : null}
+      {popup?.type === "procStatus" ? (
+        <ProcStatusModal factUnit={factUnit} apiBase={apiBase} onClose={() => setPopup(null)} />
+      ) : null}
+      {popup?.type === "procError" && selectedProc ? (
+        <ProcErrorModal
+          proc={selectedProc}
+          workers={popup.workers}
+          apiBase={apiBase}
+          onDone={refreshAfterWrite}
+          onClose={() => setPopup(null)}
+          showMessage={showMessage}
+        />
+      ) : null}
+      {popup?.type === "timeEdit" && selectedProc ? (
+        <TimeEditModal
+          proc={selectedProc}
+          worker={popup.worker}
+          apiBase={apiBase}
+          onDone={refreshAfterWrite}
+          onClose={() => setPopup(null)}
+          showMessage={showMessage}
+        />
+      ) : null}
+      {popup?.type === "downtime" ? (
+        <DownTimeModal
+          factUnit={factUnit}
+          workers={[...workerSel].map((k) => {
+            const empSeq = Number(k);
+            const info = workerInfoMap.get(empSeq);
+            return { empSeq, deptSeq: info?.deptSeq ?? 0, empName: info?.empName ?? "" };
+          })}
+          apiBase={apiBase}
+          onClose={() => setPopup(null)}
+          showMessage={showMessage}
+        />
+      ) : null}
+      {popup?.type === "multi" ? (
+        <MultiWorkModal
+          factUnit={factUnit}
+          zones={zonesQ.data ?? []}
+          workerPairs={workersQ.data ?? []}
+          apiBase={apiBase}
+          onClose={() => {
+            setPopup(null);
+            refreshAfterWrite();
+          }}
+          showMessage={showMessage}
+          confirm={confirmDialog}
+        />
+      ) : null}
       <MessageDialog state={dialog} onClose={() => setDialog(null)} />
     </div>
   );

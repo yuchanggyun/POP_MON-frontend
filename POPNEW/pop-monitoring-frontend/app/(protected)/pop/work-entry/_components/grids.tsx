@@ -348,16 +348,18 @@ export function WorkerSelectGrid({
   );
 }
 
-/** SS5 투입 작업자 */
+/** SS5 투입 작업자 (더블클릭 = 시간수정 팝업, 원화면 SS5 DblClick) */
 export function ProcWorkerGrid({
   rows,
   selected,
   onToggle,
+  onRowDoubleClick,
   loading,
 }: {
   rows: ProcWorkerRow[];
   selected: Set<string>; // "workSeq-workSerl-empSerl"
   onToggle: (key: string) => void;
+  onRowDoubleClick?: (row: ProcWorkerRow) => void;
   loading: boolean;
 }) {
   const rowKey = (r: ProcWorkerRow) => `${r.WorkSeq}-${r.WorkSerl}-${r.EmpSerl}`;
@@ -387,7 +389,11 @@ export function ProcWorkerGrid({
             const tdBase =
               "cursor-pointer border border-[#c3c9d1] px-1 py-2 text-center text-[13px] font-bold";
             return (
-              <tr key={key} onClick={() => onToggle(key)}>
+              <tr
+                key={key}
+                onClick={() => onToggle(key)}
+                onDoubleClick={() => onRowDoubleClick?.(r)}
+              >
                 <td className={ROWNUM_CLS}>{i + 1}</td>
                 <td className="border border-[#c3c9d1] text-center" style={cellStyle(bg)}>
                   <input type="checkbox" readOnly checked={isSel} className="pointer-events-none align-middle" />

@@ -11,6 +11,16 @@ import {
   assertPopSpWhitelisted,
   buildPopEnvelope,
 } from './pop-work-entry.sp.util';
+import {
+  POP_WRITE_CHAINS,
+  POP_WRITE_SP_WHITELIST,
+  POP_WRITE_SERVICE_SEQ,
+  PopWriteChainKey,
+  PopWriteResultRow,
+  buildWriteEnvelope,
+  recordsToRows,
+  hasErrorRows,
+} from './pop-work-entry.write.util';
 import { PopWorkEntryRepository } from './pop-work-entry.repository';
 import {
   PopWorkEntryZoneRow,
@@ -18,6 +28,8 @@ import {
   PopWorkEntryPlanRow,
   PopWorkEntryProcRow,
   PopWorkEntryProcWorkerRow,
+  PopPbomRow,
+  PopProcTypeStatusResult,
 } from './dto/internal';
 import {
   PopZonesQueryDto,
@@ -25,6 +37,8 @@ import {
   PopPlansQueryDto,
   PopProcsQueryDto,
   PopProcWorkersQueryDto,
+  PopPbomQueryDto,
+  PopProcTypeStatusQueryDto,
 } from './dto/request';
 
 const SP_WHITELIST = POP_WORK_ENTRY_SP_WHITELIST;
@@ -123,6 +137,82 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
     return (result.recordset ?? []) as PopWorkEntryProcRow[];
   }
 
+  /**
+   * 쓰기 체인 실행 — 원화면 K-WF 러너 재현.
+   * 단계 전체를 단일 트랜잭션으로 감싸고(원화면 TransactionType 143001/143002),
+   * 어느 단계든 Status != 0 행이 나오면 ROLLBACK 후 해당 행(메시지)을 반환한다.
+   */
+  async execWriteChain(
+    chainKey: PopWriteChainKey,
+    rows: Record<string, unknown>[],
+    userSeq: number,
+  ): Promise<{ ok: boolean; rows: PopWriteResultRow[] }> {
+    const chain = POP_WRITE_CHAINS[chainKey];
+    const tx = new sql.Transaction(this.mssql.getPool());
+    await tx.begin();
+    try {
+      const originalXml = buildWriteEnvelope(rows);
+      let prevRows = rows;
+      let lastRows: PopWriteResultRow[] = [];
+
+      for (const step of chain) {
+        if (!POP_WRITE_SP_WHITELIST.has(step.sp)) {
+          throw new Error(`SP not in write whitelist: ${step.sp}`);
+        }
+        const xml =
+          step.input === 'original' ? originalXml : buildWriteEnvelope(prevRows);
+        const request = new sql.Request(tx);
+        request.input('xmlDocument', sql.NVarChar(sql.MAX), xml);
+        request.input('xmlFlags', sql.Int, 2);
+        request.input(
+          'ServiceSeq',
+          sql.Int,
+          step.serviceSeq ?? POP_WRITE_SERVICE_SEQ,
+        );
+        request.input('WorkingTag', sql.NVarChar(10), '');
+        request.input('CompanySeq', sql.Int, 1);
+        request.input('LanguageSeq', sql.Int, 1);
+        request.input('UserSeq', sql.Int, userSeq);
+        request.input('PgmSeq', sql.Int, POP_WORK_ENTRY_PGM_SEQ);
+
+        const startedAt = Date.now();
+        const result = await request.execute(step.sp);
+        const records = (result.recordset ?? []) as PopWriteResultRow[];
+        this.logger.info(
+          {
+            event: 'pop-work-entry.write',
+            sp: step.sp,
+            chain: chainKey,
+            elapsedMs: Date.now() - startedAt,
+            rows: records.length,
+          },
+          'write SP executed',
+        );
+        lastRows = records;
+        if (hasErrorRows(records)) {
+          await tx.rollback();
+          this.logger.warn(
+            { event: 'pop-work-entry.write', sp: step.sp, outcome: 'rolled_back' },
+            'write chain rolled back (Status != 0)',
+          );
+          return { ok: false, rows: records };
+        }
+        prevRows = recordsToRows(records as Record<string, unknown>[]);
+        if (prevRows.length === 0) break; // 처리 대상 없음 → 후속 단계 생략
+      }
+
+      await tx.commit();
+      return { ok: true, rows: lastRows };
+    } catch (err) {
+      try {
+        await tx.rollback();
+      } catch {
+        // begin 실패/이미 롤백된 경우 무시
+      }
+      throw err;
+    }
+  }
+
   async fetchProcWorkers(
     query: PopProcWorkersQueryDto,
   ): Promise<PopWorkEntryProcWorkerRow[]> {
@@ -133,5 +223,49 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
       ProcSeq: query.procSeq,
     });
     return (result.recordset ?? []) as PopWorkEntryProcWorkerRow[];
+  }
+
+  async fetchPopupRows(
+    sp: string,
+    fields: Record<string, unknown>,
+    userSeq = 0,
+  ): Promise<Record<string, unknown>[]> {
+    assertPopSpWhitelisted(sp);
+    const result = await this.execSp(sp, fields, userSeq);
+    return (result.recordset ?? []) as Record<string, unknown>[];
+  }
+
+  async fetchPbom(query: PopPbomQueryDto): Promise<PopPbomRow[]> {
+    const result = await this.execSp('evdm_SPDPOPDailyWorkPBOMQuery', {
+      ProdPlanSeq: query.prodPlanSeq,
+      ProcTypeSeq: query.procTypeSeq,
+    });
+    return (result.recordset ?? []) as PopPbomRow[];
+  }
+
+  async fetchProcTypeStatus(
+    query: PopProcTypeStatusQueryDto,
+  ): Promise<PopProcTypeStatusResult> {
+    // 3결과셋 계약: [동적컬럼 정의, 고정행, 셀 희소행렬] (popup_2003812.md §③)
+    const result = await this.execSp(
+      'evdm_TPDPOPDailyWorkProcTypeWorkEndQuery',
+      {
+        FactUnit: query.factUnit ?? DEFAULT_FACT_UNIT,
+        ModelSeq: query.modelSeq ?? 0,
+        SerialNo: query.serialNo ?? '',
+        SpecSeq: query.specSeq ?? 0,
+        WorkingENDDate: '',
+      },
+    );
+    const sets = result.recordsets as unknown as [
+      PopProcTypeStatusResult['columns'],
+      PopProcTypeStatusResult['rows'],
+      PopProcTypeStatusResult['cells'],
+    ];
+    return {
+      columns: sets[0] ?? [],
+      rows: sets[1] ?? [],
+      cells: sets[2] ?? [],
+    };
   }
 }
