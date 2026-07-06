@@ -1,5 +1,16 @@
-// 자재생산BOM 플랫 그리드 — BOMLevel 들여쓰기 + 읽기전용 뱃지.
+// 자재생산BOM 플랫 그리드 — BOMLevel 들여쓰기 + 읽기전용 뱃지 + Lua 후처리 행 색상.
 import styles from './BomHub.module.css';
+import { pbomRowColor } from '../../lib/bomHubCodes.mjs';
+
+/** 범례 — pbomRowColor 규칙 순서와 동일 (마지막 항목이 최우선) */
+const LEGEND = [
+  ['#FDE9D9', '비구매'],
+  ['#FFFF99', '품의미완'],
+  ['#66FF99', '입고대기'],
+  ['#FFFFFF', '완료·중단'],
+  ['#F5F5F5', '출하완료분'],
+  ['#F61D52', '계획일자요청'],
+];
 
 const COLS = [
   ['SortKey', 'Sort', 'num'], ['SpecDetailName', '관리그룹'], ['SpecDetailNameK', '사양설명'],
@@ -28,13 +39,22 @@ export default function BomGrid({ rows, loading, error }) {
   if (rows.length === 0) return <div className={styles.empty}>해당 조건의 BOM 데이터가 없습니다</div>;
   return (
     <div className={styles.gridWrap}>
+      <div className={styles.legend}>
+        <span className={styles.legendLabel}>범례</span>
+        {LEGEND.map(([c, label]) => (
+          <span key={c} className={styles.legendChip}>
+            <span className={styles.legendSwatch} style={{ background: c }} />{label}
+          </span>
+        ))}
+      </div>
       <table className={styles.grid}>
         <thead><tr>{COLS.map(([k, label]) => <th key={k}>{label}</th>)}</tr></thead>
         <tbody>
           {rows.map((r, i) => {
-            const tone = (String(r.BOMLevel ?? '').split('-').length % 2) ? styles.levelTone2 : styles.levelTone1;
+            const c = pbomRowColor(r);
             return (
-              <tr key={`${r.BomOrderSeq}-${r.BomOrderSerl}-${i}`} className={tone}>
+              <tr key={`${r.BomOrderSeq}-${r.BomOrderSerl}-${i}`}
+                style={{ background: c ?? undefined, color: c === '#F61D52' ? '#fff' : undefined }}>
                 {COLS.map(([k, , kind]) => {
                   if (kind === 'flag') {
                     return <td key={k} style={{ textAlign: 'center' }}>

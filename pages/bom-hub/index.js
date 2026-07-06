@@ -96,7 +96,8 @@ export default function BomHubPage() {
           <FilterBar filters={filters} onChange={onFilters} disabled={!selectedOrder || loading} />
           {meta && bomRows && !loading && !error && (
             <div>총 {meta.rowCount.toLocaleString()}행 · 조회 {Math.round(meta.elapsedMs / 100) / 10}s
-              {selectedOrder ? ` · ${selectedOrder.ModelName}/${selectedOrder.SerialNo}` : ''}</div>
+              {selectedOrder ? ` · ${selectedOrder.ModelName}/${selectedOrder.SerialNo}` : ''}
+              {selectedOrder?.DvDate ? <span className={styles.shippedBadge}>출하 완료된 제품 (조회만 가능)</span> : null}</div>
           )}
           <BomGrid rows={bomRows} loading={loading} error={error} />
         </div>
