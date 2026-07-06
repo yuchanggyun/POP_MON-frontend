@@ -4,8 +4,11 @@ import Head from 'next/head';
 import styles from './BomHub.module.css';
 import { LeftPane, FilterBar } from './FilterPanel';
 import BomGrid from './BomGrid';
+import ColumnPicker from './ColumnPicker';
+import { PBOM_GRID_COLS } from '../../lib/bomHubCodes.mjs';
 
 const DEFAULT_FILTERS = { poYn: false, isStop: false, poChk: false, poStatus: 2000279001 };
+const VISIBLE_COLS_STORAGE_KEY = 'bomhub.visibleCols.v1'; // Task 8 §F — 표시 컬럼 선택 상태 저장
 
 export default function BomHubPage() {
   const [specs, setSpecs] = useState([]);
@@ -19,7 +22,29 @@ export default function BomHubPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [meta, setMeta] = useState(null);
+  const [visibleKeys, setVisibleKeys] = useState(null); // null=전체표시 (Task 8 §F, SSR-safe 초기값)
   const bomReqSeq = useRef(0); // pbom 요청 시퀀스 토큰 — 늦게 도착한 이전 응답이 최신 상태를 덮어쓰는 레이스 방지
+
+  // 표시 컬럼 선택 상태 복원 (localStorage — 새로고침 후 유지, GRID_COLS에 없는 저장 키는 무시)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(VISIBLE_COLS_STORAGE_KEY);
+      if (!raw) return;
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr) || arr.length === 0) return;
+      const validKeys = new Set(PBOM_GRID_COLS.map((c) => c.key));
+      const filtered = arr.filter((k) => validKeys.has(k));
+      if (filtered.length > 0) setVisibleKeys(new Set(filtered));
+    } catch { /* localStorage 접근 불가 시 기본값(전체표시) 유지 */ }
+  }, []);
+
+  // 표시 컬럼 선택 상태 저장 (사용자가 실제로 변경한 뒤부터 — 초기 null 상태는 저장 skip)
+  useEffect(() => {
+    if (visibleKeys === null) return;
+    try {
+      localStorage.setItem(VISIBLE_COLS_STORAGE_KEY, JSON.stringify([...visibleKeys]));
+    } catch { /* ignore */ }
+  }, [visibleKeys]);
 
   // 하위 컨텍스트 일괄 리셋 — 진행 중 pbom 응답 무효화 포함
   const resetDownstream = () => {
@@ -83,6 +108,7 @@ export default function BomHubPage() {
     <>
       <Head><title>BOMHub 조회 - 호기별</title></Head>
       <div className={styles.layout}>
+        <ColumnPicker visibleKeys={visibleKeys} onChange={setVisibleKeys} />
         <LeftPane specs={specs} bizUnit={bizUnit}
           onBizUnit={(v) => {
             // 컨텍스트 변경 — 진행 중 pbom 응답 무효화 (고아 BOM 렌더 방지)
@@ -99,7 +125,7 @@ export default function BomHubPage() {
               {selectedOrder ? ` · ${selectedOrder.ModelName}/${selectedOrder.SerialNo}` : ''}
               {selectedOrder?.DvDate ? <span className={styles.shippedBadge}>출하 완료된 제품 (조회만 가능)</span> : null}</div>
           )}
-          <BomGrid rows={bomRows} loading={loading} error={error} />
+          <BomGrid rows={bomRows} loading={loading} error={error} visibleKeys={visibleKeys} />
         </div>
       </div>
     </>
