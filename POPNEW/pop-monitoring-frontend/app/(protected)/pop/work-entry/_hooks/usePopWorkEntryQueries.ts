@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
+  fetchFactUnits,
   fetchZones,
   fetchWorkers,
   fetchPlans,
@@ -29,6 +30,16 @@ export function usePopQueryEnv() {
   }, []);
 
   return { apiBase, isHidden };
+}
+
+export function useFactUnitsQuery(apiBase: string | null) {
+  return useQuery({
+    queryKey: ["popWorkEntryFactUnits", apiBase],
+    queryFn: () => fetchFactUnits(apiBase),
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+    retry: 3,
+  });
 }
 
 export function useZonesQuery(factUnit: number, apiBase: string | null) {

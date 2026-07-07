@@ -146,6 +146,10 @@ export class PopWorkEntryService {
     );
   }
 
+  fetchFactUnits(): Promise<{ FactUnit: number; FactUnitName: string }[]> {
+    return this.repository.fetchFactUnits();
+  }
+
   fetchZones(query: PopZonesQueryDto): Promise<PopWorkEntryZoneRow[]> {
     return this.repository.fetchZones(query);
   }

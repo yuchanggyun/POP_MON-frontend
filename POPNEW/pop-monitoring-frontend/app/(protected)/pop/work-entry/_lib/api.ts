@@ -116,6 +116,12 @@ async function getJson<T>(
   return parsed.data ?? [];
 }
 
+const factUnitSchema = z.object({ FactUnit: num, FactUnitName: z.string() });
+export type FactUnitRow = z.infer<typeof factUnitSchema>;
+
+export const fetchFactUnits = (apiBase: string | null): Promise<FactUnitRow[]> =>
+  getJson(`/api/at/pop-work-entry/fact-units`, factUnitSchema, apiBase);
+
 export const fetchZones = (
   factUnit: number,
   apiBase: string | null,

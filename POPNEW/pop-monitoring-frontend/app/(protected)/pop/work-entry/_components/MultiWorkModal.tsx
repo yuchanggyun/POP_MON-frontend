@@ -73,7 +73,7 @@ export function MultiWorkModal({
 }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const [{ startDate, endDate }] = useState(() => defaultDateRange());
+  const [{ startDate, endDate }] = useState(() => defaultDateRange(factUnit));
   const [zoneSeq, setZoneSeq] = useState<number | null>(null);
   const [planSeq, setPlanSeq] = useState<number | null>(null);
   const [procSel, setProcSel] = useState<Set<string>>(new Set());

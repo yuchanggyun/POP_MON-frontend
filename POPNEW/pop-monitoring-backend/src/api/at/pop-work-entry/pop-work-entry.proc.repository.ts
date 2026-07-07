@@ -89,6 +89,22 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
     return result;
   }
 
+  /** POP 작업구역이 구성된 생산사업장 목록 (콤보 소스) */
+  async fetchFactUnits(): Promise<{ FactUnit: number; FactUnitName: string }[]> {
+    const result = await this.mssql.request().query(`
+      SELECT E.FactUnit, E.FactUnitName
+      FROM _TDAUMinor A
+      JOIN _TDAUMinorValue B ON A.CompanySeq=B.CompanySeq AND A.MajorSeq=B.MajorSeq AND A.MinorSeq=B.MinorSeq AND B.Serl=1000001
+      JOIN _TDAUMinorValue D ON A.CompanySeq=D.CompanySeq AND A.MajorSeq=D.MajorSeq AND A.MinorSeq=D.MinorSeq AND D.Serl=1000003
+      JOIN _TDAFactUnit E ON B.CompanySeq=E.CompanySeq AND B.ValueSeq=E.FactUnit
+      JOIN EVDM_TPDPOPLocation G ON D.CompanySeq=G.CompanySeq AND D.ValueSeq=G.ProcLocSeq
+      WHERE A.CompanySeq=1 AND A.MajorSeq=2000301
+      GROUP BY E.FactUnit, E.FactUnitName
+      ORDER BY E.FactUnit
+    `);
+    return (result.recordset ?? []) as { FactUnit: number; FactUnitName: string }[];
+  }
+
   async fetchZones(query: PopZonesQueryDto): Promise<PopWorkEntryZoneRow[]> {
     const result = await this.execSp('evdm_SPDPOPDailyWorkProcLocAllQuery', {
       FactUnit: query.factUnit ?? DEFAULT_FACT_UNIT,

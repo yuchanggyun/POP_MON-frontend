@@ -78,19 +78,22 @@ export function ZoneGrid({
   );
 }
 
-/** SS6 생산계획 목록 (FactUnit=4 컬럼 구성) */
+/** SS6 생산계획 목록 — 원화면 cmbSet Lua: AT=제품명/품번·수량, 일반=기종/호기(수량 숨김) */
 export function PlanGrid({
+  atMode = true,
   rows,
   selectedSeq,
   onSelect,
   loading,
 }: {
+  atMode?: boolean;
   rows: PlanRow[];
   selectedSeq: number | null;
   onSelect: (row: PlanRow) => void;
   loading: boolean;
 }) {
   const t = useT();
+  const colSpanAll = atMode ? 7 : 5;
   return (
     <div className="h-full overflow-auto">
       <table className="w-full border-collapse whitespace-nowrap">
@@ -98,10 +101,16 @@ export function PlanGrid({
           <tr>
             <th className={HEADER_CLS} style={{ width: 34 }} />
             <th className={HEADER_CLS} style={{ minWidth: 128 }}>{t("생산계획번호")}</th>
-            <th className={HEADER_CLS} style={{ minWidth: 86 }}>{t("제품명")}</th>
-            <th className={HEADER_CLS} style={{ minWidth: 100 }}>{t("제품품번")}</th>
-            <th className={HEADER_CLS} style={{ minWidth: 52 }}>{t("계획")}<br />{t("수량")}</th>
-            <th className={HEADER_CLS} style={{ minWidth: 60 }}>{t("실적수량")}<br />(최소)</th>
+            <th className={HEADER_CLS} style={{ minWidth: 86 }}>{t(atMode ? "제품명" : "기종")}</th>
+            {atMode ? (
+              <>
+                <th className={HEADER_CLS} style={{ minWidth: 100 }}>{t("제품품번")}</th>
+                <th className={HEADER_CLS} style={{ minWidth: 52 }}>{t("계획")}<br />{t("수량")}</th>
+                <th className={HEADER_CLS} style={{ minWidth: 60 }}>{t("실적수량")}<br />(최소)</th>
+              </>
+            ) : (
+              <th className={HEADER_CLS} style={{ minWidth: 80 }}>{t("호기")}</th>
+            )}
             <th className={HEADER_CLS} style={{ minWidth: 74 }}>{t("진행상태")}</th>
           </tr>
         </thead>
@@ -122,15 +131,23 @@ export function PlanGrid({
                 <td className={`${tdBase} text-[14px] font-bold`} style={cellStyle(bg, fg)}>
                   {r.ModelName ?? ""}
                 </td>
-                <td className={`${tdBase} text-[12px]`} style={cellStyle(bg, fg)}>
-                  {r.ItemNo ?? ""}
-                </td>
-                <td className={`${tdBase} text-[14px] font-bold`} style={cellStyle(bg, fg)}>
-                  {formatQty(r.PlannedQty)}
-                </td>
-                <td className={`${tdBase} text-[14px] font-bold`} style={cellStyle(bg, fg)}>
-                  {formatQty(r.ActualQty)}
-                </td>
+                {atMode ? (
+                  <>
+                    <td className={`${tdBase} text-[12px]`} style={cellStyle(bg, fg)}>
+                      {r.ItemNo ?? ""}
+                    </td>
+                    <td className={`${tdBase} text-[14px] font-bold`} style={cellStyle(bg, fg)}>
+                      {formatQty(r.PlannedQty)}
+                    </td>
+                    <td className={`${tdBase} text-[14px] font-bold`} style={cellStyle(bg, fg)}>
+                      {formatQty(r.ActualQty)}
+                    </td>
+                  </>
+                ) : (
+                  <td className={`${tdBase} text-[14px] font-bold`} style={cellStyle(bg, fg)}>
+                    {r.SerialNo ?? ""}
+                  </td>
+                )}
                 <td className={`${tdBase} text-[13px] font-bold`} style={cellStyle(bg, fg)}>
                   {r.WorkStatusName ?? ""}
                 </td>
@@ -139,7 +156,7 @@ export function PlanGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={7} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={colSpanAll} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
                 {t("생산계획 없음 — 작업구역을 선택하세요")}
               </td>
             </tr>
@@ -152,6 +169,7 @@ export function PlanGrid({
 
 /** SS3 공정 목록 */
 export function ProcGrid({
+  atMode = true,
   rows,
   selectedKey,
   onSelect,
@@ -159,6 +177,7 @@ export function ProcGrid({
   onActualQtyChange,
   loading,
 }: {
+  atMode?: boolean;
   rows: ProcRow[];
   selectedKey: string | null;
   onSelect: (row: ProcRow) => void;
@@ -178,9 +197,13 @@ export function ProcGrid({
             <th className={HEADER_CLS} style={{ minWidth: 44 }}>{t("공정")}<br />{t("이상")}</th>
             <th className={HEADER_CLS} style={{ minWidth: 150 }}>{t("공정흐름")}</th>
             <th className={HEADER_CLS} style={{ minWidth: 180 }}>{t("공정")}</th>
-            <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("계획")}<br />{t("수량")}</th>
-            <th className={HEADER_CLS} style={{ minWidth: 56 }}>{t("실적")}<br />{t("수량")}</th>
-            <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("완성")}<br />{t("수량")}</th>
+            {atMode ? (
+              <>
+                <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("계획")}<br />{t("수량")}</th>
+                <th className={HEADER_CLS} style={{ minWidth: 56 }}>{t("실적")}<br />{t("수량")}</th>
+                <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("완성")}<br />{t("수량")}</th>
+              </>
+            ) : null}
             <th className={HEADER_CLS} style={{ minWidth: 84 }}>{t("계획시작일자")}</th>
             <th className={HEADER_CLS} style={{ minWidth: 84 }}>{t("최초시작일자")}</th>
             <th className={HEADER_CLS} style={{ minWidth: 84 }}>{t("최종종료일자")}</th>
@@ -226,26 +249,30 @@ export function ProcGrid({
                 >
                   {r.ProcName ?? ""}
                 </td>
-                <td className={`${tdBase} text-[13px]`} style={cellStyle(rowBg, errFg)}>
-                  {formatQty(r.PlannedQty)}
-                </td>
-                <td
-                  className={`${tdBase} p-0`}
-                  style={cellStyle("#FFFFFF", errFg)}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <input
-                    type="number"
-                    min={0}
-                    value={qtyValue}
-                    onChange={(e) => onActualQtyChange(r, e.target.value)}
-                    className="h-full w-full min-w-[52px] bg-transparent px-1 py-2 text-center text-[13px] font-bold outline-none focus:bg-[#fffbe6]"
-                    aria-label="실적수량"
-                  />
-                </td>
-                <td className={`${tdBase} text-[13px]`} style={cellStyle(rowBg, errFg)}>
-                  {formatQty(r.CompletedQty)}
-                </td>
+                {atMode ? (
+                  <>
+                    <td className={`${tdBase} text-[13px]`} style={cellStyle(rowBg, errFg)}>
+                      {formatQty(r.PlannedQty)}
+                    </td>
+                    <td
+                      className={`${tdBase} p-0`}
+                      style={cellStyle("#FFFFFF", errFg)}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="number"
+                        min={0}
+                        value={qtyValue}
+                        onChange={(e) => onActualQtyChange(r, e.target.value)}
+                        className="h-full w-full min-w-[52px] bg-transparent px-1 py-2 text-center text-[13px] font-bold outline-none focus:bg-[#fffbe6]"
+                        aria-label="실적수량"
+                      />
+                    </td>
+                    <td className={`${tdBase} text-[13px]`} style={cellStyle(rowBg, errFg)}>
+                      {formatQty(r.CompletedQty)}
+                    </td>
+                  </>
+                ) : null}
                 <td className={`${tdBase} text-[11px]`} style={cellStyle(rowBg, errFg)}>
                   {formatYmd(r.StartDate)}
                 </td>
@@ -266,7 +293,7 @@ export function ProcGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={12} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={atMode ? 12 : 9} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
                 {t("공정 없음 — 생산계획을 선택하세요")}
               </td>
             </tr>

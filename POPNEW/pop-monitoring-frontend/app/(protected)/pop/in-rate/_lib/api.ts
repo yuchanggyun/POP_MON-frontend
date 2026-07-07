@@ -1,0 +1,102 @@
+// app/(protected)/pop/in-rate/_lib/api.ts
+// 백엔드 /api/pop/in-rate/* 호출 + zod 경계 검증 (work-entry 관용구)
+
+import { z } from "zod";
+
+const strN = z.string().nullable();
+
+export const inRateRowSchema = z.object({
+  bizUnit: z.number(),
+  specSeq: z.number(),
+  modelSeq: z.number(),
+  modelName: z.string(),
+  serialNo: z.string(),
+  procTypeName1: strN,
+  inRate1: strN,
+  inQty1: strN,
+  procTypeName2: strN,
+  inRate2: strN,
+  inQty2: strN,
+  procTypeName3: strN,
+  inRate3: strN,
+  inQty3: strN,
+  procTypeName4: strN,
+  inRate4: strN,
+  inQty4: strN,
+  procTypeName5: strN,
+  inRate5: strN,
+  inQty5: strN,
+});
+export type InRateRow = z.infer<typeof inRateRowSchema>;
+
+const inRateResponseSchema = z.object({
+  data: z.object({
+    total: z.number(),
+    rows: z.array(inRateRowSchema),
+  }),
+});
+
+const filtersSchema = z.object({
+  data: z.object({
+    factUnits: z.array(
+      z.object({
+        factUnit: z.number(),
+        factUnitName: z.string(),
+        bizUnit: z.number(),
+      }),
+    ),
+    specs: z.array(
+      z.object({
+        specSeq: z.number(),
+        specName: z.string(),
+        bizUnit: z.number(),
+      }),
+    ),
+    models: z.array(
+      z.object({
+        modelSeq: z.number(),
+        modelName: z.string(),
+        bizUnit: z.number(),
+      }),
+    ),
+  }),
+});
+export type InRateFilters = z.infer<typeof filtersSchema>["data"];
+
+function apiUrl(): string {
+  return process.env.NEXT_PUBLIC_API_URL || "";
+}
+
+export type InRateQuery = {
+  factUnit: number;
+  specSeq: number;
+  modelSeq: number;
+  serialNo: string;
+};
+
+export async function fetchInRate(
+  query: InRateQuery,
+): Promise<{ total: number; rows: InRateRow[] }> {
+  const qs = new URLSearchParams({
+    factUnit: String(query.factUnit),
+    specSeq: String(query.specSeq),
+    modelSeq: String(query.modelSeq),
+  });
+  if (query.serialNo.trim() !== "") qs.set("serialNo", query.serialNo.trim());
+
+  const response = await fetch(`${apiUrl()}/api/pop/in-rate?${qs.toString()}`, {
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
+  const body: unknown = await response.json();
+  return inRateResponseSchema.parse(body).data;
+}
+
+export async function fetchInRateFilters(): Promise<InRateFilters> {
+  const response = await fetch(`${apiUrl()}/api/pop/in-rate/filters`, {
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`콤보 조회 실패 (HTTP ${response.status})`);
+  const body: unknown = await response.json();
+  return filtersSchema.parse(body).data;
+}

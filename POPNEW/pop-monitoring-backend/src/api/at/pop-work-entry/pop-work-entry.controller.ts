@@ -35,6 +35,13 @@ import {
 export class PopWorkEntryController {
   constructor(private readonly service: PopWorkEntryService) {}
 
+  /** 생산사업장 콤보 — POP 구성 사업부 */
+  @Get('/fact-units')
+  @ApiOperation({ summary: '생산사업장 목록 (POP 작업구역 구성 사업부)' })
+  fetchFactUnits() {
+    return this.service.fetchFactUnits();
+  }
+
   /** 작업장(구역) 목록 — SS1 */
   @Get('/zones')
   @ApiOperation({ summary: '작업구역 목록 (전체 작업구역 조회)' })

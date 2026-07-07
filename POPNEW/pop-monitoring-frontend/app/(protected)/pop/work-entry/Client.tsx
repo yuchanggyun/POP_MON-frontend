@@ -16,6 +16,7 @@ import {
 } from "./_components/grids";
 import {
   usePopQueryEnv,
+  useFactUnitsQuery,
   useZonesQuery,
   useWorkersQuery,
   usePlansQuery,
@@ -67,11 +68,14 @@ function fromDateInput(v: string): string {
 
 export default function PopWorkEntryClient() {
   const t = useT();
-  const factUnit = DEFAULT_FACT_UNIT; // 4 = ATT (원화면 AT 전용 변형)
   const { apiBase, isHidden } = usePopQueryEnv();
 
+  // 생산사업장 (기본 ATT=4, 콤보로 전환 가능 — 원화면 cmbSet)
+  const [factUnit, setFactUnit] = useState<number>(DEFAULT_FACT_UNIT);
+  const atMode = factUnit === DEFAULT_FACT_UNIT; // AT 모드: 제품명/제작Lot + 수량 표시
+
   // 검색 필터 (원화면 작업정보 영역)
-  const [{ startDate, endDate }] = useState(() => defaultDateRange());
+  const [{ startDate, endDate }] = useState(() => defaultDateRange(DEFAULT_FACT_UNIT));
   const [dateFrom, setDateFrom] = useState(startDate);
   const [dateTo, setDateTo] = useState(endDate);
   const [shopCode, setShopCode] = useState<number>(0);
@@ -98,6 +102,7 @@ export default function PopWorkEntryClient() {
     setDialog({ message, confirm: true, onYes });
 
   // 데이터
+  const factUnitsQ = useFactUnitsQuery(apiBase);
   const zonesQ = useZonesQuery(factUnit, apiBase);
   const workersQ = useWorkersQuery(factUnit, apiBase);
   const plansQ = usePlansQuery(
@@ -167,6 +172,21 @@ export default function PopWorkEntryClient() {
     : "";
 
   // --- 인터랙션 (원화면 메서드 매핑) ---
+
+  // 원화면 cmbSet: 사업부 전환 → 하위 초기화 + 기간 기본값 재설정
+  const onChangeFactUnit = (next: number) => {
+    setFactUnit(next);
+    setShopCode(0);
+    setSelectedZoneSeq(null);
+    setSelectedPlan(null);
+    setSelectedProc(null);
+    setWorkerSel(new Set());
+    setProcWorkerSel(new Set());
+    setActualQtyOverride({});
+    const range = defaultDateRange(next);
+    setDateFrom(range.startDate);
+    setDateTo(range.endDate);
+  };
 
   const onSelectZone = (seq: number) => {
     // SS1Click_New: 하위 초기화 + 생산계획 재조회
@@ -451,8 +471,16 @@ export default function PopWorkEntryClient() {
                 </button>
                 <div className="flex items-center gap-1.5">
                   <span className={FILTER_LABEL_CLS}>{t("생산사업장")}</span>
-                  <select className={`${FILTER_INPUT_CLS} w-[110px]`} value={factUnit} disabled>
-                    <option value={4}>ATT</option>
+                  <select
+                    className={`${FILTER_INPUT_CLS} w-[110px] bg-white`}
+                    value={factUnit}
+                    onChange={(e) => onChangeFactUnit(Number(e.target.value))}
+                  >
+                    {(factUnitsQ.data ?? [{ FactUnit: 4, FactUnitName: "ATT" }]).map((f) => (
+                      <option key={f.FactUnit} value={f.FactUnit}>
+                        {f.FactUnitName}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -526,6 +554,7 @@ export default function PopWorkEntryClient() {
                 <p className="p-3 text-[12px] text-[#c22]">생산계획 로딩 실패</p>
               ) : (
                 <PlanGrid
+                  atMode={atMode}
                   rows={plans}
                   selectedSeq={selectedPlan?.ProdPlanSeq ?? null}
                   onSelect={onSelectPlan}
@@ -538,6 +567,7 @@ export default function PopWorkEntryClient() {
                 <p className="p-3 text-[12px] text-[#c22]">공정 로딩 실패</p>
               ) : (
                 <ProcGrid
+                  atMode={atMode}
                   rows={procs}
                   selectedKey={
                     selectedProc

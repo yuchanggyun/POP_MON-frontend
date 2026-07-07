@@ -6,18 +6,27 @@ export const DEFAULT_FACT_UNIT = 4;
 /** 원화면 Lua: SetTimeoutPgmMethod(5000, 'SS1Click_New') — 생산계획 5초 자동 갱신 */
 export const PLANS_REFRESH_MS = 5000;
 
-/** 원화면 Lua(FactUnit=4): 생산계획시작일 기본 = 오늘-7일 ~ 연말 */
-export function defaultDateRange(now = new Date()): {
-  startDate: string;
-  endDate: string;
-} {
-  const start = new Date(now);
-  start.setDate(start.getDate() - 7);
+/**
+ * 생산계획시작일 기본값 — 원화면 cmbSet Lua:
+ * FactUnit=4(ATT): 오늘-7일 ~ 연말 / 그 외: 연초(1월이면 전년 1/1) ~ 연말
+ */
+export function defaultDateRange(
+  factUnit: number = DEFAULT_FACT_UNIT,
+  now = new Date(),
+): { startDate: string; endDate: string } {
   const ymd = (d: Date) =>
     `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(
       d.getDate(),
     ).padStart(2, "0")}`;
-  return { startDate: ymd(start), endDate: `${now.getFullYear()}1231` };
+  const endDate = `${now.getFullYear()}1231`;
+  if (factUnit === 4) {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 7);
+    return { startDate: ymd(start), endDate };
+  }
+  const startYear =
+    now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+  return { startDate: `${startYear}0101`, endDate };
 }
 
 /** YYYYMMDD → YYYY-MM-DD (그리드 날짜 셀 표기) */

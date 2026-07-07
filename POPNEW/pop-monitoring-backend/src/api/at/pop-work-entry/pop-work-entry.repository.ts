@@ -28,6 +28,7 @@ export abstract class PopWorkEntryRepository {
     userSeq: number,
   ): Promise<{ ok: boolean; rows: PopWriteResultRow[] }>;
 
+  abstract fetchFactUnits(): Promise<{ FactUnit: number; FactUnitName: string }[]>;
   abstract fetchZones(query: PopZonesQueryDto): Promise<PopWorkEntryZoneRow[]>;
   abstract fetchWorkers(
     query: PopWorkersQueryDto,
