@@ -88,6 +88,27 @@ export default function ProcFlowManageClient() {
     refetchOnWindowFocus: false,
   });
 
+  // 캐스케이드: 상위 조건 변경으로 목록이 갱신되면, 목록에 없는 선택은 해제.
+  // useEffect 대신 렌더 중 상태 조정(React 공식 권장 패턴, react-hooks/set-state-in-effect 회피).
+  const [prevLookupsData, setPrevLookupsData] = useState(lookups.data);
+  if (lookups.data !== prevLookupsData) {
+    setPrevLookupsData(lookups.data);
+    if (
+      lookups.data &&
+      modelSeq !== 0 &&
+      !lookups.data.models.some((m) => m.seq === modelSeq)
+    ) {
+      setModelSeq(0);
+    }
+    if (
+      lookups.data &&
+      specSeq !== 0 &&
+      !lookups.data.specs.some((s) => s.seq === specSeq)
+    ) {
+      setSpecSeq(0);
+    }
+  }
+
   const writeStatus = useQuery({
     queryKey: ["procFlowManageWriteStatus", apiBase],
     queryFn: () => fetchWriteStatus(apiBase),
