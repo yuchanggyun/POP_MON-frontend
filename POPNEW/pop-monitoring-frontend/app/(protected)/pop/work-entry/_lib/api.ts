@@ -10,6 +10,14 @@ import type {
   ProcWorkerRow,
 } from "./types";
 
+// 공정흐름별 완료확인 공용화로 이동 — 기존 import 경로 호환 재수출
+export {
+  fetchFactUnits,
+  fetchProcTypeStatus,
+  type FactUnitRow,
+  type ProcTypeStatus,
+} from "../../_shared/procFlowApi";
+
 const num = z.number();
 const numN = z.number().nullable();
 const strN = z.string().nullable();
@@ -116,12 +124,6 @@ async function getJson<T>(
   return parsed.data ?? [];
 }
 
-const factUnitSchema = z.object({ FactUnit: num, FactUnitName: z.string() });
-export type FactUnitRow = z.infer<typeof factUnitSchema>;
-
-export const fetchFactUnits = (apiBase: string | null): Promise<FactUnitRow[]> =>
-  getJson(`/api/at/pop-work-entry/fact-units`, factUnitSchema, apiBase);
-
 export const fetchZones = (
   factUnit: number,
   apiBase: string | null,
@@ -204,45 +206,6 @@ export const fetchPbom = (
     pbomRowSchema,
     apiBase,
   );
-
-const procTypeStatusSchema = z.object({
-  columns: z.array(z.object({ ColIDX: num, Title: strN }).loose()),
-  rows: z.array(
-    z
-      .object({
-        RowIDX: num,
-        ModelSeq: numN.optional(),
-        SerialNo: strN,
-        ModelName: strN,
-        ProdPlanNo: strN,
-        TotWorkTime: strN,
-      })
-      .loose(),
-  ),
-  cells: z.array(
-    z.object({ RowIDX: num, ColIDX: num, StatusValue: strN }).loose(),
-  ),
-});
-export type ProcTypeStatus = z.infer<typeof procTypeStatusSchema>;
-
-export const fetchProcTypeStatus = async (
-  params: { factUnit: number; modelSeq?: number; serialNo?: string },
-  apiBase: string | null,
-): Promise<ProcTypeStatus> => {
-  const qs = new URLSearchParams({ factUnit: String(params.factUnit) });
-  if (params.modelSeq) qs.set("modelSeq", String(params.modelSeq));
-  if (params.serialNo) qs.set("serialNo", params.serialNo);
-  const response = await fetch(
-    `${apiUrl(apiBase)}/api/at/pop-work-entry/proc-type-status?${qs.toString()}`,
-    { cache: "no-store" },
-  );
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const body: unknown = await response.json();
-  const parsed = z
-    .object({ success: z.boolean(), data: procTypeStatusSchema.nullable() })
-    .parse(body);
-  return parsed.data ?? { columns: [], rows: [], cells: [] };
-};
 
 /* ---------- 팝업 자유 행 조회 (백엔드가 SP 원시 컬럼 반환) ---------- */
 
