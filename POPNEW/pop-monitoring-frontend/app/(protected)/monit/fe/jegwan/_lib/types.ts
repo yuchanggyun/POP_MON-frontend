@@ -40,4 +40,7 @@ export type JegwanZoneDef = {
   name: string;
   area: string;
   labelOnly?: boolean;
+  /** CP monitoringLayout 팔레트 (labelOnly 존은 생략) */
+  accent?: string;
+  tint?: string;
 };

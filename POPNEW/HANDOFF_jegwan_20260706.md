@@ -28,11 +28,15 @@ src/api/fe/fabrication/daily-work/
 ### POPNEW 프론트 — 신규 라우트 `/monit/fe/jegwan`
 ```
 app/(protected)/monit/fe/jegwan/
-├── page.tsx / Client.tsx          (TopBar 재사용, 다크 존보드)
+├── page.tsx / Client.tsx          (cp TopBar 재사용, CP 라이트 디자인)
 ├── _components/ZoneSection.tsx, JegwanCell.tsx
 ├── _hooks/useJegwanDailyQuery.ts  (TanStack Query, 60s 갱신, visibility pause)
 └── _lib/constants.ts, types.ts, jegwanApi.ts(zod), utils.ts
 ```
+디자인 (2026-07-06 오후, CP 스타일 전환): monit/cp 디자인 언어 — 라이트 radial-gradient 배경,
+화이트 rounded-2xl 존 섹션(틴트 헤더 + accent 바 + N건 뱃지, CP monitoringLayout 팔레트),
+상태별 셀 배경/뱃지(작업 중 emerald·완료 teal·중단 amber·퇴근 blue·대기 slate),
+`cp/_components/GridCell.accentTextColor` 재사용. 존 배치(14컬럼×3행 도면)는 유지.
 
 ## 2. 데이터 계층 핵심 (실DB .206:14233/evdm 검증)
 

@@ -1,9 +1,47 @@
 // app/(protected)/monit/fe/jegwan/_components/JegwanCell.tsx
 
+import { accentTextColor } from "../../../cp/_components/GridCell";
 import type { JegwanCard } from "../_lib/types";
 import { STATUS_FALLBACK, STATUS_STYLES } from "../_lib/constants";
 
-export default function JegwanCell({ card }: { card: JegwanCard }) {
+function StatBlock({
+  label,
+  value,
+  unit,
+  accent,
+  align,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  accent: string;
+  align?: "right";
+}) {
+  return (
+    <div className={align === "right" ? "text-right" : undefined}>
+      <span className="block text-[11px] font-semibold tracking-[0.08em] text-slate-600">
+        {label}
+      </span>
+      <span
+        className="text-[18px] font-extrabold tabular-nums"
+        style={{ color: accentTextColor(accent) }}
+      >
+        {value}
+      </span>
+      <span className="ml-1 text-[13px] font-semibold text-slate-600">
+        {unit}
+      </span>
+    </div>
+  );
+}
+
+export default function JegwanCell({
+  card,
+  accent,
+}: {
+  card: JegwanCard;
+  accent: string;
+}) {
   const st = STATUS_STYLES[card.workStatus] ?? STATUS_FALLBACK;
   const workerText = card.workers
     .map((w) => w.name)
@@ -12,31 +50,57 @@ export default function JegwanCell({ card }: { card: JegwanCard }) {
 
   return (
     <div
-      className="rounded-md border border-[#33456B] bg-[#1D2A47] px-2.5 py-2"
-      style={{ borderLeft: `5px solid ${st.bg}` }}
+      className={`flex min-w-0 flex-col gap-1.5 rounded-xl border px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ${st.cellClassName}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[clamp(14px,1.05vw,18px)] font-black tracking-[-0.02em] text-white">
-          {card.modelName || "-"}/{card.serialNo || "-"}
+      <div className="flex min-w-0 items-center gap-2 leading-[1.15]">
+        <span className="overflow-hidden text-[19px] font-black tracking-[-0.02em] whitespace-nowrap text-ellipsis text-slate-900">
+          {card.modelName || "-"}
         </span>
-        {card.dan && (
-          <span className="rounded-full bg-[#33456B] px-2 py-px text-[12px] font-extrabold text-[#CFDCF2]">
-            {card.dan}
+        {card.serialNo && (
+          <span className="shrink-0 text-[14px] font-extrabold tabular-nums text-slate-600">
+            #{card.serialNo}
           </span>
         )}
         <span
-          className="ml-auto rounded px-2 py-0.5 text-[12px] font-black whitespace-nowrap"
-          style={{ background: st.bg, color: st.fg }}
+          className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] font-bold ${st.badgeClassName}`}
         >
+          <span
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${st.dotClassName}`}
+            aria-hidden="true"
+          />
           {st.label}
         </span>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-3 text-[13px] font-bold text-[#B9C7DD]">
-        <span>👷 {card.workerCount}명</span>
-        <span>⏱ {card.totalHours.toFixed(1)}h</span>
-        {workerText && (
-          <span className="font-semibold text-[#8FA2C0]">{workerText}</span>
+
+      <div className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-slate-600">
+        {card.dan && (
+          <span
+            className="shrink-0 rounded-md px-2 py-0.5 text-[12px] font-bold"
+            style={{
+              background: `${accent}1A`,
+              color: accentTextColor(accent),
+            }}
+          >
+            {card.dan}
+          </span>
         )}
+        {workerText && <span className="truncate">{workerText}</span>}
+      </div>
+
+      <div className="mt-auto flex justify-between gap-3">
+        <StatBlock
+          label="작업인원"
+          value={String(card.workerCount)}
+          unit="명"
+          accent={accent}
+        />
+        <StatBlock
+          label="투입공수"
+          value={card.totalHours.toFixed(1)}
+          unit="h"
+          accent={accent}
+          align="right"
+        />
       </div>
     </div>
   );

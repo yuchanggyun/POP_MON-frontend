@@ -44,7 +44,7 @@ export default function FeJegwanDailyClient() {
   const showSkeleton = loading && cards.length === 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0E1626] text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,#dbeafe_0%,#f8fafc_38%,#eef2f7_100%)] text-slate-900">
       <TopBar
         stats={stats}
         status={status}
@@ -58,18 +58,24 @@ export default function FeJegwanDailyClient() {
       />
 
       {/* 상태 범례 + 자동 폴백 안내 */}
-      <div className="flex flex-wrap items-center gap-2 px-5 pt-4">
+      <div className="flex flex-wrap items-center gap-2 px-7 pt-4">
+        <span className="text-[13px] font-semibold text-slate-500">상태</span>
         {LEGEND.map((l) => (
-          <span
+          <div
             key={l.label}
-            className="rounded-md px-2.5 py-1 text-[13px] font-extrabold text-[#10141C]"
-            style={{ background: l.color }}
+            className={`flex items-center gap-2 rounded-lg border px-3 py-1 ${l.boxClassName}`}
           >
-            {l.label}
-          </span>
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${l.dotClassName}`}
+              aria-hidden="true"
+            />
+            <span className={`text-[13px] font-semibold ${l.textClassName}`}>
+              {l.label}
+            </span>
+          </div>
         ))}
         {data?.autoFallback && (
-          <span className="rounded-lg border-[1.5px] border-[#8A6D1F] bg-[#3A2F14] px-3.5 py-1.5 text-[13px] font-bold text-[#F2D27C]">
+          <span className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-[13px] font-bold text-amber-700">
             금일 실적 없음 → 최근 실적일 <b>{displayDate}</b> 표시중
           </span>
         )}
@@ -95,7 +101,7 @@ export default function FeJegwanDailyClient() {
         ))}
 
         {!loading && cards.length === 0 && (
-          <div className="col-[1/-1] px-5 py-10 text-center text-[17px] font-bold text-[#6C7C96]">
+          <div className="col-[1/-1] px-5 py-10 text-center text-[17px] font-bold text-slate-400">
             표시할 제관 작업 실적이 없습니다
           </div>
         )}
