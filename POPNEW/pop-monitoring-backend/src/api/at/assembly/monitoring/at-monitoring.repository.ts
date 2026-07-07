@@ -3,6 +3,7 @@ import {
   AtLocationDbDto,
   AtPlanRowDbDto,
   AtProcRowDbDto,
+  AtWorkTimeDbDto,
 } from './dto/internal/at-monitoring.db.dto';
 
 export abstract class AtMonitoringRepository {
@@ -29,4 +30,13 @@ export abstract class AtMonitoringRepository {
     procLocSeq: number,
     prodPlanSeq: number,
   ): Promise<AtProcRowDbDto[]>;
+
+  /**
+   * 지정일 작업자 세션 시각 목록 (evdm_SPDPOPDailyWorkerHistoryQueryBoard).
+   * 개인 작업일지 기반이라 다일 세션도 일자별로 분해되어 반환된다.
+   */
+  abstract findWorkTimes(
+    factUnit: number,
+    dateYmd: string,
+  ): Promise<AtWorkTimeDbDto[]>;
 }

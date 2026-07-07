@@ -12,9 +12,10 @@ import {
   UNMATCHED_NAME,
   UNMATCHED_TINT,
 } from "../_lib/constants";
-import LocationSection from "../_components/LocationSection";
-import WaitingCard from "../_components/WaitingCard";
 import ViewSwitcher from "../_components/ViewSwitcher";
+import WaitingLocationSection, {
+  waitingGridCols,
+} from "../_components/WaitingLocationSection";
 
 /** 대기 뷰는 작업자/공수 개념이 없어 TopBar 스탯을 숨긴다 (CP waiting 관용구) */
 const EMPTY_STATS: GridStats = {
@@ -26,8 +27,11 @@ const EMPTY_STATS: GridStats = {
 };
 
 /**
- * /monit/at/waiting — 공정 대기 현황:
- * proc-status의 미진행 공정을 4구역 레이아웃에 표시.
+ * /monit/at/waiting — 공정 대기 현황 (4K 한 화면 수용 재설계 2026-07-06):
+ * proc-status의 미진행+부분진행 공정을 4구역 × 섹션 내부 멀티칸 그리드로 표시.
+ * 구역 폭은 내부 칸수(=건수 비례)에 따라 fr 배분하고, 페이지는 h-screen 고정 —
+ * 4K(2160px)에서 세로 스크롤 없이 전량 표시, 1080p 등 낮은 해상도나
+ * 데이터 폭증일은 컬럼 내부 스크롤로 강등한다 (유실 없음).
  * 대기 정의 근거는 _lib/waiting.ts 주석 (2026-07-06 실측) 참조.
  */
 export default function AtWaitingClient() {
@@ -37,8 +41,14 @@ export default function AtWaitingClient() {
   const waiting = useMemo(() => buildWaitingView(procStatus), [procStatus]);
   const showSkeleton = loading && waiting.totalCount === 0;
 
+  // 구역별 내부 칸수 → 4구역 폭을 칸수 비례(fr)로 배분해 카드 폭을 균질화
+  const colCounts = waiting.sections.map(({ cards }) =>
+    waitingGridCols(cards.length),
+  );
+  const gridTemplate = colCounts.map((c) => `${c}fr`).join(" ");
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#F6F8FB] text-slate-900">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F6F8FB] text-slate-900">
       <TopBar
         stats={EMPTY_STATS}
         status={status}
@@ -52,44 +62,34 @@ export default function AtWaitingClient() {
 
       <ViewSwitcher active="waiting" />
 
-      {/* 본문: 4개 위치 컬럼 고정 — 사상장 | 세척장 | 파워셀조립 | 브라켓 조립 */}
-      <main className="flex flex-1 flex-col gap-3 px-5 pt-3 pb-5">
-        <div className="grid flex-1 grid-cols-4 items-stretch gap-3">
-          {waiting.sections.map(({ def, cards }) => (
-            <LocationSection
+      {/* 본문: 4개 위치 컬럼 고정 — 사상장 | 세척장 | 파워셀조립 | 브라켓 조립.
+          폭은 내부 칸수 비례 fr 배분 (예: 2fr 3fr 2fr 1fr) */}
+      <main className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-3 pb-3">
+        <div
+          className="grid min-h-0 flex-1 items-stretch gap-3"
+          style={{ gridTemplateColumns: gridTemplate }}
+        >
+          {waiting.sections.map(({ def, cards }, i) => (
+            <WaitingLocationSection
               key={def.procLocSeq}
               title={def.name}
               cards={cards}
               accent={def.accent}
               tint={def.tint}
+              cols={colCounts[i]}
               skeleton={showSkeleton}
-              getKey={(card) => card.key}
-              renderCard={(card, ctx) => (
-                <WaitingCard
-                  card={card}
-                  tint={ctx.tint}
-                  accentDark={ctx.accentDark}
-                />
-              )}
             />
           ))}
         </div>
 
-        {/* 위치 매칭 실패 카드 보존 섹션 (데이터 유실 방지) */}
+        {/* 위치 매칭 실패 카드 보존 섹션 (데이터 유실 방지, 높이 상한 내 스크롤) */}
         {waiting.unmatched.length > 0 && (
-          <LocationSection
+          <WaitingLocationSection
             title={UNMATCHED_NAME}
             cards={waiting.unmatched}
             accent={UNMATCHED_ACCENT}
             tint={UNMATCHED_TINT}
-            getKey={(card) => card.key}
-            renderCard={(card, ctx) => (
-              <WaitingCard
-                card={card}
-                tint={ctx.tint}
-                accentDark={ctx.accentDark}
-              />
-            )}
+            className="max-h-[220px] shrink-0"
           />
         )}
 

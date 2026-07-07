@@ -6,7 +6,8 @@ import type { AtProcRow, AtProcStatus } from "./types";
 
 /**
  * 공정 대기 정의 (2026-07-06 proc-status 108행 실측 근거):
- * - 대기 = workStatusName '미진행' 전부 (정의 a).
+ * - 대기 = workStatusName '미진행' 전부 + '부분진행'(잔여 수량이 대기 중인
+ *   상태 — 사용자 명시 요구 2026-07-06, 뱃지로 구분 표기).
  * - 선행공정(procTypeProcNo 순서상 이전) 완료 기반 정의(b)는 기각 —
  *   procNo 순서가 실행 제약이 아님을 반례 7건으로 실증
  *   (예: procNo=15 POWERCELL_조립 작업중인데 procNo 1~14 대부분 미진행,
@@ -14,18 +15,26 @@ import type { AtProcRow, AtProcStatus } from "./types";
  * - 대기 경과는 플랜 계획시작일(startDate, 108/108 존재) 대비 경과일.
  *   workingStDate/EndDate는 미진행 행에서 전부 null이라 사용 불가.
  */
-export const WAITING_STATUS = "미진행";
+export const WAITING_STATUSES: readonly string[] = ["미진행", "부분진행"];
 
 export type AtWaitingCard = {
   key: string;
+  /** 호기(생산계획) 식별자 — 섹션 헤더의 호기 대수 집계용 */
+  prodPlanSeq: number;
   model: string;
   serialNo: string;
   /** AT_ 접두 제거 정규화 공정명 */
   procName: string;
   prodPlanNo: string;
   plannedQty: number;
+  /** 완성 수량 — 부분진행 카드의 진행도(완성/계획) 표기용 */
+  completedQty: number;
   /** 공정 순번 (표시용 참고 정보 — 실행 순서 제약 아님) */
   procTypeProcNo: string | null;
+  /** 원본 진행상태명 (필터 정의상 '미진행' — 상태뱃지 표기용 원문 보존) */
+  workStatusName: string;
+  /** 공정이상 플래그 — true면 상태뱃지를 공정이상으로 표기 */
+  procError: boolean;
   procLocSeq: number;
   /** 플랜 계획시작일 yyyymmdd — 없으면 null */
   startDate: string | null;
@@ -71,12 +80,16 @@ export const formatYmd = (value: string): string =>
 
 const toCard = (proc: AtProcRow, now: Date): AtWaitingCard => ({
   key: `${proc.prodPlanSeq}:${proc.procLocSeq}:${proc.procSeq ?? proc.procName}`,
+  prodPlanSeq: proc.prodPlanSeq,
   model: proc.modelName,
   serialNo: proc.serialNo,
   procName: normalizeProcName(proc.procName),
   prodPlanNo: proc.prodPlanNo,
   plannedQty: proc.plannedQty,
+  completedQty: proc.completedQty,
   procTypeProcNo: proc.procTypeProcNo,
+  workStatusName: proc.workStatusName,
+  procError: proc.procError,
   procLocSeq: proc.procLocSeq,
   startDate: proc.startDate,
   waitingDays: calcWaitingDays(proc.startDate, now),
@@ -94,7 +107,7 @@ export function buildWaitingView(
   now: Date = new Date(),
 ): AtWaitingView {
   const cards = (procStatus?.procs ?? [])
-    .filter((proc) => proc.workStatusName === WAITING_STATUS)
+    .filter((proc) => WAITING_STATUSES.includes(proc.workStatusName))
     .map((proc) => toCard(proc, now))
     .sort(cardOrder);
 

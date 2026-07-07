@@ -56,6 +56,30 @@ export type AtPlanRowDbDto = {
 };
 
 /**
+ * evdm_SPDPOPDailyWorkerHistoryQueryBoard raw row (실측 2026-07-06).
+ * 개인 작업일지(evdm_TPDIndivisualDailyPOPWork) 기반 — 작업자×세션 단위.
+ * WorkingHourFr/To는 SP가 'HH:mm'으로 포맷해 반환(nchar 패딩 잔존, trim 필요),
+ * 진행중 세션은 WorkingHourTo가 NULL/공백. WorkStatus: 2000278001=작업중,
+ * 2000278004=종료. 필요한 컬럼만 선언 (그 외 컬럼은 매핑에서 무시).
+ */
+export type AtWorkTimeDbDto = {
+  WorkSeq: number;
+  EmpSeq: number | null;
+  EmpName: string | null;
+  WorkingDate: string | null;
+  WorkingHourFr: string | null;
+  WorkingHourTo: string | null;
+  TotalWorkingHour: string | null;
+  ProcTypeSeq: number | null;
+  ProcTypeName: string | null;
+  ProcSeq: number | null;
+  ProcName: string | null;
+  ProdPlanSeq: number | null;
+  ProdPlanNo: string | null;
+  WorkStatus: number | null;
+};
+
+/**
  * evdm_SPDPOPDailyWorkProcQuery_AT raw row (실측 2026-07-06).
  * PlannedQty=B.ProdQty(계획수량), CompletedQty=SUM(Worker.ActualQty)(완성수량),
  * ActualQty는 SP에서 0 하드코딩 — 실적수량은 플랜 레벨 ActualQty를 사용할 것.

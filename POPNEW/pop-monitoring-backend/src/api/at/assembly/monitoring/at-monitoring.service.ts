@@ -7,11 +7,13 @@ import {
   AtPlanRowResponseDto,
   AtProcRowResponseDto,
   AtProcStatusResponseDto,
+  AtWorkTimeRowResponseDto,
 } from './dto/response';
 import {
   AtGridRowDbDto,
   AtPlanRowDbDto,
   AtProcRowDbDto,
+  AtWorkTimeDbDto,
 } from './dto/internal/at-monitoring.db.dto';
 
 /** AT 브레이커 라인 공장단위 (실측: FactUnit=4) */
@@ -79,6 +81,22 @@ const mapProcRow = (row: AtProcRowDbDto): AtProcRowResponseDto => ({
   completedQty: toNumber(row.CompletedQty),
 });
 
+const mapWorkTimeRow = (row: AtWorkTimeDbDto): AtWorkTimeRowResponseDto => ({
+  workSeq: toNumber(row.WorkSeq),
+  prodPlanSeq: toNumber(row.ProdPlanSeq),
+  prodPlanNo: toTrimmed(row.ProdPlanNo),
+  procTypeSeq: row.ProcTypeSeq == null ? null : toNumber(row.ProcTypeSeq),
+  procTypeName: toTrimmed(row.ProcTypeName),
+  procSeq: row.ProcSeq == null ? null : toNumber(row.ProcSeq),
+  procName: toTrimmed(row.ProcName),
+  workingDate: toTrimmed(row.WorkingDate),
+  workingHourFr: toTrimmed(row.WorkingHourFr),
+  workingHourTo: toTrimmed(row.WorkingHourTo),
+  totalWorkingHour: toTrimmed(row.TotalWorkingHour),
+  empName: toTrimmed(row.EmpName),
+  workStatus: toNumber(row.WorkStatus),
+});
+
 type ProcStatusCacheEntry = {
   expiresAt: number;
   promise: Promise<AtProcStatusResponseDto>;
@@ -107,6 +125,21 @@ export class AtMonitoringService {
   /** 실시간 작업 카드 그리드 (raw PROC_* row — 구버전 /api/liveAT 동일) */
   async findLiveStatus(query: AtFactUnitQueryDto): Promise<AtGridRowDbDto[]> {
     return this.repository.findLiveStatus(this.resolveFactUnit(query));
+  }
+
+  /**
+   * 금일 작업자 세션 시각 목록 (작업자×세션 단위 raw 매핑).
+   * 금일 카드 '시작 ~ 종료' 표기의 단일 출처 — 다일 세션도 개인 작업일지가
+   * 일자별로 분해 기록되어 금일 활동만 정확히 반환된다 (실측 2026-07-06).
+   */
+  async findWorkTimes(
+    query: AtFactUnitQueryDto,
+  ): Promise<AtWorkTimeRowResponseDto[]> {
+    const rows = await this.repository.findWorkTimes(
+      this.resolveFactUnit(query),
+      toYmd(new Date()),
+    );
+    return rows.map(mapWorkTimeRow);
   }
 
   /** 작업로케이션 목록 */

@@ -88,20 +88,29 @@ export default function AtWorkCard({
           {card.procName || "(공정명 미표기)"}
         </span>
         {quantity && <StatusBadge name={quantity.statusName} />}
-        {startTime &&
-          (highlightStart ? (
-            <span
-              className="ml-auto shrink-0 rounded-lg px-2 py-0.5 font-mono text-[15px] font-extrabold tabular-nums text-white"
-              style={{ background: accentDark }}
-              title="작업 시작시간"
-            >
-              {startTime}
-            </span>
-          ) : (
-            <span className="ml-auto shrink-0 font-mono text-[13px] font-semibold tabular-nums text-slate-500">
-              {startTime}
-            </span>
-          ))}
+        {highlightStart
+          ? startTime && (
+              <span
+                className="ml-auto shrink-0 rounded-lg px-2 py-0.5 font-mono text-[15px] font-extrabold tabular-nums text-white"
+                style={{ background: accentDark }}
+                title="작업 시작시간"
+              >
+                {startTime}
+              </span>
+            )
+          : (card.todayStart || startTime) && (
+              /* 금일 뷰: 시작 ~ 종료 표기 (work-times 실측 2026-07-06) —
+                 금일 첫 세션 시작 ~ 마지막 세션 종료. 진행중 세션이 남아있으면
+                 종료측 공란. work-times 미매칭 카드는 live 시작시각 폴백. */
+              <span
+                className="ml-auto shrink-0 font-mono text-[13px] font-semibold tabular-nums text-slate-500"
+                title="금일 시작시간 ~ 종료시간 (종료측 공란 = 진행중)"
+              >
+                {card.todayStart
+                  ? `${card.todayStart} ~${card.todayEnd ? ` ${card.todayEnd}` : ""}`
+                  : `${startTime} ~`}
+              </span>
+            )}
       </div>
 
       {/* 수량 3컬럼 스탯 블록 (계획/실적/완성) */}

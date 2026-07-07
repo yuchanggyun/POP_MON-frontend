@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { FACT_UNIT } from "./constants";
-import type { AtGridRow, AtProcStatus } from "./types";
+import type { AtGridRow, AtProcStatus, AtWorkTimeRow } from "./types";
 
 /** 백엔드 ResponseInterceptor 표준 응답 {success, data, meta} 경계 검증 */
 const gridRowSchema = z.record(
@@ -71,6 +71,27 @@ const procStatusResponseSchema = z.object({
   data: procStatusSchema.nullable(),
 });
 
+const workTimeRowSchema = z.object({
+  workSeq: z.number(),
+  prodPlanSeq: z.number(),
+  prodPlanNo: z.string(),
+  procTypeSeq: z.number().nullable(),
+  procTypeName: z.string(),
+  procSeq: z.number().nullable(),
+  procName: z.string(),
+  workingDate: z.string(),
+  workingHourFr: z.string(),
+  workingHourTo: z.string(),
+  totalWorkingHour: z.string(),
+  empName: z.string(),
+  workStatus: z.number(),
+});
+
+const workTimesResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.array(workTimeRowSchema).nullable(),
+});
+
 const apiUrl = () => process.env.NEXT_PUBLIC_API_URL || "";
 
 async function fetchJson(path: string): Promise<unknown> {
@@ -103,4 +124,15 @@ export const fetchAtProcStatus = async (): Promise<AtProcStatus | null> => {
     throw new Error("API returned success=false");
   }
   return parsed.data;
+};
+
+/** 금일 작업자 세션 시각 (금일 뷰 '시작 ~ 종료' 표기 원천) */
+export const fetchAtWorkTimes = async (): Promise<AtWorkTimeRow[]> => {
+  const parsed = workTimesResponseSchema.parse(
+    await fetchJson(`/api/at/assembly/work-times?factUnit=${FACT_UNIT}`),
+  );
+  if (!parsed.success) {
+    throw new Error("API returned success=false");
+  }
+  return parsed.data ?? [];
 };

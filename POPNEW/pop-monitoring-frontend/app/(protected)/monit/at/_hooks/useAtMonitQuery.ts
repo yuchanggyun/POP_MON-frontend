@@ -4,11 +4,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { GridStatus } from "../../cp/_lib/types";
-import type { AtGridRow, AtProcStatus } from "../_lib/types";
+import type { AtGridRow, AtProcStatus, AtWorkTimeRow } from "../_lib/types";
 import {
   fetchAtLiveStatus,
   fetchAtProcStatus,
   fetchAtTodayGrid,
+  fetchAtWorkTimes,
 } from "../_lib/atApi";
 import { FACT_UNIT, REFRESH_MS } from "../_lib/constants";
 
@@ -21,8 +22,9 @@ const RETRY_DELAY = (attemptIndex: number) =>
  * - today   = today-grid(금일 작업 전부, 종료 포함) + live(시작시간 부가) + proc-status
  * - live    = live-status(현재 작업중만) + proc-status
  * - waiting = proc-status만 (미진행 공정 필터는 뷰 레이어)
+ * - plans   = proc-status만 (플랜×위치 행 그룹핑은 뷰 레이어)
  */
-export type AtMonitMode = "today" | "live" | "waiting";
+export type AtMonitMode = "today" | "live" | "waiting" | "plans";
 
 export function useAtMonitQuery(mode: AtMonitMode = "today") {
   // 문서 hidden 시 자동 갱신 일시정지 (fe 관용구 동일)
@@ -45,7 +47,7 @@ export function useAtMonitQuery(mode: AtMonitMode = "today") {
   } as const;
 
   const wantDaily = mode === "today";
-  const wantLive = mode !== "waiting";
+  const wantLive = mode === "today" || mode === "live";
 
   const dailyQuery = useQuery({
     queryKey: ["atTodayGrid", FACT_UNIT],
@@ -67,9 +69,17 @@ export function useAtMonitQuery(mode: AtMonitMode = "today") {
     ...commonOptions,
   });
 
+  // 금일 뷰 전용: 시작~종료 시각 (작업자 세션 원천)
+  const workTimesQuery = useQuery({
+    queryKey: ["atWorkTimes", FACT_UNIT],
+    queryFn: fetchAtWorkTimes,
+    ...commonOptions,
+    enabled: wantDaily,
+  });
+
   // 비활성 쿼리는 로딩/갱신 판정과 refetch 대상에서 제외
   const queries = [
-    ...(wantDaily ? [dailyQuery] : []),
+    ...(wantDaily ? [dailyQuery, workTimesQuery] : []),
     ...(wantLive ? [liveQuery] : []),
     procStatusQuery,
   ];
@@ -86,11 +96,15 @@ export function useAtMonitQuery(mode: AtMonitMode = "today") {
   // 비활성 쿼리의 캐시 잔존 데이터가 다른 뷰에 새어들지 않게 빈 배열 고정
   const dailyRows: AtGridRow[] = wantDaily ? (dailyQuery.data ?? []) : [];
   const liveRows: AtGridRow[] = wantLive ? (liveQuery.data ?? []) : [];
+  const workTimes: AtWorkTimeRow[] = wantDaily
+    ? (workTimesQuery.data ?? [])
+    : [];
   const procStatus: AtProcStatus | null = procStatusQuery.data ?? null;
 
   return {
     dailyRows,
     liveRows,
+    workTimes,
     procStatus,
     loading,
     status,

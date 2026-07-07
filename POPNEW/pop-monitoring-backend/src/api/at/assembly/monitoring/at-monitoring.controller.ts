@@ -7,6 +7,7 @@ import {
   AtGridRowResponseDto,
   AtLocationResponseDto,
   AtProcStatusResponseDto,
+  AtWorkTimeRowResponseDto,
 } from './dto/response';
 import { AtGridRowDbDto } from './dto/internal/at-monitoring.db.dto';
 
@@ -45,6 +46,25 @@ export class AtMonitoringController {
     @Query() query: AtFactUnitQueryDto,
   ): Promise<AtGridRowDbDto[]> {
     return this.service.findLiveStatus(query);
+  }
+
+  /**
+   * GET /api/at/assembly/work-times
+   * 금일 작업자 세션 시각 목록 (작업자×세션 단위 — 카드 시각은 프론트 집계)
+   */
+  @Get('work-times')
+  @ApiOperation({
+    summary: 'AT 금일 작업 시작/종료 시각 조회 (작업자 세션 단위)',
+  })
+  @ApiOkStandard(AtWorkTimeRowResponseDto, {
+    description:
+      'Work time rows (evdm_SPDPOPDailyWorkerHistoryQueryBoard, 금일)',
+    isArray: true,
+  })
+  async findWorkTimes(
+    @Query() query: AtFactUnitQueryDto,
+  ): Promise<AtWorkTimeRowResponseDto[]> {
+    return this.service.findWorkTimes(query);
   }
 
   /**

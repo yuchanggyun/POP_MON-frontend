@@ -8,6 +8,7 @@ import type {
   AtMergeResult,
   AtProcRow,
   AtProcStatus,
+  AtWorkTimeRow,
 } from "./types";
 
 /** 진행상태 우선순위 (동일 모델+공정 다중 플랜 시 활성 행 선택) */
@@ -26,6 +27,56 @@ const statusRank = (name: string): number => STATUS_PRIORITY[name] ?? 8;
 
 const cardKey = (model: string, procName: string): string =>
   `${model}|${procName}`;
+
+const workTimeKey = (prodPlanNo: string, procName: string): string =>
+  `${prodPlanNo}|${normalizeProcName(procName)}`;
+
+type TodayTimes = { start: string; end: string };
+
+/**
+ * 작업자 세션(work-times) → 카드(플랜×공정) 금일 시각 집계.
+ * start = 금일 첫 세션 시작(MIN Fr), end = 전 세션 종료 시 MAX(To),
+ * 진행중 세션(To='')이 하나라도 있으면 end='' (진행중 — 종료 전).
+ * 'HH:mm' 고정 포맷이라 문자열 비교로 MIN/MAX가 성립한다 (실측 2026-07-06).
+ */
+function buildWorkTimeIndex(rows: AtWorkTimeRow[]): Map<string, TodayTimes> {
+  const index = new Map<string, TodayTimes & { open: boolean }>();
+
+  rows.forEach((row) => {
+    if (!row.workingHourFr) return;
+    const key = workTimeKey(row.prodPlanNo, row.procName);
+    const prev = index.get(key);
+    const isOpen = row.workingHourTo === "";
+
+    if (!prev) {
+      index.set(key, {
+        start: row.workingHourFr,
+        end: isOpen ? "" : row.workingHourTo,
+        open: isOpen,
+      });
+      return;
+    }
+
+    index.set(key, {
+      start:
+        row.workingHourFr < prev.start ? row.workingHourFr : prev.start,
+      open: prev.open || isOpen,
+      end:
+        prev.open || isOpen
+          ? ""
+          : row.workingHourTo > prev.end
+            ? row.workingHourTo
+            : prev.end,
+    });
+  });
+
+  return new Map(
+    Array.from(index.entries()).map(([key, { start, end }]) => [
+      key,
+      { start, end },
+    ]),
+  );
+}
 
 /** 카드에 맞는 공정 행 선택: 모델+정규화 공정명 (품번으로 플랜 우선 판별) */
 function findProcRow(
@@ -63,6 +114,7 @@ export function mergeAtData(
   dailyRows: AtGridRow[],
   liveRows: AtGridRow[],
   procStatus: AtProcStatus | null,
+  workTimes: AtWorkTimeRow[] = [],
 ): AtMergeResult {
   const cardMap = new Map<string, AtCard>();
 
@@ -73,6 +125,8 @@ export function mergeAtData(
       sourceKey: `daily:${sourceKey}`,
       quantity: null,
       procLocSeq: null,
+      todayStart: "",
+      todayEnd: "",
     });
   });
 
@@ -85,11 +139,14 @@ export function mergeAtData(
       sourceKey: `live:${sourceKey}`,
       quantity: null,
       procLocSeq: null,
+      todayStart: "",
+      todayEnd: "",
     });
   });
 
   const plans = procStatus?.plans ?? [];
   const procs = procStatus?.procs ?? [];
+  const workTimeIndex = buildWorkTimeIndex(workTimes);
 
   let matchedCount = 0;
   const mergedCards: AtCard[] = Array.from(cardMap.values()).map((card) => {
@@ -119,9 +176,16 @@ export function mergeAtData(
           p.procLocSeq === procRow.procLocSeq,
       ) ?? plans.find((p) => p.prodPlanSeq === procRow.prodPlanSeq);
 
+    // 금일 시각: 매칭된 플랜(prodPlanNo)×공정의 세션 집계 — 미존재 시 '' 유지
+    const todayTimes = workTimeIndex.get(
+      workTimeKey(procRow.prodPlanNo, procRow.procName),
+    );
+
     return {
       ...card,
       procLocSeq: procRow.procLocSeq,
+      todayStart: todayTimes?.start ?? "",
+      todayEnd: todayTimes?.end ?? "",
       quantity: {
         plannedQty: procRow.plannedQty,
         actualQty: plan ? plan.actualQty : null,

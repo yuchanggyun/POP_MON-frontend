@@ -37,6 +37,7 @@ export default function AtMonitView({ mode }: { mode: AtMonitViewMode }) {
   const {
     dailyRows,
     liveRows,
+    workTimes,
     procStatus,
     loading,
     status,
@@ -46,10 +47,17 @@ export default function AtMonitView({ mode }: { mode: AtMonitViewMode }) {
   } = useAtMonitQuery(mode);
 
   // 카드 × 수량(proc-status) 병합 — ProcLocSeq 기준 위치 배치.
-  // today: daily 기반 + live 덮어쓰기(시작시간 부가) / live: live만.
+  // today: daily 기반 + live 덮어쓰기(시작시간 부가) + work-times(시작~종료 시각)
+  // / live: live만 (시각 집계 미적용 — 실시간 뷰 표기 불변).
   const merged = useMemo(
-    () => mergeAtData(mode === "today" ? dailyRows : [], liveRows, procStatus),
-    [mode, dailyRows, liveRows, procStatus],
+    () =>
+      mergeAtData(
+        mode === "today" ? dailyRows : [],
+        liveRows,
+        procStatus,
+        mode === "today" ? workTimes : [],
+      ),
+    [mode, dailyRows, liveRows, procStatus, workTimes],
   );
 
   const allCards = useMemo(

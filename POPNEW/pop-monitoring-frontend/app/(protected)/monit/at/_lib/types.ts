@@ -58,6 +58,27 @@ export type AtProcStatus = {
   procs: AtProcRow[];
 };
 
+/**
+ * 금일 작업자 세션 시각 행 (work-times — 개인 작업일지 기반, 실측 2026-07-06).
+ * workingHourFr/To='HH:mm', 진행중 세션은 workingHourTo가 빈 문자열.
+ * 카드 시각은 (prodPlanNo, 정규화 procName) 그룹의 MIN(Fr)/MAX(To) 집계.
+ */
+export type AtWorkTimeRow = {
+  workSeq: number;
+  prodPlanSeq: number;
+  prodPlanNo: string;
+  procTypeSeq: number | null;
+  procTypeName: string;
+  procSeq: number | null;
+  procName: string;
+  workingDate: string;
+  workingHourFr: string;
+  workingHourTo: string;
+  totalWorkingHour: string;
+  empName: string;
+  workStatus: number;
+};
+
 /** 카드 텍스트 파싱 결과 (1줄=모델/품번/품명, 2줄=세부공정) */
 export type AtParsedCard = {
   model: string;
@@ -94,6 +115,10 @@ export type AtCard = AtParsedCard & {
   quantity: AtCardQuantity | null;
   /** 매칭된 공정 행의 ProcLocSeq — 미매칭 시 null */
   procLocSeq: number | null;
+  /** 금일 첫 세션 시작 'HH:mm' (work-times 집계) — 미매칭 시 '' */
+  todayStart: string;
+  /** 금일 마지막 세션 종료 'HH:mm' — 진행중 세션 존재/미매칭 시 '' */
+  todayEnd: string;
 };
 
 export type AtSectionVM = {

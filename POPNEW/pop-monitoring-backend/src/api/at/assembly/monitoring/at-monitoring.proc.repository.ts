@@ -8,6 +8,7 @@ import {
   AtLocationDbDto,
   AtPlanRowDbDto,
   AtProcRowDbDto,
+  AtWorkTimeDbDto,
 } from './dto/internal/at-monitoring.db.dto';
 
 const SP_TODAY_GRID = 'evdm_TPDPOPDailyWorkProcDailyWorkingQueryAt';
@@ -15,6 +16,7 @@ const SP_LIVE_STATUS = 'evdm_TPDPOPLiveWorkStatusQueryAT';
 const SP_LOCATIONS = 'EVDM_SPDCodeHelpPOPWorkLocation';
 const SP_PLANS = 'evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery';
 const SP_PROC_ROWS = 'evdm_SPDPOPDailyWorkProcQuery_AT';
+const SP_WORK_TIMES = 'evdm_SPDPOPDailyWorkerHistoryQueryBoard';
 
 /** 표준 8파라미터 XML DataBlock1 빌더 (숫자/승인된 리터럴만 삽입) */
 const buildXml = (fields: Record<string, number | string>): string =>
@@ -183,6 +185,26 @@ export class AtMonitoringProcRepository extends AtMonitoringRepository {
         SerialNo: '',
       },
       'at_proc_rows',
+    );
+  }
+
+  /**
+   * 지정일 작업자 세션 시각 (읽기 전용 조회 SP — 정의 확인됨 2026-07-06).
+   * 이 SP는 A.FactUnit 등치 필터라 FactUnit=0 전체조회가 불가하며,
+   * QueryDateFr=QueryDateTo=대상일로 해당 일자 세션만 조회한다.
+   */
+  async findWorkTimes(
+    factUnit: number,
+    dateYmd: string,
+  ): Promise<AtWorkTimeDbDto[]> {
+    return this.executeStandardQuery<AtWorkTimeDbDto>(
+      SP_WORK_TIMES,
+      {
+        FactUnit: assertSafeInt('factUnit', factUnit),
+        QueryDateFr: assertYmd('dateYmd', dateYmd),
+        QueryDateTo: assertYmd('dateYmd', dateYmd),
+      },
+      'at_work_times',
     );
   }
 }
