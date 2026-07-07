@@ -80,7 +80,7 @@ export class PopProcFlowChkRowDto {
 
   @ApiPropertyOptional({ description: "완료일 'YYYYMMDD' — 토글 시 원행 값 재전송(스펙 §1.6 함정②)" })
   @IsOptional()
-  @Matches(/^\d{8}$/, { message: 'completeDate는 YYYYMMDD 8자리여야 합니다' })
+  @Matches(/^(\d{8})?$/, { message: 'completeDate는 YYYYMMDD 8자리 또는 빈 값이어야 합니다' })
   completeDate?: string;
 
   @ApiProperty({ enum: ['0', '1'] })
