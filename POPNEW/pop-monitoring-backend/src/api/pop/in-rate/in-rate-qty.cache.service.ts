@@ -1,0 +1,109 @@
+import { Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { PopInRateQtyRepository } from './in-rate-qty.repository';
+import {
+  PopInRateQtyRowDto,
+  PopInRateQuantitiesResponseDto,
+} from './dto/response';
+
+const TTL_MS = 30 * 60 * 1000; // 계산 60~90초 소요 — 30분 캐시 + 요청 시 백그라운드 재계산
+
+type CacheEntry = {
+  status: 'ready' | 'computing' | 'error';
+  computedAt: string | null;
+  rows: PopInRateQtyRowDto[];
+  error: string | null;
+};
+
+/**
+ * 사업장(FactUnit)별 수량 캐시 + single-flight 백그라운드 계산.
+ * 첫 요청은 status=computing 으로 즉시 응답하고 프론트가 폴링한다.
+ */
+@Injectable()
+export class PopInRateQtyCacheService {
+  private readonly cache = new Map<number, CacheEntry>();
+  private readonly inFlight = new Set<number>();
+
+  constructor(
+    private readonly repository: PopInRateQtyRepository,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(PopInRateQtyCacheService.name);
+  }
+
+  getQuantities(
+    factUnit: number,
+    refresh: boolean,
+  ): PopInRateQuantitiesResponseDto {
+    const entry = this.cache.get(factUnit);
+    const stale =
+      !entry ||
+      entry.status === 'error' ||
+      (entry.computedAt !== null &&
+        Date.now() - Date.parse(entry.computedAt) > TTL_MS);
+
+    if ((refresh || stale) && !this.inFlight.has(factUnit)) {
+      this.startCompute(factUnit, entry);
+    }
+
+    const current = this.cache.get(factUnit);
+    if (!current) {
+      return { status: 'computing', computedAt: null, rows: [] };
+    }
+    return {
+      status: current.status,
+      computedAt: current.computedAt,
+      rows: current.rows,
+    };
+  }
+
+  private startCompute(factUnit: number, prev: CacheEntry | undefined): void {
+    this.inFlight.add(factUnit);
+    this.cache.set(factUnit, {
+      status: 'computing',
+      computedAt: prev?.computedAt ?? null,
+      rows: prev?.rows ?? [],
+      error: null,
+    });
+
+    void this.repository
+      .computeQuantities(factUnit)
+      .then((dbRows) => {
+        const rows = dbRows.map((r) => ({
+          modelSeq: Number(r.ModelSeq),
+          serialNo: String(r.SerialNo ?? '').trim(),
+          procTypeName: String(r.ProcTypeName ?? '').trim(),
+          needQty: Math.round(Number(r.NeedQty ?? 0)),
+          delvQty: Math.round(Number(r.DelvQty ?? 0)),
+          delvInQty: Math.round(Number(r.DelvInQty ?? 0)),
+          outQty: Math.round(Number(r.OutQty ?? 0)),
+        }));
+        this.cache.set(factUnit, {
+          status: 'ready',
+          computedAt: new Date().toISOString(),
+          rows,
+          error: null,
+        });
+      })
+      .catch((error: Error) => {
+        this.logger.error(
+          {
+            event: 'svc.pop_in_rate_qty.error',
+            operation: 'pop_in_rate_qty',
+            factUnit,
+            error: error.message,
+          },
+          'quantities compute failed',
+        );
+        this.cache.set(factUnit, {
+          status: 'error',
+          computedAt: prev?.computedAt ?? null,
+          rows: prev?.rows ?? [],
+          error: error.message,
+        });
+      })
+      .finally(() => {
+        this.inFlight.delete(factUnit);
+      });
+  }
+}

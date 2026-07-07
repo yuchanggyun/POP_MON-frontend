@@ -63,6 +63,26 @@ const filtersSchema = z.object({
 });
 export type InRateFilters = z.infer<typeof filtersSchema>["data"];
 
+const quantitiesSchema = z.object({
+  data: z.object({
+    status: z.enum(["ready", "computing", "error"]),
+    computedAt: z.string().nullable(),
+    rows: z.array(
+      z.object({
+        modelSeq: z.number(),
+        serialNo: z.string(),
+        procTypeName: z.string(),
+        needQty: z.number(),
+        delvQty: z.number(),
+        delvInQty: z.number(),
+        outQty: z.number(),
+      }),
+    ),
+  }),
+});
+export type InRateQuantities = z.infer<typeof quantitiesSchema>["data"];
+export type InRateQtyRow = InRateQuantities["rows"][number];
+
 function apiUrl(apiBaseOverride: string | null): string {
   // ?apiBase= 진단용 오버라이드 (jegwan 관용구)
   return apiBaseOverride || process.env.NEXT_PUBLIC_API_URL || "";
@@ -93,6 +113,22 @@ export async function fetchInRate(
   if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return inRateResponseSchema.parse(body).data;
+}
+
+export async function fetchInRateQuantities(
+  factUnit: number,
+  refresh: boolean,
+  apiBase: string | null,
+): Promise<InRateQuantities> {
+  const qs = new URLSearchParams({ factUnit: String(factUnit) });
+  if (refresh) qs.set("refresh", "1");
+  const response = await fetch(
+    `${apiUrl(apiBase)}/api/pop/in-rate/quantities?${qs.toString()}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) throw new Error(`수량 조회 실패 (HTTP ${response.status})`);
+  const body: unknown = await response.json();
+  return quantitiesSchema.parse(body).data;
 }
 
 export async function fetchInRateFilters(

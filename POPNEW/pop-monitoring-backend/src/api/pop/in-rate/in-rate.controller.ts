@@ -2,16 +2,21 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiOkStandard } from 'src/common/decorators/api-ok-response.decorator';
 import { PopInRateService } from './in-rate.service';
+import { PopInRateQtyCacheService } from './in-rate-qty.cache.service';
 import { PopInRateQueryDto } from './dto/request';
 import {
   PopInRateFiltersResponseDto,
+  PopInRateQuantitiesResponseDto,
   PopInRateResponseDto,
 } from './dto/response';
 
 @ApiTags('POP In-Rate')
 @Controller('/api/pop/in-rate')
 export class PopInRateController {
-  constructor(private readonly service: PopInRateService) {}
+  constructor(
+    private readonly service: PopInRateService,
+    private readonly qtyCache: PopInRateQtyCacheService,
+  ) {}
 
   /**
    * GET /api/pop/in-rate
@@ -26,6 +31,23 @@ export class PopInRateController {
     @Query() query: PopInRateQueryDto,
   ): Promise<PopInRateResponseDto> {
     return this.service.findInRate(query);
+  }
+
+  /**
+   * GET /api/pop/in-rate/quantities?factUnit=3&refresh=
+   * 공정흐름별 납품/입고/생산불출 수량 (60~90초 계산 — 캐시+백그라운드, computing 시 폴링)
+   */
+  @Get('quantities')
+  @ApiOperation({ summary: 'POP 소요자재 납품/입고/생산불출 수량 (캐시)' })
+  @ApiOkStandard(PopInRateQuantitiesResponseDto, {
+    description: 'status=computing 이면 10초 후 재요청',
+  })
+  getQuantities(
+    @Query('factUnit') factUnit?: string,
+    @Query('refresh') refresh?: string,
+  ): PopInRateQuantitiesResponseDto {
+    const unit = Number(factUnit) > 0 ? Number(factUnit) : 3;
+    return this.qtyCache.getQuantities(unit, refresh === '1');
   }
 
   /**

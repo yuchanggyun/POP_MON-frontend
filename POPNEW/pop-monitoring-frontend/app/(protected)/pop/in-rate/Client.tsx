@@ -9,6 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import {
   fetchInRate,
   fetchInRateFilters,
+  fetchInRateQuantities,
+  type InRateQtyRow,
   type InRateQuery,
   type InRateRow,
 } from "./_lib/api";
@@ -16,6 +18,8 @@ import { isComplete, parseInRate } from "./_lib/parse";
 
 const GREEN = "#19CB1D"; // Lua -15086819
 const ZEBRA_BG = "#DBEEF3"; // Lua -2363661
+const QTY_DELV = "#1d5fa8"; // 납품량
+const QTY_OUT = "#8a5a00"; // 생산불출수량
 const FIXED_BG = "#eaf3fb"; // ERP 고정컬럼 톤
 const BORDER = "#c3c9d1";
 
@@ -34,6 +38,11 @@ type ProcCellData = {
   rate: string | null;
   qty: string | null;
 };
+
+/** 수량 매칭 키: 기종+호기+공정흐름명 */
+function qtyKey(modelSeq: number, serialNo: string, procTypeName: string) {
+  return `${modelSeq}|${serialNo.trim()}|${procTypeName.trim()}`;
+}
 
 const procAccessors: ((r: InRateRow) => ProcCellData)[] = [
   (r) => ({ name: r.procTypeName1, rate: r.inRate1, qty: r.inQty1 }),
@@ -154,6 +163,23 @@ export default function PopInRateClient() {
     refetchOnWindowFocus: false,
     retry: 3,
   });
+  // 납품/입고/불출 수량 — 백엔드 캐시 (60~90초 계산): computing 동안 10초 폴링
+  const qtyQ = useQuery({
+    queryKey: ["popInRateQty", applied.factUnit, apiBase],
+    queryFn: () => fetchInRateQuantities(applied.factUnit, false, apiBase),
+    refetchOnWindowFocus: false,
+    retry: 3,
+    refetchInterval: (query) =>
+      query.state.data?.status === "computing" ? 10_000 : false,
+  });
+
+  const qtyMap = useMemo(() => {
+    const map = new Map<string, InRateQtyRow>();
+    for (const r of qtyQ.data?.rows ?? []) {
+      map.set(qtyKey(r.modelSeq, r.serialNo, r.procTypeName), r);
+    }
+    return map;
+  }, [qtyQ.data]);
 
   const bizUnit = useMemo(
     () =>
@@ -202,6 +228,28 @@ export default function PopInRateClient() {
               ? `오류: ${(dataQ.error as Error).message}`
               : `조회 ${dataQ.data?.total ?? 0}건`}
         </span>
+        <span className="text-[12px] text-[#5b6470]">
+          {qtyQ.data?.status === "computing"
+            ? "· 납품/불출 수량 계산중… (최대 2분)"
+            : qtyQ.data?.status === "ready" && qtyQ.data.computedAt
+              ? `· 수량 산출 ${new Date(qtyQ.data.computedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}`
+              : qtyQ.data?.status === "error"
+                ? "· 수량 계산 오류"
+                : ""}
+        </span>
+        {qtyQ.data?.status === "ready" && (
+          <button
+            type="button"
+            className="h-[22px] border border-[#9aa3ae] bg-white px-2 text-[11px] text-[#333c48] hover:bg-[#eef4fa]"
+            onClick={() => {
+              void fetchInRateQuantities(applied.factUnit, true, apiBase).then(
+                () => qtyQ.refetch(),
+              );
+            }}
+          >
+            수량갱신
+          </button>
+        )}
       </div>
 
       {/* 조회조건 (원화면 GroupBox) */}
@@ -278,7 +326,7 @@ export default function PopInRateClient() {
       <div className="min-h-0 flex-1 overflow-auto border border-[#aab4c0] bg-white">
         <table
           className="table-fixed border-collapse"
-          style={{ width: 36 + 90 + 100 + 5 * (230 + 190 + 90) }}
+          style={{ width: 36 + 90 + 100 + 5 * (230 + 190 + 150) }}
         >
           <colgroup>
             <col style={{ width: 36 }} />
@@ -288,7 +336,7 @@ export default function PopInRateClient() {
               <Fragment key={n}>
                 <col style={{ width: 230 }} />
                 <col style={{ width: 190 }} />
-                <col style={{ width: 90 }} />
+                <col style={{ width: 150 }} />
               </Fragment>
             ))}
           </colgroup>
@@ -322,7 +370,7 @@ export default function PopInRateClient() {
             </tr>
             <tr>
               {PROC_GROUPS.map((n) => (
-                <RateHeaderCells key={n} />
+                <RateHeaderCells key={n} qtyReady={qtyMap.size > 0} />
               ))}
             </tr>
           </thead>
@@ -357,8 +405,13 @@ export default function PopInRateClient() {
                   )}
                   {procAccessors.map((acc, gi) => {
                     const p = acc(v.row);
+                    const qty = p.name
+                      ? qtyMap.get(
+                          qtyKey(v.row.modelSeq, v.row.serialNo, p.name),
+                        )
+                      : undefined;
                     return (
-                      <ProcGroupCells key={gi} proc={p} bg={bg} />
+                      <ProcGroupCells key={gi} proc={p} bg={bg} qty={qty} />
                     );
                   })}
                 </tr>
@@ -382,7 +435,7 @@ export default function PopInRateClient() {
   );
 }
 
-function RateHeaderCells() {
+function RateHeaderCells({ qtyReady }: { qtyReady: boolean }) {
   return (
     <>
       <th className={`${HEADER_CLS} sticky top-[26px] z-20 h-[26px]`}>
@@ -391,14 +444,33 @@ function RateHeaderCells() {
       <th className={`${HEADER_CLS} sticky top-[26px] z-20`}>
         소요자재 입고완료율
       </th>
-      <th className={`${HEADER_CLS} sticky top-[26px] z-20`}>
-        소요자재 입고수량
+      <th
+        className={`${HEADER_CLS} sticky top-[26px] z-20`}
+        title="납품량 / 입고량 / 생산불출수량 (셀 마우스오버 시 소요량 표시)"
+      >
+        {qtyReady ? (
+          <>
+            소요자재{" "}
+            <span style={{ color: QTY_DELV }}>납품</span>/입고/
+            <span style={{ color: QTY_OUT }}>불출</span>
+          </>
+        ) : (
+          "소요자재 입고수량"
+        )}
       </th>
     </>
   );
 }
 
-function ProcGroupCells({ proc, bg }: { proc: ProcCellData; bg: string }) {
+function ProcGroupCells({
+  proc,
+  bg,
+  qty,
+}: {
+  proc: ProcCellData;
+  bg: string;
+  qty?: InRateQtyRow;
+}) {
   return (
     <>
       <td
@@ -414,7 +486,20 @@ function ProcGroupCells({ proc, bg }: { proc: ProcCellData; bg: string }) {
         className="border px-1.5 text-right text-[12px] tabular-nums"
         style={{ borderColor: BORDER, backgroundColor: bg }}
       >
-        {proc.qty ?? ""}
+        {qty ? (
+          <span
+            className="whitespace-nowrap"
+            title={`납품 ${qty.delvQty} · 입고 ${qty.delvInQty} · 생산불출 ${qty.outQty} · 소요 ${qty.needQty}`}
+          >
+            <span style={{ color: QTY_DELV }}>{qty.delvQty}</span>
+            {" / "}
+            {qty.delvInQty}
+            {" / "}
+            <span style={{ color: QTY_OUT }}>{qty.outQty}</span>
+          </span>
+        ) : (
+          (proc.qty ?? "")
+        )}
       </td>
     </>
   );
