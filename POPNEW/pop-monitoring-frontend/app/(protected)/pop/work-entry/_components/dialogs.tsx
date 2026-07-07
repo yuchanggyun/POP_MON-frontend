@@ -21,6 +21,7 @@ import {
 } from "../_lib/api";
 import type { ProcRow, ProcWorkerRow } from "../_lib/types";
 import { calcTotalWorkingHour, parseHm } from "../_lib/time";
+import { useT } from "../_lib/terms";
 import { formatYmd } from "../_lib/constants";
 
 const LABEL = "shrink-0 text-[13px] font-bold text-[#333c48]";
@@ -40,11 +41,12 @@ function DialogFrame({
   onClose: () => void;
   widthClass?: string;
 }) {
+  const t = useT();
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
       <div className={`${widthClass} max-h-[90vh] overflow-auto border border-[#8d949e] bg-[#f5f5f7] shadow-2xl`}>
         <div className="flex items-center border-b border-[#c9ced5] bg-[#2e4a6b] px-3 py-1.5">
-          <h3 className="text-[14px] font-bold text-white">{title}</h3>
+          <h3 className="text-[14px] font-bold text-white">{t(title)}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -104,6 +106,7 @@ export function ProcErrorModal({
   onClose: () => void;
   showMessage: (msg: string, title?: string) => void;
 }) {
+  const t = useT();
   const [stopType, setStopType] = useState<number | null>(null);
   const [stopRemark, setStopRemark] = useState("");
   const [remark, setRemark] = useState("");
@@ -182,15 +185,15 @@ export function ProcErrorModal({
       <div className="flex flex-col gap-3">
         <section>
           <p className="mb-1 text-[13px] font-bold text-[#333c48]">
-            공정이상 발생/처리 이력
+            {t("공정이상 발생/처리 이력")}
           </p>
           <div className="max-h-[180px] overflow-auto border border-[#b6bcc4] bg-white">
             <table className="w-full border-collapse whitespace-nowrap">
               <thead>
                 <tr>
-                  {["작업자", "공정흐름명", "공정명", "발생일", "발생시간", "처리일", "처리시간", "발생사유", "비고"].map((t) => (
-                    <th key={t} className="sticky top-0 border border-[#aab4c0] bg-[#dce7f3] px-1.5 py-1 text-[12px] font-bold">
-                      {t}
+                  {["작업자", "공정흐름명", "공정명", "발생일", "발생시간", "처리일", "처리시간", "발생사유", "비고"].map((h) => (
+                    <th key={h} className="sticky top-0 border border-[#aab4c0] bg-[#dce7f3] px-1.5 py-1 text-[12px] font-bold">
+                      {t(h)}
                     </th>
                   ))}
                 </tr>
@@ -235,7 +238,7 @@ export function ProcErrorModal({
         ) : null}
 
         <section className="flex items-center gap-5">
-          <span className={LABEL}>공정이상사유</span>
+          <span className={LABEL}>{t("공정이상사유")}</span>
           {STOP_TYPES.map((t) => (
             <label key={t.code} className="flex items-center gap-1.5 text-[16px] font-bold">
               <input
@@ -251,7 +254,7 @@ export function ProcErrorModal({
         </section>
 
         <section className="flex items-center gap-2">
-          <span className={`${LABEL} w-[110px]`}>공정이상발생사유</span>
+          <span className={`${LABEL} w-[110px]`}>{t("공정이상발생사유")}</span>
           <input
             className={`${INPUT} flex-1`}
             disabled={inError}
@@ -271,10 +274,10 @@ export function ProcErrorModal({
 
         <section className="flex justify-center gap-3 pt-1">
           <button type="button" className={`${BTN} h-[52px]`} disabled={inError || busy} onClick={() => save(true)}>
-            작업중단 및 공정이상발생
+            {t("작업중단 및 공정이상발생")}
           </button>
           <button type="button" className={`${BTN} h-[52px]`} disabled={inError || busy} onClick={() => save(false)}>
-            공정이상만 발생
+            {t("공정이상만 발생")}
           </button>
           <button type="button" className={`${BTN} h-[52px] w-[100px]`} disabled={!inError || busy} onClick={cancel}>
             해제
@@ -301,6 +304,7 @@ export function TimeEditModal({
   onClose: () => void;
   showMessage: (msg: string, title?: string) => void;
 }) {
+  const t = useT();
   const infoQ = useQuery({
     queryKey: ["popWorkerInfo", workerKeys(worker), apiBase],
     queryFn: () => fetchWorkerInfo(workerKeys(worker), apiBase),
@@ -387,25 +391,25 @@ export function TimeEditModal({
     <DialogFrame title="POP 일자시간수정" onClose={onClose} widthClass="w-[560px]">
       <div className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2">
-          <span className={`${LABEL} w-[90px]`}>작업자</span>
+          <span className={`${LABEL} w-[90px]`}>{t("작업자")}</span>
           <input className={`${INPUT} w-[150px]`} disabled value={String(info.EmpName ?? worker.EmpName ?? "")} />
-          <span className={`${LABEL} ml-3 w-[70px]`}>작업일자</span>
+          <span className={`${LABEL} ml-3 w-[70px]`}>{t("작업일자")}</span>
           <input className={`${INPUT} w-[130px]`} disabled value={formatYmd(String(info.WorkingDate ?? worker.WorkingDate ?? ""))} />
         </div>
         <div className="flex items-center gap-2">
-          <span className={`${LABEL} w-[90px]`}>시작시간</span>
+          <span className={`${LABEL} w-[90px]`}>{t("시작시간")}</span>
           <input className={`${INPUT} w-[90px] text-center text-[18px]`} placeholder="00:00" value={hourFr} onChange={(e) => setHourFr(e.target.value)} />
           <span className={LABEL}>~</span>
           <input className={`${INPUT} w-[90px] text-center text-[18px]`} placeholder="00:00" disabled={toLocked} value={hourTo} onChange={(e) => setHourTo(e.target.value)} />
-          <span className={`${LABEL} ml-3 w-[80px]`}>총투입시간</span>
+          <span className={`${LABEL} ml-3 w-[80px]`}>{t("총투입시간")}</span>
           <input className={`${INPUT} w-[90px] text-center`} disabled value={total} />
         </div>
         <div className="flex items-center gap-2">
-          <span className={`${LABEL} w-[90px]`}>실적수량(AT)</span>
+          <span className={`${LABEL} w-[90px]`}>{t("실적수량(AT)")}</span>
           <input type="number" min={0} className={`${INPUT} w-[110px] text-right`} value={actualQty} onChange={(e) => setActualQty(e.target.value)} />
         </div>
         <div>
-          <span className={LABEL}>작업내용</span>
+          <span className={LABEL}>{t("작업내용")}</span>
           <textarea className="mt-1 w-full border border-[#9aa3ae] bg-white p-1.5 text-[13px] outline-none" rows={3} value={workingIssue} onChange={(e) => setWorkingIssue(e.target.value)} />
         </div>
         <div>
@@ -414,7 +418,7 @@ export function TimeEditModal({
         </div>
         <div className="flex justify-center pt-1">
           <button type="button" className={`${BTN} h-[50px] w-[160px] text-[18px]`} disabled={busy || !loaded} onClick={save}>
-            수정하기
+            {t("수정하기")}
           </button>
         </div>
       </div>
@@ -441,6 +445,7 @@ export function DownTimeModal({
   onClose: () => void;
   showMessage: (msg: string, title?: string) => void;
 }) {
+  const t = useT();
   const initQ = useQuery({
     queryKey: ["popDownTimeInit", factUnit, apiBase],
     queryFn: () => fetchDownTimeInit(factUnit, apiBase),
@@ -535,29 +540,29 @@ export function DownTimeModal({
     <DialogFrame title="POP 비가동입력" onClose={onClose} widthClass="w-[640px]">
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={LABEL}>생산사업장</span>
+          <span className={LABEL}>{t("생산사업장")}</span>
           <input className={`${INPUT} w-[90px]`} disabled value={String(init?.FactUnitName ?? "")} />
-          <span className={LABEL}>생산계획번호</span>
+          <span className={LABEL}>{t("생산계획번호")}</span>
           <input className={`${INPUT} w-[150px]`} disabled value={String(init?.ProdPlanNo ?? "")} />
-          <span className={LABEL}>모델명</span>
+          <span className={LABEL}>{t("모델명")}</span>
           <input className={`${INPUT} w-[130px]`} disabled value={String(init?.ModelName ?? "")} />
         </div>
         <div className="flex items-center gap-2">
-          <span className={`${LABEL} w-[80px]`}>시작시간</span>
+          <span className={`${LABEL} w-[80px]`}>{t("시작시간")}</span>
           <input className={`${INPUT} w-[90px] text-center text-[18px]`} placeholder="00:00" value={hourFr} onChange={(e) => setHourFr(e.target.value)} />
           <span className={LABEL}>~</span>
           <input className={`${INPUT} w-[90px] text-center text-[18px]`} placeholder="00:00" value={hourTo} onChange={(e) => setHourTo(e.target.value)} />
-          <span className={`${LABEL} ml-3 w-[80px]`}>총투입시간</span>
+          <span className={`${LABEL} ml-3 w-[80px]`}>{t("총투입시간")}</span>
           <input className={`${INPUT} w-[90px] text-center`} disabled value={total} />
         </div>
         <div>
-          <span className={LABEL}>작업자 ({workers.length}명)</span>
+          <span className={LABEL}>{t("작업자")} ({workers.length}명)</span>
           <div className="mt-1 max-h-[110px] overflow-auto border border-[#b6bcc4] bg-white p-1.5 text-[13px] font-bold leading-relaxed">
             {workers.map((w) => w.empName).join(", ") || "—"}
           </div>
         </div>
         <div>
-          <span className={LABEL}>작업내용(비가동사유)</span>
+          <span className={LABEL}>{t("작업내용(비가동사유)")}</span>
           <input className={`${INPUT} mt-1 w-full`} value={workingIssue} onChange={(e) => setWorkingIssue(e.target.value)} />
         </div>
         <div>
@@ -571,7 +576,7 @@ export function DownTimeModal({
             disabled={busy || initQ.isLoading}
             onClick={save}
           >
-            비가동(생산외) 등록
+            {t("비가동(생산외) 등록")}
           </button>
         </div>
       </div>

@@ -36,6 +36,20 @@ export type PopWorkEntryWhitelistedSp =
 export const POP_WORK_ENTRY_PGM_SEQ = 2003741;
 export const POP_WORK_ENTRY_DEFAULT_FACT_UNIT = 4; // ATT
 
+/**
+ * 사업부(FactUnit)별 생산부서 매핑 — 작업자 선택 목록 필터 (2026-07-07 요청:
+ * "선택된 사업부의 생산 인원만"). 최근 1년 POP 실적의 작업자 부서 분포 실측 기반:
+ *   CP(2): CP생산팀 19 (7,316건) + CP제관팀 852
+ *   FE(3): FE생산팀 20 (9,805건) + FE제관팀 949
+ *   ATT(4): AT생산팀 941 (7,863건)
+ * ※ _TDADept.FactUnit은 신뢰 불가(AT생산팀=0) — 부서를 직접 지정한다. 조직개편 시 여기만 수정.
+ */
+export const POP_PRODUCTION_DEPTS: Record<number, readonly number[]> = {
+  2: [19, 852],
+  3: [20, 949],
+  4: [941],
+};
+
 export function assertPopSpWhitelisted(
   spName: string,
 ): asserts spName is PopWorkEntryWhitelistedSp {

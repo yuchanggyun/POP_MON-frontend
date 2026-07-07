@@ -3,6 +3,8 @@
 
 "use client";
 
+import { useT } from "../_lib/terms";
+
 export interface DialogState {
   title?: string;
   message: string;
@@ -18,15 +20,16 @@ export function MessageDialog({
   state: DialogState | null;
   onClose: () => void;
 }) {
+  const t = useT();
   if (!state) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35">
       <div className="min-w-[340px] max-w-[480px] border border-[#8d949e] bg-[#f5f5f7] shadow-xl">
         <div className="border-b border-[#c9ced5] bg-[#dde6f2] px-3 py-1.5 text-[13px] font-bold text-[#1b2430]">
-          {state.title || "POP 공정실적등록(N)"}
+          {t(state.title || "POP 공정실적등록(N)")}
         </div>
         <div className="whitespace-pre-line px-5 py-5 text-[14px] leading-relaxed text-[#1b2430]">
-          {state.message}
+          {t(state.message)}
         </div>
         <div className="flex justify-center gap-2 border-t border-[#d7dbe0] px-3 py-2.5">
           <button

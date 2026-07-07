@@ -7,6 +7,7 @@ import {
   POP_WORK_ENTRY_SP_WHITELIST,
   POP_WORK_ENTRY_PGM_SEQ,
   POP_WORK_ENTRY_DEFAULT_FACT_UNIT,
+  POP_PRODUCTION_DEPTS,
   PopWorkEntryWhitelistedSp,
   assertPopSpWhitelisted,
   buildPopEnvelope,
@@ -96,20 +97,43 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
     return (result.recordset ?? []) as PopWorkEntryZoneRow[];
   }
 
+  /**
+   * 작업자 목록 — 선택 사업부의 생산부서 인원만 (POP_PRODUCTION_DEPTS).
+   * 원화면 Init SP(로그인 부서 기준)와 달리 사업부 기준 직접 조회로 대체 (2026-07-07 요청).
+   * 재직자(_fnAdmEmpOrdResidId) + 파견(EVDM_TPDPOPDailyDispWorker) 합집합, 파라미터화 조회.
+   */
   async fetchWorkers(
     query: PopWorkersQueryDto,
-  ): Promise<PopWorkEntryWorkerPairRow[]> {
-    const userSeq =
-      query.userSeq ??
-      Number(this.config.get<string>('POP_WORKENTRY_USER_SEQ') ?? 603);
-    const result = await this.execSp(
-      'evdm_SPDPOPDailyWorkInit',
-      { FactUnit: query.factUnit ?? DEFAULT_FACT_UNIT },
-      userSeq,
-    );
-    // set#1 = 작업구역(세션 기반), set#2 = 작업자 2단 배치 — 작업자만 사용
-    const sets = result.recordsets as unknown[][];
-    return (sets[1] ?? []) as PopWorkEntryWorkerPairRow[];
+  ): Promise<{ DeptSeq: number; EmpSeq: number; EmpName: string }[]> {
+    const factUnit = query.factUnit ?? DEFAULT_FACT_UNIT;
+    const depts = POP_PRODUCTION_DEPTS[factUnit] ?? [];
+    if (depts.length === 0) return [];
+    // depts는 서버측 상수(숫자)만 — SQL 인라인 안전
+    const deptList = depts.join(', ');
+    const request = this.mssql.request();
+    const result = await request.query(`
+      SELECT DISTINCT A.DeptSeq, A.EmpSeq, A.EmpName
+      FROM (
+        SELECT DeptSeq, EmpSeq,
+               EmpName + '(' + SUBSTRING(RTRIM(LTRIM(ISNULL(EmpID, '00'))), 1, 2) + ')' AS EmpName
+        FROM _fnAdmEmpOrdResidId(1, CONVERT(NVARCHAR, GETDATE(), 112))
+        WHERE RetireDate = '99991231' AND DeptSeq IN (${deptList})
+        UNION
+        SELECT W.DispDeptSeq, E.EmpSeq,
+               E.EmpName + '(' + SUBSTRING(RTRIM(LTRIM(ISNULL(E.EmpID, '00'))), 1, 2) + ')' AS EmpName
+        FROM EVDM_TPDPOPDailyDispWorker W
+        JOIN _TDAEmp E ON E.CompanySeq = W.CompanySeq AND E.EmpSeq = W.EmpSeq
+        WHERE W.CompanySeq = 1 AND W.DispDeptSeq IN (${deptList})
+          AND W.StartDate <= CONVERT(NVARCHAR, GETDATE(), 112)
+          AND W.EndDate   >= CONVERT(NVARCHAR, GETDATE(), 112)
+      ) AS A
+      ORDER BY A.EmpName, A.EmpSeq
+    `);
+    return (result.recordset ?? []) as {
+      DeptSeq: number;
+      EmpSeq: number;
+      EmpName: string;
+    }[];
   }
 
   async fetchPlans(query: PopPlansQueryDto): Promise<PopWorkEntryPlanRow[]> {

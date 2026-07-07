@@ -41,6 +41,7 @@ import {
 } from "./_components/dialogs";
 import { MultiWorkModal } from "./_components/MultiWorkModal";
 import type { PlanRow, ProcRow, ProcWorkerRow } from "./_lib/types";
+import { useT } from "./_lib/terms";
 
 type PopupState =
   | { type: "pbom" }
@@ -65,6 +66,7 @@ function fromDateInput(v: string): string {
 }
 
 export default function PopWorkEntryClient() {
+  const t = useT();
   const factUnit = DEFAULT_FACT_UNIT; // 4 = ATT (원화면 AT 전용 변형)
   const { apiBase, isHidden } = usePopQueryEnv();
 
@@ -408,14 +410,14 @@ export default function PopWorkEntryClient() {
       {/* 상단 타이틀 바 */}
       <div className="flex shrink-0 items-center gap-3 border border-[#b6bcc4] bg-[#2e4a6b] px-3 py-1.5">
         <h1 className="text-[15px] font-bold text-white">
-          POP 공정실적등록(N)_evdm
+          {t("POP 공정실적등록(N)_evdm")}
         </h1>
         <span className="rounded-sm bg-[#5cb85c] px-2 py-0.5 text-[11px] font-bold text-white">
           실적등록 활성
         </span>
         <span className="ml-auto text-[11px] text-[#c8d6e8]">
           {busy ? "저장 중… · " : ""}
-          {isHidden ? "자동갱신 일시정지" : "생산계획 5초 자동갱신"}
+          {isHidden ? "자동갱신 일시정지" : t("생산계획 5초 자동갱신")}
           {plansQ.isFetching ? " · 갱신중…" : ""}
         </span>
       </div>
@@ -445,16 +447,16 @@ export default function PopWorkEntryClient() {
                   onClick={() => zonesQ.refetch()}
                   className={`${BTN_CLS} h-[54px] w-[132px] text-[14px]`}
                 >
-                  전체 작업구역 조회
+                  {t("전체 작업구역 조회")}
                 </button>
                 <div className="flex items-center gap-1.5">
-                  <span className={FILTER_LABEL_CLS}>생산사업장</span>
+                  <span className={FILTER_LABEL_CLS}>{t("생산사업장")}</span>
                   <select className={`${FILTER_INPUT_CLS} w-[110px]`} value={factUnit} disabled>
                     <option value={4}>ATT</option>
                   </select>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className={FILTER_LABEL_CLS}>워크센터</span>
+                  <span className={FILTER_LABEL_CLS}>{t("워크센터")}</span>
                   <select
                     className={`${FILTER_INPUT_CLS} w-[150px]`}
                     value={shopCode}
@@ -469,7 +471,7 @@ export default function PopWorkEntryClient() {
                   </select>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className={FILTER_LABEL_CLS}>제품명</span>
+                  <span className={FILTER_LABEL_CLS}>{t("제품명")}</span>
                   <input
                     className={`${FILTER_INPUT_CLS} w-[140px]`}
                     value={modelNameFilter}
@@ -477,7 +479,7 @@ export default function PopWorkEntryClient() {
                   />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className={FILTER_LABEL_CLS}>공정</span>
+                  <span className={FILTER_LABEL_CLS}>{t("공정")}</span>
                   <input
                     className={`${FILTER_INPUT_CLS} w-[140px]`}
                     value={procNameFilter}
@@ -485,7 +487,7 @@ export default function PopWorkEntryClient() {
                   />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className={FILTER_LABEL_CLS}>생산계획번호</span>
+                  <span className={FILTER_LABEL_CLS}>{t("생산계획번호")}</span>
                   <input
                     className={`${FILTER_INPUT_CLS} w-[150px] bg-white`}
                     value={prodPlanNoInput}
@@ -495,7 +497,7 @@ export default function PopWorkEntryClient() {
                   />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className={FILTER_LABEL_CLS}>생산계획시작일</span>
+                  <span className={FILTER_LABEL_CLS}>{t("생산계획시작일")}</span>
                   <input
                     type="date"
                     className={`${FILTER_INPUT_CLS} w-[132px] bg-white`}
@@ -554,37 +556,37 @@ export default function PopWorkEntryClient() {
           {/* 하단 버튼 바 (원화면 GridCanvasC12) */}
           <div className="flex shrink-0 items-center gap-2 border border-[#b6bcc4] bg-white px-2 py-2">
             <button type="button" className={`${BTN_CLS} w-[110px] text-[17px]`} onClick={onStart}>
-              시작
+              {t("시작")}
             </button>
             <button type="button" className={`${BTN_CLS} w-[110px] text-[17px]`} onClick={onEnd}>
-              종료
+              {t("종료")}
             </button>
             <button type="button" className={`${BTN_CLS} w-[112px]`} onClick={onProcError}>
-              공정이상/해제
+              {t("공정이상/해제")}
             </button>
             <button
               type="button"
               className={`${BTN_CLS} w-[112px] text-[13px]`}
               onClick={() => setPopup({ type: "downtime" })}
             >
-              비가동(생산외)
+              {t("비가동(생산외)")}
             </button>
             <button type="button" className={`${BTN_CLS} w-[104px]`} onClick={onDelete}>
-              실적삭제
+              {t("실적삭제")}
             </button>
             <button
               type="button"
               className={`${BTN_CLS} w-[104px] text-[13px]`}
               onClick={() => setPopup({ type: "procStatus" })}
             >
-              공정진행현황
+              {t("공정진행현황")}
             </button>
             <button
               type="button"
               className={`${BTN_CLS} w-[116px] text-[14px]`}
               onClick={() => setPopup({ type: "multi" })}
             >
-              멀티작업관리
+              {t("멀티작업관리")}
             </button>
             <div className="ml-auto flex flex-col gap-1">
               <button
@@ -598,14 +600,14 @@ export default function PopWorkEntryClient() {
                   setPopup({ type: "pbom" });
                 }}
               >
-                부품목록
+                {t("부품목록")}
               </button>
               <button
                 type="button"
                 className={`${BTN_CLS} h-[26px] w-[110px] text-[13px]`}
                 onClick={() => showMessage("도면 조회는 ERP 클라이언트에서만 지원됩니다.", "도면")}
               >
-                도면
+                {t("도면")}
               </button>
             </div>
           </div>

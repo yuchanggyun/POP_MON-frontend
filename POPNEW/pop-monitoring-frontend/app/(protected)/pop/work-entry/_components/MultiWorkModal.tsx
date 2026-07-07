@@ -18,6 +18,7 @@ import {
 import type { ZoneRow, WorkerPairRow } from "../_lib/types";
 import { ERP_COLORS } from "../_lib/colors";
 import { defaultDateRange, formatYmd, formatQty } from "../_lib/constants";
+import { useT } from "../_lib/terms";
 
 const HEADER =
   "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1 py-1 text-center text-[11px] font-bold text-[#1b2430]";
@@ -70,6 +71,7 @@ export function MultiWorkModal({
   showMessage: (msg: string, title?: string) => void;
   confirm: (msg: string, onYes: () => void) => void;
 }) {
+  const t = useT();
   const queryClient = useQueryClient();
   const [{ startDate, endDate }] = useState(() => defaultDateRange());
   const [zoneSeq, setZoneSeq] = useState<number | null>(null);
@@ -389,7 +391,7 @@ export function MultiWorkModal({
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
       <div className="flex h-[92vh] w-[96vw] max-w-[1700px] flex-col border border-[#8d949e] bg-[#f5f5f7] shadow-2xl">
         <div className="flex shrink-0 items-center border-b border-[#c9ced5] bg-[#2e4a6b] px-3 py-1.5">
-          <h3 className="text-[14px] font-bold text-white">POP 멀티작업관리</h3>
+          <h3 className="text-[14px] font-bold text-white">{t("POP 멀티작업관리")}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -404,7 +406,7 @@ export function MultiWorkModal({
           {/* Row 0: 드릴다운 4패널 */}
           <div className="flex h-[30%] min-h-0 gap-1.5">
             <div className={`${panel} w-[210px] shrink-0`}>
-              <p className={panelTitle}>작업구역</p>
+              <p className={panelTitle}>{t("작업구역")}</p>
               <div className="min-h-0 flex-1 overflow-auto">
                 {zones.map((z) => (
                   <button
@@ -427,15 +429,15 @@ export function MultiWorkModal({
               </div>
             </div>
             <div className={`${panel} w-[24%]`}>
-              <p className={panelTitle}>생산계획</p>
+              <p className={panelTitle}>{t("생산계획")}</p>
               <div className="min-h-0 flex-1 overflow-auto">
                 <table className="w-full border-collapse whitespace-nowrap">
                   <thead>
                     <tr>
-                      <th className={HEADER}>생산계획번호</th>
-                      <th className={HEADER}>제품명</th>
-                      <th className={HEADER}>계획</th>
-                      <th className={HEADER}>상태</th>
+                      <th className={HEADER}>{t("생산계획번호")}</th>
+                      <th className={HEADER}>{t("제품명")}</th>
+                      <th className={HEADER}>{t("계획")}</th>
+                      <th className={HEADER}>{t("상태")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -463,15 +465,15 @@ export function MultiWorkModal({
               </div>
             </div>
             <div className={`${panel} min-w-0 flex-1`}>
-              <p className={panelTitle}>공정선택 (다중 체크)</p>
+              <p className={panelTitle}>{t("공정선택 (다중 체크)")}</p>
               <div className="min-h-0 flex-1 overflow-auto">
                 <table className="w-full border-collapse whitespace-nowrap">
                   <thead>
                     <tr>
                       <th className={HEADER} style={{ width: 30 }} />
-                      <th className={HEADER}>공정흐름</th>
-                      <th className={HEADER}>공정</th>
-                      <th className={HEADER}>상태</th>
+                      <th className={HEADER}>{t("공정흐름")}</th>
+                      <th className={HEADER}>{t("공정")}</th>
+                      <th className={HEADER}>{t("상태")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -506,7 +508,7 @@ export function MultiWorkModal({
               </div>
             </div>
             <div className={`${panel} w-[200px] shrink-0`}>
-              <p className={panelTitle}>작업자 (1명 선택)</p>
+              <p className={panelTitle}>{t("작업자 (1명 선택)")}</p>
               <div className="min-h-0 flex-1 overflow-auto">
                 {workers.map((w) => (
                   <button
@@ -528,7 +530,7 @@ export function MultiWorkModal({
           {/* Row 1: 조합 버튼 + 검색바 */}
           <div className="flex shrink-0 items-center gap-3 border border-[#b6bcc4] bg-white px-2 py-1.5">
             <button type="button" className={`${BTN} h-[34px]`} onClick={addPending}>
-              ▼ 멀티작업 추가(만들기)
+              ▼ {t("멀티작업 추가(만들기)")}
             </button>
             <button
               type="button"
@@ -542,9 +544,9 @@ export function MultiWorkModal({
                 setPendingSel(new Set());
               }}
             >
-              ▲ 미저장 행 삭제
+              ▲ {t("미저장 행 삭제")}
             </button>
-            <span className="ml-4 text-[13px] font-bold text-[#333c48]">작업자</span>
+            <span className="ml-4 text-[13px] font-bold text-[#333c48]">{t("작업자")}</span>
             <input
               className="h-[26px] w-[110px] border border-[#9aa3ae] bg-white px-1.5 text-[13px] outline-none"
               value={empNameFilter}
@@ -552,7 +554,7 @@ export function MultiWorkModal({
             />
             <label className="flex items-center gap-1 text-[13px] font-bold">
               <input type="checkbox" checked={runOnly} onChange={(e) => setRunOnly(e.target.checked)} />
-              진행중인 작업만
+              {t("진행중인 작업만")}
             </label>
             <button type="button" className={`${BTN} h-[30px]`} onClick={refreshList}>
               🔍 조회
@@ -566,8 +568,8 @@ export function MultiWorkModal({
               <table className="w-full border-collapse whitespace-nowrap">
                 <thead>
                   <tr>
-                    {["", "그룹", "진행상태", "생산계획번호", "제품명", "제작Lot", "공정흐름명", "공정명", "작업자", "작업일자", "시작", "종료", "총작업", "계획", "실적수량", "완성"].map((t, i) => (
-                      <th key={i} className={HEADER}>{t}</th>
+                    {["", "그룹", "진행상태", "생산계획번호", "제품명", "제작Lot", "공정흐름명", "공정명", "작업자", "작업일자", "시작", "종료", "총작업", "계획", "실적수량", "완성"].map((h, i) => (
+                      <th key={i} className={HEADER}>{t(h)}</th>
                     ))}
                   </tr>
                 </thead>
@@ -616,7 +618,7 @@ export function MultiWorkModal({
                           <input type="checkbox" readOnly checked={checked} className="pointer-events-none" />
                         </td>
                         <td className={TD} style={{ backgroundColor: bg }}>{String(r.MultiWorkSeq ?? "")}</td>
-                        <td className={`${TD} font-bold`} style={{ backgroundColor: bg }}>{st.text}</td>
+                        <td className={`${TD} font-bold`} style={{ backgroundColor: bg }}>{t(st.text)}</td>
                         <td className={TD} style={{ backgroundColor: bg }}>{String(r.ProdPlanNo ?? "")}</td>
                         <td className={TD} style={{ backgroundColor: bg }}>{String(r.ModelName ?? "")}</td>
                         <td className={TD} style={{ backgroundColor: bg }}>{String(r.SerialNo ?? "")}</td>
@@ -645,7 +647,7 @@ export function MultiWorkModal({
                   {pending.length === 0 && list.length === 0 && !listQ.isLoading ? (
                     <tr>
                       <td colSpan={16} className="p-4 text-center text-[12px] text-[#8a93a0]">
-                        멀티작업 없음
+                        {t("멀티작업 없음")}
                       </td>
                     </tr>
                   ) : null}
@@ -653,11 +655,11 @@ export function MultiWorkModal({
               </table>
             </div>
             <div className="flex w-[130px] shrink-0 flex-col gap-1.5">
-              <button type="button" className={`${BTN} h-[46px]`} disabled={busy} onClick={onStart}>▶ 시작</button>
-              <button type="button" className={`${BTN} h-[46px]`} disabled={busy} onClick={onStop}>❚❚ 중단</button>
-              <button type="button" className={`${BTN} h-[46px]`} disabled={busy} onClick={onEnd}>■ 종료</button>
-              <button type="button" className={`${BTN} h-[46px] text-[12px]`} disabled={busy} onClick={onQtyUpdate}>🖋 수정(실적수량)</button>
-              <button type="button" className={`${BTN} h-[46px] text-[12px]`} disabled={busy} onClick={onDelete}>✄ 삭제(그룹삭제)</button>
+              <button type="button" className={`${BTN} h-[46px]`} disabled={busy} onClick={onStart}>▶ {t("시작")}</button>
+              <button type="button" className={`${BTN} h-[46px]`} disabled={busy} onClick={onStop}>❚❚ {t("중단")}</button>
+              <button type="button" className={`${BTN} h-[46px]`} disabled={busy} onClick={onEnd}>■ {t("종료")}</button>
+              <button type="button" className={`${BTN} h-[46px] text-[12px]`} disabled={busy} onClick={onQtyUpdate}>🖋 {t("수정(실적수량)")}</button>
+              <button type="button" className={`${BTN} h-[46px] text-[12px]`} disabled={busy} onClick={onDelete}>✄ {t("삭제(그룹삭제)")}</button>
             </div>
           </div>
         </div>

@@ -12,6 +12,7 @@ import type {
 } from "../_lib/types";
 import { ERP_COLORS, planRowColor, procStatusCellColor } from "../_lib/colors";
 import { formatYmd, formatQty } from "../_lib/constants";
+import { useT } from "../_lib/terms";
 
 const HEADER_CLS =
   "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1 py-1 text-center text-[12px] font-bold text-[#1b2430]";
@@ -34,13 +35,14 @@ export function ZoneGrid({
   onSelect: (row: ZoneRow) => void;
   loading: boolean;
 }) {
+  const t = useT();
   return (
     <div className="h-full overflow-auto">
       <table className="w-full border-collapse">
         <thead>
           <tr>
             <th className={HEADER_CLS} style={{ width: 34 }} />
-            <th className={HEADER_CLS}>작업구역</th>
+            <th className={HEADER_CLS}>{t("작업구역")}</th>
           </tr>
         </thead>
         <tbody>
@@ -66,7 +68,7 @@ export function ZoneGrid({
           {!loading && rows.length === 0 ? (
             <tr>
               <td colSpan={2} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
-                작업구역 없음
+                {t("작업구역 없음")}
               </td>
             </tr>
           ) : null}
@@ -88,18 +90,19 @@ export function PlanGrid({
   onSelect: (row: PlanRow) => void;
   loading: boolean;
 }) {
+  const t = useT();
   return (
     <div className="h-full overflow-auto">
       <table className="w-full border-collapse whitespace-nowrap">
         <thead>
           <tr>
             <th className={HEADER_CLS} style={{ width: 34 }} />
-            <th className={HEADER_CLS} style={{ minWidth: 128 }}>생산계획번호</th>
-            <th className={HEADER_CLS} style={{ minWidth: 86 }}>제품명</th>
-            <th className={HEADER_CLS} style={{ minWidth: 100 }}>제품품번</th>
-            <th className={HEADER_CLS} style={{ minWidth: 52 }}>계획<br />수량</th>
-            <th className={HEADER_CLS} style={{ minWidth: 60 }}>실적수량<br />(최소)</th>
-            <th className={HEADER_CLS} style={{ minWidth: 74 }}>진행상태</th>
+            <th className={HEADER_CLS} style={{ minWidth: 128 }}>{t("생산계획번호")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 86 }}>{t("제품명")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 100 }}>{t("제품품번")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 52 }}>{t("계획")}<br />{t("수량")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 60 }}>{t("실적수량")}<br />(최소)</th>
+            <th className={HEADER_CLS} style={{ minWidth: 74 }}>{t("진행상태")}</th>
           </tr>
         </thead>
         <tbody>
@@ -137,7 +140,7 @@ export function PlanGrid({
           {!loading && rows.length === 0 ? (
             <tr>
               <td colSpan={7} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
-                생산계획 없음 — 작업구역을 선택하세요
+                {t("생산계획 없음 — 작업구역을 선택하세요")}
               </td>
             </tr>
           ) : null}
@@ -163,6 +166,7 @@ export function ProcGrid({
   onActualQtyChange: (row: ProcRow, value: string) => void;
   loading: boolean;
 }) {
+  const t = useT();
   const procKey = (r: ProcRow) => `${r.ProcTypeSeq}-${r.ProcSeq}`;
   return (
     <div className="h-full overflow-auto">
@@ -170,17 +174,17 @@ export function ProcGrid({
         <thead>
           <tr>
             <th className={HEADER_CLS} style={{ width: 34 }} />
-            <th className={HEADER_CLS} style={{ minWidth: 76 }}>진행상태</th>
-            <th className={HEADER_CLS} style={{ minWidth: 44 }}>공정<br />이상</th>
-            <th className={HEADER_CLS} style={{ minWidth: 150 }}>공정흐름</th>
-            <th className={HEADER_CLS} style={{ minWidth: 180 }}>공정</th>
-            <th className={HEADER_CLS} style={{ minWidth: 48 }}>계획<br />수량</th>
-            <th className={HEADER_CLS} style={{ minWidth: 56 }}>실적<br />수량</th>
-            <th className={HEADER_CLS} style={{ minWidth: 48 }}>완성<br />수량</th>
-            <th className={HEADER_CLS} style={{ minWidth: 84 }}>계획시작일자</th>
-            <th className={HEADER_CLS} style={{ minWidth: 84 }}>최초시작일자</th>
-            <th className={HEADER_CLS} style={{ minWidth: 84 }}>최종종료일자</th>
-            <th className={HEADER_CLS} style={{ minWidth: 64 }}>총작업<br />시간</th>
+            <th className={HEADER_CLS} style={{ minWidth: 76 }}>{t("진행상태")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 44 }}>{t("공정")}<br />{t("이상")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 150 }}>{t("공정흐름")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 180 }}>{t("공정")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("계획")}<br />{t("수량")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 56 }}>{t("실적")}<br />{t("수량")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("완성")}<br />{t("수량")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 84 }}>{t("계획시작일자")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 84 }}>{t("최초시작일자")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 84 }}>{t("최종종료일자")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 64 }}>{t("총작업")}<br />{t("시간")}</th>
           </tr>
         </thead>
         <tbody>
@@ -263,7 +267,7 @@ export function ProcGrid({
           {!loading && rows.length === 0 ? (
             <tr>
               <td colSpan={12} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
-                공정 없음 — 생산계획을 선택하세요
+                {t("공정 없음 — 생산계획을 선택하세요")}
               </td>
             </tr>
           ) : null}
@@ -285,6 +289,7 @@ export function WorkerSelectGrid({
   onToggle: (empSeq: number) => void;
   loading: boolean;
 }) {
+  const t = useT();
   const cell = (empSeq: number | null | undefined, name: string | null | undefined) => {
     if (empSeq == null || !name)
       return (
@@ -322,9 +327,9 @@ export function WorkerSelectGrid({
           <tr>
             <th className={HEADER_CLS} style={{ width: 30 }} />
             <th className={HEADER_CLS} style={{ width: 26 }} />
-            <th className={HEADER_CLS}>작업자</th>
+            <th className={HEADER_CLS}>{t("작업자")}</th>
             <th className={HEADER_CLS} style={{ width: 26 }} />
-            <th className={HEADER_CLS}>작업자</th>
+            <th className={HEADER_CLS}>{t("작업자")}</th>
           </tr>
         </thead>
         <tbody>
@@ -338,7 +343,7 @@ export function WorkerSelectGrid({
           {!loading && rows.length === 0 ? (
             <tr>
               <td colSpan={5} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
-                작업자 없음
+                {t("작업자 없음")}
               </td>
             </tr>
           ) : null}
@@ -362,6 +367,7 @@ export function ProcWorkerGrid({
   onRowDoubleClick?: (row: ProcWorkerRow) => void;
   loading: boolean;
 }) {
+  const t = useT();
   const rowKey = (r: ProcWorkerRow) => `${r.WorkSeq}-${r.WorkSerl}-${r.EmpSerl}`;
   return (
     <div className="h-full overflow-auto">
@@ -370,12 +376,12 @@ export function ProcWorkerGrid({
           <tr>
             <th className={HEADER_CLS} style={{ width: 30 }} />
             <th className={HEADER_CLS} style={{ width: 26 }} />
-            <th className={HEADER_CLS} style={{ minWidth: 72 }}>작업자</th>
-            <th className={HEADER_CLS} style={{ minWidth: 84 }}>작업일자</th>
-            <th className={HEADER_CLS} style={{ minWidth: 48 }}>시작</th>
-            <th className={HEADER_CLS} style={{ minWidth: 48 }}>종료</th>
-            <th className={HEADER_CLS} style={{ minWidth: 42 }}>공정<br />이상</th>
-            <th className={HEADER_CLS} style={{ minWidth: 48 }}>실적<br />수량</th>
+            <th className={HEADER_CLS} style={{ minWidth: 72 }}>{t("작업자")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 84 }}>{t("작업일자")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("시작")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("종료")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 42 }}>{t("공정")}<br />{t("이상")}</th>
+            <th className={HEADER_CLS} style={{ minWidth: 48 }}>{t("실적")}<br />{t("수량")}</th>
           </tr>
         </thead>
         <tbody>
@@ -412,7 +418,7 @@ export function ProcWorkerGrid({
           {!loading && rows.length === 0 ? (
             <tr>
               <td colSpan={8} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
-                투입 작업자 없음
+                {t("투입 작업자 없음")}
               </td>
             </tr>
           ) : null}

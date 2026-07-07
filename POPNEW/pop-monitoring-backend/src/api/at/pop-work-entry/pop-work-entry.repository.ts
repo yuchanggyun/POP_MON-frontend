@@ -31,7 +31,7 @@ export abstract class PopWorkEntryRepository {
   abstract fetchZones(query: PopZonesQueryDto): Promise<PopWorkEntryZoneRow[]>;
   abstract fetchWorkers(
     query: PopWorkersQueryDto,
-  ): Promise<PopWorkEntryWorkerPairRow[]>;
+  ): Promise<{ DeptSeq: number; EmpSeq: number; EmpName: string }[]>;
   abstract fetchPlans(query: PopPlansQueryDto): Promise<PopWorkEntryPlanRow[]>;
   abstract fetchProcs(query: PopProcsQueryDto): Promise<PopWorkEntryProcRow[]>;
   abstract fetchProcWorkers(

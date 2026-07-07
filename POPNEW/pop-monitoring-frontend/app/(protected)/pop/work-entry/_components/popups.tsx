@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchPbom, fetchProcTypeStatus } from "../_lib/api";
 import type { ProcRow } from "../_lib/types";
 import { formatQty } from "../_lib/constants";
+import { useT } from "../_lib/terms";
 
 const HEADER_CLS =
   "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1.5 py-1 text-center text-[12px] font-bold text-[#1b2430]";
@@ -24,13 +25,14 @@ function ModalFrame({
   onClose: () => void;
   widthClass?: string;
 }) {
+  const t = useT();
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
       <div
         className={`${widthClass} flex h-[84vh] flex-col border border-[#8d949e] bg-[#f5f5f7] shadow-2xl`}
       >
         <div className="flex shrink-0 items-center border-b border-[#c9ced5] bg-[#2e4a6b] px-3 py-1.5">
-          <h3 className="text-[14px] font-bold text-white">{title}</h3>
+          <h3 className="text-[14px] font-bold text-white">{t(title)}</h3>
           <button
             type="button"
             onClick={onClose}

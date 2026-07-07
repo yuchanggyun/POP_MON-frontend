@@ -150,10 +150,22 @@ export class PopWorkEntryService {
     return this.repository.fetchZones(query);
   }
 
-  fetchWorkers(
+  /** 작업자 2단 배치 — 원화면 Init SP의 절반 분할을 서버에서 재현 */
+  async fetchWorkers(
     query: PopWorkersQueryDto,
   ): Promise<PopWorkEntryWorkerPairRow[]> {
-    return this.repository.fetchWorkers(query);
+    const flat = await this.repository.fetchWorkers(query);
+    const half = Math.ceil(flat.length / 2);
+    const left = flat.slice(0, half);
+    const right = flat.slice(half);
+    return left.map((l, i) => ({
+      LeftDeptSeq: l.DeptSeq,
+      LeftEmpSeq: l.EmpSeq,
+      LeftEmpName: l.EmpName,
+      RightDeptSeq: right[i]?.DeptSeq ?? null,
+      RightEmpSeq: right[i]?.EmpSeq ?? null,
+      RightEmpName: right[i]?.EmpName ?? null,
+    }));
   }
 
   async fetchPlans(query: PopPlansQueryDto): Promise<PopWorkEntryPlanRow[]> {
