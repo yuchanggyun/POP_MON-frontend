@@ -13,7 +13,12 @@ import {
   type SpecRow,
   type SummaryResult,
 } from "./_lib/api";
-import { HEAT_BUCKETS } from "./_lib/format";
+import {
+  formatMinHMM,
+  formatMinKorean,
+  parseHoursToMin,
+  parseKoreanHoursToMin,
+} from "./_lib/format";
 import { SummaryGrid } from "./_components/SummaryGrid";
 import { EnhancedGrid, buildGroups } from "./_components/EnhancedGrid";
 
@@ -47,9 +52,10 @@ export default function ProcTypeWorkClient() {
   const [queried, setQueried] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // 식별 개선 뷰(기본) / ERP 원형 뷰 토글 + 공수 없는 유형 표시 여부
+  // 식별 개선 뷰(기본) / ERP 원형 뷰 토글 + 공수 없는 유형 표시 + 정렬(ERP 순서/공수순)
   const [viewMode, setViewMode] = useState<ViewMode>("enhanced");
   const [showEmpty, setShowEmpty] = useState(false);
+  const [sortByHours, setSortByHours] = useState(false);
 
   const groupStats = useMemo(() => {
     if (!data) return null;
@@ -57,6 +63,46 @@ export default function ProcTypeWorkClient() {
     const used = groups.filter((g) => g.hasHours).length;
     return { total: groups.length, used, hidden: groups.length - used };
   }, [data]);
+
+  // KPI 스트립(표 읽기 전 결론): 대상 호기·월 총공수·발생 유형·단일 최대·최대 투입 유형
+  const kpi = useMemo(() => {
+    if (!data || data.rows.length === 0 || !groupStats) return null;
+    const groups = buildGroups(data.columns, data.rows);
+    const grandMin = data.rows.reduce(
+      (acc, r) => acc + (parseKoreanHoursToMin(r.totWorkTime) ?? 0),
+      0,
+    );
+    let maxCell: {
+      min: number;
+      model: string;
+      serial: string;
+      typeName: string;
+    } | null = null;
+    let maxGroup: { titleSeq: number; sumMin: number } | null = null;
+    for (const g of groups) {
+      if (g.hoursColIdx == null) continue;
+      let sum = 0;
+      for (const r of data.rows) {
+        const v = r.cells[String(g.hoursColIdx)] ?? "";
+        const min = v ? parseHoursToMin(v) : null;
+        if (min == null) continue;
+        sum += min;
+        if (!maxCell || min > maxCell.min) {
+          maxCell = {
+            min,
+            model: r.modelName,
+            serial: r.serialNo,
+            typeName:
+              g.typeColIdx != null ? (r.cells[String(g.typeColIdx)] ?? "") : "",
+          };
+        }
+      }
+      if (sum > 0 && (!maxGroup || sum > maxGroup.sumMin)) {
+        maxGroup = { titleSeq: g.titleSeq, sumMin: sum };
+      }
+    }
+    return { rowCount: data.rows.length, grandMin, maxCell, maxGroup };
+  }, [data, groupStats]);
 
   // 생산사업장 콤보 로드 (기본 특장)
   useEffect(() => {
@@ -200,19 +246,43 @@ export default function ProcTypeWorkClient() {
 
         {viewMode === "enhanced" ? (
           <>
-            {/* 공수 히트 범례 */}
-            <div className="flex items-center gap-2 text-[11px] text-[#4d5d70]">
-              <span className="font-bold">작업공수</span>
-              {HEAT_BUCKETS.map((b) => (
-                <span key={b.label} className="flex items-center gap-1">
-                  <span
-                    aria-hidden
-                    className="inline-block h-3 w-3 rounded-[2px] border border-[#b6c2cf]"
-                    style={{ backgroundColor: b.bg }}
-                  />
-                  {b.label}
-                </span>
-              ))}
+            {/* 정렬 세그먼트: ERP 순서 ↔ 공수순 (수용성 보존 — 기본 ERP 순서) */}
+            <div className="flex overflow-hidden rounded-sm border border-[#b6c2cf] text-[11.5px] font-bold">
+              <button
+                type="button"
+                onClick={() => setSortByHours(false)}
+                className={
+                  !sortByHours
+                    ? "bg-[#4d6480] px-2 py-0.5 text-white"
+                    : "bg-white px-2 py-0.5 text-[#4d5d70] hover:bg-[#eef3f9]"
+                }
+              >
+                ERP 순서
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortByHours(true)}
+                className={
+                  sortByHours
+                    ? "bg-[#4d6480] px-2 py-0.5 text-white"
+                    : "bg-white px-2 py-0.5 text-[#4d5d70] hover:bg-[#eef3f9]"
+                }
+              >
+                공수순
+              </button>
+            </div>
+
+            {/* 범례: 바 스케일 / 빈 셀 / 상위 3 글리프 */}
+            <div className="flex items-center gap-2.5 text-[11px] text-[#4d5d70]">
+              <span className="flex items-center gap-1">
+                <span
+                  aria-hidden
+                  className="inline-block h-[3px] w-6 rounded-sm bg-[#3987e5]"
+                />
+                바 = 단일 최대 대비
+              </span>
+              <span>– 실적 없음</span>
+              <span className="font-bold text-[#c7402d]">①②③ 월 상위 3</span>
             </div>
             <label className="flex items-center gap-1 text-[11.5px] text-[#4d5d70]">
               <input
@@ -318,6 +388,51 @@ export default function ProcTypeWorkClient() {
         </div>
       </section>
 
+      {/* KPI 스트립 — 표 읽기 전 결론 (시안 심사 3렌즈 공통 이식 요소) */}
+      {viewMode === "enhanced" && kpi ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border border-[#b6bcc4] bg-[#f8fafc] px-3 py-1.5 text-[12px] text-[#334155]">
+          <span>
+            대상 호기 <b className="text-[13px] text-[#16233a]">{kpi.rowCount}대</b>
+          </span>
+          <span>
+            월 총공수{" "}
+            <b className="text-[13px] text-[#16233a]">
+              {formatMinKorean(kpi.grandMin)}
+            </b>
+          </span>
+          {groupStats ? (
+            <span>
+              공수 발생 유형{" "}
+              <b className="text-[13px] text-[#16233a]">
+                {groupStats.used}
+                <span className="font-normal text-[#64748b]">/{groupStats.total}</span>
+              </b>
+            </span>
+          ) : null}
+          {kpi.maxCell ? (
+            <span>
+              단일 최대{" "}
+              <b className="text-[13px] text-[#c7402d]">
+                {formatMinHMM(kpi.maxCell.min)}
+              </b>{" "}
+              <span className="text-[#4d5d70]">
+                {kpi.maxCell.model} #{kpi.maxCell.serial}
+                {kpi.maxCell.typeName ? ` · ${kpi.maxCell.typeName}` : ""}
+              </span>
+            </span>
+          ) : null}
+          {kpi.maxGroup ? (
+            <span>
+              최대 투입 유형{" "}
+              <b className="text-[13px] text-[#16233a]">제{kpi.maxGroup.titleSeq}</b>{" "}
+              <span className="text-[#4d5d70]">
+                {formatMinHMM(kpi.maxGroup.sumMin)}
+              </span>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* 그리드 */}
       <div className="min-h-0 flex-1 border border-[#b6bcc4]">
         {viewMode === "enhanced" ? (
@@ -327,6 +442,7 @@ export default function ProcTypeWorkClient() {
             loading={loading}
             queried={queried}
             showEmpty={showEmpty}
+            sortByHours={sortByHours}
           />
         ) : (
           <SummaryGrid
@@ -337,6 +453,14 @@ export default function ProcTypeWorkClient() {
           />
         )}
       </div>
+
+      {/* 각주 (개선 뷰) */}
+      {viewMode === "enhanced" && data && data.rows.length > 0 ? (
+        <div className="shrink-0 px-1 text-[11px] text-[#64748b]">
+          제N 순번은 ERP 원형(제1~제{groupStats?.total ?? 35})과 동일 · 셀 유형명은
+          헤더 대표 유형과 다른 경우에만 표기 · 소계/합계는 표시 중인 유형 열의 합
+        </div>
+      ) : null}
     </div>
   );
 }

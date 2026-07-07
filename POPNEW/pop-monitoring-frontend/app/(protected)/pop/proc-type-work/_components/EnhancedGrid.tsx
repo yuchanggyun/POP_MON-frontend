@@ -1,32 +1,40 @@
 // app/(protected)/pop/proc-type-work/_components/EnhancedGrid.tsx
-// 식별 개선 뷰: 유형+공수 통합 셀(1컬럼/그룹) + 공수 없는 유형 접기 +
-// 공수 히트 스케일(4단계) + 기종 블록 밴딩 + 총공수 비례 바.
-// ERP 원형 뷰(SummaryGrid)와 토글로 병행 — 데이터는 동일 SP 결과.
+// 식별 개선 뷰 v2 — 시안 심사(D 121/C 116/A 114, 3렌즈) 합성안:
+//   D(Dense Pro Light) 골격: 셀 내 마이크로 바(폭∝공수, 단일 최대 대비)·빈 셀 '–'·
+//     기종 소계 행·유형별 합계 행(점유%)·유형명 헤더 승격
+//   C 이식: 공수순 정렬(토글), E 이식: 월 상위 3 ①②③ 랭크 글리프(단일 액센트)
+// 'ERP 원형' 뷰(SummaryGrid)와 토글 병행 — 데이터는 동일 SP 결과.
 
 "use client";
 
 import { useMemo, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { SummaryColumn, SummaryRow } from "../_lib/api";
 import {
-  bucketOf,
+  formatMinHMM,
   formatMinKorean,
+  formatShare,
   parseHoursToMin,
   parseKoreanHoursToMin,
 } from "../_lib/format";
 
 const INK = "#1b2430";
-const MUTED = "#7b8794";
-const BORDER = "border border-[#c9d2dc]";
-const HEADER_CLS =
-  "border border-[#aab4c0] bg-[#eef3f9] px-1 py-1.5 text-center text-[11px] font-bold text-[#334155]";
-/** 기종 블록 밴딩(줄무늬가 행이 아니라 기종 경계를 따라감) */
-const BLOCK_BG = ["#ffffff", "#f2f6fa"];
-const HOVER_BG = "#fdebd7";
-const BAR_FILL = "#6da7ec";
+const SUB = "#5a6577";
+const EMPTY_INK = "#a7b0bb";
+const ACCENT = "#c7402d"; // 버밀리언 — 월 상위 3 전용 단일 액센트
+const BAR_FILL = "#3987e5";
 const BAR_TRACK = "#e7edf4";
+const BORDER = "border border-[#d4dbe3]";
+const HEADER_CLS =
+  "border border-[#aab4c0] bg-[#eef3f9] px-1.5 py-1 text-center align-middle";
+const BLOCK_BG = ["#ffffff", "#f6f9fc"];
+const HOVER_BG = "#fdf2e4";
+const SUBTOTAL_BG = "#eef3f8";
+const TOTAL_BG = "#e6edf6";
 
-const W = { rowNum: 36, model: 104, serial: 88, planNo: 150, totWork: 168, group: 138 };
+const RANK_GLYPH = ["①", "②", "③"];
+
+const W = { rowNum: 40, model: 104, serial: 88, planNo: 150, totWork: 168, group: 138 };
 const LEFT = {
   rowNum: 0,
   model: W.rowNum,
@@ -34,6 +42,7 @@ const LEFT = {
   planNo: W.rowNum + W.model + W.serial,
   totWork: W.rowNum + W.model + W.serial + W.planNo,
 };
+const ID_SPAN_W = W.model + W.serial + W.planNo; // 소계/합계 라벨 셀(colSpan 3) 폭
 
 export interface FlowGroup {
   titleSeq: number;
@@ -70,7 +79,38 @@ export function buildGroups(
   return [...bySeq.values()].sort((a, b) => a.titleSeq - b.titleSeq);
 }
 
-/** 기종(ModelName) 연속 블록: [시작 인덱스, 행 수] */
+/** 그룹별 파생값: 대표 유형명(최빈 비공백), 열 합계(분) */
+interface GroupStat {
+  dominantType: string;
+  sumMin: number;
+}
+
+function groupStats(groups: FlowGroup[], rows: SummaryRow[]): Map<number, GroupStat> {
+  const map = new Map<number, GroupStat>();
+  for (const g of groups) {
+    const freq = new Map<string, number>();
+    let sumMin = 0;
+    for (const r of rows) {
+      const t = g.typeColIdx != null ? (r.cells[String(g.typeColIdx)] ?? "") : "";
+      if (t) freq.set(t, (freq.get(t) ?? 0) + 1);
+      const h = g.hoursColIdx != null ? (r.cells[String(g.hoursColIdx)] ?? "") : "";
+      const min = h ? parseHoursToMin(h) : null;
+      if (min != null) sumMin += min;
+    }
+    let dominantType = "";
+    let best = 0;
+    for (const [t, n] of freq) {
+      if (n > best) {
+        best = n;
+        dominantType = t;
+      }
+    }
+    map.set(g.titleSeq, { dominantType, sumMin });
+  }
+  return map;
+}
+
+/** 기종(ModelName) 연속 블록 (ERP 순서 모드 전용) */
 function modelBlocks(rows: SummaryRow[]): { start: number; span: number }[] {
   const blocks: { start: number; span: number }[] = [];
   let start = 0;
@@ -83,18 +123,24 @@ function modelBlocks(rows: SummaryRow[]): { start: number; span: number }[] {
   return blocks;
 }
 
+function rowTotalMin(r: SummaryRow): number {
+  return parseKoreanHoursToMin(r.totWorkTime) ?? 0;
+}
+
 export function EnhancedGrid({
   columns,
   rows,
   loading,
   queried,
   showEmpty,
+  sortByHours,
 }: {
   columns: SummaryColumn[];
   rows: SummaryRow[];
   loading: boolean;
   queried: boolean;
   showEmpty: boolean;
+  sortByHours: boolean;
 }) {
   const [hoverRow, setHoverRow] = useState<number | null>(null);
 
@@ -103,7 +149,21 @@ export function EnhancedGrid({
     () => (showEmpty ? groups : groups.filter((g) => g.hasHours)),
     [groups, showEmpty],
   );
-  const blocks = useMemo(() => modelBlocks(rows), [rows]);
+  const stats = useMemo(() => groupStats(groups, rows), [groups, rows]);
+
+  const orderedRows = useMemo(
+    () =>
+      sortByHours
+        ? rows.slice().sort((a, b) => rowTotalMin(b) - rowTotalMin(a))
+        : rows,
+    [rows, sortByHours],
+  );
+
+  // 기종 병합/소계는 ERP 순서 모드에서만 (공수순은 블록이 깨짐 — 순위 스캔 전용)
+  const blocks = useMemo(
+    () => (sortByHours ? [] : modelBlocks(orderedRows)),
+    [orderedRows, sortByHours],
+  );
   const blockIndexOfRow = useMemo(() => {
     const map = new Map<number, number>();
     blocks.forEach((b, bi) => {
@@ -116,14 +176,33 @@ export function EnhancedGrid({
     blocks.forEach((b) => map.set(b.start, b.span));
     return map;
   }, [blocks]);
+
   const maxTotalMin = useMemo(
-    () =>
-      Math.max(
-        1,
-        ...rows.map((r) => parseKoreanHoursToMin(r.totWorkTime) ?? 0),
-      ),
+    () => Math.max(1, ...rows.map(rowTotalMin)),
     [rows],
   );
+  const grandTotalMin = useMemo(
+    () => rows.reduce((acc, r) => acc + rowTotalMin(r), 0),
+    [rows],
+  );
+
+  // 단일 최대(바 공통 스케일) + 월 상위 3 셀 (rowIdx:colIdx → 0-base 순위)
+  const { maxCellMin, top3 } = useMemo(() => {
+    const cells: { key: string; min: number }[] = [];
+    for (const r of rows) {
+      for (const g of groups) {
+        if (g.hoursColIdx == null) continue;
+        const v = r.cells[String(g.hoursColIdx)] ?? "";
+        const min = v ? parseHoursToMin(v) : null;
+        if (min != null && min > 0)
+          cells.push({ key: `${r.rowIdx}:${g.hoursColIdx}`, min });
+      }
+    }
+    cells.sort((a, b) => b.min - a.min);
+    const rank = new Map<string, number>();
+    cells.slice(0, 3).forEach((c, i) => rank.set(c.key, i));
+    return { maxCellMin: cells.length ? cells[0].min : 0, top3: rank };
+  }, [rows, groups]);
 
   const sticky = (left: number, width: number, z: number): CSSProperties => ({
     position: "sticky",
@@ -133,8 +212,234 @@ export function EnhancedGrid({
     maxWidth: width,
   });
 
-  const idCellBg = (rowIdx: number): string =>
-    hoverRow === rowIdx ? HOVER_BG : BLOCK_BG[(blockIndexOfRow.get(rowIdx) ?? 0) % 2];
+  /** 소계/합계 행 공용 렌더 */
+  const summaryRow = (
+    key: string,
+    label: string,
+    totalMin: number,
+    perGroupMin: (g: FlowGroup) => number | null,
+    bg: string,
+    showShare: boolean,
+    topCls: string,
+  ) => (
+    <tr key={key} style={{ height: 40 }}>
+      <td className={`${BORDER} ${topCls}`} style={{ ...sticky(LEFT.rowNum, W.rowNum, 10), backgroundColor: bg }} />
+      <td
+        colSpan={3}
+        className={`${BORDER} ${topCls} px-2 text-right text-[12px] font-bold`}
+        style={{ ...sticky(LEFT.model, ID_SPAN_W, 10), color: SUB, backgroundColor: bg }}
+      >
+        {label}
+      </td>
+      <td
+        className={`${BORDER} ${topCls} px-2 text-right text-[13.5px] font-bold tabular-nums`}
+        style={{ ...sticky(LEFT.totWork, W.totWork, 10), color: INK, backgroundColor: bg }}
+      >
+        {formatMinKorean(totalMin)}
+        {showShare ? (
+          <span className="ml-1 text-[10.5px] font-normal" style={{ color: SUB }}>
+            100%
+          </span>
+        ) : null}
+      </td>
+      {visibleGroups.map((g) => {
+        const min = perGroupMin(g);
+        return (
+          <td
+            key={g.titleSeq}
+            className={`${BORDER} ${topCls} px-1.5 text-center text-[12.5px] font-bold tabular-nums`}
+            style={{ backgroundColor: bg, color: min ? INK : EMPTY_INK }}
+          >
+            {min ? (
+              <>
+                {formatMinHMM(min)}
+                {showShare ? (
+                  <span className="ml-1 text-[10px] font-normal" style={{ color: SUB }}>
+                    {formatShare(min, grandTotalMin)}
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              "–"
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  );
+
+  /** 블록별 그룹 소계 (기종 소계 행용) */
+  const blockGroupMin = (b: { start: number; span: number }, g: FlowGroup): number | null => {
+    if (g.hoursColIdx == null) return null;
+    let sum = 0;
+    for (let i = b.start; i < b.start + b.span; i++) {
+      const v = orderedRows[i].cells[String(g.hoursColIdx)] ?? "";
+      const min = v ? parseHoursToMin(v) : null;
+      if (min != null) sum += min;
+    }
+    return sum > 0 ? sum : null;
+  };
+
+  const bodyRows: ReactNode[] = [];
+  orderedRows.forEach((r, i) => {
+    const isBlockFirst = spanOfRow.has(i);
+    const topCls = !sortByHours && isBlockFirst && i > 0 ? "border-t-2 border-t-[#9fb0c2]" : "";
+    const blockBg = sortByHours
+      ? "#ffffff"
+      : BLOCK_BG[(blockIndexOfRow.get(i) ?? 0) % 2];
+    const bg = hoverRow === i ? HOVER_BG : blockBg;
+    const totalMin = rowTotalMin(r);
+
+    bodyRows.push(
+      <tr
+        key={`r${r.rowIdx}`}
+        style={{ height: 54 }}
+        onMouseEnter={() => setHoverRow(i)}
+        onMouseLeave={() => setHoverRow(null)}
+      >
+        <td
+          className={`${BORDER} ${topCls} text-center text-[11px]`}
+          style={{ ...sticky(LEFT.rowNum, W.rowNum, 10), backgroundColor: bg, color: SUB }}
+        >
+          {sortByHours ? <span className="font-bold text-[12px]">{i + 1}위</span> : i + 1}
+        </td>
+        {sortByHours || isBlockFirst ? (
+          <td
+            rowSpan={sortByHours ? 1 : spanOfRow.get(i)}
+            className={`${BORDER} ${topCls} px-1 text-center text-[13.5px] font-bold`}
+            style={{
+              ...sticky(LEFT.model, W.model, 10),
+              backgroundColor: sortByHours ? bg : blockBg,
+              color: "#16233a",
+            }}
+          >
+            {r.modelName}
+          </td>
+        ) : null}
+        <td
+          className={`${BORDER} ${topCls} px-1 text-center text-[13px] font-bold`}
+          style={{ ...sticky(LEFT.serial, W.serial, 10), backgroundColor: bg, color: "#16233a" }}
+        >
+          {r.serialNo}
+        </td>
+        <td
+          className={`${BORDER} ${topCls} px-2 text-right text-[12px] tabular-nums`}
+          style={{ ...sticky(LEFT.planNo, W.planNo, 10), backgroundColor: bg, color: "#3d4c5e" }}
+        >
+          {r.prodPlanNo}
+        </td>
+        <td
+          className={`${BORDER} ${topCls} px-2 align-middle`}
+          style={{ ...sticky(LEFT.totWork, W.totWork, 10), backgroundColor: bg }}
+        >
+          <div className="text-right text-[14px] font-bold tabular-nums" style={{ color: INK }}>
+            {r.totWorkTime}
+          </div>
+          <div
+            className="mt-1 h-[4px] w-full overflow-hidden rounded-sm"
+            style={{ backgroundColor: BAR_TRACK }}
+            aria-hidden
+          >
+            <div
+              className="h-full rounded-sm"
+              style={{
+                width: `${Math.min(100, (totalMin / maxTotalMin) * 100)}%`,
+                backgroundColor: BAR_FILL,
+              }}
+            />
+          </div>
+        </td>
+        {visibleGroups.map((g) => {
+          const typeName = g.typeColIdx != null ? (r.cells[String(g.typeColIdx)] ?? "") : "";
+          const hoursText = g.hoursColIdx != null ? (r.cells[String(g.hoursColIdx)] ?? "") : "";
+          const min = hoursText ? parseHoursToMin(hoursText) : null;
+          const dominant = stats.get(g.titleSeq)?.dominantType ?? "";
+          const rank = min != null ? top3.get(`${r.rowIdx}:${g.hoursColIdx}`) : undefined;
+          const isMax = rank === 0;
+          const tooltip = [
+            `제${g.titleSeq} 공정흐름유형`,
+            typeName || "(유형 없음)",
+            min != null ? `작업공수 ${hoursText} (${formatMinKorean(min)})` : "작업공수 없음",
+            rank != null ? `이번 달 상위 ${rank + 1}위` : "",
+          ]
+            .filter(Boolean)
+            .join("\n");
+          return (
+            <td
+              key={g.titleSeq}
+              className={`${BORDER} ${topCls} px-2 py-1 align-middle`}
+              style={{
+                backgroundColor: bg,
+                minWidth: W.group,
+                maxWidth: W.group,
+                boxShadow: isMax ? `inset 0 0 0 2px ${ACCENT}` : undefined,
+              }}
+              title={tooltip}
+            >
+              {min != null ? (
+                <>
+                  <div className="flex items-baseline justify-center gap-1">
+                    <span className="text-[14px] font-bold tabular-nums" style={{ color: INK }}>
+                      {hoursText}
+                    </span>
+                    {rank != null ? (
+                      <span className="text-[13px] font-bold" style={{ color: ACCENT }}>
+                        {RANK_GLYPH[rank]}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div
+                    className="mx-auto mt-1 h-[3px] w-[86%] overflow-hidden rounded-sm"
+                    style={{ backgroundColor: BAR_TRACK }}
+                    aria-hidden
+                  >
+                    <div
+                      className="h-full rounded-sm"
+                      style={{
+                        width: `${maxCellMin > 0 ? Math.min(100, (min / maxCellMin) * 100) : 0}%`,
+                        backgroundColor: BAR_FILL,
+                      }}
+                    />
+                  </div>
+                  {typeName && typeName !== dominant ? (
+                    <div className="mt-0.5 truncate text-center text-[10px]" style={{ color: SUB }}>
+                      {typeName}
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <div className="text-center text-[13px]" style={{ color: EMPTY_INK }}>
+                  –
+                </div>
+              )}
+            </td>
+          );
+        })}
+      </tr>,
+    );
+
+    // 기종 소계 행 (ERP 순서 모드, 2대 이상 블록의 마지막 행 뒤)
+    if (!sortByHours) {
+      const bi = blockIndexOfRow.get(i);
+      const block = bi != null ? blocks[bi] : undefined;
+      if (block && block.span >= 2 && i === block.start + block.span - 1) {
+        const blockTotal = orderedRows
+          .slice(block.start, block.start + block.span)
+          .reduce((acc, row) => acc + rowTotalMin(row), 0);
+        bodyRows.push(
+          summaryRow(
+            `sub${r.rowIdx}`,
+            `${r.modelName} 소계 · ${block.span}대`,
+            blockTotal,
+            (g) => blockGroupMin(block, g),
+            SUBTOTAL_BG,
+            false,
+            "",
+          ),
+        );
+      }
+    }
+  });
 
   return (
     <div className="h-full overflow-auto bg-white">
@@ -143,141 +448,41 @@ export function EnhancedGrid({
           <tr>
             <th className={HEADER_CLS} style={sticky(LEFT.rowNum, W.rowNum, 30)} />
             <th className={HEADER_CLS} style={sticky(LEFT.model, W.model, 30)}>
-              기종
+              <span className="text-[12px] font-bold text-[#334155]">기종</span>
             </th>
             <th className={HEADER_CLS} style={sticky(LEFT.serial, W.serial, 30)}>
-              호기
+              <span className="text-[12px] font-bold text-[#334155]">호기</span>
             </th>
             <th className={HEADER_CLS} style={sticky(LEFT.planNo, W.planNo, 30)}>
-              생산계획번호
+              <span className="text-[12px] font-bold text-[#334155]">생산계획번호</span>
             </th>
             <th className={HEADER_CLS} style={sticky(LEFT.totWork, W.totWork, 30)}>
-              총공수
+              <span className="text-[12px] font-bold text-[#334155]">총공수</span>
             </th>
-            {visibleGroups.map((g) => (
-              <th
-                key={g.titleSeq}
-                className={HEADER_CLS}
-                style={{ minWidth: W.group, maxWidth: W.group }}
-              >
-                <span className="text-[12px] text-[#16233a]">제{g.titleSeq}</span>{" "}
-                <span className="font-normal text-[#64748b]">공정흐름유형</span>
-              </th>
-            ))}
+            {visibleGroups.map((g) => {
+              const dominant = stats.get(g.titleSeq)?.dominantType ?? "";
+              return (
+                <th
+                  key={g.titleSeq}
+                  className={HEADER_CLS}
+                  style={{ minWidth: W.group, maxWidth: W.group }}
+                  title={`제${g.titleSeq} 공정흐름유형${dominant ? `\n${dominant}` : ""}`}
+                >
+                  <div className="text-[11px] font-bold text-[#16233a]">
+                    제{g.titleSeq} <span className="font-normal text-[#64748b]">유형</span>
+                  </div>
+                  {dominant ? (
+                    <div className="truncate text-[10.5px] font-normal text-[#4d5d70]">
+                      {dominant}
+                    </div>
+                  ) : null}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => {
-            const isBlockFirst = spanOfRow.has(i);
-            const rowTopCls = isBlockFirst && i > 0 ? "border-t-2 border-t-[#9fb0c2]" : "";
-            const bg = idCellBg(i);
-            const totalMin = parseKoreanHoursToMin(r.totWorkTime);
-            return (
-              <tr
-                key={r.rowIdx}
-                style={{ height: 56 }}
-                onMouseEnter={() => setHoverRow(i)}
-                onMouseLeave={() => setHoverRow(null)}
-              >
-                <td
-                  className={`${BORDER} ${rowTopCls} text-center text-[11px] text-[#5b6470]`}
-                  style={{ ...sticky(LEFT.rowNum, W.rowNum, 10), backgroundColor: bg }}
-                >
-                  {i + 1}
-                </td>
-                {isBlockFirst ? (
-                  <td
-                    rowSpan={spanOfRow.get(i)}
-                    className={`${BORDER} ${rowTopCls} px-1 text-center text-[14px] font-bold`}
-                    style={{
-                      ...sticky(LEFT.model, W.model, 10),
-                      backgroundColor: BLOCK_BG[(blockIndexOfRow.get(i) ?? 0) % 2],
-                      color: "#16233a",
-                    }}
-                  >
-                    {r.modelName}
-                  </td>
-                ) : null}
-                <td
-                  className={`${BORDER} ${rowTopCls} px-1 text-center text-[13px] font-bold`}
-                  style={{ ...sticky(LEFT.serial, W.serial, 10), backgroundColor: bg, color: "#16233a" }}
-                >
-                  {r.serialNo}
-                </td>
-                <td
-                  className={`${BORDER} ${rowTopCls} px-2 text-right text-[12.5px]`}
-                  style={{ ...sticky(LEFT.planNo, W.planNo, 10), backgroundColor: bg, color: "#3d4c5e" }}
-                >
-                  {r.prodPlanNo}
-                </td>
-                <td
-                  className={`${BORDER} ${rowTopCls} px-2 align-middle`}
-                  style={{ ...sticky(LEFT.totWork, W.totWork, 10), backgroundColor: bg }}
-                >
-                  <div
-                    className="text-right text-[14px] font-bold tabular-nums"
-                    style={{ color: INK }}
-                  >
-                    {r.totWorkTime}
-                  </div>
-                  <div
-                    className="mt-1 h-[5px] w-full overflow-hidden rounded-sm"
-                    style={{ backgroundColor: BAR_TRACK }}
-                    aria-hidden
-                  >
-                    <div
-                      className="h-full rounded-sm"
-                      style={{
-                        width: `${Math.min(100, ((totalMin ?? 0) / maxTotalMin) * 100)}%`,
-                        backgroundColor: BAR_FILL,
-                      }}
-                    />
-                  </div>
-                </td>
-                {visibleGroups.map((g) => {
-                  const typeName =
-                    g.typeColIdx != null ? (r.cells[String(g.typeColIdx)] ?? "") : "";
-                  const hoursText =
-                    g.hoursColIdx != null ? (r.cells[String(g.hoursColIdx)] ?? "") : "";
-                  const min = hoursText ? parseHoursToMin(hoursText) : null;
-                  const bucket = min != null ? bucketOf(min) : null;
-                  const cellBg = bucket ? bucket.bg : bg;
-                  const tooltip = [
-                    `제${g.titleSeq} 공정흐름유형`,
-                    typeName || "(유형 없음)",
-                    min != null
-                      ? `작업공수 ${hoursText} (${formatMinKorean(min)})`
-                      : "작업공수 없음",
-                  ].join("\n");
-                  return (
-                    <td
-                      key={g.titleSeq}
-                      className={`${BORDER} ${rowTopCls} px-1.5 py-1 align-middle`}
-                      style={{ backgroundColor: cellBg, minWidth: W.group, maxWidth: W.group }}
-                      title={tooltip}
-                    >
-                      {typeName || hoursText ? (
-                        <>
-                          <div
-                            className="truncate text-center text-[10.5px] leading-tight"
-                            style={{ color: bucket ? bucket.subInk : MUTED }}
-                          >
-                            {typeName || "—"}
-                          </div>
-                          <div
-                            className="text-center text-[16px] font-bold leading-tight tabular-nums"
-                            style={{ color: bucket ? bucket.ink : "#c3ccd6" }}
-                          >
-                            {hoursText || "·"}
-                          </div>
-                        </>
-                      ) : null}
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
+          {bodyRows}
           {!loading && rows.length === 0 ? (
             <tr>
               <td
@@ -289,6 +494,22 @@ export function EnhancedGrid({
             </tr>
           ) : null}
         </tbody>
+        {rows.length > 0 ? (
+          <tfoot className="sticky bottom-0 z-20">
+            {summaryRow(
+              "grand",
+              `유형별 합계 · 전체 ${rows.length}대`,
+              grandTotalMin,
+              (g) => {
+                const s = stats.get(g.titleSeq);
+                return s && s.sumMin > 0 ? s.sumMin : null;
+              },
+              TOTAL_BG,
+              true,
+              "border-t-2 border-t-[#8fa3b8]",
+            )}
+          </tfoot>
+        ) : null}
       </table>
     </div>
   );
