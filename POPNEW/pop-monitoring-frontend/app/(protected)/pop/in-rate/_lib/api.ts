@@ -63,8 +63,9 @@ const filtersSchema = z.object({
 });
 export type InRateFilters = z.infer<typeof filtersSchema>["data"];
 
-function apiUrl(): string {
-  return process.env.NEXT_PUBLIC_API_URL || "";
+function apiUrl(apiBaseOverride: string | null): string {
+  // ?apiBase= 진단용 오버라이드 (jegwan 관용구)
+  return apiBaseOverride || process.env.NEXT_PUBLIC_API_URL || "";
 }
 
 export type InRateQuery = {
@@ -76,6 +77,7 @@ export type InRateQuery = {
 
 export async function fetchInRate(
   query: InRateQuery,
+  apiBase: string | null,
 ): Promise<{ total: number; rows: InRateRow[] }> {
   const qs = new URLSearchParams({
     factUnit: String(query.factUnit),
@@ -84,16 +86,19 @@ export async function fetchInRate(
   });
   if (query.serialNo.trim() !== "") qs.set("serialNo", query.serialNo.trim());
 
-  const response = await fetch(`${apiUrl()}/api/pop/in-rate?${qs.toString()}`, {
-    cache: "no-store",
-  });
+  const response = await fetch(
+    `${apiUrl(apiBase)}/api/pop/in-rate?${qs.toString()}`,
+    { cache: "no-store" },
+  );
   if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return inRateResponseSchema.parse(body).data;
 }
 
-export async function fetchInRateFilters(): Promise<InRateFilters> {
-  const response = await fetch(`${apiUrl()}/api/pop/in-rate/filters`, {
+export async function fetchInRateFilters(
+  apiBase: string | null,
+): Promise<InRateFilters> {
+  const response = await fetch(`${apiUrl(apiBase)}/api/pop/in-rate/filters`, {
     cache: "no-store",
   });
   if (!response.ok) throw new Error(`콤보 조회 실패 (HTTP ${response.status})`);

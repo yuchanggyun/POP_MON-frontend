@@ -123,6 +123,13 @@ function RateCell({ raw, bg }: { raw: string | null; bg: string }) {
 }
 
 export default function PopInRateClient() {
+  // ?apiBase= 진단용 오버라이드 (jegwan 관용구)
+  const [apiBase] = useState<string | null>(() =>
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("apiBase")
+      : null,
+  );
+
   // 조회조건 (원화면: 생산사업장 기본 특장=FactUnit 3)
   const [factUnit, setFactUnit] = useState(3);
   const [specSeq, setSpecSeq] = useState(0);
@@ -136,14 +143,14 @@ export default function PopInRateClient() {
   });
 
   const filtersQ = useQuery({
-    queryKey: ["popInRateFilters"],
-    queryFn: fetchInRateFilters,
+    queryKey: ["popInRateFilters", apiBase],
+    queryFn: () => fetchInRateFilters(apiBase),
     refetchOnWindowFocus: false,
     retry: 3,
   });
   const dataQ = useQuery({
-    queryKey: ["popInRate", applied],
-    queryFn: () => fetchInRate(applied),
+    queryKey: ["popInRate", applied, apiBase],
+    queryFn: () => fetchInRate(applied, apiBase),
     refetchOnWindowFocus: false,
     retry: 3,
   });
@@ -269,7 +276,10 @@ export default function PopInRateClient() {
 
       {/* 그리드 */}
       <div className="min-h-0 flex-1 overflow-auto border border-[#aab4c0] bg-white">
-        <table className="border-collapse" style={{ minWidth: 2800 }}>
+        <table
+          className="table-fixed border-collapse"
+          style={{ width: 36 + 90 + 100 + 5 * (230 + 190 + 90) }}
+        >
           <colgroup>
             <col style={{ width: 36 }} />
             <col style={{ width: 90 }} />
