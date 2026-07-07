@@ -31,6 +31,7 @@ import {
   PopWorkEntryProcWorkerRow,
   PopPbomRow,
   PopProcTypeStatusResult,
+  PopProcFlowLookupsResult,
 } from './dto/internal';
 import {
   PopZonesQueryDto,
@@ -40,7 +41,9 @@ import {
   PopProcWorkersQueryDto,
   PopPbomQueryDto,
   PopProcTypeStatusQueryDto,
+  PopProcFlowLookupsQueryDto,
 } from './dto/request';
+import { toLookupItem, PopLookupDbRow } from './pop-proc-flow.util';
 
 const SP_WHITELIST = POP_WORK_ENTRY_SP_WHITELIST;
 const PGM_SEQ = POP_WORK_ENTRY_PGM_SEQ;
@@ -306,6 +309,62 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
       columns: sets[0] ?? [],
       rows: sets[1] ?? [],
       cells: sets[2] ?? [],
+    };
+  }
+
+  /**
+   * 사양구조/기종 목록 — 독립화면(2003812) 검색형 드롭다운 소스.
+   * 실적(EVDM_TPDPOPDailyProdPlan)이 존재하는 값만 노출, SP와 동일한
+   * _TPDMPSDailyProdPlan.FactUnit 필터 기준 (스펙 §2.2).
+   * 사양구조=_TDAUMinor MajorSeq 2002, 기종=MajorSeq 2001 (2026-07-07 실측).
+   * CP_COMMON 기종은 SP 고정행에서 제외되므로 목록에서도 제외.
+   */
+  async fetchProcFlowLookups(
+    query: PopProcFlowLookupsQueryDto,
+  ): Promise<PopProcFlowLookupsResult> {
+    const factUnit = query.factUnit ?? 0;
+    const specSeq = query.specSeq ?? 0;
+
+    const specReq = this.mssql.request();
+    specReq.input('factUnit', sql.Int, factUnit);
+    const specResult = await specReq.query(`
+      SELECT X.Seq, M.MinorName AS Name
+      FROM (
+        SELECT DISTINCT P.ItemClassSeq AS Seq
+        FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
+        JOIN _TPDMPSDailyProdPlan S WITH(NOLOCK)
+          ON S.CompanySeq = P.CompanySeq AND S.ProdPlanSeq = P.ProdPlanSeq
+        WHERE P.CompanySeq = 1 AND P.ItemClassSeq <> 0
+          AND (@factUnit = 0 OR S.FactUnit = @factUnit)
+      ) X
+      LEFT JOIN _TDAUMinor M WITH(NOLOCK)
+        ON M.CompanySeq = 1 AND M.MajorSeq = 2002 AND M.MinorSeq = X.Seq
+      ORDER BY M.MinorName, X.Seq
+    `);
+
+    const modelReq = this.mssql.request();
+    modelReq.input('factUnit', sql.Int, factUnit);
+    modelReq.input('specSeq', sql.Int, specSeq);
+    const modelResult = await modelReq.query(`
+      SELECT X.Seq, M.MinorName AS Name
+      FROM (
+        SELECT DISTINCT P.ModelSeq AS Seq
+        FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
+        JOIN _TPDMPSDailyProdPlan S WITH(NOLOCK)
+          ON S.CompanySeq = P.CompanySeq AND S.ProdPlanSeq = P.ProdPlanSeq
+        WHERE P.CompanySeq = 1 AND P.ModelSeq <> 0
+          AND (@factUnit = 0 OR S.FactUnit = @factUnit)
+          AND (@specSeq = 0 OR P.ItemClassSeq = @specSeq)
+      ) X
+      LEFT JOIN _TDAUMinor M WITH(NOLOCK)
+        ON M.CompanySeq = 1 AND M.MajorSeq = 2001 AND M.MinorSeq = X.Seq
+      WHERE M.MinorName IS NULL OR M.MinorName <> 'CP_COMMON'
+      ORDER BY M.MinorName, X.Seq
+    `);
+
+    return {
+      specs: ((specResult.recordset ?? []) as PopLookupDbRow[]).map(toLookupItem),
+      models: ((modelResult.recordset ?? []) as PopLookupDbRow[]).map(toLookupItem),
     };
   }
 }

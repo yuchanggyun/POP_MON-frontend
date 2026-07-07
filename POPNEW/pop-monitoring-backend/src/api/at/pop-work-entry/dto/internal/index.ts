@@ -1,3 +1,5 @@
+import { PopLookupItem } from '../../pop-proc-flow.util';
+
 /** evdm_SPDPOPDailyWorkProcLocAllQuery / Init set#1 행 */
 export interface PopWorkEntryZoneRow {
   FactUnit: number;
@@ -96,6 +98,12 @@ export interface PopProcTypeStatusResult {
     TotWorkTime: string | null;
   }[];
   cells: { RowIDX: number; ColIDX: number; StatusValue: string | null }[];
+}
+
+/** GET /proc-flow-lookups 응답 (사양구조=_TDAUMinor 2002, 기종=2001) */
+export interface PopProcFlowLookupsResult {
+  specs: PopLookupItem[];
+  models: PopLookupItem[];
 }
 
 /** evdm_SPDPOPDailyWorkerQry 행 (SS5 투입 작업자) */

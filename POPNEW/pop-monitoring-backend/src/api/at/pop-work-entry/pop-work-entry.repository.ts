@@ -6,6 +6,7 @@ import {
   PopWorkEntryProcWorkerRow,
   PopPbomRow,
   PopProcTypeStatusResult,
+  PopProcFlowLookupsResult,
 } from './dto/internal';
 import {
   PopZonesQueryDto,
@@ -15,6 +16,7 @@ import {
   PopProcWorkersQueryDto,
   PopPbomQueryDto,
   PopProcTypeStatusQueryDto,
+  PopProcFlowLookupsQueryDto,
 } from './dto/request';
 import {
   PopWriteChainKey,
@@ -42,6 +44,9 @@ export abstract class PopWorkEntryRepository {
   abstract fetchProcTypeStatus(
     query: PopProcTypeStatusQueryDto,
   ): Promise<PopProcTypeStatusResult>;
+  abstract fetchProcFlowLookups(
+    query: PopProcFlowLookupsQueryDto,
+  ): Promise<PopProcFlowLookupsResult>;
   /** 팝업 조회 공통 (화이트리스트 SP + DataBlock1 필드) */
   abstract fetchPopupRows(
     sp: string,

@@ -13,6 +13,7 @@ import {
   PopProcWorkersQueryDto,
   PopPbomQueryDto,
   PopProcTypeStatusQueryDto,
+  PopProcFlowLookupsQueryDto,
 } from './dto/request';
 import {
   PopWorkSaveDto,
@@ -45,6 +46,7 @@ import {
   PopWorkEntryProcWorkerRow,
   PopPbomRow,
   PopProcTypeStatusResult,
+  PopProcFlowLookupsResult,
 } from './dto/internal';
 
 function toNum(v: unknown): number | null {
@@ -213,6 +215,12 @@ export class PopWorkEntryService {
     query: PopProcTypeStatusQueryDto,
   ): Promise<PopProcTypeStatusResult> {
     return this.repository.fetchProcTypeStatus(query);
+  }
+
+  fetchProcFlowLookups(
+    query: PopProcFlowLookupsQueryDto,
+  ): Promise<PopProcFlowLookupsResult> {
+    return this.repository.fetchProcFlowLookups(query);
   }
 
   /* ---------------- 팝업 조회 ---------------- */

@@ -147,6 +147,23 @@ export class PopProcTypeStatusQueryDto {
   specSeq?: number;
 }
 
+/** GET /proc-flow-lookups — 사양구조/기종 검색형 드롭다운 소스 (독립화면 2003812) */
+export class PopProcFlowLookupsQueryDto {
+  @ApiPropertyOptional({ description: '생산사업장 (0=전체)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  factUnit?: number;
+
+  @ApiPropertyOptional({
+    description: '사양구조 ItemClassSeq (0=전체) — 기종 목록 캐스케이드',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  specSeq?: number;
+}
+
 /** GET /proc-workers — evdm_SPDPOPDailyWorkerQry */
 export class PopProcWorkersQueryDto {
   @ApiPropertyOptional({ description: '생산사업장 (기본 4=ATT)', example: 4 })

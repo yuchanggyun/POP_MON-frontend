@@ -9,6 +9,7 @@ import {
   PopProcWorkersQueryDto,
   PopPbomQueryDto,
   PopProcTypeStatusQueryDto,
+  PopProcFlowLookupsQueryDto,
 } from './dto/request';
 import { PopWorkSaveDto, PopWorkerDeleteDto } from './dto/request/write.dto';
 import {
@@ -89,6 +90,13 @@ export class PopWorkEntryController {
   @ApiOperation({ summary: '공정흐름별 완료확인 크로스탭 조회' })
   fetchProcTypeStatus(@Query() query: PopProcTypeStatusQueryDto) {
     return this.service.fetchProcTypeStatus(query);
+  }
+
+  /** 사양구조/기종 목록 — 공정흐름별 완료확인 독립화면 (PgmSeq 2003812) */
+  @Get('/proc-flow-lookups')
+  @ApiOperation({ summary: '사양구조/기종 검색형 드롭다운 목록 (캐스케이드)' })
+  fetchProcFlowLookups(@Query() query: PopProcFlowLookupsQueryDto) {
+    return this.service.fetchProcFlowLookups(query);
   }
 
   /** 시작/종료 저장 — Btn_Start/Btn_End (Check→ATSave→IndividualSave 트랜잭션) */
