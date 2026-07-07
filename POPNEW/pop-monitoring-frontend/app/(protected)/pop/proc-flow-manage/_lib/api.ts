@@ -82,7 +82,8 @@ async function getData<T>(
 ): Promise<T | null> {
   const response = await fetch(`${apiUrl(apiBase)}${path}`, { cache: "no-store" });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const body: unknown = await response.json();
+  const body: unknown = await response.json().catch(() => null);
+  if (body === null) throw new Error("응답 본문이 올바른 JSON이 아닙니다.");
   const parsed = z
     .object({ success: z.boolean(), data: schema.nullable() })
     .parse(body);
@@ -210,6 +211,7 @@ async function postJson(
       `HTTP ${response.status}`;
     throw new Error(msg);
   }
+  if (raw === null) throw new Error("응답 본문이 올바른 JSON이 아닙니다.");
   const parsed = writeResponseSchema.parse(raw);
   return parsed.data ?? { ok: false, rows: [] };
 }
