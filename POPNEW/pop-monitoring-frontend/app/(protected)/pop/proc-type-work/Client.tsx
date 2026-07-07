@@ -2,7 +2,7 @@
 // POP 공정흐름별 공수집계_evdm (PgmSeq 2003669) 웹 재현 — 조회 전용
 // 설계: docs/superpowers/specs/2026-07-07-pop-proctype-work-summary-web-design.md
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   fetchFactUnits,
   fetchModels,
@@ -13,7 +13,11 @@ import {
   type SpecRow,
   type SummaryResult,
 } from "./_lib/api";
+import { HEAT_BUCKETS } from "./_lib/format";
 import { SummaryGrid } from "./_components/SummaryGrid";
+import { EnhancedGrid, buildGroups } from "./_components/EnhancedGrid";
+
+type ViewMode = "enhanced" | "erp";
 
 /** 원화면 기본 선택: 특장(3) — SP 개발자 테스트 exec 실측 */
 const DEFAULT_FACT_UNIT = 3;
@@ -43,6 +47,17 @@ export default function ProcTypeWorkClient() {
   const [queried, setQueried] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 식별 개선 뷰(기본) / ERP 원형 뷰 토글 + 공수 없는 유형 표시 여부
+  const [viewMode, setViewMode] = useState<ViewMode>("enhanced");
+  const [showEmpty, setShowEmpty] = useState(false);
+
+  const groupStats = useMemo(() => {
+    if (!data) return null;
+    const groups = buildGroups(data.columns, data.rows);
+    const used = groups.filter((g) => g.hasHours).length;
+    return { total: groups.length, used, hidden: groups.length - used };
+  }, [data]);
+
   // 생산사업장 콤보 로드 (기본 특장)
   useEffect(() => {
     let cancelled = false;
@@ -62,14 +77,10 @@ export default function ProcTypeWorkClient() {
     };
   }, []);
 
-  // 사업장 변경 → 사양구조 목록 재조회 + 하위 초기화 (Lua CodeHelp3 연동 재현)
+  // 사업장 확정(초기 로드 포함) → 사양구조 목록 조회 (Lua CodeHelp3 연동 재현)
   useEffect(() => {
     if (factUnit <= 0) return;
     let cancelled = false;
-    setSpecs([]);
-    setModels([]);
-    setSpecSeq(0);
-    setModelSeq(0);
     fetchSpecs(factUnit)
       .then((rows) => {
         if (!cancelled) setSpecs(rows);
@@ -82,10 +93,8 @@ export default function ProcTypeWorkClient() {
     };
   }, [factUnit]);
 
-  // 사양구조 변경 → 기종 목록 재조회 (Lua CodeHelp1: FactUnit|SpecSeq — SpecSeq 필수)
+  // 사양구조 확정 → 기종 목록 조회 (Lua CodeHelp1: FactUnit|SpecSeq — SpecSeq 필수)
   useEffect(() => {
-    setModels([]);
-    setModelSeq(0);
     if (factUnit <= 0 || specSeq <= 0) return;
     let cancelled = false;
     fetchModels(factUnit, specSeq)
@@ -99,6 +108,21 @@ export default function ProcTypeWorkClient() {
       cancelled = true;
     };
   }, [factUnit, specSeq]);
+
+  // 하위 조건 초기화는 이벤트 핸들러에서 수행 (effect 내 동기 setState 금지)
+  const onChangeFactUnit = useCallback((value: number) => {
+    setFactUnit(value);
+    setSpecs([]);
+    setModels([]);
+    setSpecSeq(0);
+    setModelSeq(0);
+  }, []);
+
+  const onChangeSpecSeq = useCallback((value: number) => {
+    setSpecSeq(value);
+    setModels([]);
+    setModelSeq(0);
+  }, []);
 
   // 조회 버튼 — ERP 동일하게 버튼 클릭 시에만 실행 (자동조회 없음)
   const onQuery = useCallback(() => {
@@ -137,8 +161,8 @@ export default function ProcTypeWorkClient() {
         </span>
       </div>
 
-      {/* 툴바 — ERP [🔍 조회] */}
-      <div className="flex shrink-0 items-center gap-2 border border-[#b6bcc4] bg-white px-2 py-1">
+      {/* 툴바 — ERP [🔍 조회] + 뷰 토글/범례 */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border border-[#b6bcc4] bg-white px-2 py-1">
         <button
           type="button"
           onClick={onQuery}
@@ -147,6 +171,68 @@ export default function ProcTypeWorkClient() {
         >
           <span aria-hidden>🔍</span> 조회
         </button>
+
+        {/* 뷰 모드 세그먼트 */}
+        <div className="flex overflow-hidden rounded-sm border border-[#8fa3b8] text-[12px] font-bold">
+          <button
+            type="button"
+            onClick={() => setViewMode("enhanced")}
+            className={
+              viewMode === "enhanced"
+                ? "bg-[#2e4a6b] px-2.5 py-0.5 text-white"
+                : "bg-white px-2.5 py-0.5 text-[#4d5d70] hover:bg-[#eef3f9]"
+            }
+          >
+            식별 개선
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("erp")}
+            className={
+              viewMode === "erp"
+                ? "bg-[#2e4a6b] px-2.5 py-0.5 text-white"
+                : "bg-white px-2.5 py-0.5 text-[#4d5d70] hover:bg-[#eef3f9]"
+            }
+          >
+            ERP 원형
+          </button>
+        </div>
+
+        {viewMode === "enhanced" ? (
+          <>
+            {/* 공수 히트 범례 */}
+            <div className="flex items-center gap-2 text-[11px] text-[#4d5d70]">
+              <span className="font-bold">작업공수</span>
+              {HEAT_BUCKETS.map((b) => (
+                <span key={b.label} className="flex items-center gap-1">
+                  <span
+                    aria-hidden
+                    className="inline-block h-3 w-3 rounded-[2px] border border-[#b6c2cf]"
+                    style={{ backgroundColor: b.bg }}
+                  />
+                  {b.label}
+                </span>
+              ))}
+            </div>
+            <label className="flex items-center gap-1 text-[11.5px] text-[#4d5d70]">
+              <input
+                type="checkbox"
+                checked={showEmpty}
+                onChange={(e) => setShowEmpty(e.target.checked)}
+              />
+              공수 없는 유형 표시
+              {groupStats && !showEmpty && groupStats.hidden > 0
+                ? ` (${groupStats.hidden}개 숨김)`
+                : null}
+            </label>
+            {groupStats ? (
+              <span className="rounded-sm bg-[#eef3f9] px-1.5 py-0.5 text-[11px] font-bold text-[#334155]">
+                공수 있는 유형 {groupStats.used}/{groupStats.total}
+              </span>
+            ) : null}
+          </>
+        ) : null}
+
         {error ? (
           <span className="text-[12px] font-bold text-[#c62828]">{error}</span>
         ) : null}
@@ -166,7 +252,7 @@ export default function ProcTypeWorkClient() {
             <span className={`${LABEL_CLS} text-[#e8641b]`}>생산사업장</span>
             <select
               value={factUnit}
-              onChange={(e) => setFactUnit(Number(e.target.value))}
+              onChange={(e) => onChangeFactUnit(Number(e.target.value))}
               className={`${INPUT_CLS} w-[110px]`}
             >
               {factUnits.map((f) => (
@@ -180,7 +266,7 @@ export default function ProcTypeWorkClient() {
             <span className={LABEL_CLS}>사양구조</span>
             <select
               value={specSeq}
-              onChange={(e) => setSpecSeq(Number(e.target.value))}
+              onChange={(e) => onChangeSpecSeq(Number(e.target.value))}
               className={`${INPUT_CLS} w-[130px]`}
             >
               <option value={0}>전체</option>
@@ -234,12 +320,22 @@ export default function ProcTypeWorkClient() {
 
       {/* 그리드 */}
       <div className="min-h-0 flex-1 border border-[#b6bcc4]">
-        <SummaryGrid
-          columns={data?.columns ?? []}
-          rows={data?.rows ?? []}
-          loading={loading}
-          queried={queried}
-        />
+        {viewMode === "enhanced" ? (
+          <EnhancedGrid
+            columns={data?.columns ?? []}
+            rows={data?.rows ?? []}
+            loading={loading}
+            queried={queried}
+            showEmpty={showEmpty}
+          />
+        ) : (
+          <SummaryGrid
+            columns={data?.columns ?? []}
+            rows={data?.rows ?? []}
+            loading={loading}
+            queried={queried}
+          />
+        )}
       </div>
     </div>
   );
