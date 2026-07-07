@@ -13,6 +13,9 @@ import {
 } from './dto/request';
 import { PopWorkSaveDto, PopWorkerDeleteDto } from './dto/request/write.dto';
 import {
+  PopProcFlowChkDeleteDto,
+  PopProcFlowChkSaveDto,
+  PopProcFlowChkToggleDto,
   PopProcFlowEntriesQueryDto,
   PopProcFlowPlansQueryDto,
 } from './dto/request/proc-flow-manage.dto';
@@ -115,6 +118,34 @@ export class PopWorkEntryController {
   @ApiOperation({ summary: '실적입력 목록 (evdm_SPDPOPProcTypeInfoChkQuery)' })
   fetchProcFlowEntries(@Query() query: PopProcFlowEntriesQueryDto) {
     return this.service.fetchProcFlowEntries(query);
+  }
+
+  /** 쓰기 게이트 상태 (POP_WORKENTRY_WRITE_ENABLED) */
+  @Get('/proc-flow-write-status')
+  @ApiOperation({ summary: '공정흐름진행관리 쓰기 게이트 상태' })
+  procFlowWriteStatus() {
+    return this.service.procFlowWriteStatus();
+  }
+
+  /** 실적저장 — btnSave (2003282/3, A/U 자동판정) */
+  @Post('/proc-flow-chk-save')
+  @ApiOperation({ summary: '실적입력 일괄 저장 (evdm_SPDPOPProcTypeInfoChkSave)' })
+  saveProcFlowChk(@Body() dto: PopProcFlowChkSaveDto) {
+    return this.service.saveProcFlowChk(dto);
+  }
+
+  /** 완료/해제 토글 — SS2 Check 버튼 (SaveType='Indv') */
+  @Post('/proc-flow-chk-toggle')
+  @ApiOperation({ summary: '실적입력 완료/해제 단건 토글' })
+  toggleProcFlowChk(@Body() dto: PopProcFlowChkToggleDto) {
+    return this.service.toggleProcFlowChk(dto);
+  }
+
+  /** 실적삭제 — btndelete (WorkingTag='D') */
+  @Post('/proc-flow-chk-delete')
+  @ApiOperation({ summary: '실적입력 선택 행 삭제' })
+  deleteProcFlowChk(@Body() dto: PopProcFlowChkDeleteDto) {
+    return this.service.deleteProcFlowChk(dto);
   }
 
   /** 시작/종료 저장 — Btn_Start/Btn_End (Check→ATSave→IndividualSave 트랜잭션) */

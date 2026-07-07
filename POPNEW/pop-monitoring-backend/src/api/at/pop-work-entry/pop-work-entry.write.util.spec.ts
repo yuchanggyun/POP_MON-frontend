@@ -29,6 +29,8 @@ describe('pop-work-entry.write.util', () => {
       // 공정이상 (팝업 2003747)
       'evdm_SPDPOPProcErrorCheck',
       'evdm_SPDPOPProcErrorSave',
+      // 공정흐름진행관리 실적입력저장 (2003810, 서비스 2003282)
+      'evdm_SPDPOPProcTypeInfoChkSave',
     ]);
     expect(POP_WRITE_CHAINS.workSave.map((s) => s.input)).toEqual([
       'original',

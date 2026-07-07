@@ -57,6 +57,19 @@ export const POP_WRITE_CHAINS: Record<string, readonly PopWriteStep[]> = {
   multiDelete: [
     { sp: 'evdm_SPDNewPOPDailyMultiWorkerGroupDeleteSave', input: 'original' },
   ],
+  /**
+   * 공정흐름진행관리(2003810) 실적입력저장 — 서비스 2003282 메서드 3, 단일 SP.
+   * 모드(A/U 일괄·Indv 토글·D 삭제)는 봉투 행의 WorkingTag/SaveType으로 구분되며
+   * buildChkRows(pop-proc-flow-manage.util)가 모드 혼합을 차단한다 (스펙 §1.6 함정①).
+   * 쓰기 대상: EVDM_TPDPOPProcTypeChkInfo 단 1테이블. 2026-07-07 소스 검토 완료.
+   */
+  procFlowChkWrite: [
+    {
+      sp: 'evdm_SPDPOPProcTypeInfoChkSave',
+      input: 'original',
+      serviceSeq: 2003282,
+    },
+  ],
 } as const;
 
 export type PopWriteChainKey = keyof typeof POP_WRITE_CHAINS;

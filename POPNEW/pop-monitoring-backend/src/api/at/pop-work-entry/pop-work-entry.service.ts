@@ -35,7 +35,12 @@ import {
   PopMultiActionDto,
 } from './dto/request/popup.dto';
 import { PopWriteResultRow } from './pop-work-entry.write.util';
+import { buildChkRows, ChkRowInput } from './pop-proc-flow-manage.util';
 import {
+  PopProcFlowChkDeleteDto,
+  PopProcFlowChkRowDto,
+  PopProcFlowChkSaveDto,
+  PopProcFlowChkToggleDto,
   PopProcFlowEntriesQueryDto,
   PopProcFlowPlansQueryDto,
 } from './dto/request/proc-flow-manage.dto';
@@ -237,6 +242,61 @@ export class PopWorkEntryService {
     query: PopProcFlowEntriesQueryDto,
   ): Promise<Record<string, unknown>[]> {
     return this.repository.fetchProcFlowEntries(query);
+  }
+
+  /** 쓰기 게이트 상태 — 프론트 배지/버튼 비활성용 (boolean만 노출) */
+  procFlowWriteStatus(): { enabled: boolean } {
+    return {
+      enabled:
+        this.config.get<string>('POP_WORKENTRY_WRITE_ENABLED') === 'true',
+    };
+  }
+
+  private toChkInputs(rows: PopProcFlowChkRowDto[]): ChkRowInput[] {
+    return rows.map((r) => ({
+      prodPlanSeq: r.prodPlanSeq,
+      templateSeq: r.templateSeq,
+      procTypeSeq: r.procTypeSeq,
+      modelSeq: r.modelSeq,
+      serialNo: r.serialNo,
+      workingIssue: r.workingIssue ?? null,
+      remark: r.remark ?? null,
+      completeDate: r.completeDate ?? null,
+      completeYN: r.completeYN,
+    }));
+  }
+
+  /** 실적저장 (원화면 btnSave → 2003282/3, A/U 자동판정) */
+  async saveProcFlowChk(dto: PopProcFlowChkSaveDto) {
+    this.assertWriteEnabled();
+    const rows = buildChkRows('save', this.toChkInputs(dto.rows));
+    return this.repository.execWriteChain(
+      'procFlowChkWrite',
+      rows,
+      this.writeUserSeq(),
+    );
+  }
+
+  /** 완료/해제 토글 (원화면 SS2 Check 버튼 → SaveType='Indv') */
+  async toggleProcFlowChk(dto: PopProcFlowChkToggleDto) {
+    this.assertWriteEnabled();
+    const rows = buildChkRows('toggle', this.toChkInputs([dto.row]));
+    return this.repository.execWriteChain(
+      'procFlowChkWrite',
+      rows,
+      this.writeUserSeq(),
+    );
+  }
+
+  /** 실적삭제 (원화면 btndelete → WorkingTag='D') — D행만 봉투 적재 (스펙 §1.6 함정①) */
+  async deleteProcFlowChk(dto: PopProcFlowChkDeleteDto) {
+    this.assertWriteEnabled();
+    const rows = buildChkRows('delete', this.toChkInputs(dto.rows));
+    return this.repository.execWriteChain(
+      'procFlowChkWrite',
+      rows,
+      this.writeUserSeq(),
+    );
   }
 
   /* ---------------- 팝업 조회 ---------------- */

@@ -1,4 +1,5 @@
 import { buildChkRows, ChkRowInput } from './pop-proc-flow-manage.util';
+import { POP_WRITE_CHAINS, POP_WRITE_SP_WHITELIST } from './pop-work-entry.write.util';
 
 const base: ChkRowInput = {
   prodPlanSeq: 12345,
@@ -78,5 +79,16 @@ describe('pop-proc-flow-manage.util', () => {
         buildChkRows('save', [{ ...base, completeYN: '2' as '0' }]),
       ).toThrow('CompleteYN');
     });
+  });
+});
+
+describe('procFlowChkWrite 체인 등록', () => {
+  it('단일 스텝 + serviceSeq 2003282 + 화이트리스트 자동 파생', () => {
+    const chain = POP_WRITE_CHAINS.procFlowChkWrite;
+    expect(chain).toHaveLength(1);
+    expect(chain[0].sp).toBe('evdm_SPDPOPProcTypeInfoChkSave');
+    expect(chain[0].input).toBe('original');
+    expect(chain[0].serviceSeq).toBe(2003282);
+    expect(POP_WRITE_SP_WHITELIST.has('evdm_SPDPOPProcTypeInfoChkSave')).toBe(true);
   });
 });
