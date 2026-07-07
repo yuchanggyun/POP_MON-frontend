@@ -22,6 +22,10 @@ import {
   PopWriteChainKey,
   PopWriteResultRow,
 } from './pop-work-entry.write.util';
+import {
+  PopProcFlowEntriesQueryDto,
+  PopProcFlowPlansQueryDto,
+} from './dto/request/proc-flow-manage.dto';
 
 export abstract class PopWorkEntryRepository {
   abstract execWriteChain(
@@ -47,6 +51,13 @@ export abstract class PopWorkEntryRepository {
   abstract fetchProcFlowLookups(
     query: PopProcFlowLookupsQueryDto,
   ): Promise<PopProcFlowLookupsResult>;
+  abstract fetchProcFlowPlans(
+    query: PopProcFlowPlansQueryDto,
+  ): Promise<Record<string, unknown>[]>;
+
+  abstract fetchProcFlowEntries(
+    query: PopProcFlowEntriesQueryDto,
+  ): Promise<Record<string, unknown>[]>;
   /** 팝업 조회 공통 (화이트리스트 SP + DataBlock1 필드) */
   abstract fetchPopupRows(
     sp: string,

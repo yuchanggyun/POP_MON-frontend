@@ -35,6 +35,10 @@ import {
   PopMultiActionDto,
 } from './dto/request/popup.dto';
 import { PopWriteResultRow } from './pop-work-entry.write.util';
+import {
+  PopProcFlowEntriesQueryDto,
+  PopProcFlowPlansQueryDto,
+} from './dto/request/proc-flow-manage.dto';
 
 /** 원화면 WorkStatus 코드 */
 const WORK_STATUS = { start: 2000278001, end: 2000278004 } as const;
@@ -221,6 +225,18 @@ export class PopWorkEntryService {
     query: PopProcFlowLookupsQueryDto,
   ): Promise<PopProcFlowLookupsResult> {
     return this.repository.fetchProcFlowLookups(query);
+  }
+
+  fetchProcFlowPlans(
+    query: PopProcFlowPlansQueryDto,
+  ): Promise<Record<string, unknown>[]> {
+    return this.repository.fetchProcFlowPlans(query);
+  }
+
+  fetchProcFlowEntries(
+    query: PopProcFlowEntriesQueryDto,
+  ): Promise<Record<string, unknown>[]> {
+    return this.repository.fetchProcFlowEntries(query);
   }
 
   /* ---------------- 팝업 조회 ---------------- */

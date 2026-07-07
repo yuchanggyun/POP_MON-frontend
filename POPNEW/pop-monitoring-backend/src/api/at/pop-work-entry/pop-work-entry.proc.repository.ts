@@ -44,6 +44,10 @@ import {
   PopProcFlowLookupsQueryDto,
 } from './dto/request';
 import { toLookupItem, PopLookupDbRow } from './pop-proc-flow.util';
+import {
+  PopProcFlowEntriesQueryDto,
+  PopProcFlowPlansQueryDto,
+} from './dto/request/proc-flow-manage.dto';
 
 const SP_WHITELIST = POP_WORK_ENTRY_SP_WHITELIST;
 const PGM_SEQ = POP_WORK_ENTRY_PGM_SEQ;
@@ -366,5 +370,41 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
       specs: ((specResult.recordset ?? []) as PopLookupDbRow[]).map(toLookupItem),
       models: ((modelResult.recordset ?? []) as PopLookupDbRow[]).map(toLookupItem),
     };
+  }
+
+  /**
+   * SS1 생산계획 — evdm_SPDPOPProdPlanModelSerialQuery (svc 2003282/1).
+   * SP 실사용 필터는 FactUnit + (ProdPlanNo 선택)뿐 — ModelSeq/ItemSeq 파싱만,
+   * StartDate/EndDate(지정년월)는 WHERE 주석 = 사문화 (스펙 §1.3, 2026-07-07 소스 검증).
+   * 정렬은 SP가 보장 (ModelName, SerialNo, ProdPlanNo DESC).
+   */
+  async fetchProcFlowPlans(
+    query: PopProcFlowPlansQueryDto,
+  ): Promise<Record<string, unknown>[]> {
+    const result = await this.execSp('evdm_SPDPOPProdPlanModelSerialQuery', {
+      FactUnit: query.factUnit,
+      ModelSeq: 0,
+      ItemSeq: 0,
+      ProdPlanNo: '',
+      StartDate: '',
+      EndDate: '',
+    });
+    return (result.recordset ?? []) as Record<string, unknown>[];
+  }
+
+  /**
+   * SS2 실적입력 — evdm_SPDPOPProcTypeInfoChkQuery (svc 2003282/2).
+   * FactUnit + ProdPlanNo 정확 일치. 정렬은 SP가 보장 (… CAST(TemplatProcNo AS INT)).
+   */
+  async fetchProcFlowEntries(
+    query: PopProcFlowEntriesQueryDto,
+  ): Promise<Record<string, unknown>[]> {
+    const result = await this.execSp('evdm_SPDPOPProcTypeInfoChkQuery', {
+      FactUnit: query.factUnit,
+      ModelSeq: 0,
+      ItemSeq: 0,
+      ProdPlanNo: query.prodPlanNo,
+    });
+    return (result.recordset ?? []) as Record<string, unknown>[];
   }
 }

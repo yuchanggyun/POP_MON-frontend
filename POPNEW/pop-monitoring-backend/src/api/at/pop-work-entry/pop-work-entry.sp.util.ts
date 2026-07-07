@@ -28,6 +28,10 @@ export const POP_WORK_ENTRY_SP_WHITELIST = {
   evdm_SPDNewPOPDailyMultiWorkerListQuery: { serviceSeq: 2003221 },
   evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery: { serviceSeq: 2003221 },
   evdm_SPDPOPDailyMultiWorkProcQuery: { serviceSeq: 2003221 },
+  // 공정흐름진행관리(2003810) SS1 생산계획 — svc 2003282/1, 영구 DML 0건 (temp만, 스펙 §1.3)
+  evdm_SPDPOPProdPlanModelSerialQuery: { serviceSeq: 2003282 },
+  // 공정흐름진행관리(2003810) SS2 실적입력 — svc 2003282/2, 영구 DML 0건 (스펙 §1.7)
+  evdm_SPDPOPProcTypeInfoChkQuery: { serviceSeq: 2003282 },
 } as const;
 
 export type PopWorkEntryWhitelistedSp =

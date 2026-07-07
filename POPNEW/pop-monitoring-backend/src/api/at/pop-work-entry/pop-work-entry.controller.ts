@@ -13,6 +13,10 @@ import {
 } from './dto/request';
 import { PopWorkSaveDto, PopWorkerDeleteDto } from './dto/request/write.dto';
 import {
+  PopProcFlowEntriesQueryDto,
+  PopProcFlowPlansQueryDto,
+} from './dto/request/proc-flow-manage.dto';
+import {
   PopProcErrorHistoryQueryDto,
   PopProcErrorSaveDto,
   PopProcErrorCancelDto,
@@ -97,6 +101,20 @@ export class PopWorkEntryController {
   @ApiOperation({ summary: '사양구조/기종 검색형 드롭다운 목록 (캐스케이드)' })
   fetchProcFlowLookups(@Query() query: PopProcFlowLookupsQueryDto) {
     return this.service.fetchProcFlowLookups(query);
+  }
+
+  /** 생산계획 SS1 — 공정흐름진행관리 (PgmSeq 2003810) */
+  @Get('/proc-flow-plans')
+  @ApiOperation({ summary: '생산계획 목록 (evdm_SPDPOPProdPlanModelSerialQuery)' })
+  fetchProcFlowPlans(@Query() query: PopProcFlowPlansQueryDto) {
+    return this.service.fetchProcFlowPlans(query);
+  }
+
+  /** 실적입력 SS2 — 공정흐름진행관리 (PgmSeq 2003810) */
+  @Get('/proc-flow-entries')
+  @ApiOperation({ summary: '실적입력 목록 (evdm_SPDPOPProcTypeInfoChkQuery)' })
+  fetchProcFlowEntries(@Query() query: PopProcFlowEntriesQueryDto) {
+    return this.service.fetchProcFlowEntries(query);
   }
 
   /** 시작/종료 저장 — Btn_Start/Btn_End (Check→ATSave→IndividualSave 트랜잭션) */
