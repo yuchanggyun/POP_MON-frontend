@@ -702,7 +702,11 @@ ISNULL(B.ItemName, '') AS ItemName,
      
     
 
-     -- [WEB 추가] RS4: 카테고리별 요약 (카테고리 필터와 무관, 현재 조회조건 전체 기준)
+     -- [WEB 추가] RS4: 카테고리별 요약
+     --   품목분류(대/중/소) 필터를 상세(RS2)와 동일하게 적용 → 요약 아이템 집합 = 상세 아이템 집합(정합).
+     --   상세는 _TDAItemClass QQ + _VDAItemClass WW INNER JOIN + L/M/S 필터로 대상품목을 결정하므로,
+     --   RS4도 동일 조건을 EXISTS(ItemSeq 단위 통과/탈락 판정)로 적용한다.
+     --   ※ EXISTS는 boolean이라 품목분류 2계열(2001/2004) 팬아웃으로 인한 수량 이중합산이 발생하지 않는다.
      SELECT ISNULL(ZC.CategorySeq, 0)            AS CategorySeq,
             ISNULL(ZC.CategoryCode, N'(미지정)') AS CategoryCode,
             COUNT(DISTINCT A.ItemSeq)            AS ItemCount,
@@ -714,6 +718,17 @@ ISNULL(B.ItemName, '') AS ItemName,
        JOIN ( SELECT DISTINCT ItemSeq, CategorySeq, CategoryCode FROM #GetInOutItem ) AS ZC
          ON ( A.ItemSeq = ZC.ItemSeq )
       WHERE ( A.STDPrevQty <> 0 OR A.STDInQty <> 0 OR A.STDOutQty <> 0 OR A.STDStockQty <> 0 )
+        AND EXISTS (   -- [WEB 추가] 상세와 동일한 품목분류(대/중/소) 필터를 ItemSeq 단위로 적용
+                SELECT 1
+                  FROM _TDAItemClass AS QQ WITH(NOLOCK)
+                  JOIN _VDAItemClass AS WW WITH(NOLOCK) ON ( WW.CompanySeq = QQ.CompanySeq AND WW.ItemClassSSeq = QQ.UMItemClass )
+                 WHERE QQ.CompanySeq = @CompanySeq
+                   AND QQ.ItemSeq = A.ItemSeq
+                   AND QQ.UMajorItemClass IN (2001,2004)
+                   AND ( @ItemClassLSeq = 0 OR WW.ItemClassLSeq = @ItemClassLSeq )   --대분류
+                   AND ( @ItemClassMSeq = 0 OR WW.ItemClassMSeq = @ItemClassMSeq )   --중분류
+                   AND ( @ItemClassSSeq = 0 OR WW.ItemClassSSeq = @ItemClassSSeq )   --소분류
+            )
       GROUP BY ISNULL(ZC.CategorySeq, 0), ISNULL(ZC.CategoryCode, N'(미지정)')
       ORDER BY CASE WHEN ISNULL(ZC.CategorySeq, 0) = 0 THEN 1 ELSE 0 END, ISNULL(ZC.CategoryCode, N'(미지정)')
    RETURN     
