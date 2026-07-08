@@ -1,0 +1,28 @@
+export interface MetaCrudQueryDef {
+  sp: string;
+  serviceSeq?: number;
+}
+
+export interface MetaCrudWriteStep {
+  sp: string;
+  /** K-WF ParametersType 재현: 146001=원본입력(original), 146002=직전출력(previous) */
+  input: 'original' | 'previous';
+  serviceSeq?: number;
+}
+
+export interface MetaCrudRegistry {
+  screenKey: string;
+  pgmSeq: number;
+  /** _SCAOpenXmlToTemp 스키마 서비스 (화면의 데이터 서비스 Seq) */
+  defaultServiceSeq: number;
+  queries: Record<string, MetaCrudQueryDef>;
+  chains: Record<string, readonly MetaCrudWriteStep[]>;
+  writeGateEnvKey: string;
+}
+
+export function spWhitelist(reg: MetaCrudRegistry): Set<string> {
+  return new Set<string>([
+    ...Object.values(reg.queries).map((q) => q.sp),
+    ...Object.values(reg.chains).flatMap((c) => c.map((s) => s.sp)),
+  ]);
+}
