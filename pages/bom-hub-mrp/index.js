@@ -66,6 +66,7 @@ export default function BomHubMrpPage() {
 
   const searchMasters = useCallback(() => {
     resetDownstream();
+    const seq = reqSeq.current;               // resetDownstream already bumped the token; capture it
     setLoading((l) => ({ ...l, master: true })); setError(null);
     const q = new URLSearchParams({
       bizUnit: String(filters.bizUnit), specSeq: String(filters.specSeq),
@@ -76,9 +77,12 @@ export default function BomHubMrpPage() {
     });
     fetch(`/api/bom-hub-mrp/mrp-list?${q}`)
       .then((r) => r.json())
-      .then((j) => (j.ok ? setMasterRows(j.data.rows) : setError(j.error)))
-      .catch(() => setError('MRP 조회 실패'))
-      .finally(() => setLoading((l) => ({ ...l, master: false })));
+      .then((j) => {
+        if (seq !== reqSeq.current) return;   // 뒤늦은 이전 응답 폐기
+        if (j.ok) setMasterRows(j.data.rows); else setError(j.error);
+      })
+      .catch(() => { if (seq !== reqSeq.current) return; setError('MRP 조회 실패'); })
+      .finally(() => { if (seq !== reqSeq.current) return; setLoading((l) => ({ ...l, master: false })); });
   }, [filters]);
 
   // SS1 행 클릭 → SS3 조회 (편차 1: 원본 더블클릭+자동계산 대신 조회만)
