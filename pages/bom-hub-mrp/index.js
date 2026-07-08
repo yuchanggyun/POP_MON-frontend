@@ -120,10 +120,77 @@ export default function BomHubMrpPage() {
   };
   const onPickCreator = (u) => setFilters((f) => ({ ...f, createUser: u ? u.UserSeq : 0, createUserName: u ? u.UserName : '' }));
 
-  // ── 쓰기 핸들러 (Task 10에서 구현 — 여기서는 자리만)
+  // 쓰기 공통 실행기 — 성공 시 원본 Lua 재조회 규칙(R6), 실패 시 SP Result 그대로 표시(R7)
+  const doWrite = async (action, rows, after) => {
+    if (!user) { alert('담당자를 먼저 선택하세요.'); return; }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/bom-hub-mrp/write', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, userSeq: user.UserSeq, rows }),
+      });
+      const j = await res.json();
+      if (!j.ok) { alert(`거부됨: ${j.error}`); return; }
+      after();
+    } catch {
+      alert('쓰기 요청 실패 (네트워크/서버)');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const refreshItems = () => activeMaster && onMasterRow(activeMaster);
+
   const writeActions = {
-    onConfirm: () => {}, onMrpDelete: () => {}, onItemSave: () => {},
-    onItemDelete: () => {}, onCalc: () => {},
+    // MRP확정저장 — SS1 IsCfm/Remark 변경 행. Remark는 현재값 동봉 필수 (MrpCon이 XML값으로 덮어씀)
+    onConfirm: () => {
+      const rows = [...masterEdits.entries()].map(([orderSeq, e]) => {
+        const orig = masterRows.find((r) => r.OrderSeq === orderSeq);
+        return { OrderSeq: orderSeq, IsCfm: e.IsCfm ?? orig.IsCfm, Remark: e.Remark ?? orig.Remark ?? '' };
+      });
+      if (rows.length === 0) return;
+      const on = rows.filter((r) => r.IsCfm === '1').length;
+      if (!window.confirm(`MRP확정저장 — ${rows.length}건 (확정 ${on} / 해제 ${rows.length - on})\n확정 시 자재집계 편집이 잠깁니다. 진행할까요?`)) return;
+      doWrite('mrpConfirm', rows, searchMasters);
+    },
+    // MRP생성내역삭제 — 선택(활성) MRP 1건. 비가역 (5테이블 DELETE + PBOM MRPYN 해제)
+    onMrpDelete: () => {
+      if (!activeMaster) return;
+      const m = activeMaster;
+      if (!window.confirm(`MRP생성내역삭제 — MRP번호 ${m.OrderSeq} (${m.Monthly} ${m.Rev}차)\n헤더·자재집계·상세가 전부 삭제됩니다 (복구 불가).`)) return;
+      if (!window.confirm(`정말 삭제합니까? MRP번호 ${m.OrderSeq}`)) return;
+      doWrite('mrpDelete', [{ OrderSeq: m.OrderSeq, BizUnit: m.BizUnit }], searchMasters);
+    },
+    // 자재집계내역저장 — SS3 FixQty/IsCfm 변경 행
+    onItemSave: () => {
+      const rows = [...itemEdits.entries()].map(([orderSerl, e]) => {
+        const orig = itemRows.find((r) => r.OrderSerl === orderSerl);
+        return {
+          OrderSeq: orig.OrderSeq, OrderSerl: orderSerl,
+          FixQty: e.FixQty ?? orig.FixQty ?? 0, IsCfm: e.IsCfm ?? orig.IsCfm,
+        };
+      });
+      if (rows.length === 0) return;
+      if (!window.confirm(`자재집계내역저장 — ${rows.length}건 저장할까요?`)) return;
+      doWrite('itemSave', rows, refreshItems);
+    },
+    // 자재집계삭제 — 체크 행만 (D 아닌 행 혼입 금지 — 서버도 재차 강제)
+    onItemDelete: () => {
+      if (itemChecks.size === 0) return;
+      const rows = [...itemChecks].map((serl) => {
+        const orig = itemRows.find((r) => r.OrderSerl === serl);
+        return { OrderSeq: orig.OrderSeq, OrderSerl: serl, BizUnit: activeMaster.BizUnit };
+      });
+      if (!window.confirm(`자재집계삭제 — ${rows.length}건 (자재: ${rows.slice(0, 5).map((r) => itemRows.find((x) => x.OrderSerl === r.OrderSerl)?.ItemNo).join(', ')}${rows.length > 5 ? ' 외' : ''})\n라인·상세가 삭제되고 PBOM 연결이 해제됩니다.`)) return;
+      if (!window.confirm('정말 삭제합니까?')) return;
+      doWrite('itemDelete', rows, refreshItems);
+    },
+    // 발주 권고량 계산 — 미확정 행 수량 재계산. 수기 FixQty가 공식값으로 덮어써짐(agent2 §4) — 경고 필수
+    onCalc: () => {
+      if (!activeMaster) return;
+      if (!window.confirm(`발주 권고량 계산 — MRP번호 ${activeMaster.OrderSeq}\n미확정 자재의 수량(입고/출고예정·가용재고·발주권고량)이 재계산되고,\n수기 조정한 구매확정수량도 계산값으로 덮어써집니다. 진행할까요?`)) return;
+      doWrite('stkQtySum', [{ OrderSeq: activeMaster.OrderSeq, BizUnit: activeMaster.BizUnit }], refreshItems);
+    },
     onRevStock: () => activeItem && setStock({ kind: 'rev', itemNo: activeItem.ItemNo }),
   };
 
