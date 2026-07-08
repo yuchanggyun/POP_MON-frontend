@@ -25,7 +25,18 @@ export default function ItemCategoryClient() {
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] p-4">
-      <h1 className="mb-3 text-[16px] font-bold text-[#1b2430]">품목카테고리 마스터관리</h1>
+      <div className="mb-3 flex items-center justify-between">
+        <h1 className="text-[16px] font-bold text-[#1b2430]">품목카테고리 마스터관리</h1>
+        <a
+          href="/manual/parts-manual.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 rounded border border-[#9db6cf] bg-white px-2.5 h-[26px] text-[12px] font-bold text-[#1e6ad4] hover:bg-[#eef6fd]"
+          title="사용 매뉴얼 열기 (새 창)"
+        >
+          📖 사용 매뉴얼
+        </a>
+      </div>
       {error && <div className="mb-2 border border-red-300 bg-red-50 px-3 py-2 text-[12px] text-red-700">{error}</div>}
       <div className="flex gap-1">
         <button className={TAB_CLS(tab === "master")} onClick={() => setTab("master")}>카테고리 마스터</button>

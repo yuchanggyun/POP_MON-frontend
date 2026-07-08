@@ -92,7 +92,18 @@ export default function WhStockClient() {
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] p-4">
-      <h1 className="mb-3 text-[16px] font-bold">카테고리별 창고재고조회</h1>
+      <div className="mb-3 flex items-center justify-between">
+        <h1 className="text-[16px] font-bold">카테고리별 창고재고조회</h1>
+        <a
+          href="/manual/parts-manual.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 rounded border border-[#9db6cf] bg-white px-2.5 h-[26px] text-[12px] font-bold text-[#1e6ad4] hover:bg-[#eef6fd]"
+          title="사용 매뉴얼 열기 (새 창)"
+        >
+          📖 사용 매뉴얼
+        </a>
+      </div>
       <div className="mb-3 border border-[#9db6cf] bg-white p-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <label className="flex items-center gap-1"><span className={LABEL}>사업부문</span>
