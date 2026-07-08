@@ -27,6 +27,11 @@ export default function BomHubBuyReqPage() {
   const [error, setError] = useState(null);
   const [meta, setMeta] = useState(null);
   const [visibleCols, setVisibleCols] = useState(DEFAULT_BOM_KEYS); // 초기값=기본 컬럼(SSR-safe)
+  const [writeEnabled, setWriteEnabled] = useState(false); // 쓰기 게이트(status API) — 기본 OFF
+  const [userSeq, setUserSeq] = useState(0);               // 쓰기 담당자(양의 정수) — 툴바 입력
+  const [busy, setBusy] = useState(false);                 // 쓰기 진행 중 중복 방지
+  const [bomEdits, setBomEdits] = useState(() => new Map());   // procSave 편집 — 키 'BomOrderSeq:BomOrderSerl'
+  const [orderEdits, setOrderEdits] = useState(() => new Map()); // orderInfoSave(U) 편집 — 키 OrderInfoSeq
   const isFirstColsMount = useRef(true); // 마운트 직후 저장 effect가 복원 전 기본값으로 덮어쓰는 것 방지
   const bomReqSeq = useRef(0); // 집계 요청 시퀀스 토큰 — 늦게 도착한 이전 응답이 최신 상태를 덮어쓰는 레이스 방지
 
@@ -47,6 +52,7 @@ export default function BomHubBuyReqPage() {
   }, [visibleCols]);
 
   // 하위 컨텍스트 전체 리셋 — 진행 중 집계 응답 무효화 + 다중선택/BOM 클리어 (사업부문·사양구조 변경 시)
+  // 편집(bomEdits/orderEdits)은 재조회 시 stale이므로 함께 클리어(브리프 E: 재조회 넘어 편집 carry 금지).
   const resetDownstream = () => {
     bomReqSeq.current += 1;
     setSelectedIds(new Set());
@@ -54,15 +60,19 @@ export default function BomHubBuyReqPage() {
     setMeta(null);
     setError(null);
     setLoading(false);
+    setBomEdits(new Map());
+    setOrderEdits(new Map());
   };
 
   // 필터 변경 리셋 — 표시된 집계는 이전 필터값으로 계산되어 stale이므로 무효화+클리어. 단 제품 선택은 유지(사용자가 새 필터로 재조회).
+  // BOM이 무효화되므로 그에 걸린 bomEdits도 클리어(orderEdits는 제품목록 유지되므로 보존).
   const invalidateBom = () => {
     bomReqSeq.current += 1;
     setBomRows(null);
     setMeta(null);
     setError(null);
     setLoading(false);
+    setBomEdits(new Map());
   };
 
   useEffect(() => {
@@ -70,6 +80,11 @@ export default function BomHubBuyReqPage() {
       .then((r) => r.json())
       .then((j) => (j.ok ? setSpecs(j.data.rows) : setError(j.error)))
       .catch(() => setError('사양구조 조회 실패'));
+    // 쓰기 게이트 상태 — 기본 OFF. 실패해도 조회 화면은 정상 동작(writeEnabled false 유지).
+    fetch('/api/bom-hub-buyreq/status')
+      .then((r) => r.json())
+      .then((j) => { if (j.ok) setWriteEnabled(!!j.data.writeEnabled); })
+      .catch(() => { /* status 실패 시 조회 전용 유지 */ });
   }, []);
 
   // 제품/수주정보 로드 — spec 행의 BizUnit을 사용(전체 모드에서도 정확). 컨텍스트 변경이므로 하위 전체 리셋.
@@ -87,6 +102,7 @@ export default function BomHubBuyReqPage() {
     if (!spec || checkedOrders.length === 0) return;
     const seq = ++bomReqSeq.current;
     setLoading(true); setError(null);
+    setBomEdits(new Map()); // 새 BOM 조회 → 이전 편집 폐기(stale 방지)
     fetch('/api/bom-hub-buyreq/bom', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -133,6 +149,63 @@ export default function BomHubBuyReqPage() {
   };
   const anyShipped = orders.some((o) => selectedIds.has(o.OrderInfoSeq) && o.DvDate); // 출하완료 포함 안내
 
+  // 편집 수집 (불변 Map 갱신) — BomGrid/ProductGrid의 인라인 편집 → index.js edits 맵
+  const onBomEdit = useCallback((key, patch) => {
+    setBomEdits((m) => { const n = new Map(m); n.set(key, { ...n.get(key), ...patch }); return n; });
+  }, []);
+  const onOrderEdit = useCallback((orderInfoSeq, patch) => {
+    setOrderEdits((m) => { const n = new Map(m); n.set(orderInfoSeq, { ...n.get(orderInfoSeq), ...patch }); return n; });
+  }, []);
+
+  const reloadOrderInfo = () => { if (selectedSpec) loadOrders(selectedSpec, inOutCheckYN); };
+
+  // 쓰기 공통 실행기 — 성공 시 after() 재조회, 실패 시 SP Result(409 error) 그대로 표시. busy로 중복 차단.
+  const doWrite = async (action, rows, after) => {
+    if (!(Number.isInteger(userSeq) && userSeq > 0)) { alert('담당자(UserSeq)를 먼저 입력하세요.'); return; }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/bom-hub-buyreq/write', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, userSeq, rows }),
+      });
+      const j = await res.json();
+      if (!j.ok) { alert(`거부됨: ${j.error}`); return; }
+      after();
+    } catch {
+      alert('쓰기 요청 실패 (네트워크/서버)');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const writeActions = {
+    // 구매-생산여부저장 — 편집된 BOM 행(키 BomOrderSeq:BomOrderSerl + 편집필드). 저장 후 자재생산BOM 재집계.
+    onProcSave: () => {
+      const rows = [...bomEdits.entries()].map(([key, e]) => {
+        const [seq, serl] = key.split(':');
+        return { BomOrderSeq: Number(seq), BomOrderSerl: Number(serl), ...e };
+      });
+      if (rows.length === 0) return;
+      if (!window.confirm(`구매/생산 여부를 저장합니다 (${rows.length}건)\n저장 후 자재생산BOM이 재조회됩니다.`)) return;
+      doWrite('procSave', rows, onAggregate);
+    },
+    // MRP자재집계실행 — 체크한 제품(호기) → {BizUnit, OrderInfoSeq}. 저장 후 재집계.
+    onMrpItemSave: () => {
+      const checked = orders.filter((o) => selectedIds.has(o.OrderInfoSeq));
+      const rows = checked.map((o) => ({ BizUnit: selectedSpec?.BizUnit ?? o.BizUnit ?? 0, OrderInfoSeq: o.OrderInfoSeq }));
+      if (rows.length === 0) return;
+      if (!window.confirm(`MRP 자재집계를 실행합니다 (${rows.length}건)\n선택한 제품(호기)의 자재집계가 갱신됩니다.`)) return;
+      doWrite('mrpItemSave', rows, onAggregate);
+    },
+    // 수주정보저장 — 편집된 수주 행(U) {WorkingTag:'U', OrderInfoSeq + 편집필드}. 저장 후 제품/수주정보 재조회.
+    onOrderInfoSave: () => {
+      const rows = [...orderEdits.entries()].map(([orderInfoSeq, e]) => ({ WorkingTag: 'U', OrderInfoSeq: orderInfoSeq, ...e }));
+      if (rows.length === 0) return;
+      if (!window.confirm(`수주정보를 저장합니다 (${rows.length}건)\n저장 후 제품/수주정보가 재조회됩니다.`)) return;
+      doWrite('orderInfoSave', rows, reloadOrderInfo);
+    },
+  };
+
   return (
     <>
       <Head><title>BOMHub 조회 - 일괄품의</title></Head>
@@ -145,21 +218,26 @@ export default function BomHubBuyReqPage() {
             filters={filters} onFilters={onFilters} />
           <ProductGrid
             orders={orders} selectedIds={selectedIds}
-            onToggle={onToggle} onToggleAll={onToggleAll} />
+            onToggle={onToggle} onToggleAll={onToggleAll}
+            writeEnabled={writeEnabled} orderEdits={orderEdits} onOrderEdit={onOrderEdit} />
         </div>
 
         <div className={styles.rightPane}>
           <Toolbar
             onQuery={onQuery} canQuery={!!selectedSpec}
             onAggregate={onAggregate} canAggregate={selectedIds.size > 0}
-            loading={loading} />
+            loading={loading}
+            writeEnabled={writeEnabled} userSeq={userSeq} onUserSeq={setUserSeq}
+            actions={writeActions} dirty={{ bom: bomEdits.size, order: orderEdits.size }}
+            mrpCount={selectedIds.size} busy={busy} />
           {meta && bomRows && !loading && !error && (
             <div className={styles.metaLine}>
               총 {meta.rowCount.toLocaleString()}행 · 조회 {Math.round(meta.elapsedMs / 100) / 10}s · 선택 호기 {selectedIds.size}
               {anyShipped ? <span className={styles.shippedBadge}>출하 완료 제품 포함 (조회만 가능)</span> : null}
             </div>
           )}
-          <BomGrid rows={bomRows} loading={loading} error={error} visibleCols={visibleCols} />
+          <BomGrid rows={bomRows} loading={loading} error={error} visibleCols={visibleCols}
+            writeEnabled={writeEnabled} bomEdits={bomEdits} onBomEdit={onBomEdit} />
         </div>
 
         <ColumnPicker visibleCols={visibleCols} onChange={setVisibleCols} />

@@ -1,19 +1,23 @@
-// 상단 툴바 — 조회 · 자재생산PBOM조회는 활성(읽기전용). 쓰기(Task 10)·점프(후속)는 이 태스크에선 전부 비활성.
+// 상단 툴바 — 조회·자재생산PBOM조회(읽기전용) + 쓰기 3버튼(env 게이트 뒤) + 점프 3버튼(후속 비활성).
+// 쓰기 게이트 OFF면 쓰기 버튼 전부 비활성 + "조회 전용" 배지. 담당자 UserSeq는 최소 숫자 입력(MRP UserPicker 대체).
 import styles from './BomHubBuyReq.module.css';
 
 const LATER = '후속 단계에서 활성화'; // 비활성 버튼 공통 툴팁
 
-// 쓰기(Task 10) / 점프(후속) — 이 태스크에선 렌더만 하고 비활성
-const DISABLED_BTNS = [
-  { key: 'poSave', label: '구매-생산여부저장', note: '쓰기 · Task 10' },
-  { key: 'mrpAgg', label: 'MRP자재집계실행', note: '쓰기 · Task 10' },
-  { key: 'orderSave', label: '수주정보저장', note: '쓰기 · Task 10' },
+// 점프(후속) — 이 태스크에선 렌더만 하고 비활성(Task 6와 동일)
+const JUMP_BTNS = [
   { key: 'poReq', label: '구매요청', note: '점프 · 후속' },
   { key: 'invoice', label: '거래명세서', note: '점프 · 후속' },
   { key: 'poUser', label: '구매담당자', note: '점프 · 후속' },
 ];
 
-export default function Toolbar({ onQuery, canQuery, onAggregate, canAggregate, loading }) {
+export default function Toolbar({
+  onQuery, canQuery, onAggregate, canAggregate, loading,
+  writeEnabled, userSeq, onUserSeq, actions, dirty = {}, mrpCount = 0, busy,
+}) {
+  const userOk = Number.isInteger(userSeq) && userSeq > 0;
+  const wOff = !writeEnabled || busy || !userOk; // 게이트 OFF·미로그·처리중이면 쓰기 전부 잠금
+
   return (
     <div className={styles.toolbar}>
       <button type="button" className={styles.toolbarBtn}
@@ -25,15 +29,40 @@ export default function Toolbar({ onQuery, canQuery, onAggregate, canAggregate, 
         자재생산PBOM조회
       </button>
 
+      <span className={styles.userField} title="쓰기 작업의 담당자(UserSeq) — 양의 정수">
+        담당자
+        <input type="number" min="1" step="1" value={userSeq || ''} placeholder="UserSeq"
+               onChange={(e) => onUserSeq(e.target.value === '' ? 0 : Math.floor(Number(e.target.value)) || 0)} />
+      </span>
+
+      {/* 쓰기 3액션 — 게이트 OFF면 disabled */}
+      <button type="button" className={styles.toolbarBtn}
+              onClick={actions?.onProcSave} disabled={wOff || dirty.bom === 0}
+              title="편집한 BOM 행의 구매/생산 여부를 저장 (evdm_SPDPBOMProcSave)">
+        구매-생산여부저장{dirty.bom ? ` (${dirty.bom})` : ''}
+      </button>
+      <button type="button" className={styles.toolbarBtn}
+              onClick={actions?.onMrpItemSave} disabled={wOff || mrpCount === 0}
+              title="체크한 제품(호기)의 MRP 자재집계 실행 (EVDM_SPDBomHubMRPItemSave)">
+        MRP자재집계실행{mrpCount ? ` (${mrpCount})` : ''}
+      </button>
+      <button type="button" className={styles.toolbarBtn}
+              onClick={actions?.onOrderInfoSave} disabled={wOff || dirty.order === 0}
+              title="편집한 수주정보 행을 저장 (EVDM_SPDSpecOrderInfoCheck→Save)">
+        수주정보저장{dirty.order ? ` (${dirty.order})` : ''}
+      </button>
+
       <span className={styles.toolbarSpacer} />
 
-      {DISABLED_BTNS.map((b) => (
+      {JUMP_BTNS.map((b) => (
         <button key={b.key} type="button" className={styles.toolbarBtn}
                 disabled title={`${b.label} — ${LATER} (${b.note})`}>
           {b.label}
         </button>
       ))}
-      <span className={styles.toolbarNote}>쓰기·점프 기능은 후속 단계에서 연결됩니다</span>
+      <span className={writeEnabled ? styles.gateOn : styles.gateOff}>
+        {writeEnabled ? '쓰기 활성 (BUYREQ_WRITE_ENABLED)' : '조회 전용 — 쓰기 게이트 OFF'}
+      </span>
     </div>
   );
 }

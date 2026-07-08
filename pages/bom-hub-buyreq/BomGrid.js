@@ -2,7 +2,14 @@
 // /bom-hub의 BomGrid.js를 이식하되, buyreq 컬럼 정의(BOM_GRID_COLS)는 kind/flag 대신 align='right'만 가진다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './BomHubBuyReq.module.css';
-import { BOM_GRID_COLS, rowColor } from '../../lib/bomHubBuyReqCodes.mjs';
+import { BOM_GRID_COLS, rowColor, normalizeFlag } from '../../lib/bomHubBuyReqCodes.mjs';
+
+// procSave(§4.1 evdm_SPDPBOMProcSave) 편집 대상 필드 — write.ts ACTION_SPECS.procSave와 정렬.
+// 게이트 ON + 해당 컬럼이 표시 중일 때만 편집 셀로 렌더(비표시 컬럼은 편집 불가).
+const FLAG_EDIT = new Set(['POYn', 'PDYn', 'ConsignedMatYN', 'IsStop']);
+const TEXT_EDIT = new Set(['PORemark', 'MRemark', 'IsStopRemark', 'SupplyInfo', 'ProdItemNo', 'ProcItemNo']);
+const INT_EDIT = new Set(['ProcSeq', 'AttrMfgSeq', 'ParentProcSeq']);
+const bomKey = (r) => `${r.BomOrderSeq}:${r.BomOrderSerl}`;
 
 /** 범례 — rowColor 규칙(probe §3.2 Lua, POYn 기반)과 동일. */
 export const LEGEND = [
@@ -25,10 +32,47 @@ export function fmtNum(v) {
 const initialWidths = () => Object.fromEntries(BOM_GRID_COLS.map((c) => [c.key, c.width ?? DEFAULT_COL_WIDTH]));
 const COL_BY_KEY = Object.fromEntries(BOM_GRID_COLS.map((c) => [c.key, c]));
 
-export default function BomGrid({ rows, loading, error, visibleCols }) {
+export default function BomGrid({ rows, loading, error, visibleCols, writeEnabled = false, bomEdits, onBomEdit }) {
   const [widths, setWidths] = useState(initialWidths);
   const tableRef = useRef(null);
   const dragCleanupRef = useRef(null);
+
+  // 편집 셀 렌더 — writeEnabled + 편집대상 컬럼일 때만. 편집값은 bomEdits(키 BomOrderSeq:BomOrderSerl)에 수집.
+  const editableCell = (r, col) => {
+    if (!writeEnabled || !onBomEdit) return null;
+    const key = bomKey(r);
+    const edited = bomEdits?.get(key);
+    const dirty = edited && edited[col.key] !== undefined;
+    const cls = `${styles.cellEdit} ${dirty ? styles.cellDirty : ''}`;
+    if (FLAG_EDIT.has(col.key)) {
+      const cur = edited?.[col.key] ?? (normalizeFlag(r[col.key]) ? '1' : '0');
+      return (
+        <td key={col.key} style={{ textAlign: 'center' }} className={dirty ? styles.cellDirty : ''}>
+          <input type="checkbox" checked={cur === '1'}
+                 onChange={(e) => onBomEdit(key, { [col.key]: e.target.checked ? '1' : '0' })} />
+        </td>
+      );
+    }
+    if (INT_EDIT.has(col.key)) {
+      const cur = edited?.[col.key] ?? (r[col.key] ?? '');
+      return (
+        <td key={col.key} className={cls}>
+          <input type="number" min="0" step="1" value={cur}
+                 onChange={(e) => onBomEdit(key, { [col.key]: e.target.value })} />
+        </td>
+      );
+    }
+    if (TEXT_EDIT.has(col.key)) {
+      const cur = edited?.[col.key] ?? (r[col.key] ?? '');
+      return (
+        <td key={col.key} className={cls}>
+          <input type="text" value={cur}
+                 onChange={(e) => onBomEdit(key, { [col.key]: e.target.value })} />
+        </td>
+      );
+    }
+    return null;
+  };
 
   // 표시 컬럼 — visibleCols(배열) 순서 그대로 렌더 (알 수 없는 key는 방어적으로 무시)
   const cols = useMemo(
@@ -101,6 +145,8 @@ export default function BomGrid({ rows, loading, error, visibleCols }) {
             return (
               <tr key={`${r.Chknum}-${r.ItemNo}-${i}`} style={{ background: bg ?? undefined }}>
                 {cols.map((col) => {
+                  const edit = editableCell(r, col);
+                  if (edit) return edit;
                   const alignRight = col.align === 'right';
                   if (col.key === 'ItemNo') {
                     return <td key={col.key} style={{ paddingLeft: 8 + indentOf(r.BOMLevel) }}>{r[col.key]}</td>;

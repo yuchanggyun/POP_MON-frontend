@@ -71,3 +71,13 @@
 .error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
 .empty { padding: 24px; text-align: center; color: #889; }
 .shippedBadge { display: inline-block; margin-left: 8px; padding: 2px 8px; background: #F5F5F5; color: #444; border: 1px solid #d9dee5; border-radius: 10px; font-size: 12px; }
+
+/* 쓰기 UI(Task 10) — 게이트 배지 + 편집 셀 + 담당자 입력 */
+.gateBadge { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.gateOff { composes: gateBadge; background: #f0f1f4; color: #666; }
+.gateOn { composes: gateBadge; background: #e2f4e5; color: #1e7a2e; }
+.userField { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #334; }
+.userField input { width: 90px; border: 1px solid #cdd6e0; border-radius: 4px; padding: 3px 6px; font-size: 12px; }
+.cellEdit input[type='number'], .cellEdit input[type='text'], .cellEdit input[type='date'] { width: 96px; border: 1px solid #9db3d6; border-radius: 2px; padding: 1px 4px; font-size: 12px; }
+.cellEdit input[type='number'] { text-align: right; }
+.cellDirty { background: #fff3cd !important; }
