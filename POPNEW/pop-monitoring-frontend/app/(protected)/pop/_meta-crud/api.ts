@@ -17,11 +17,19 @@ export async function getJson<T>(path: string, schema: z.ZodType<T>): Promise<T[
   return parsed.data ?? [];
 }
 
-const writeResultSchema = z.object({
-  ok: z.boolean(),
-  rows: z.array(z.record(z.string(), z.unknown())),
+export interface WriteResult {
+  ok: boolean;
+  rows: Record<string, unknown>[];
+}
+
+// 전역 ResponseInterceptor가 { success, data:{ ok, rows }, meta }로 감싸므로 .data를 언랩한다
+// (work-entry postJson 선례와 동일 계약).
+const writeResponseSchema = z.object({
+  success: z.boolean(),
+  data: z
+    .object({ ok: z.boolean(), rows: z.array(z.record(z.string(), z.unknown())) })
+    .nullable(),
 });
-export type WriteResult = z.infer<typeof writeResultSchema>;
 
 export async function postJson(path: string, body: unknown): Promise<WriteResult> {
   const res = await fetch(`${apiBase()}${path}`, {
@@ -29,15 +37,13 @@ export async function postJson(path: string, body: unknown): Promise<WriteResult
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  const raw: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
-    try {
-      const j = (await res.json()) as { message?: string; error?: { message?: string } };
-      msg = j?.error?.message ?? j?.message ?? msg;
-    } catch {
-      /* 본문 없는 에러 */
-    }
+    const msg =
+      (raw as { message?: string; error?: { message?: string } } | null)?.error?.message ??
+      (raw as { message?: string } | null)?.message ??
+      `HTTP ${res.status}`;
     throw new Error(msg);
   }
-  return writeResultSchema.parse(await res.json());
+  return writeResponseSchema.parse(raw).data ?? { ok: false, rows: [] };
 }
