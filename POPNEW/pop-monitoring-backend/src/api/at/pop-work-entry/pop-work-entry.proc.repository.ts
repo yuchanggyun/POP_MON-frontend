@@ -329,9 +329,10 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
     const factUnit = query.factUnit ?? 0;
     const specSeq = query.specSeq ?? 0;
 
+    // 두 쿼리는 서로 독립 — 동시 실행으로 왕복 1회 절약
     const specReq = this.mssql.request();
     specReq.input('factUnit', sql.Int, factUnit);
-    const specResult = await specReq.query(`
+    const specQuery = specReq.query(`
       SELECT X.Seq, M.MinorName AS Name
       FROM (
         SELECT DISTINCT P.ItemClassSeq AS Seq
@@ -349,7 +350,7 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
     const modelReq = this.mssql.request();
     modelReq.input('factUnit', sql.Int, factUnit);
     modelReq.input('specSeq', sql.Int, specSeq);
-    const modelResult = await modelReq.query(`
+    const modelQuery = modelReq.query(`
       SELECT X.Seq, M.MinorName AS Name
       FROM (
         SELECT DISTINCT P.ModelSeq AS Seq
@@ -365,6 +366,11 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
       WHERE M.MinorName IS NULL OR M.MinorName <> 'CP_COMMON'
       ORDER BY M.MinorName, X.Seq
     `);
+
+    const [specResult, modelResult] = await Promise.all([
+      specQuery,
+      modelQuery,
+    ]);
 
     return {
       specs: ((specResult.recordset ?? []) as PopLookupDbRow[]).map(toLookupItem),
