@@ -9,10 +9,10 @@ import type { EntryPatch, EntryRow } from "../_lib/api";
 import { entryKey, formatYmd, inputToYmd, nstr, ymdToInput } from "../_lib/api";
 
 const TH =
-  "sticky top-0 z-10 bg-[#fafbfd] px-2 py-2 text-left text-[10.5px] font-bold text-[#6b7a90] border-b border-[#eef1f5]";
-const TD = "border-b border-[#f4f6f9] px-2 py-1.5 text-[11.5px] text-[#33415c]";
+  "sticky top-0 z-10 bg-[#fafbfd] px-1.5 py-2 text-left text-[11.5px] font-bold text-[#6b7a90] border-b border-[#eef1f5]";
+const TD = "border-b border-[#f4f6f9] px-1.5 py-1.5 text-[12.5px] text-[#33415c]";
 const IN =
-  "h-[24px] w-full rounded-md border border-[#dce3ec] bg-white px-1.5 text-[11px] text-[#44546b] outline-none focus:border-[#2a63d6] disabled:border-transparent disabled:bg-transparent";
+  "h-[26px] w-full rounded-md border border-[#dce3ec] bg-white px-1.5 text-[12px] text-[#44546b] outline-none focus:border-[#2a63d6] disabled:border-transparent disabled:bg-transparent";
 
 export function EntryGrid({
   rows,
@@ -40,13 +40,13 @@ export function EntryGrid({
       <thead>
         <tr>
           <th className={TH} style={{ width: 30, textAlign: "center" }}>선택</th>
-          <th className={TH} style={{ minWidth: 150 }}>공정흐름</th>
-          <th className={TH} style={{ minWidth: 88, textAlign: "center" }}>계획일자</th>
-          <th className={TH} style={{ minWidth: 116 }}>완료일자</th>
-          <th className={TH} style={{ minWidth: 100 }}>지연사유</th>
-          <th className={TH} style={{ minWidth: 100 }}>비고</th>
-          <th className={TH} style={{ minWidth: 42, textAlign: "center" }}>완료</th>
-          <th className={TH} style={{ minWidth: 60, textAlign: "center" }}>처리</th>
+          <th className={TH} style={{ minWidth: 176 }}>공정흐름</th>
+          <th className={TH} style={{ minWidth: 86, textAlign: "center" }}>계획일자</th>
+          <th className={TH} style={{ minWidth: 110 }}>완료일자</th>
+          <th className={TH} style={{ minWidth: 90 }}>지연사유</th>
+          <th className={TH} style={{ minWidth: 90 }}>비고</th>
+          <th className={TH} style={{ minWidth: 44, textAlign: "center" }}>완료</th>
+          <th className={TH} style={{ minWidth: 58, textAlign: "center" }}>처리</th>
         </tr>
       </thead>
       <tbody>

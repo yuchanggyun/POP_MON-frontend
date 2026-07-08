@@ -282,7 +282,7 @@ export default function ProcFlowManageClient() {
 
       <div className="flex min-h-0 flex-1 gap-2.5">
         {/* 좌: 생산계획 + 실적입력 */}
-        <div className="flex w-[560px] shrink-0 flex-col gap-2.5">
+        <div className="flex w-[800px] shrink-0 flex-col gap-2.5">
           <section className={`${CARD_CLS} flex min-h-0 flex-[2] flex-col`}>
             <div className={CARD_HD_CLS}>
               <h2 className={CARD_TITLE_CLS}>생산계획</h2>

@@ -19,7 +19,7 @@ import {
 } from "../_lib/ui";
 
 const TH =
-  "sticky top-0 z-10 bg-[#fafbfd] px-2.5 py-2 text-left text-[10.5px] font-bold tracking-[0.02em] text-[#6b7a90] border-b border-[#eef1f5]";
+  "sticky top-0 z-10 bg-[#fafbfd] px-2.5 py-2 text-left text-[11px] font-bold tracking-[0.02em] text-[#6b7a90] border-b border-[#eef1f5]";
 const TD = "border-b border-[#f4f6f9] px-2.5 py-1.5 align-middle";
 
 export function ProgressCrossTab({
@@ -62,7 +62,7 @@ export function ProgressCrossTab({
           <th className={TH} style={{ minWidth: 200 }}>생산완료여부 및 옵션</th>
           <th className={TH} style={{ minWidth: 96, textAlign: "right" }}>진행률·총공수</th>
           {data.columns.map((c) => (
-            <th key={c.ColIDX} className={TH} style={{ minWidth: 104, textAlign: "center" }}>
+            <th key={c.ColIDX} className={TH} style={{ minWidth: 112, textAlign: "center" }}>
               {c.Title ?? ""}
             </th>
           ))}
@@ -83,26 +83,26 @@ export function ProgressCrossTab({
               {span ? (
                 <td
                   rowSpan={span}
-                  className={`${TD} text-center text-[12.5px] font-extrabold text-[#1b2942]`}
+                  className={`${TD} text-center text-[13px] font-extrabold text-[#1b2942]`}
                   style={{ backgroundColor: "#f7f9fc" }}
                 >
                   {r.ModelName ?? ""}
                 </td>
               ) : null}
               <td
-                className={`${TD} text-center text-[12.5px] font-extrabold text-[#33415c]`}
+                className={`${TD} text-center text-[13px] font-extrabold text-[#33415c]`}
                 style={{ backgroundColor: rowBg }}
               >
                 {r.SerialNo ?? ""}
               </td>
               <td
-                className={`${TD} whitespace-pre-line text-left text-[10.5px] text-[#5a6b82]`}
-                style={{ backgroundColor: rowBg, maxWidth: 220 }}
+                className={`${TD} whitespace-pre-line text-left text-[11px] text-[#5a6b82]`}
+                style={{ backgroundColor: rowBg, maxWidth: 240 }}
               >
                 {r.ProdPlanNo ?? ""}
               </td>
               <td className={`${TD} text-right`} style={{ backgroundColor: rowBg }}>
-                <div className="text-[11.5px] font-extrabold" style={{ color: C_TOT }}>
+                <div className="text-[12px] font-extrabold" style={{ color: C_TOT }}>
                   {r.TotWorkTime ?? ""}
                 </div>
                 <div className="mt-1 inline-flex items-center gap-1.5">
@@ -112,7 +112,7 @@ export function ProgressCrossTab({
                       style={{ width: `${prog.pct}%`, backgroundColor: barCol }}
                     />
                   </span>
-                  <span className="text-[10px] font-bold" style={{ color: barCol }}>
+                  <span className="text-[10.5px] font-bold" style={{ color: barCol }}>
                     {prog.pct}%
                   </span>
                 </div>
@@ -140,18 +140,18 @@ export function ProgressCrossTab({
                       style={{ backgroundColor: cell.done ? C_DONE_BG : "transparent" }}
                     >
                       <div
-                        className="text-[11px] font-extrabold"
+                        className="text-[12px] font-extrabold"
                         style={{ color: cell.done ? C_DONE_FG : C_TODO_FG }}
                       >
                         {cell.done ? "완료" : "미완"}
                         {cell.date ? (
-                          <span className="ml-1 text-[9.5px] font-semibold text-[#7fa98d]">
+                          <span className="ml-1 text-[10px] font-semibold text-[#7fa98d]">
                             {cell.date}
                           </span>
                         ) : null}
                       </div>
                       <div
-                        className="text-[9.5px] font-semibold"
+                        className="text-[10px] font-semibold"
                         style={{ color: cell.done ? C_DONE_PROC : C_TODO_FG }}
                       >
                         {cell.proc}
