@@ -34,6 +34,8 @@ describe('patch-history repository (int)', () => {
     expect(anchor!.applyCount).toBe(3);
     expect(anchor!.failCount).toBe(0);
     expect(anchor!.workName).toContain('이동요청품목조회_evdm');
+    expect(typeof anchor!.startAt).toBe('string');
+    expect(typeof anchor!.endAt).toBe('string');
   });
 
   it('listItems: 앵커 작업 상세에 FrmLGTransReqItemList_evdm(성공) 포함', async () => {
@@ -41,6 +43,7 @@ describe('patch-history repository (int)', () => {
     expect(items.length).toBeGreaterThan(0);
     expect(items.some((i) => (i.patchList ?? '').includes('FrmLGTransReqItemList_evdm'))).toBe(true);
     expect(items.every((i) => i.result === '성공' || i.result === '실패')).toBe(true);
+    expect(items.every((i) => typeof i.lastDateTime === 'string')).toBe(true);
   });
 
   it('summary(month): 2026-07 버킷 존재, workCount>=2', async () => {

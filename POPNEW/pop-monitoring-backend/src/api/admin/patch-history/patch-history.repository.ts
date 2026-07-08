@@ -33,7 +33,7 @@ export class PatchHistoryRepository {
       SELECT MAX(P.DBPatchName) AS module, H.DBPatchSeq AS dbPatchSeq, H.DBWorkSeq AS dbWorkSeq,
              MAX(W.WorkName) AS workName, COUNT(*) AS applyCount,
              SUM(CASE WHEN H.IsFail = N'1' THEN 1 ELSE 0 END) AS failCount,
-             MIN(H.LastDateTime) AS startAt, MAX(H.LastDateTime) AS endAt,
+             CONVERT(varchar(23), MIN(H.LastDateTime), 120) AS startAt, CONVERT(varchar(23), MAX(H.LastDateTime), 120) AS endAt,
              MAX(W.UserName) AS userName, MAX(W.IsConfirm) AS isConfirm
         FROM ${H} H
         LEFT JOIN ${W} W ON W.DBPatchSeq = H.DBPatchSeq AND W.DBWorkSeq = H.DBWorkSeq
@@ -53,7 +53,7 @@ export class PatchHistoryRepository {
       .query(`
         SELECT H.Seq AS seq, H.PatchList AS patchList, H.FromDB AS fromDb, H.ToDB AS toDb,
                CASE WHEN H.IsFail = N'1' THEN N'실패' ELSE N'성공' END AS result,
-               H.Remark AS remark, U.UserName AS userName, H.LastDateTime AS lastDateTime
+               H.Remark AS remark, U.UserName AS userName, CONVERT(varchar(23), H.LastDateTime, 120) AS lastDateTime
           FROM ${H} H
           LEFT JOIN ${U} U ON U.UserSeq = H.LastUserSeq
          WHERE H.DBPatchSeq = @ps AND H.DBWorkSeq = @ws
