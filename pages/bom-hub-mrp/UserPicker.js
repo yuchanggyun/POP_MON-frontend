@@ -7,6 +7,13 @@ export default function UserPicker({ open, title, onClose, onPick }) {
   const [rows, setRows] = useState([]);
   const [err, setErr] = useState(null);
   useEffect(() => { if (open) { setQ(''); setRows([]); setErr(null); } }, [open]);
+  // ESC 키 닫기 — open일 때만 리스너 등록, cleanup 필수 (unmount·open 변경 시 잔존 방지)
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
   if (!open) return null;
   const search = () => {
     if (!q.trim()) return;

@@ -2,7 +2,7 @@
 // 쓰기 게이트 OFF면 쓰기 버튼 전부 비활성 + 배지 표시.
 import styles from './BomHubMrp.module.css';
 
-export default function Toolbar({ user, onPickUser, writeEnabled, canWrite, dirty, actions, busy }) {
+export default function Toolbar({ user, onPickUser, writeEnabled, canWrite = {}, dirty = {}, actions, busy }) {
   const wOff = !writeEnabled || busy;
   return (
     <div className={styles.toolbar}>
