@@ -1,0 +1,111 @@
+import { Injectable } from '@nestjs/common';
+import * as sql from 'mssql';
+import { MssqlService } from '../../../infra/mssql/mssql.service';
+import {
+  buildQueryEnvelope, buildWriteEnvelope, hasErrorRows, recordsToRows,
+} from './envelope.util';
+import { MetaCrudRegistry, spWhitelist } from './meta-crud.types';
+
+interface StandardParams {
+  xml: string;
+  serviceSeq: number;
+  workingTag: string;
+  userSeq: number;
+  pgmSeq: number;
+}
+
+export interface WriteChainResult {
+  ok: boolean;
+  rows: Record<string, unknown>[];
+}
+
+@Injectable()
+export class MetaCrudExecutor {
+  constructor(private readonly mssql: MssqlService) {}
+
+  async execQuery(
+    reg: MetaCrudRegistry,
+    queryKey: string,
+    fields: Record<string, unknown>,
+    userSeq = 0,
+  ): Promise<Record<string, unknown>[]> {
+    const def = reg.queries[queryKey];
+    if (!def) throw new Error(`미등록 조회: ${reg.screenKey}.${queryKey}`);
+    const request = this.mssql.request();
+    this.bindStandardParams(request, {
+      xml: buildQueryEnvelope(fields),
+      serviceSeq: def.serviceSeq ?? reg.defaultServiceSeq,
+      workingTag: 'Q',
+      userSeq,
+      pgmSeq: reg.pgmSeq,
+    });
+    const result = await request.execute(def.sp);
+    return (result.recordset ?? []) as Record<string, unknown>[];
+  }
+
+  /** K-WF Tx=143001 재현: 전 단계 단일 트랜잭션, Status!=0 시 롤백. 직전출력 0행이면 후속 생략. */
+  async execWriteChain(
+    reg: MetaCrudRegistry,
+    chainKey: string,
+    rows: readonly Record<string, unknown>[],
+    userSeq: number,
+  ): Promise<WriteChainResult> {
+    const chain = reg.chains[chainKey];
+    if (!chain) throw new Error(`미등록 체인: ${reg.screenKey}.${chainKey}`);
+    const whitelist = spWhitelist(reg);
+    const tx = new sql.Transaction(this.mssql.getPool());
+    await tx.begin();
+    try {
+      const originalXml = buildWriteEnvelope(rows);
+      let previousRows: Record<string, unknown>[] = [];
+      let lastRows: Record<string, unknown>[] = [];
+      for (const step of chain) {
+        if (!whitelist.has(step.sp)) {
+          throw new Error(`화이트리스트 밖 SP: ${step.sp}`);
+        }
+        if (step.input === 'previous' && previousRows.length === 0 && lastRows.length > 0) {
+          break; // 직전 단계가 0행 출력 → K-WF 후속 생략 재현
+        }
+        const xml =
+          step.input === 'original' ? originalXml : buildWriteEnvelope(previousRows);
+        const request = new sql.Request(tx);
+        this.bindStandardParams(request, {
+          xml,
+          serviceSeq: step.serviceSeq ?? reg.defaultServiceSeq,
+          workingTag: '',
+          userSeq,
+          pgmSeq: reg.pgmSeq,
+        });
+        const result = await request.execute(step.sp);
+        lastRows = recordsToRows(
+          (result.recordset ?? []) as Record<string, unknown>[],
+        );
+        if (hasErrorRows(lastRows)) {
+          await tx.rollback();
+          return { ok: false, rows: lastRows };
+        }
+        previousRows = lastRows;
+      }
+      await tx.commit();
+      return { ok: true, rows: lastRows };
+    } catch (e) {
+      try {
+        await tx.rollback();
+      } catch {
+        // begin 실패/이중 롤백은 원 예외를 우선 전파
+      }
+      throw e;
+    }
+  }
+
+  private bindStandardParams(request: sql.Request, p: StandardParams): void {
+    request.input('xmlDocument', sql.NVarChar(sql.MAX), p.xml);
+    request.input('xmlFlags', sql.Int, 2);
+    request.input('ServiceSeq', sql.Int, p.serviceSeq);
+    request.input('WorkingTag', sql.NVarChar(10), p.workingTag);
+    request.input('CompanySeq', sql.Int, 1);
+    request.input('LanguageSeq', sql.Int, 1);
+    request.input('UserSeq', sql.Int, p.userSeq);
+    request.input('PgmSeq', sql.Int, p.pgmSeq);
+  }
+}
