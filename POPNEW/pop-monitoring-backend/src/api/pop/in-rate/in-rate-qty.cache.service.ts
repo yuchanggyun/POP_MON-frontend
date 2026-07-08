@@ -16,13 +16,14 @@ type CacheEntry = {
 };
 
 /**
- * 사업장(FactUnit)별 수량 캐시 + single-flight 백그라운드 계산.
+ * (FactUnit, asOf)별 수량 캐시 + single-flight 백그라운드 계산.
  * 첫 요청은 status=computing 으로 즉시 응답하고 프론트가 폴링한다.
+ * asOf 는 null(현재/최신) 또는 'YYYYMMDD' 기준일. 각각 독립 캐시 슬롯.
  */
 @Injectable()
 export class PopInRateQtyCacheService {
-  private readonly cache = new Map<number, CacheEntry>();
-  private readonly inFlight = new Set<number>();
+  private readonly cache = new Map<string, CacheEntry>();
+  private readonly inFlight = new Set<string>();
 
   constructor(
     private readonly repository: PopInRateQtyRepository,
@@ -34,32 +35,44 @@ export class PopInRateQtyCacheService {
   getQuantities(
     factUnit: number,
     refresh: boolean,
+    asOf: string | null = null,
   ): PopInRateQuantitiesResponseDto {
-    const entry = this.cache.get(factUnit);
+    const key = this.key(factUnit, asOf);
+    const entry = this.cache.get(key);
     const stale =
       !entry ||
       entry.status === 'error' ||
       (entry.computedAt !== null &&
         Date.now() - Date.parse(entry.computedAt) > TTL_MS);
 
-    if ((refresh || stale) && !this.inFlight.has(factUnit)) {
-      this.startCompute(factUnit, entry);
+    if ((refresh || stale) && !this.inFlight.has(key)) {
+      this.startCompute(key, factUnit, asOf, entry);
     }
 
-    const current = this.cache.get(factUnit);
+    const current = this.cache.get(key);
     if (!current) {
-      return { status: 'computing', computedAt: null, rows: [] };
+      return { status: 'computing', computedAt: null, asOf, rows: [] };
     }
     return {
       status: current.status,
       computedAt: current.computedAt,
+      asOf,
       rows: current.rows,
     };
   }
 
-  private startCompute(factUnit: number, prev: CacheEntry | undefined): void {
-    this.inFlight.add(factUnit);
-    this.cache.set(factUnit, {
+  private key(factUnit: number, asOf: string | null): string {
+    return `${factUnit}|${asOf ?? 'now'}`;
+  }
+
+  private startCompute(
+    key: string,
+    factUnit: number,
+    asOf: string | null,
+    prev: CacheEntry | undefined,
+  ): void {
+    this.inFlight.add(key);
+    this.cache.set(key, {
       status: 'computing',
       computedAt: prev?.computedAt ?? null,
       rows: prev?.rows ?? [],
@@ -67,7 +80,7 @@ export class PopInRateQtyCacheService {
     });
 
     void this.repository
-      .computeQuantities(factUnit)
+      .computeQuantities(factUnit, asOf)
       .then((dbRows) => {
         const rows = dbRows.map((r) => ({
           modelSeq: Number(r.ModelSeq),
@@ -78,7 +91,7 @@ export class PopInRateQtyCacheService {
           delvInQty: Math.round(Number(r.DelvInQty ?? 0)),
           outQty: Math.round(Number(r.OutQty ?? 0)),
         }));
-        this.cache.set(factUnit, {
+        this.cache.set(key, {
           status: 'ready',
           computedAt: new Date().toISOString(),
           rows,
@@ -91,11 +104,12 @@ export class PopInRateQtyCacheService {
             event: 'svc.pop_in_rate_qty.error',
             operation: 'pop_in_rate_qty',
             factUnit,
+            asOf,
             error: error.message,
           },
           'quantities compute failed',
         );
-        this.cache.set(factUnit, {
+        this.cache.set(key, {
           status: 'error',
           computedAt: prev?.computedAt ?? null,
           rows: prev?.rows ?? [],
@@ -103,7 +117,7 @@ export class PopInRateQtyCacheService {
         });
       })
       .finally(() => {
-        this.inFlight.delete(factUnit);
+        this.inFlight.delete(key);
       });
   }
 }

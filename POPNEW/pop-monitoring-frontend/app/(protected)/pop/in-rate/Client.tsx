@@ -15,7 +15,7 @@ import {
   type InRateQuery,
   type InRateRow,
 } from "./_lib/api";
-import { isComplete, parseInRate } from "./_lib/parse";
+import { parseInRate } from "./_lib/parse";
 
 /* ── 팔레트 ────────────────────────────────────────────── */
 const GREEN = "#19CB1D"; // Lua -15086819 (100% 신호)
@@ -58,6 +58,60 @@ const procAccessors: ((r: InRateRow) => ProcCellData)[] = [
   (r) => ({ name: r.procTypeName5, rate: r.inRate5, qty: r.inQty5 }),
 ];
 
+type StatusFilter = "all" | "inprogress" | "complete" | "notstarted";
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: "all", label: "전체" },
+  { value: "inprogress", label: "진행중" },
+  { value: "complete", label: "완료" },
+  { value: "notstarted", label: "미착수" },
+];
+
+type Eff = { pct: number; blocks: number };
+
+/** 셀의 유효 완료율 — 기준일 활성 시 수량(입고/소요)에서 계산, 아니면 저장된 막대 파싱 */
+function effectivePct(
+  proc: ProcCellData,
+  qty: InRateQtyRow | undefined,
+  asOfActive: boolean,
+): Eff | null {
+  if (asOfActive) {
+    if (!qty) return null;
+    const pct = qty.needQty > 0 ? (100 * qty.delvInQty) / qty.needQty : 0;
+    return { pct, blocks: Math.min(10, Math.floor(pct / 10)) }; // 원 Lua: floor(pct/10)
+  }
+  const parsed = parseInRate(proc.rate);
+  return parsed ? { pct: parsed.pct, blocks: parsed.blocks } : null;
+}
+
+/** 한 행(호기의 공정1~5)의 유효 완료율 목록 */
+function rowFlowPcts(
+  row: InRateRow,
+  qtyMap: Map<string, InRateQtyRow>,
+  asOfActive: boolean,
+): number[] {
+  const out: number[] = [];
+  for (const acc of procAccessors) {
+    const p = acc(row);
+    if (!p.name) continue;
+    const qty = qtyMap.get(qtyKey(row.modelSeq, row.serialNo, p.name));
+    const eff = effectivePct(p, qty, asOfActive);
+    if (eff) out.push(eff.pct);
+  }
+  return out;
+}
+
+/** 호기 유효율 집합 → 완료상태 필터 판정 */
+function serialMatchesStatus(pcts: number[], filter: StatusFilter): boolean {
+  if (pcts.length === 0) return false;
+  const allComplete = pcts.every((p) => p >= 100);
+  const allZero = pcts.every((p) => p === 0);
+  if (filter === "complete") return allComplete;
+  if (filter === "notstarted") return allZero;
+  if (filter === "inprogress") return !allComplete && !allZero;
+  return true;
+}
+
 type RowView = {
   row: InRateRow;
   /** 병합 선두 행에서만 >0 (rowSpan), 그 외 0 = 셀 생략 */
@@ -99,8 +153,12 @@ function buildRowViews(rows: InRateRow[]): RowView[] {
   });
 }
 
-/** KPI 집계 (로드된 조회 결과 기준) */
-function buildKpi(rows: InRateRow[]) {
+/** KPI 집계 (필터 적용 결과 기준, 기준일 활성 시 유효율) */
+function buildKpi(
+  rows: InRateRow[],
+  qtyMap: Map<string, InRateQtyRow>,
+  asOfActive: boolean,
+) {
   const serials = new Set<string>();
   let flows = 0;
   let complete = 0;
@@ -110,11 +168,12 @@ function buildKpi(rows: InRateRow[]) {
     for (const acc of procAccessors) {
       const p = acc(r);
       if (!p.name) continue;
-      const rate = parseInRate(p.rate);
+      const qty = qtyMap.get(qtyKey(r.modelSeq, r.serialNo, p.name));
+      const rate = effectivePct(p, qty, asOfActive);
       if (!rate) continue;
       flows += 1;
       pctSum += rate.pct;
-      if (rate.pct === 100) complete += 1;
+      if (rate.pct >= 100) complete += 1;
     }
   }
   return {
@@ -126,14 +185,13 @@ function buildKpi(rows: InRateRow[]) {
 }
 
 /** ERP ■막대 재현: 10칸 세그먼트 + 백분율 (100% = 신호그린) */
-function RateCell({ raw, bg }: { raw: string | null; bg: string }) {
-  const rate = parseInRate(raw);
+function RateCell({ rate, bg }: { rate: Eff | null; bg: string }) {
   if (!rate) {
     return (
       <td className="border px-1.5" style={{ borderColor: LINE, backgroundColor: bg }} />
     );
   }
-  const complete = isComplete(rate);
+  const complete = rate.pct >= 100;
   const fill = complete ? GREEN : BAR_PARTIAL;
   return (
     <td
@@ -180,12 +238,20 @@ export default function PopInRateClient() {
   const [specSeq, setSpecSeq] = useState(0);
   const [modelSeq, setModelSeq] = useState(0);
   const [serialNo, setSerialNo] = useState("");
+  const [asOfInput, setAsOfInput] = useState(""); // 기준일 YYYY-MM-DD ('' = 현재/최신)
   const [applied, setApplied] = useState<InRateQuery>({
     factUnit: 3,
     specSeq: 0,
     modelSeq: 0,
     serialNo: "",
   });
+  const [appliedAsOf, setAppliedAsOf] = useState(""); // 확정된 기준일
+
+  // 클라이언트 필터 (로드된 그리드 위, 서버 재조회 없이 즉시)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [serialSearch, setSerialSearch] = useState("");
+
+  const asOfActive = appliedAsOf !== "";
 
   const filtersQ = useQuery({
     queryKey: ["popInRateFilters", apiBase],
@@ -205,9 +271,16 @@ export default function PopInRateClient() {
       query.state.status === "error" ? 15_000 : false,
   });
   // 납품/입고/불출 수량 — 백엔드 캐시 (60~90초 계산): computing 동안 10초 폴링
+  // 기준일 지정 시 (factUnit, asOf) 별 독립 캐시 슬롯
   const qtyQ = useQuery({
-    queryKey: ["popInRateQty", applied.factUnit, apiBase],
-    queryFn: () => fetchInRateQuantities(applied.factUnit, false, apiBase),
+    queryKey: ["popInRateQty", applied.factUnit, appliedAsOf, apiBase],
+    queryFn: () =>
+      fetchInRateQuantities(
+        applied.factUnit,
+        false,
+        apiBase,
+        appliedAsOf || null,
+      ),
     refetchOnWindowFocus: false,
     retry: 3,
     refetchInterval: (query) =>
@@ -243,11 +316,38 @@ export default function PopInRateClient() {
     [filtersQ.data, bizUnit],
   );
 
+  // 호기(기종+호기)별 유효 완료율 집합 — 완료상태 필터/KPI 판정 기준
+  const serialPctMap = useMemo(() => {
+    const agg = new Map<string, number[]>();
+    for (const r of dataQ.data?.rows ?? []) {
+      const key = `${r.modelSeq}|${r.serialNo}`;
+      const arr = agg.get(key) ?? [];
+      arr.push(...rowFlowPcts(r, qtyMap, asOfActive));
+      agg.set(key, arr);
+    }
+    return agg;
+  }, [dataQ.data, qtyMap, asOfActive]);
+
+  // 클라이언트 필터 적용 (완료상태·호기검색) → 병합/줄무늬 전에 필터해야 정확
+  const filteredRows = useMemo(() => {
+    const rows = dataQ.data?.rows ?? [];
+    const search = serialSearch.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (search && !r.serialNo.toLowerCase().includes(search)) return false;
+      if (statusFilter === "all") return true;
+      const pcts = serialPctMap.get(`${r.modelSeq}|${r.serialNo}`) ?? [];
+      return serialMatchesStatus(pcts, statusFilter);
+    });
+  }, [dataQ.data, serialSearch, statusFilter, serialPctMap]);
+
   const rowViews = useMemo(
-    () => buildRowViews(dataQ.data?.rows ?? []),
-    [dataQ.data],
+    () => buildRowViews(filteredRows),
+    [filteredRows],
   );
-  const kpi = useMemo(() => buildKpi(dataQ.data?.rows ?? []), [dataQ.data]);
+  const kpi = useMemo(
+    () => buildKpi(filteredRows, qtyMap, asOfActive),
+    [filteredRows, qtyMap, asOfActive],
+  );
 
   const factUnitName =
     filtersQ.data?.factUnits.find((f) => f.factUnit === applied.factUnit)
@@ -264,8 +364,10 @@ export default function PopInRateClient() {
       next.factUnit === applied.factUnit &&
       next.specSeq === applied.specSeq &&
       next.modelSeq === applied.modelSeq &&
-      next.serialNo === applied.serialNo;
+      next.serialNo === applied.serialNo &&
+      asOfInput === appliedAsOf;
     setApplied(next);
+    setAppliedAsOf(asOfInput);
     // 조건이 같으면 queryKey 불변 → 명시 재조회 (오류 후 재시도 버튼 역할)
     if (unchanged) {
       void dataQ.refetch();
@@ -333,6 +435,12 @@ export default function PopInRateClient() {
           </h1>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {asOfActive && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#8a6d2f] bg-[#4a3b18] px-2.5 py-0.5 text-[11px] font-semibold text-[#f0d79a]">
+              <span className="inline-block h-[6px] w-[6px] rounded-full bg-[#e8b93e]" />
+              기준일 {appliedAsOf} 시점
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3d5876] bg-[#22374e] px-2.5 py-0.5 text-[11px] text-[#b8cde3]">
             {dataQ.isFetching
               ? "조회중…"
@@ -350,6 +458,7 @@ export default function PopInRateClient() {
                   applied.factUnit,
                   true,
                   apiBase,
+                  appliedAsOf || null,
                 ).then(() => qtyQ.refetch());
               }}
             >
@@ -423,6 +532,31 @@ export default function PopInRateClient() {
               }}
             />
           </label>
+          <label className="flex items-center gap-1.5">
+            <span className={FILTER_LABEL_CLS} title="지정 시점 기준 납품/입고/불출 (미지정 = 현재)">
+              기준일
+            </span>
+            <input
+              type="date"
+              className={`${FILTER_INPUT_CLS} w-[140px]`}
+              value={asOfInput}
+              max="9999-12-31"
+              onChange={(e) => setAsOfInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") onSearch();
+              }}
+            />
+            {asOfInput && (
+              <button
+                type="button"
+                className="text-[11px] text-[#7c8b9c] underline hover:text-[#1d2f44]"
+                onClick={() => setAsOfInput("")}
+                title="현재 시점으로"
+              >
+                현재
+              </button>
+            )}
+          </label>
           <button
             type="button"
             className="h-[30px] rounded-[3px] px-5 text-[13px] font-bold text-white shadow-sm transition-colors"
@@ -433,6 +567,54 @@ export default function PopInRateClient() {
           >
             조회
           </button>
+        </div>
+
+        {/* 클라이언트 필터 (즉시 적용) */}
+        <div
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[4px] border bg-white px-3 py-2"
+          style={{ borderColor: LINE }}
+        >
+          <span className={FILTER_LABEL_CLS}>완료상태</span>
+          <div className="flex overflow-hidden rounded-[3px] border" style={{ borderColor: "#c3cedb" }}>
+            {STATUS_OPTIONS.map((o) => {
+              const on = statusFilter === o.value;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  className="px-2.5 py-[3px] text-[12px] font-medium transition-colors"
+                  style={{
+                    backgroundColor: on ? "#1d2f44" : "#fff",
+                    color: on ? "#fff" : "#4c5866",
+                  }}
+                  onClick={() => setStatusFilter(o.value)}
+                >
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+          <label className="ml-1 flex items-center gap-1.5">
+            <span className={FILTER_LABEL_CLS}>호기검색</span>
+            <input
+              className={`${FILTER_INPUT_CLS} w-[120px]`}
+              value={serialSearch}
+              placeholder="포함 검색"
+              onChange={(e) => setSerialSearch(e.target.value)}
+            />
+          </label>
+          {(statusFilter !== "all" || serialSearch) && (
+            <button
+              type="button"
+              className="text-[11px] text-[#7c8b9c] underline hover:text-[#1d2f44]"
+              onClick={() => {
+                setStatusFilter("all");
+                setSerialSearch("");
+              }}
+            >
+              필터 해제
+            </button>
+          )}
         </div>
 
         {/* KPI 타일 */}
@@ -576,6 +758,7 @@ export default function PopInRateClient() {
                           proc={p}
                           bg={bg}
                           qty={qty}
+                          asOfActive={asOfActive}
                           groupBoundary={gi > 0}
                         />
                       );
@@ -682,16 +865,20 @@ function ProcGroupCells({
   proc,
   bg,
   qty,
+  asOfActive,
   groupBoundary,
 }: {
   proc: ProcCellData;
   bg: string;
   qty?: InRateQtyRow;
+  asOfActive: boolean;
   groupBoundary: boolean;
 }) {
   const boundary = groupBoundary
     ? { borderLeftWidth: 2, borderLeftColor: "#b7c5d4" }
     : {};
+  // 기준일 활성 시 막대도 해당 시점(입고/소요) 유효율로 표시
+  const eff = proc.name ? effectivePct(proc, qty, asOfActive) : null;
   return (
     <>
       <td
@@ -702,7 +889,7 @@ function ProcGroupCells({
           {proc.name ?? ""}
         </span>
       </td>
-      <RateCell raw={proc.rate} bg={bg} />
+      <RateCell rate={eff} bg={bg} />
       <td
         className="border px-1.5 text-right text-[12px] tabular-nums"
         style={{ borderColor: LINE, backgroundColor: bg, fontFamily: NUM_FONT }}

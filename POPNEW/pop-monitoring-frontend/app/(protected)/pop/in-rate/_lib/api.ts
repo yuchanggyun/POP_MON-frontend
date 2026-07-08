@@ -67,6 +67,7 @@ const quantitiesSchema = z.object({
   data: z.object({
     status: z.enum(["ready", "computing", "error"]),
     computedAt: z.string().nullable(),
+    asOf: z.string().nullable().optional(),
     rows: z.array(
       z.object({
         modelSeq: z.number(),
@@ -119,9 +120,11 @@ export async function fetchInRateQuantities(
   factUnit: number,
   refresh: boolean,
   apiBase: string | null,
+  asOf?: string | null,
 ): Promise<InRateQuantities> {
   const qs = new URLSearchParams({ factUnit: String(factUnit) });
   if (refresh) qs.set("refresh", "1");
+  if (asOf) qs.set("asOf", asOf); // 'YYYY-MM-DD' — 백엔드가 정규화
   const response = await fetch(
     `${apiUrl(apiBase)}/api/pop/in-rate/quantities?${qs.toString()}`,
     { cache: "no-store" },

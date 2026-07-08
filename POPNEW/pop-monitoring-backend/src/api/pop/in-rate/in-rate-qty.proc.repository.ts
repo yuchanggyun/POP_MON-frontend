@@ -122,6 +122,212 @@ LEFT JOIN #OutSerialItem O ON O.ModelSeq=F.ModelSeq AND O.SerialNo=F.SerialNo AN
 GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName;
 `;
 
+/**
+ * 기준일(as-of) 변형: 위 QTY_SQL 의 `EXEC EVDM_SPDBOMHubPOTracking` 대신
+ * 추적 로직을 셋기반으로 재현하되 납품/입고를 문서 일자(nchar 'YYYYMMDD') <= @asOf 로 컷오프한다.
+ * 2026-07-08 실DB 검증: @99991231(전 시점) 결과가 원 EXEC 와 전수 393,762행 0불일치.
+ * 불출도 _TPDMMOutM.MatOutDate <= @asOf 로 컷오프.
+ */
+const QTY_SQL_ASOF = `
+SET ANSI_WARNINGS OFF; SET ARITHABORT OFF; SET ARITHIGNORE ON;
+
+DECLARE @bizUnit INT;
+SELECT @bizUnit = BizUnit FROM _TDAFactUnit WHERE CompanySeq = 1 AND FactUnit = @factUnit;
+
+CREATE TABLE #TMPPBOM (
+    OrderInfoSeq INT, BizUnit INT, SpecSeq INT, SpecSerl INT, ModelSeq INT,
+    SerialNo NVARCHAR(200), Qty DECIMAL(19,5), BomQty DECIMAL(19,5), OrderQty DECIMAL(19,5),
+    BomOrderSeq INT, BomOrderSerl INT, ItemSeq INT, IsStop NCHAR(2), POYN NCHAR(2),
+    DelvQty DECIMAL(19,5), DelvInQty DECIMAL(19,5), ProdPlanSeq INT, ProdPlanNo NVARCHAR(100));
+
+INSERT INTO #TMPPBOM
+SELECT A.OrderInfoSeq, A.BizUnit, A.SpecSeq, G.SpecSerl, AA.ModelSeq, AA.SerialNo,
+       PBOM.Qty*A.Qty, PBOM.BomQty*A.Qty, PBOM.OrderQty, PBOM.BomOrderSeq, PBOM.BomOrderSerl,
+       F.ItemSeq, PBOM.IsStop, PBOM.POYN, 0, 0, AA.ProdPlanSeq, AA.ProdPlanNo
+FROM Evdm_TPDSpecOrderInfoItem A
+JOIN Evdm_TPDSpecOrderInfo AA ON A.CompanySeq=AA.CompanySeq AND A.BizUnit=AA.BizUnit AND A.SpecSeq=AA.SpecSeq AND A.OrderInfoSeq=AA.OrderInfoSeq
+JOIN Evdm_TPDSpecD G ON A.CompanySeq=G.CompanySeq AND A.SpecSeq=G.SpecSeq AND A.SpecSerl=G.SpecSerl
+JOIN evdm_TPDSpecBomOrderBuyReq PBOM ON A.CompanySeq=PBOM.CompanySeq AND A.BizUnit=PBOM.BizUnit AND A.SpecSeq=PBOM.SpecSeq AND A.OrderInfoSeq=PBOM.OrderInfoSeq AND G.SpecSerl=PBOM.SpecSerl
+LEFT JOIN _TDAItem F ON PBOM.CompanySeq=F.CompanySeq AND PBOM.ItemNo=F.ItemNo
+WHERE A.CompanySeq=1 AND AA.BizUnit=@bizUnit AND ISNULL(A.ReleaseYn,'0')='1';
+
+/* ── 추적 PASS 1: BOMHub 직접 체인 (납품/입고 as-of 컷오프) ── */
+CREATE TABLE #TMP_PROGRESSTABLE (IDOrder INT, TABLENAME NVARCHAR(100));
+CREATE TABLE #TCOMProgressTracking (IDX_NO INT, IDOrder INT, Seq INT, Serl INT, SubSerl INT,
+    Qty DECIMAL(19,5), STDQty DECIMAL(19,5), Amt DECIMAL(19,5), VAT DECIMAL(19,5));
+CREATE TABLE #Temp_Order (IDX_NO INT IDENTITY, BomOrderSeq INT, BomOrderSerl INT);
+
+INSERT #TMP_PROGRESSTABLE SELECT 1,'_TPUORDPOReqItem'
+UNION ALL SELECT 2,'_TPUORDApprovalReqItem'
+UNION ALL SELECT 3,'_TPUORDPOItem'
+UNION ALL SELECT 4,'_TPUDelvItem'
+UNION ALL SELECT 5,'_TPUDelvInItem';
+
+INSERT INTO #Temp_Order(BomOrderSeq, BomOrderSerl)
+SELECT BomOrderSeq, BomOrderSerl FROM #TMPPBOM;
+
+EXEC _SCOMProgressTracking 1, 'evdm_TPDSpecBomOrderBuyReq', '#Temp_Order', 'BomOrderSeq', 'BomOrderSerl', '';
+
+SELECT B.BomOrderSeq, B.BomOrderSerl,
+       SUM(CASE WHEN A.IDOrder=4 AND ISNULL(D4.DelvDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvQty,
+       SUM(CASE WHEN A.IDOrder=5 AND ISNULL(D5.DelvInDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvInQty
+INTO #EmuP1
+FROM #TCOMProgressTracking A
+JOIN #Temp_Order B ON A.IDX_NO=B.IDX_NO
+LEFT JOIN _TPUDelv D4 ON A.IDOrder=4 AND D4.CompanySeq=1 AND D4.DelvSeq=A.Seq
+LEFT JOIN _TPUDelvIn D5 ON A.IDOrder=5 AND D5.CompanySeq=1 AND D5.DelvInSeq=A.Seq
+GROUP BY B.BomOrderSeq, B.BomOrderSerl;
+
+/* ── 추적 PASS 2: MRP 체인 + 순차 상한 배분 ── */
+TRUNCATE TABLE #TMP_PROGRESSTABLE;
+TRUNCATE TABLE #TCOMProgressTracking;
+CREATE TABLE #Temp_Order2 (IDX_NO INT IDENTITY, OrderSeq INT, OrderSerl INT, OrderSubSerl INT, Sort INT);
+
+INSERT #TMP_PROGRESSTABLE SELECT 1,'_TPUORDApprovalReqItem'
+UNION ALL SELECT 2,'_TPUORDPOItem'
+UNION ALL SELECT 3,'_TPUDelvItem'
+UNION ALL SELECT 4,'_TPUDelvInItem';
+
+INSERT INTO #Temp_Order2(OrderSeq, OrderSerl, OrderSubSerl, Sort)
+SELECT C.OrderSeq, C.OrderSerl, C.OrderSubSerl, C.Sort
+FROM EVDM_TPDBomHubMRPBuyReqDetail C
+WHERE OrderSeq IN (SELECT A.OrderSeq FROM EVDM_TPDBomHubMRPBuyReqItem A
+                    JOIN (SELECT BomOrderSeq FROM #TMPPBOM GROUP BY BomOrderSeq) B ON A.BomOrderSeq=B.BomOrderSeq
+                   GROUP BY A.OrderSeq)
+GROUP BY C.OrderSeq, C.OrderSerl, C.OrderSubSerl, C.Sort;
+
+EXEC _SCOMProgressTracking 1, 'EVDM_TPDBomHubMRPBuyReqDetail', '#Temp_Order2', 'OrderSeq', 'OrderSerl', 'OrderSubSerl';
+
+SELECT B.OrderSeq, B.OrderSerl, B.Sort,
+       SUM(CASE WHEN A.IDOrder=3 AND ISNULL(D3.DelvDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvQty,
+       SUM(CASE WHEN A.IDOrder=4 AND ISNULL(D4.DelvInDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvInQty
+INTO #Grp2
+FROM #TCOMProgressTracking A
+JOIN #Temp_Order2 B ON A.IDX_NO=B.IDX_NO
+LEFT JOIN _TPUDelv D3 ON A.IDOrder=3 AND D3.CompanySeq=1 AND D3.DelvSeq=A.Seq
+LEFT JOIN _TPUDelvIn D4 ON A.IDOrder=4 AND D4.CompanySeq=1 AND D4.DelvInSeq=A.Seq
+GROUP BY B.OrderSeq, B.OrderSerl, B.Sort;
+
+SELECT A.BomOrderSeq, A.BomOrderSerl, A.OrderSeq, A.OrderSerl, A.OrderQty, A.Sort
+INTO #MrpLines
+FROM EVDM_TPDBomHubMRPBuyReqItem A
+JOIN #Grp2 B ON A.OrderSeq=B.OrderSeq AND A.OrderSerl=B.OrderSerl AND A.Sort=B.Sort
+GROUP BY A.BomOrderSeq, A.BomOrderSerl, A.OrderSeq, A.OrderSerl, A.OrderQty, A.Sort;
+
+/* 순차 상한 배분: 그룹(OrderSeq,OrderSerl,Sort) 내 (BomOrderSeq,BomOrderSerl) 순 누적 */
+SELECT L.BomOrderSeq, L.BomOrderSerl,
+       CASE WHEN G.DelvQty - ISNULL(CB.CumBefore,0) <= 0 THEN 0
+            WHEN G.DelvQty - ISNULL(CB.CumBefore,0) >= L.OrderQty THEN L.OrderQty
+            ELSE G.DelvQty - ISNULL(CB.CumBefore,0) END AS DelvQty,
+       CASE WHEN G.DelvInQty - ISNULL(CB.CumBefore,0) <= 0 THEN 0
+            WHEN G.DelvInQty - ISNULL(CB.CumBefore,0) >= L.OrderQty THEN L.OrderQty
+            ELSE G.DelvInQty - ISNULL(CB.CumBefore,0) END AS DelvInQty
+INTO #EmuP2
+FROM #MrpLines L
+JOIN #Grp2 G ON G.OrderSeq=L.OrderSeq AND G.OrderSerl=L.OrderSerl AND G.Sort=L.Sort
+OUTER APPLY (SELECT SUM(L2.OrderQty) AS CumBefore
+               FROM #MrpLines L2
+              WHERE L2.OrderSeq=L.OrderSeq AND L2.OrderSerl=L.OrderSerl AND L2.Sort=L.Sort
+                AND (L2.BomOrderSeq < L.BomOrderSeq
+                     OR (L2.BomOrderSeq = L.BomOrderSeq AND L2.BomOrderSerl < L.BomOrderSerl))) CB;
+
+/* 잔량 → 그룹 내 최소 라인 귀속 (원SP #Temp_Update 재현) */
+INSERT INTO #EmuP2 (BomOrderSeq, BomOrderSerl, DelvQty, DelvInQty)
+SELECT D.BomOrderSeq, D.BomOrderSerl,
+       CASE WHEN C.DelvRTN > 0 THEN C.DelvRTN ELSE 0 END,
+       CASE WHEN C.DelvInRTN > 0 THEN C.DelvInRTN ELSE 0 END
+FROM (SELECT G.OrderSeq, G.OrderSerl, G.Sort,
+             G.DelvQty  - ISNULL(T.TotQty,0) AS DelvRTN,
+             G.DelvInQty - ISNULL(T.TotQty,0) AS DelvInRTN
+        FROM #Grp2 G
+        LEFT JOIN (SELECT OrderSeq, OrderSerl, Sort, SUM(OrderQty) AS TotQty
+                     FROM #MrpLines GROUP BY OrderSeq, OrderSerl, Sort) T
+          ON T.OrderSeq=G.OrderSeq AND T.OrderSerl=G.OrderSerl AND T.Sort=G.Sort) C
+JOIN (SELECT A.OrderSeq, A.OrderSerl, A.Sort, A.BomOrderSeq, MIN(A.BomOrderSerl) AS BomOrderSerl
+        FROM EVDM_TPDBomHubMRPBuyReqItem A
+        JOIN (SELECT OrderSeq, OrderSerl, Sort, MIN(BomOrderSeq) AS BomOrderSeq
+                FROM EVDM_TPDBomHubMRPBuyReqItem GROUP BY OrderSeq, OrderSerl, Sort) B
+          ON A.OrderSeq=B.OrderSeq AND A.OrderSerl=B.OrderSerl AND A.BomOrderSeq=B.BomOrderSeq AND A.Sort=B.Sort
+       GROUP BY A.OrderSeq, A.OrderSerl, A.Sort, A.BomOrderSeq) D
+  ON C.OrderSeq=D.OrderSeq AND C.OrderSerl=D.OrderSerl AND C.Sort=D.Sort
+WHERE C.DelvRTN > 0 OR C.DelvInRTN > 0;
+
+SELECT BomOrderSeq, BomOrderSerl, SUM(DelvQty) AS DelvQty, SUM(DelvInQty) AS DelvInQty
+INTO #EmuFinal
+FROM (SELECT BomOrderSeq, BomOrderSerl, DelvQty, DelvInQty FROM #EmuP1
+      UNION ALL
+      SELECT BomOrderSeq, BomOrderSerl, DelvQty, DelvInQty FROM #EmuP2) X
+GROUP BY BomOrderSeq, BomOrderSerl;
+
+UPDATE A SET A.DelvQty=B.DelvQty, A.DelvInQty=B.DelvInQty
+FROM #TMPPBOM A JOIN #EmuFinal B
+  ON A.BomOrderSeq=B.BomOrderSeq AND A.BomOrderSerl=B.BomOrderSerl;
+
+/* ── 공정흐름 매핑 (QTY_SQL 과 동일) ── */
+SELECT C.ProdPlanSeq, A.TemplateSeq, A.ProcTypeSeq AS POPProcTypeSeq, A.ProcNo, B.SpecSerl
+INTO #POPTemplate
+FROM EVDM_TPDPOPTemplateItem A
+JOIN EVDM_TPDPOPProcSpec B ON A.TemplateSeq=B.TemplateSeq AND A.ProcTypeSeq=B.ProcTypeSeq
+JOIN (SELECT P.ProdPlanSeq, P.TemplateSeq, P.ProcTypeSeq
+        FROM EVDM_TPDPOPDailyProdPlan P
+       WHERE P.ProdPlanSeq IN (SELECT ProdPlanSeq FROM #TMPPBOM GROUP BY ProdPlanSeq)
+       GROUP BY P.ProdPlanSeq, P.TemplateSeq, P.ProcTypeSeq) C
+  ON A.TemplateSeq=C.TemplateSeq AND A.ProcTypeSeq=C.ProcTypeSeq;
+
+SELECT A.OrderInfoSeq, A.ModelSeq, A.SerialNo, A.ProdPlanSeq, A.BomOrderSeq, A.BomOrderSerl,
+       B.POPProcTypeSeq, C.ProcTypeName
+INTO #POPProcTypeSeq_Result
+FROM #TMPPBOM A
+OUTER APPLY (SELECT TOP 1 POPProcTypeSeq, ProcNo
+               FROM #POPTemplate WHERE ProdPlanSeq=A.ProdPlanSeq AND SpecSerl=A.SpecSerl ORDER BY ProcNo) B
+LEFT JOIN EVDM_TPDPOPProcType C ON B.POPProcTypeSeq=C.ProcTypeSeq AND C.CompanySeq=1
+GROUP BY A.OrderInfoSeq, A.ModelSeq, A.SerialNo, A.ProdPlanSeq, A.BomOrderSeq, A.BomOrderSerl,
+         B.POPProcTypeSeq, C.ProcTypeName;
+
+SELECT P.ModelSeq, P.SerialNo, T.ProcTypeName, P.ItemSeq,
+       SUM(P.OrderQty) AS NeedQty, SUM(P.DelvQty) AS DelvQty, SUM(P.DelvInQty) AS DelvInQty
+INTO #FlowItem
+FROM #TMPPBOM P
+JOIN #POPProcTypeSeq_Result T
+  ON P.OrderInfoSeq=T.OrderInfoSeq AND P.ProdPlanSeq=T.ProdPlanSeq
+ AND P.BomOrderSeq=T.BomOrderSeq AND P.BomOrderSerl=T.BomOrderSerl
+WHERE ISNULL(P.IsStop,'0')<>'1' AND ISNULL(P.POYN,'0')='1' AND T.ProcTypeName IS NOT NULL
+GROUP BY P.ModelSeq, P.SerialNo, T.ProcTypeName, P.ItemSeq;
+
+SELECT P.ModelSeq, P.SerialNo, RTRIM(B.WorkOrderNo) AS WorkOrderNo
+INTO #SerialWO
+FROM (SELECT ModelSeq, SerialNo, ProdPlanNo FROM #TMPPBOM GROUP BY ModelSeq, SerialNo, ProdPlanNo) P
+JOIN _TPDMPSDailyProdPlan A ON A.CompanySeq=1 AND A.ProdPlanNo=P.ProdPlanNo
+JOIN _TPDSFCWorkOrder B ON B.CompanySeq=1 AND A.ProdPlanSeq=B.ProdPlanSeq
+JOIN _TPDMPSDailyProdPlan D ON D.CompanySeq=1 AND A.ProdPlanNo=D.ProdPlanNo
+JOIN _TDAItem E ON E.CompanySeq=1 AND D.ItemSeq=E.ItemSeq AND E.AssetSeq=2
+GROUP BY P.ModelSeq, P.SerialNo, RTRIM(B.WorkOrderNo);
+
+/* 불출: MatOutDate <= @asOf 컷오프 (원 QTY_SQL 대비 _TPDMMOutM 조인 추가) */
+SELECT W.ModelSeq, W.SerialNo, MA.ItemSeq, SUM(ISNULL(MA.Qty,0)) AS OutQty
+INTO #OutSerialItem
+FROM _TPDMMOutItem MA
+JOIN _TPDMMOutM AM ON AM.CompanySeq=MA.CompanySeq AND AM.MatOutSeq=MA.MatOutSeq
+JOIN _TPDSFCWorkOrder MW ON MW.CompanySeq=MA.CompanySeq AND MA.WorkOrderSeq=MW.WorkOrderSeq AND MA.WorkOrderSerl=MW.WorkOrderSerl
+JOIN #SerialWO W ON W.WorkOrderNo=RTRIM(MW.WorkOrderNo)
+WHERE MA.CompanySeq=1 AND ISNULL(AM.MatOutDate,'') <= @asOf
+GROUP BY W.ModelSeq, W.SerialNo, MA.ItemSeq;
+
+SELECT ModelSeq, SerialNo, ItemSeq, SUM(NeedQty) AS TotNeed
+INTO #ItemTot
+FROM #FlowItem GROUP BY ModelSeq, SerialNo, ItemSeq;
+
+SELECT F.ModelSeq, F.SerialNo, F.ProcTypeName,
+       SUM(F.NeedQty)   AS NeedQty,
+       SUM(F.DelvQty)   AS DelvQty,
+       SUM(F.DelvInQty) AS DelvInQty,
+       ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) AS OutQty
+FROM #FlowItem F
+JOIN #ItemTot T ON T.ModelSeq=F.ModelSeq AND T.SerialNo=F.SerialNo AND T.ItemSeq=F.ItemSeq
+LEFT JOIN #OutSerialItem O ON O.ModelSeq=F.ModelSeq AND O.SerialNo=F.SerialNo AND O.ItemSeq=F.ItemSeq
+GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName;
+`;
+
 @Injectable()
 export class PopInRateQtyProcRepository
   extends PopInRateQtyRepository
@@ -137,17 +343,29 @@ export class PopInRateQtyProcRepository
     this.logger.setContext(PopInRateQtyProcRepository.name);
   }
 
-  async computeQuantities(factUnit: number): Promise<PopInRateQtyRowDbDto[]> {
+  /**
+   * @param asOf 'YYYYMMDD' 기준일 (null = 현재/최신, 빠른 EXEC 경로).
+   *   지정 시 문서 일자 <= asOf 로 컷오프하는 셋기반 에뮬레이션 경로 (다소 느림).
+   */
+  async computeQuantities(
+    factUnit: number,
+    asOf: string | null = null,
+  ): Promise<PopInRateQtyRowDbDto[]> {
     const startedAt = Date.now();
     this.logger.info(
-      { event: 'db.query.call', operation: 'pop_in_rate_qty', factUnit },
+      { event: 'db.query.call', operation: 'pop_in_rate_qty', factUnit, asOf },
       'compute quantities start',
     );
 
     const pool = await this.getPool();
     const request = pool.request();
     request.input('factUnit', sql.Int, factUnit);
-    const result = await request.query(QTY_SQL);
+    let query = QTY_SQL;
+    if (asOf) {
+      request.input('asOf', sql.NVarChar(8), asOf);
+      query = QTY_SQL_ASOF;
+    }
+    const result = await request.query(query);
     const rows = (result.recordset ?? []) as PopInRateQtyRowDbDto[];
 
     this.logger.info(
@@ -155,6 +373,7 @@ export class PopInRateQtyProcRepository
         event: 'db.query.result',
         operation: 'pop_in_rate_qty',
         factUnit,
+        asOf,
         rowCount: rows.length,
         elapsedMs: Date.now() - startedAt,
       },
@@ -190,7 +409,14 @@ export class PopInRateQtyProcRepository
         ),
         enableArithAbort: false,
       },
-      pool: { max: 2, min: 0, idleTimeoutMillis: 60_000 },
+      // 무거운(~80초) 계산 전용 풀: max:1 로 직렬화하여 DB 부하·동시성 획득타임아웃 차단.
+      // 서로 다른 (factUnit,asOf) 슬롯이 동시 요청돼도 큐잉되어 순차 실행된다.
+      pool: {
+        max: 1,
+        min: 0,
+        idleTimeoutMillis: 60_000,
+        acquireTimeoutMillis: QTY_REQUEST_TIMEOUT_MS,
+      },
       requestTimeout: QTY_REQUEST_TIMEOUT_MS,
     });
     this.pool = await pool.connect();

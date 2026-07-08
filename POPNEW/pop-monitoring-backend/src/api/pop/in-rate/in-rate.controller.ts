@@ -34,20 +34,30 @@ export class PopInRateController {
   }
 
   /**
-   * GET /api/pop/in-rate/quantities?factUnit=3&refresh=
+   * GET /api/pop/in-rate/quantities?factUnit=3&refresh=&asOf=YYYY-MM-DD
    * 공정흐름별 납품/입고/생산불출 수량 (60~90초 계산 — 캐시+백그라운드, computing 시 폴링)
+   * asOf 지정 시 해당 기준일 시점의 납품/입고/불출로 컷오프 (문서 일자 <= asOf).
    */
   @Get('quantities')
-  @ApiOperation({ summary: 'POP 소요자재 납품/입고/생산불출 수량 (캐시)' })
+  @ApiOperation({ summary: 'POP 소요자재 납품/입고/생산불출 수량 (캐시·기준일)' })
   @ApiOkStandard(PopInRateQuantitiesResponseDto, {
     description: 'status=computing 이면 10초 후 재요청',
   })
   getQuantities(
     @Query('factUnit') factUnit?: string,
     @Query('refresh') refresh?: string,
+    @Query('asOf') asOf?: string,
   ): PopInRateQuantitiesResponseDto {
     const unit = Number(factUnit) > 0 ? Number(factUnit) : 3;
-    return this.qtyCache.getQuantities(unit, refresh === '1');
+    const asOfYmd = this.normalizeAsOf(asOf);
+    return this.qtyCache.getQuantities(unit, refresh === '1', asOfYmd);
+  }
+
+  /** 'YYYY-MM-DD' | 'YYYYMMDD' → 'YYYYMMDD', 유효하지 않으면 null(현재/최신) */
+  private normalizeAsOf(raw?: string): string | null {
+    if (!raw) return null;
+    const ymd = raw.replace(/-/g, '').trim();
+    return /^\d{8}$/.test(ymd) ? ymd : null;
   }
 
   /**

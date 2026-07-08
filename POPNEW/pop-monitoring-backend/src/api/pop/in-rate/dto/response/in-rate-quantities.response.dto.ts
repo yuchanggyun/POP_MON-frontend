@@ -33,6 +33,13 @@ export class PopInRateQuantitiesResponseDto {
   @ApiProperty({ type: String, nullable: true, description: 'ISO 산출 시각' })
   computedAt: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "기준일 'YYYYMMDD' (null = 현재/최신)",
+  })
+  asOf: string | null;
+
   @ApiProperty({ type: [PopInRateQtyRowDto] })
   rows: PopInRateQtyRowDto[];
 }
