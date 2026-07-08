@@ -7,6 +7,11 @@ import { getPool } from '../../../lib/db.mjs';
 // @ts-ignore
 import { queryRevStock, queryWhStock } from '../../../lib/mrp.mjs';
 
+function toInt(v: unknown): number {
+  const n = Number(Array.isArray(v) ? v[0] : v);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') return res.status(405).json({ ok: false, error: 'GET only', code: 'METHOD' });
   const kind = String(Array.isArray(req.query.kind) ? req.query.kind[0] : req.query.kind ?? '');
@@ -14,11 +19,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!['rev', 'wh'].includes(kind) || !itemNo || itemNo.length > 100) {
     return res.status(400).json({ ok: false, error: 'kind(rev|wh)/itemNo 필수', code: 'BAD_PARAM' });
   }
+  const bizUnit = toInt(req.query.bizUnit);
+  if (kind === 'wh' && !bizUnit) {
+    return res.status(400).json({ ok: false, error: 'wh는 bizUnit 필수', code: 'BAD_PARAM' });
+  }
   try {
     const pool = await getPool();
     const rows = kind === 'rev'
       ? await queryRevStock(pool, itemNo)
-      : await queryWhStock(pool, Number(req.query.bizUnit) || 0, itemNo);
+      : await queryWhStock(pool, bizUnit, itemNo);
     return res.status(200).json({ ok: true, data: { rows } });
   } catch (e: any) {
     console.error('[bom-hub-mrp/stock]', e);

@@ -11,9 +11,8 @@ function toInt(v: unknown): number {
   const n = Number(Array.isArray(v) ? v[0] : v);
   return Number.isInteger(n) && n > 0 ? n : 0;
 }
-function toStr(v: unknown, max: number): string {
-  const s = String(Array.isArray(v) ? v[0] : v ?? '').trim();
-  return s.length <= max ? s : '';
+function toTrimmed(v: unknown): string {
+  return String(Array.isArray(v) ? v[0] : v ?? '').trim();
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -28,17 +27,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!SERCH_FLAGS.some((s: any) => s.value === serchFlag)) {
     return res.status(400).json({ ok: false, error: 'serchFlag 코드 오류', code: 'BAD_PARAM' });
   }
-  const fromDate = toStr(req.query.fromDate, 8);
-  const toDate = toStr(req.query.toDate, 8);
+  const fromDate = toTrimmed(req.query.fromDate);
+  const toDate = toTrimmed(req.query.toDate);
   if ((fromDate && !/^\d{8}$/.test(fromDate)) || (toDate && !/^\d{8}$/.test(toDate))) {
     return res.status(400).json({ ok: false, error: '일자는 YYYYMMDD', code: 'BAD_PARAM' });
+  }
+  const monthly = toTrimmed(req.query.monthly);
+  if (monthly && !/^\d{6}$/.test(monthly)) {
+    return res.status(400).json({ ok: false, error: '월은 YYYYMM', code: 'BAD_PARAM' });
   }
   try {
     const t0 = Date.now();
     const pool = await getPool();
     const rows = await queryMrpList(pool, {
       bizUnit, specSeq,
-      orderSeq: toInt(req.query.orderSeq), monthly: toStr(req.query.monthly, 6),
+      orderSeq: toInt(req.query.orderSeq), monthly,
       createUser: toInt(req.query.createUser), fromDate, toDate, serchFlag,
     });
     return res.status(200).json({ ok: true, data: { rows }, meta: { elapsedMs: Date.now() - t0, rowCount: rows.length } });
