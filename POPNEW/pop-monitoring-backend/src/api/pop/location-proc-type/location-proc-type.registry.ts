@@ -10,7 +10,10 @@ export const LOCATION_PROC_TYPE_REGISTRY: MetaCrudRegistry = {
   },
   chains: {
     save: [
-      { sp: 'evdm_SPDLocationItemCheck', input: 'original' },
+      // _WEB 사본: 원본 Check(evdm_SPDLocationItemCheck)는 2025-09-17 회귀로 ProcTypeSeq!=0 필수화 →
+      // 화면이 ProcTypeSeq 미제공이라 저장 불가. _WEB은 그 거부만 제거(원본 불변, .206에 별도 객체).
+      // 상세: docs/pop-meta-crud/evidence/location-proc-type-netzero.md
+      { sp: 'evdm_SPDLocationItemCheck_WEB', input: 'original' },
       { sp: 'evdm_SPDLocationItemSave', input: 'previous' },
     ],
   },
