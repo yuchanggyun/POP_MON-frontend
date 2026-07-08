@@ -18,6 +18,8 @@ export interface MetaCrudRegistry {
   queries: Record<string, MetaCrudQueryDef>;
   chains: Record<string, readonly MetaCrudWriteStep[]>;
   writeGateEnvKey: string;
+  /** SP 봉투 데이터블록명 (기본 'DataBlock1'). 화면2 등 DataBlock2 SP는 명시. */
+  dataBlock?: string;
 }
 
 export function spWhitelist(reg: MetaCrudRegistry): Set<string> {

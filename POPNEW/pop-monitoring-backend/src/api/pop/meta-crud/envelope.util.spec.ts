@@ -34,6 +34,23 @@ describe('envelope.util', () => {
     expect(xml).toContain('<ROW_IDX>1</ROW_IDX>');
   });
 
+  it('조회 봉투: dataBlock 지정 시 해당 블록명 사용', () => {
+    expect(buildQueryEnvelope({ ProcSeq: 3 }, 'DataBlock2')).toBe(
+      '<ROOT><DataBlock2><ProcSeq>3</ProcSeq></DataBlock2></ROOT>',
+    );
+  });
+
+  it('조회 봉투: dataBlock 생략 시 DataBlock1 (화면1 무회귀)', () => {
+    expect(buildQueryEnvelope({ A: 1 })).toBe('<ROOT><DataBlock1><A>1</A></DataBlock1></ROOT>');
+  });
+
+  it('쓰기 봉투: dataBlock 지정 시 각 행 블록명 사용', () => {
+    const xml = buildWriteEnvelope([{ WorkingTag: 'A' }], 'DataBlock2');
+    expect(xml).toContain('<DataBlock2>');
+    expect(xml).toContain('</DataBlock2>');
+    expect(xml).not.toContain('<DataBlock1>');
+  });
+
   it('recordsToRows: Date→YYYYMMDD, null 제거', () => {
     const rows = recordsToRows([{ D: new Date(2026, 6, 7), N: null, S: 'x' }]);
     expect(rows).toEqual([{ D: '20260707', S: 'x' }]);
