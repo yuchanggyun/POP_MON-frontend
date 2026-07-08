@@ -64,3 +64,9 @@ export interface ScreenConfig {
     chars: number;
   }[];
 }
+
+/** 코드헬프 콤보 항목(seq/name). 백엔드 LookupRow(seq,name)와 1:1. */
+export interface LookupRow {
+  seq: number;
+  name: string;
+}

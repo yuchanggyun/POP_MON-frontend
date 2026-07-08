@@ -17,6 +17,18 @@ export async function getJson<T>(path: string, schema: z.ZodType<T>): Promise<T[
   return parsed.data ?? [];
 }
 
+// 단일 객체 응답 언랩 — lookups처럼 { success, data:{...} }(배열 아님)에 사용.
+// getJson은 data가 배열이라는 전제(z.array)라 객체 응답 파싱이 실패하므로 별도 유틸이 필요하다.
+export async function getObject<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+  const res = await fetch(`${apiBase()}${path}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const parsed = z
+    .object({ success: z.boolean(), data: schema.nullable() })
+    .parse(await res.json());
+  if (parsed.data == null) throw new Error("빈 응답");
+  return parsed.data;
+}
+
 export interface WriteResult {
   ok: boolean;
   rows: Record<string, unknown>[];
