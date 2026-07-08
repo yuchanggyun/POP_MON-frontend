@@ -13,8 +13,6 @@ import {
   fetchProcFlowLookups,
   fetchProcTypeStatus,
 } from "../_shared/procFlowApi";
-import { ProcFlowCrossTab } from "../_shared/ProcFlowCrossTab";
-import { SearchSelect } from "../_shared/SearchSelect";
 import {
   entryKey,
   entryToPayload,
@@ -30,15 +28,11 @@ import {
 } from "./_lib/api";
 import { EntryGrid } from "./_components/EntryGrid";
 import { PlanGrid } from "./_components/PlanGrid";
+import { ProgressCrossTab } from "./_components/ProgressCrossTab";
+import { FilterBar } from "./_components/FilterBar";
+import { CARD_CLS, CARD_HD_CLS, CARD_TITLE_CLS, CARD_SUB_CLS, CARD_CNT_CLS, BTN_SEC } from "./_lib/ui";
 
 const DEFAULT_FACT_UNIT_CPT = 2; // 원화면 기본 생산사업장 CPT (스펙 §0)
-
-const LABEL_CLS = "shrink-0 text-[13px] font-bold text-[#333c48]";
-const BTN_CLS =
-  "h-[26px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-4 text-[12px] font-bold hover:to-[#cfd6de] disabled:opacity-50";
-const PANEL_CLS = "border border-[#b6bcc4] bg-white";
-const PANEL_TITLE_CLS =
-  "border-b border-[#b6bcc4] bg-[#f0f4f8] px-2 py-1 text-[12px] font-bold text-[#333c48]";
 
 export default function ProcFlowManageClient() {
   // ?apiBase= 진단용 오버라이드 (jegwan 관용구)
@@ -247,89 +241,49 @@ export default function ProcFlowManageClient() {
   };
 
   /* ---------- 렌더 ---------- */
+  const models = lookups.data?.models ?? [];
+  const specs = lookups.data?.specs ?? [];
   return (
-    <div className="flex h-screen flex-col gap-2 bg-[#f5f5f7] p-2">
-      <header className="flex shrink-0 items-center gap-3 border border-[#8d949e] bg-[#2e4a6b] px-3 py-1.5">
-        <h1 className="text-[15px] font-bold text-white">POP 공정흐름진행관리</h1>
+    <div className="flex h-screen flex-col gap-2.5 bg-[#F5F7FA] p-2.5">
+      <header className="flex shrink-0 items-center gap-3 rounded-xl border border-[#e9edf3] bg-white px-4 py-3 shadow-[0_2px_10px_rgba(20,40,80,0.05)]">
+        <span className="h-5 w-1 rounded bg-gradient-to-b from-[#3b82f6] to-[#2456c7]" />
+        <h1 className="text-[15px] font-extrabold text-[#1b2942]">POP 공정흐름진행관리</h1>
         {!writeEnabled ? (
-          <span className="border border-[#e0b400] bg-[#fff7d6] px-2 py-0.5 text-[11px] font-bold text-[#7a6000]">
+          <span className="rounded-md border border-[#f0d98a] bg-[#fff7d6] px-2 py-0.5 text-[11px] font-bold text-[#7a6000]">
             쓰기 비활성 (POP_WORKENTRY_WRITE_ENABLED)
           </span>
         ) : null}
       </header>
 
-      {/* 조회조건 — 원화면: 생산사업장/사양구조/기종/호기 + 조회/실적저장/실적삭제 */}
-      <section className="flex shrink-0 flex-wrap items-center gap-2 border border-[#b6bcc4] bg-white px-2 py-1.5">
-        <span className={`${LABEL_CLS} text-[#c22]`}>생산사업장</span>
-        <select
-          value={factUnit}
-          onChange={(e) => setFactUnit(Number(e.target.value))}
-          className="h-[26px] w-[110px] border border-[#9aa3ae] bg-[#eaf3fb] px-1 text-[13px] outline-none"
-        >
-          {(factUnits.data ?? []).map((f) => (
-            <option key={f.FactUnit} value={f.FactUnit}>
-              {f.FactUnitName}
-            </option>
-          ))}
-        </select>
+      <FilterBar
+        factUnits={factUnits.data ?? []}
+        factUnit={factUnit}
+        onFactUnit={setFactUnit}
+        specs={specs}
+        specSeq={specSeq}
+        onSpec={setSpecSeq}
+        models={models}
+        modelSeq={modelSeq}
+        onModel={setModelSeq}
+        serialInput={serialInput}
+        onSerialInput={setSerialInput}
+        onQuery={runQuery}
+        onSave={saveDirty}
+        onDelete={deleteSelected}
+        writeEnabled={writeEnabled}
+        busy={busy}
+        lookupsError={lookups.isError}
+        fetching={status.isFetching || plans.isFetching}
+      />
 
-        <span className={LABEL_CLS}>사양구조</span>
-        <SearchSelect
-          items={lookups.data?.specs ?? []}
-          value={specSeq}
-          onChange={setSpecSeq}
-          placeholder="(전체)"
-          disabled={lookups.isError}
-        />
-
-        <span className={LABEL_CLS}>기종</span>
-        <SearchSelect
-          items={lookups.data?.models ?? []}
-          value={modelSeq}
-          onChange={setModelSeq}
-          placeholder="(전체)"
-          disabled={lookups.isError}
-        />
-
-        <span className={LABEL_CLS}>호기</span>
-        <input
-          value={serialInput}
-          onChange={(e) => setSerialInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && runQuery()}
-          className="h-[26px] w-[90px] border border-[#9aa3ae] bg-white px-1.5 text-[13px] outline-none"
-        />
-
-        <button type="button" onClick={runQuery} className={BTN_CLS}>
-          조회
-        </button>
-        <button
-          type="button"
-          onClick={saveDirty}
-          disabled={!writeEnabled || busy}
-          className={BTN_CLS}
-        >
-          실적저장
-        </button>
-        <button
-          type="button"
-          onClick={deleteSelected}
-          disabled={!writeEnabled || busy}
-          className={BTN_CLS}
-        >
-          실적삭제
-        </button>
-
-        <span className="text-[12px] text-[#8a93a0]">
-          ※ 진행현황은 최근 1년 실적 기준
-          {status.isFetching || plans.isFetching ? " — 조회 중…" : ""}
-        </span>
-      </section>
-
-      <div className="flex min-h-0 flex-1 gap-2">
+      <div className="flex min-h-0 flex-1 gap-2.5">
         {/* 좌: 생산계획 + 실적입력 */}
-        <div className="flex w-[520px] shrink-0 flex-col gap-2">
-          <section className={`${PANEL_CLS} flex min-h-0 flex-[2] flex-col`}>
-            <h2 className={PANEL_TITLE_CLS}>생산계획</h2>
+        <div className="flex w-[560px] shrink-0 flex-col gap-2.5">
+          <section className={`${CARD_CLS} flex min-h-0 flex-[2] flex-col`}>
+            <div className={CARD_HD_CLS}>
+              <h2 className={CARD_TITLE_CLS}>생산계획</h2>
+              <span className={CARD_CNT_CLS}>{(plans.data ?? []).length}</span>
+            </div>
             <div className="min-h-0 flex-1 overflow-auto">
               <PlanGrid
                 rows={plans.data ?? []}
@@ -342,10 +296,11 @@ export default function ProcFlowManageClient() {
               ) : null}
             </div>
           </section>
-          <section className={`${PANEL_CLS} flex min-h-0 flex-[3] flex-col`}>
-            <h2 className={PANEL_TITLE_CLS}>
-              실적입력{selectedPlanNo ? ` — ${selectedPlanNo}` : ""}
-            </h2>
+          <section className={`${CARD_CLS} flex min-h-0 flex-[3] flex-col`}>
+            <div className={CARD_HD_CLS}>
+              <h2 className={CARD_TITLE_CLS}>실적입력</h2>
+              <span className={CARD_SUB_CLS}>{selectedPlanNo ?? "생산계획 선택"}</span>
+            </div>
             <div className="min-h-0 flex-1 overflow-auto">
               <EntryGrid
                 rows={entryRows}
@@ -372,11 +327,16 @@ export default function ProcFlowManageClient() {
           </section>
         </div>
 
-        {/* 우: 진행현황 크로스탭 (공용 컴포넌트 — 2003812와 동일 SP/규칙) */}
-        <section className={`${PANEL_CLS} flex min-h-0 flex-1 flex-col`}>
-          <h2 className={PANEL_TITLE_CLS}>진행현황</h2>
+        {/* 우: 진행현황 (재설계 크로스탭) */}
+        <section className={`${CARD_CLS} flex min-h-0 flex-1 flex-col`}>
+          <div className={CARD_HD_CLS}>
+            <h2 className={CARD_TITLE_CLS}>진행현황</h2>
+            <span className={CARD_SUB_CLS}>
+              호기 {statusData.rows.length} · 공정흐름 {statusData.columns.length}단계
+            </span>
+          </div>
           <div className="min-h-0 flex-1 overflow-auto">
-            <ProcFlowCrossTab
+            <ProgressCrossTab
               data={statusData}
               isLoading={status.isLoading}
               isError={status.isError}
@@ -388,13 +348,15 @@ export default function ProcFlowManageClient() {
       {/* 결과/오류 다이얼로그 */}
       {dialog ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-          <div className="w-[360px] border border-[#8d949e] bg-white shadow-xl">
-            <div className="border-b border-[#b6bcc4] bg-[#2e4a6b] px-3 py-1.5 text-[13px] font-bold text-white">
+          <div className="w-[360px] overflow-hidden rounded-xl border border-[#e2e8f1] bg-white shadow-2xl">
+            <div className="bg-[#2456c7] px-4 py-2.5 text-[13px] font-extrabold text-white">
               {dialog.title}
             </div>
-            <p className="whitespace-pre-line px-3 py-4 text-[13px]">{dialog.message}</p>
-            <div className="flex justify-end border-t border-[#e2e6ea] px-3 py-2">
-              <button type="button" onClick={() => setDialog(null)} className={BTN_CLS}>
+            <p className="whitespace-pre-line px-4 py-4 text-[13px] text-[#33415c]">
+              {dialog.message}
+            </p>
+            <div className="flex justify-end border-t border-[#eef1f5] px-4 py-2.5">
+              <button type="button" onClick={() => setDialog(null)} className={BTN_SEC}>
                 확인
               </button>
             </div>
@@ -405,22 +367,16 @@ export default function ProcFlowManageClient() {
       {/* 삭제 확인 */}
       {confirmDelete ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-          <div className="w-[360px] border border-[#8d949e] bg-white shadow-xl">
-            <div className="border-b border-[#b6bcc4] bg-[#2e4a6b] px-3 py-1.5 text-[13px] font-bold text-white">
-              실적삭제
-            </div>
-            <p className="px-3 py-4 text-[13px]">
+          <div className="w-[360px] overflow-hidden rounded-xl border border-[#e2e8f1] bg-white shadow-2xl">
+            <div className="bg-[#2456c7] px-4 py-2.5 text-[13px] font-extrabold text-white">실적삭제</div>
+            <p className="px-4 py-4 text-[13px] text-[#33415c]">
               선택한 {selectedKeys.size}건의 완료확인 실적을 삭제하시겠습니까?
             </p>
-            <div className="flex justify-end gap-2 border-t border-[#e2e6ea] px-3 py-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(false)}
-                className={BTN_CLS}
-              >
+            <div className="flex justify-end gap-2 border-t border-[#eef1f5] px-4 py-2.5">
+              <button type="button" onClick={() => setConfirmDelete(false)} className={BTN_SEC}>
                 취소
               </button>
-              <button type="button" onClick={confirmDeleteRun} className={BTN_CLS}>
+              <button type="button" onClick={confirmDeleteRun} className={BTN_SEC}>
                 삭제
               </button>
             </div>
