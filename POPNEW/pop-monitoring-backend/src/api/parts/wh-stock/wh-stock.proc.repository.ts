@@ -51,25 +51,19 @@ export class WhStockProcRepository extends WhStockRepository {
   /** 품목분류 콤보 — 원본 SP와 동일한 UMinor 체인(실측 §1) 기준 DISTINCT */
   async fetchItemClasses(level: 'L' | 'M' | 'S', parentSeq: number): Promise<ComboRow[]> {
     const sqlByLevel: Record<string, string> = {
-      // 소분류: 품목에 실제 매핑된 분류만
+      // 소분류: S→M 직접 링크(D.MinorSeq=S, D.ValueSeq=M, Serl IN (1001,2001)). 원본 SP #GetInOutItem 분류체인 근거
       S: `SELECT DISTINCT C.MinorSeq AS Seq, C.MinorName AS Name
-            FROM _TDAItemClass B WITH(NOLOCK)
-            JOIN _TDAUMinor C WITH(NOLOCK) ON B.UMItemClass = C.MinorSeq AND B.CompanySeq = C.CompanySeq AND C.IsUse = '1'
-           WHERE B.CompanySeq = 1 AND B.UMajorItemClass IN (2001, 2004)
-             AND ( @parentSeq = 0 OR EXISTS (
-                   SELECT 1 FROM _TDAUMinorValue D WITH(NOLOCK)
-                    WHERE D.MinorSeq = C.MinorSeq AND D.MajorSeq = C.MajorSeq AND D.CompanySeq = C.CompanySeq
-                      AND D.Serl IN (1001, 2001) AND D.ValueSeq = @parentSeq ) )
-           ORDER BY C.MinorName`,
-      // 중분류: 소분류의 상위(ValueSeq) 집합
-      M: `SELECT DISTINCT E.MinorSeq AS Seq, E.MinorName AS Name
             FROM _TDAUMinorValue D WITH(NOLOCK)
-            JOIN _TDAUMinor E WITH(NOLOCK) ON D.ValueSeq = E.MinorSeq AND D.CompanySeq = E.CompanySeq AND E.IsUse = '1'
-           WHERE D.CompanySeq = 1 AND D.Serl IN (1001, 2001)
-             AND ( @parentSeq = 0 OR EXISTS (
-                   SELECT 1 FROM _TDAUMinorValue F WITH(NOLOCK)
-                    WHERE F.MinorSeq = E.MinorSeq AND F.MajorSeq = E.MajorSeq AND F.CompanySeq = E.CompanySeq
-                      AND F.Serl = 2001 AND F.ValueSeq = @parentSeq ) )
+            JOIN _TDAUMinor C WITH(NOLOCK) ON C.MinorSeq = D.MinorSeq AND D.CompanySeq = C.CompanySeq AND C.IsUse = '1'
+           WHERE D.CompanySeq = 1 AND D.Serl IN (1001, 2001) AND D.ValueSeq > 0
+             AND ( @parentSeq = 0 OR D.ValueSeq = @parentSeq )
+           ORDER BY C.MinorName`,
+      // 중분류: M→L 직접 링크(F.MinorSeq=M, F.ValueSeq=L, Serl=2001). @parentSeq=L의 MinorSeq
+      M: `SELECT DISTINCT E.MinorSeq AS Seq, E.MinorName AS Name
+            FROM _TDAUMinorValue F WITH(NOLOCK)
+            JOIN _TDAUMinor E WITH(NOLOCK) ON E.MinorSeq = F.MinorSeq AND F.CompanySeq = E.CompanySeq AND E.IsUse = '1'
+           WHERE F.CompanySeq = 1 AND F.Serl = 2001 AND F.ValueSeq > 0
+             AND ( @parentSeq = 0 OR F.ValueSeq = @parentSeq )
            ORDER BY E.MinorName`,
       // 대분류: 중분류의 상위 집합
       L: `SELECT DISTINCT G.MinorSeq AS Seq, G.MinorName AS Name
