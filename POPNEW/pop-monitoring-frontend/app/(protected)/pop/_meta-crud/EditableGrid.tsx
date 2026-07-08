@@ -47,15 +47,18 @@ export default function EditableGrid({
       );
     }
     if (col.cellType === 2) {
-      // SearchSelect(원본): value:number(0=전체) / onChange(seq:number) / placeholder 필수.
-      // 셀은 code seq(number)를 저장(onCellChange value:unknown 계약과 호환).
+      // 그리드 코드헬프 셀: dataField는 표시명(이름)을 담는다. SearchSelect는 seq 공간에서 동작하므로
+      // 현재 이름값에서 seq를 역룩업해 선택값으로 넘긴다. onChange(seq)는 소비 화면의 transform
+      // (behaviors.applyCellChange)이 seq→(seq필드,이름필드)로 해석한다(escape-hatch). 콤보 name 유일 가정.
+      const chItems = comboItems[col.codeHelpConst] ?? [];
+      const curSeq = chItems.find((it) => String(it.name) === String(value ?? ""))?.seq ?? 0;
       return (
         <div onClick={(e) => e.stopPropagation()}>
           <SearchSelect
-            items={comboItems[col.codeHelpConst] ?? []}
-            value={Number(value) || 0}
+            items={chItems}
+            value={Number(curSeq) || 0}
             onChange={(seq: number) => onCellChange(row.key, col.dataField, seq)}
-            placeholder={col.title}
+            placeholder={col.title || "선택"}
           />
         </div>
       );
