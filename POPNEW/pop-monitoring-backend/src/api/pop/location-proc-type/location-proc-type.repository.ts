@@ -18,7 +18,7 @@ export class LocationProcTypeRepository {
     return (r.recordset ?? []) as LookupRow[];
   }
 
-  /** 생산로케이션 코드헬프(2000140) — EVDM_TPDPOPLocation (name '기타' 중복 → seq 키잉) */
+  /** 생산로케이션 코드헬프(2000140) — EVDM_TPDPOPLocation. seq 유일, name은 유일 보장 없음 → 코드헬프는 seq 키잉 */
   async listLocations(): Promise<LookupRow[]> {
     const r = await this.mssql
       .request()
