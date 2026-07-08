@@ -192,12 +192,17 @@ export default function PopInRateClient() {
     queryFn: () => fetchInRateFilters(apiBase),
     refetchOnWindowFocus: false,
     retry: 3,
+    // 백엔드 일시 다운 시 재시도 소진 후에도 자동 회복 (콤보 영구 공백 방지)
+    refetchInterval: (query) =>
+      query.state.status === "error" || !query.state.data ? 15_000 : false,
   });
   const dataQ = useQuery({
     queryKey: ["popInRate", applied, apiBase],
     queryFn: () => fetchInRate(applied, apiBase),
     refetchOnWindowFocus: false,
     retry: 3,
+    refetchInterval: (query) =>
+      query.state.status === "error" ? 15_000 : false,
   });
   // 납품/입고/불출 수량 — 백엔드 캐시 (60~90초 계산): computing 동안 10초 폴링
   const qtyQ = useQuery({
@@ -253,7 +258,20 @@ export default function PopInRateClient() {
     setSpecSeq(0);
     setModelSeq(0);
   };
-  const onSearch = () => setApplied({ factUnit, specSeq, modelSeq, serialNo });
+  const onSearch = () => {
+    const next: InRateQuery = { factUnit, specSeq, modelSeq, serialNo };
+    const unchanged =
+      next.factUnit === applied.factUnit &&
+      next.specSeq === applied.specSeq &&
+      next.modelSeq === applied.modelSeq &&
+      next.serialNo === applied.serialNo;
+    setApplied(next);
+    // 조건이 같으면 queryKey 불변 → 명시 재조회 (오류 후 재시도 버튼 역할)
+    if (unchanged) {
+      void dataQ.refetch();
+      if (filtersQ.isError || !filtersQ.data) void filtersQ.refetch();
+    }
+  };
 
   const qtyStatusChip =
     qtyQ.data?.status === "computing" ? (
