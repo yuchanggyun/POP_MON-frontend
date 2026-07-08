@@ -1,0 +1,14 @@
+.shell { height: 100vh; display: flex; flex-direction: column; font-family: 'Malgun Gothic',sans-serif; }
+.topbar { height: 44px; background: #442c6e; color: #fff; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.logoSm { font-weight: 700; }
+.spacer { flex: 1; }
+.logout { background: #f15a29; border: 0; color: #fff; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+.body { flex: 1; display: flex; min-height: 0; }
+.tree { width: 300px; overflow: auto; border-right: 1px solid #ddd; background: #faf9fc; font-size: 14px; }
+.folder { cursor: pointer; padding: 5px 8px; font-weight: 600; color: #3a2560; }
+.leaf { cursor: pointer; padding: 4px 8px; color: #333; }
+.leaf:hover, .folder:hover { background: #ece7f5; }
+.ro { font-size: 11px; }
+.content { flex: 1; overflow: auto; padding: 24px; }
+.placeholder { color: #555; }
+.wip { color: #b23; font-weight: 700; margin-top: 8px; }
