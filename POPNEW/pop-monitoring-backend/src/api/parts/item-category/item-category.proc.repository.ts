@@ -81,7 +81,14 @@ export class ItemCategoryProcRepository extends ItemCategoryRepository {
         .input('categorySeq', sql.Int, newSeq).query(LOG_MASTER_SQL);
       await tx.commit();
       return newSeq;
-    } catch (e) { await tx.rollback(); throw e; }
+    } catch (e) {
+      try {
+        await tx.rollback();
+      } catch {
+        // begin 실패/이미 롤백된 경우 무시
+      }
+      throw e;
+    }
   }
 
   async updateCategory(categorySeq: number, body: CategoryBodyDto, userSeq: number): Promise<void> {
@@ -104,7 +111,14 @@ export class ItemCategoryProcRepository extends ItemCategoryRepository {
         .input('tag', sql.NChar(1), 'U').input('userSeq', sql.Int, this.userSeqOr(userSeq))
         .input('categorySeq', sql.Int, categorySeq).query(LOG_MASTER_SQL);
       await tx.commit();
-    } catch (e) { await tx.rollback(); throw e; }
+    } catch (e) {
+      try {
+        await tx.rollback();
+      } catch {
+        // begin 실패/이미 롤백된 경우 무시
+      }
+      throw e;
+    }
   }
 
   async deleteCategory(categorySeq: number, userSeq: number): Promise<void> {
@@ -112,7 +126,7 @@ export class ItemCategoryProcRepository extends ItemCategoryRepository {
     await tx.begin();
     try {
       const used = await new sql.Request(tx).input('categorySeq', sql.Int, categorySeq)
-        .query(`SELECT COUNT(*) AS N FROM EVDM_TDAItemCategoryItem
+        .query(`SELECT COUNT(*) AS N FROM EVDM_TDAItemCategoryItem WITH (HOLDLOCK)
                  WHERE CompanySeq = 1 AND CategorySeq = @categorySeq`);
       const n = Number(used.recordset[0].N);
       if (n > 0) throw new ConflictException(`매핑 품목 ${n}건 존재 — 해제 후 삭제하세요`);
@@ -125,7 +139,14 @@ export class ItemCategoryProcRepository extends ItemCategoryRepository {
                 SELECT @@ROWCOUNT AS N`);
       if (Number(del.recordset[0].N) === 0) throw new NotFoundException(`카테고리 없음: ${categorySeq}`);
       await tx.commit();
-    } catch (e) { await tx.rollback(); throw e; }
+    } catch (e) {
+      try {
+        await tx.rollback();
+      } catch {
+        // begin 실패/이미 롤백된 경우 무시
+      }
+      throw e;
+    }
   }
 
   private bindBody(req: sql.Request, body: CategoryBodyDto): sql.Request {
