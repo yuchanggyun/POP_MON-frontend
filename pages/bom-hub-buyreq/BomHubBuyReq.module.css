@@ -1,0 +1,73 @@
+/* frontend/pages/bom-hub-buyreq/BomHubBuyReq.module.css — BOMHub 일괄품의 조회 3-패널 레이아웃 */
+/* /bom-hub의 BomHub.module.css를 기반으로, 좌측을 필터패널+제품그리드로 3분할 (좌 필터/리스트/제품 · 우 자재생산BOM · 우끝 컬럼리스트) */
+.layout { display: grid; grid-template-columns: 360px 1fr auto; gap: 12px; height: calc(100vh - 24px); padding: 12px; }
+
+/* 좌측 열 — 상단 FilterPanel(콤보/체크/라디오/사양구조리스트) + 하단 ProductGrid(제품 다중선택), 세로 분할 */
+.leftPane { display: flex; flex-direction: column; gap: 10px; overflow: hidden; min-height: 0; }
+
+/* FilterPanel — 고정 컨트롤 블록 + 스크롤 사양구조리스트 */
+.filterPanel { display: flex; flex-direction: column; gap: 8px; flex: 1 1 48%; min-height: 0; }
+.filterControls { display: flex; flex-direction: column; gap: 6px; }
+.filterRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid #d9dee5; border-radius: 6px; background: #f7f9fb; font-size: 12px; }
+.filterRow select { font-size: 12px; padding: 2px 4px; }
+.filterGroupLabel { font-weight: 700; color: #334; }
+.specList { flex: 1; overflow-y: auto; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; min-height: 60px; }
+
+/* ProductGrid — 제품/수주정보 다중선택 */
+.productPane { display: flex; flex-direction: column; gap: 4px; flex: 1 1 52%; min-height: 0; }
+.productHeader { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; color: #334; padding: 0 2px; }
+.productBadge { font-weight: 400; color: #667; }
+.productList { flex: 1; overflow: auto; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; }
+
+/* 우측 메인 — Toolbar + meta + 자재생산BOM 그리드 */
+.rightPane { display: flex; flex-direction: column; gap: 8px; overflow: hidden; min-height: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border: 1px solid #d9dee5; border-radius: 6px; background: #f7f9fb; }
+.toolbarBtn { border: 1px solid #cdd6e0; border-radius: 5px; background: #fff; cursor: pointer; font-size: 12px; padding: 6px 12px; color: #223; }
+.toolbarBtn:hover:not(:disabled) { background: #eef2f6; }
+.toolbarBtnPrimary { border-color: #1660c9; background: #1660c9; color: #fff; font-weight: 700; }
+.toolbarBtnPrimary:hover:not(:disabled) { background: #124ea3; }
+.toolbarBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.toolbarSpacer { flex: 1; }
+.toolbarNote { font-size: 11px; color: #889; }
+.metaLine { font-size: 12px; color: #556; padding: 0 2px; }
+
+/* 공용 그리드 (/bom-hub과 동일) */
+.gridWrap { flex: 1; overflow: auto; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; }
+.grid { border-collapse: collapse; font-size: 12px; }
+.grid th { position: sticky; top: 0; background: #eef2f6; border: 1px solid #d9dee5; padding: 4px 8px; z-index: 1; }
+.grid td { border: 1px solid #e6eaef; padding: 3px 8px; }
+.grid th, .grid td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thResizable { position: relative; }
+.thLabel { display: inline-block; overflow: hidden; text-overflow: ellipsis; }
+.resizer { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; cursor: col-resize; user-select: none; }
+.resizer:hover { background: #b7c4d6; }
+.num { text-align: right; }
+.checkCol { text-align: center; width: 40px; }
+
+/* 표시 컬럼 선택 패널 (/bom-hub ColumnPicker와 동일) */
+.colPickerCollapsed { width: 28px; display: flex; align-items: center; justify-content: center; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; cursor: pointer; padding: 0; }
+.colPickerVertLabel { writing-mode: vertical-rl; font-size: 12px; color: #556; padding: 8px 0; }
+.colPicker { width: 260px; display: flex; flex-direction: column; gap: 6px; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; overflow: hidden; padding: 8px; }
+.colPickerHeader { display: flex; align-items: center; justify-content: space-between; font-weight: 700; color: #334; font-size: 13px; }
+.colPickerHeader button { border: none; background: transparent; cursor: pointer; color: #667; font-size: 13px; }
+.colPickerSection { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.colPickerSectionTitle { font-weight: 700; font-size: 12px; color: #334; padding: 4px 2px 2px; border-top: 1px solid #eef0f3; margin-top: 2px; }
+.colPickerList { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; max-height: 34vh; }
+.colPickerItem { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #334; padding: 2px 2px; cursor: pointer; }
+.colPickerRow { display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 0; }
+.colPickerRow button { border: 1px solid #d9dee5; background: #f7f9fb; border-radius: 3px; cursor: pointer; font-size: 10px; padding: 1px 5px; line-height: 1.5; }
+.colPickerRow button:disabled { opacity: 0.35; cursor: default; }
+.colPickerRowLabel { flex: 1; color: #334; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colPickerReset { margin-top: 4px; border: 1px solid #d9dee5; border-radius: 4px; background: #eef2f6; cursor: pointer; padding: 6px; font-size: 12px; font-weight: 700; color: #334; }
+
+.rowSelected { background: #cfe8ff; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 2px 8px; font-size: 12px; color: #556; }
+.legendLabel { font-weight: 700; color: #334; }
+.legendChip { display: inline-flex; align-items: center; gap: 4px; }
+.legendSwatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #d9dee5; border-radius: 2px; }
+.loading { padding: 24px; text-align: center; color: #556; }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid #d9dee5; border-top-color: #1660c9; border-radius: 50%; animation: bhspin 0.9s linear infinite; margin-right: 8px; vertical-align: -4px; }
+@keyframes bhspin { to { transform: rotate(360deg); } }
+.error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
+.empty { padding: 24px; text-align: center; color: #889; }
+.shippedBadge { display: inline-block; margin-left: 8px; padding: 2px 8px; background: #F5F5F5; color: #444; border: 1px solid #d9dee5; border-radius: 10px; font-size: 12px; }
