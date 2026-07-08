@@ -3,8 +3,9 @@ import { CpModule } from './cp/cp.module';
 import { FeModule } from './fe/fe.module';
 import { AtModule } from './at/at.module';
 import { PopModule } from './pop/pop.module';
+import { PartsModule } from './parts/parts.module';
 
 @Module({
-  imports: [CpModule, FeModule, AtModule, PopModule],
+  imports: [CpModule, FeModule, AtModule, PopModule, PartsModule],
 })
 export class ApiModule {}
