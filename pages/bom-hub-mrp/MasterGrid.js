@@ -3,7 +3,7 @@ import styles from './BomHubMrp.module.css';
 import { SS1_COLS, fmtQty, ymdDash, trimFlag } from '../../lib/mrpCodes.mjs';
 
 export default function MasterGrid({ rows, activeKey, onRowClick, edits, onEdit, writeEnabled, loading, error }) {
-  if (error) return <div className={styles.error}>{error}</div>;
+  if (error && !rows) return <div className={styles.error}>{error}</div>;
   if (loading) return <div className={styles.loading}><span className={styles.spinner} />MRP생성내역 조회 중…</div>;
   if (!rows) return <div className={styles.empty}>조회조건을 지정하고 [조회]를 누르세요</div>;
   if (rows.length === 0) return <div className={styles.empty}>해당 조건의 MRP가 없습니다</div>;

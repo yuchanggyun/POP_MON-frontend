@@ -88,6 +88,7 @@ export default function BomHubMrpPage() {
   // SS1 행 클릭 → SS3 조회 (편차 1: 원본 더블클릭+자동계산 대신 조회만)
   const onMasterRow = useCallback((row) => {
     const seq = ++reqSeq.current;
+    setError(null);
     setActiveMaster(row); setActiveItem(null); setPoDates([]); setDetails([]);
     setItemEdits(new Map()); setItemChecks(new Set());
     setItemRows(null); setLoading((l) => ({ ...l, items: true }));
@@ -146,8 +147,9 @@ export default function BomHubMrpPage() {
     onConfirm: () => {
       const rows = [...masterEdits.entries()].map(([orderSeq, e]) => {
         const orig = masterRows.find((r) => r.OrderSeq === orderSeq);
+        if (!orig) return null;
         return { OrderSeq: orderSeq, IsCfm: e.IsCfm ?? orig.IsCfm, Remark: e.Remark ?? orig.Remark ?? '' };
-      });
+      }).filter(Boolean);
       if (rows.length === 0) return;
       const on = rows.filter((r) => r.IsCfm === '1').length;
       if (!window.confirm(`MRP확정저장 — ${rows.length}건 (확정 ${on} / 해제 ${rows.length - on})\n확정 시 자재집계 편집이 잠깁니다. 진행할까요?`)) return;
@@ -165,22 +167,25 @@ export default function BomHubMrpPage() {
     onItemSave: () => {
       const rows = [...itemEdits.entries()].map(([orderSerl, e]) => {
         const orig = itemRows.find((r) => r.OrderSerl === orderSerl);
+        if (!orig) return null;
         return {
           OrderSeq: orig.OrderSeq, OrderSerl: orderSerl,
           FixQty: e.FixQty ?? orig.FixQty ?? 0, IsCfm: e.IsCfm ?? orig.IsCfm,
         };
-      });
+      }).filter(Boolean);
       if (rows.length === 0) return;
       if (!window.confirm(`자재집계내역저장 — ${rows.length}건 저장할까요?`)) return;
       doWrite('itemSave', rows, refreshItems);
     },
     // 자재집계삭제 — 체크 행만 (D 아닌 행 혼입 금지 — 서버도 재차 강제)
     onItemDelete: () => {
+      if (!activeMaster) return;
       if (itemChecks.size === 0) return;
       const rows = [...itemChecks].map((serl) => {
         const orig = itemRows.find((r) => r.OrderSerl === serl);
+        if (!orig) return null;
         return { OrderSeq: orig.OrderSeq, OrderSerl: serl, BizUnit: activeMaster.BizUnit };
-      });
+      }).filter(Boolean);
       if (!window.confirm(`자재집계삭제 — ${rows.length}건 (자재: ${rows.slice(0, 5).map((r) => itemRows.find((x) => x.OrderSerl === r.OrderSerl)?.ItemNo).join(', ')}${rows.length > 5 ? ' 외' : ''})\n라인·상세가 삭제되고 PBOM 연결이 해제됩니다.`)) return;
       if (!window.confirm('정말 삭제합니까?')) return;
       doWrite('itemDelete', rows, refreshItems);

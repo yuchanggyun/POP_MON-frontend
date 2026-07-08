@@ -25,6 +25,13 @@ export default function StockModal({ stock, bizUnit, onClose }) {
   useEffect(() => {
     if (stock) { setItemNo(stock.itemNo); search(stock.itemNo); }
   }, [stock]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ESC 키 닫기 — stock(열림 상태)일 때만 리스너 등록, cleanup 필수 (unmount·stock 변경 시 잔존 방지)
+  useEffect(() => {
+    if (!stock) return undefined;
+    const onKeyDown = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [stock, onClose]);
 
   if (!stock) return null;
   const isRev = stock.kind === 'rev';
