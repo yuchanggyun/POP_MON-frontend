@@ -28,6 +28,10 @@ describe('envelope.util', () => {
     const xml = buildWriteEnvelope([{ WorkingTag: 'A' }, { WorkingTag: 'A' }]);
     expect(xml).toContain('<IDX_NO>2</IDX_NO>');
     expect(xml.match(/<DataBlock1>/g)).toHaveLength(2);
+    // ROW_IDX는 0-based — work-entry 검증 규약(pop-work-entry.write.util.ts:99,
+    // NET-ZERO ×4 실검증 통과: IDX_NO/DataSeq=i+1, ROW_IDX=i)
+    expect(xml).toContain('<ROW_IDX>0</ROW_IDX>');
+    expect(xml).toContain('<ROW_IDX>1</ROW_IDX>');
   });
 
   it('recordsToRows: Date→YYYYMMDD, null 제거', () => {

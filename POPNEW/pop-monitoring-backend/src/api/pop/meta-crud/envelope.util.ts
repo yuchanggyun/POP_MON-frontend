@@ -17,13 +17,17 @@ export function buildQueryEnvelope(fields: Record<string, unknown>): string {
   return `<ROOT><DataBlock1>${rowXml(fields)}</DataBlock1></ROOT>`;
 }
 
-/** 행별 CommonHeader(WorkingTag/IDX_NO/DataSeq/Selected/Status/Result/ROW_IDX) 기본값 병합, 행 값 우선 */
+/**
+ * 행별 CommonHeader(WorkingTag/IDX_NO/DataSeq/Selected/Status/Result/ROW_IDX) 기본값 병합, 행 값 우선.
+ * IDX_NO/DataSeq=i+1(1-based), ROW_IDX=i(0-based) — work-entry 검증 규약
+ * (pop-work-entry.write.util.ts, NET-ZERO ×4 실검증 통과) 준거.
+ */
 export function buildWriteEnvelope(rows: readonly Record<string, unknown>[]): string {
   const blocks = rows
     .map((row, i) => {
       const header = {
         WorkingTag: row.WorkingTag ?? 'A',
-        IDX_NO: i + 1, DataSeq: i + 1, Selected: 1, Status: 0, Result: '', ROW_IDX: i + 1,
+        IDX_NO: i + 1, DataSeq: i + 1, Selected: 1, Status: 0, Result: '', ROW_IDX: i,
       };
       return `<DataBlock1>${rowXml({ ...header, ...row })}</DataBlock1>`;
     })
