@@ -34,6 +34,11 @@ export function parseRate(
   return { pct, tone: pct < 60 ? "mid" : "high" };
 }
 
+/** 진행률 바 색상 — <60% amber, else green (PlanGrid·ProgressCrossTab 공용) */
+export function barColor(pct: number): string {
+  return pct < 60 ? "#e59422" : "#2ea24a";
+}
+
 /** 크로스탭 한 행의 셀 StatusValue 배열 → 완료/전체 진행률 (빈 셀 제외) */
 export function rowProgress(
   statusValues: (string | null | undefined)[],

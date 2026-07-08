@@ -8,6 +8,7 @@
 
 import type { ProcTypeStatus } from "../../_shared/procFlowApi";
 import {
+  barColor,
   C_DONE_BG,
   C_DONE_FG,
   C_DONE_PROC,
@@ -70,13 +71,13 @@ export function ProgressCrossTab({
       <tbody>
         {rowsSorted.map((r, idx) => {
           const span = rowSpan.get(r.RowIDX);
-          const even = idx % 2 === 1;
-          const rowBg = even ? "#fcfdff" : "#ffffff";
+          const isOddRow = idx % 2 === 1;
+          const rowBg = isOddRow ? "#fcfdff" : "#ffffff";
           const statusValues = data.columns.map(
             (c) => cellMap.get(`${r.RowIDX}-${c.ColIDX}`) ?? "",
           );
           const prog = rowProgress(statusValues);
-          const barCol = prog.pct < 60 ? "#e59422" : "#2ea24a";
+          const barCol = barColor(prog.pct);
           return (
             <tr key={r.RowIDX} style={{ height: 54 }}>
               {span ? (

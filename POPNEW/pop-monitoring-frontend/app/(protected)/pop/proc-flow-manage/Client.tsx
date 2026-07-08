@@ -243,6 +243,10 @@ export default function ProcFlowManageClient() {
   /* ---------- 렌더 ---------- */
   const models = lookups.data?.models ?? [];
   const specs = lookups.data?.specs ?? [];
+  const selEntry = entryRows[0];
+  const entryHeader = selectedPlanNo
+    ? `${selectedPlanNo}${selEntry ? ` · ${(selEntry.ModelName ?? "").trim()} ${(selEntry.SerialNo ?? "").trim()}` : ""}`
+    : "생산계획 선택";
   return (
     <div className="flex h-screen flex-col gap-2.5 bg-[#F5F7FA] p-2.5">
       <header className="flex shrink-0 items-center gap-3 rounded-xl border border-[#e9edf3] bg-white px-4 py-3 shadow-[0_2px_10px_rgba(20,40,80,0.05)]">
@@ -299,7 +303,7 @@ export default function ProcFlowManageClient() {
           <section className={`${CARD_CLS} flex min-h-0 flex-[3] flex-col`}>
             <div className={CARD_HD_CLS}>
               <h2 className={CARD_TITLE_CLS}>실적입력</h2>
-              <span className={CARD_SUB_CLS}>{selectedPlanNo ?? "생산계획 선택"}</span>
+              <span className={CARD_SUB_CLS}>{entryHeader}</span>
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
               <EntryGrid

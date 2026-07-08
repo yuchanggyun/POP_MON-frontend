@@ -5,7 +5,7 @@
 
 import type { PlanRow } from "../_lib/api";
 import { nstr } from "../_lib/api";
-import { parseRate } from "../_lib/ui";
+import { barColor, parseRate } from "../_lib/ui";
 
 const TH =
   "sticky top-0 z-10 bg-[#fafbfd] px-2.5 py-2 text-left text-[10.5px] font-bold text-[#6b7a90] border-b border-[#eef1f5]";
@@ -37,7 +37,8 @@ export function PlanGrid({
         {rows.map((r) => {
           const selected = r.ProdPlanNo === selectedProdPlanNo;
           const rate = parseRate(r.CompleteRate);
-          const barCol = rate.tone === "mid" ? "#e59422" : "#2ea24a";
+          const barCol = barColor(rate.pct);
+          const hasRate = nstr(r.CompleteRate) !== "";
           return (
             <tr
               key={`${r.ProdPlanSeq}-${nstr(r.SerialNo)}`}
@@ -54,17 +55,18 @@ export function PlanGrid({
               <td className={`${TD} text-center`}>{nstr(r.SerialNo)}</td>
               <td className={TD}>{nstr(r.SalesArea)}</td>
               <td className={TD}>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-[6px] w-[44px] overflow-hidden rounded-full bg-[#eef1f6]">
-                    <i
-                      className="block h-full rounded-full"
-                      style={{ width: `${rate.pct}%`, backgroundColor: barCol }}
-                    />
+                {hasRate ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-[6px] w-[44px] overflow-hidden rounded-full bg-[#eef1f6]">
+                      <i className="block h-full rounded-full" style={{ width: `${rate.pct}%`, backgroundColor: barCol }} />
+                    </span>
+                    <span className="text-[11px] font-extrabold" style={{ color: barCol }}>
+                      {rate.pct}%
+                    </span>
                   </span>
-                  <span className="text-[11px] font-extrabold" style={{ color: barCol }}>
-                    {rate.pct}%
-                  </span>
-                </span>
+                ) : (
+                  <span className="text-[#b7c0cd]">-</span>
+                )}
               </td>
             </tr>
           );
