@@ -116,12 +116,14 @@ export default function TrackPageClient() {
       return;
     }
 
+    // 가드로 non-null 확정 — 중첩 async 클로저로 narrowing이 전파되지 않아 지역 캡처
+    const lotId = selectedLotId;
     let isMounted = true;
 
     async function loadDetail() {
       try {
         // lotId 형식: {prodPlanSeq}-{modelSeq}-{serialNo}
-        const [prodPlanSeq, modelSeq, serialNo] = selectedLotId.split("-");
+        const [prodPlanSeq, modelSeq, serialNo] = lotId.split("-");
 
         const response = await fetchUnitDetail({
           prodPlanSeq: parseInt(prodPlanSeq, 10),
