@@ -53,6 +53,12 @@ describe('patch-history repository (int)', () => {
     expect(jul!.workCount).toBeGreaterThanOrEqual(2);
   });
 
+  it('summary(module): 모듈별 그룹 — 행 존재 + 모든 bucket 비어있지 않음(NULL 없음)', async () => {
+    const rows = await repo.summary({ from: '2026-01-01', to: '2026-08-01', groupBy: 'module' });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => typeof r.bucket === 'string' && r.bucket.length > 0)).toBe(true);
+  });
+
   it('evdmOnly=true: 작업목록 결과가 존재하고 앵커 포함', async () => {
     const rows = await repo.listWorks({ from: '2026-01-01', to: '2026-08-01', evdmOnly: true });
     expect(rows.length).toBeGreaterThan(0);

@@ -69,7 +69,7 @@ export class PatchHistoryRepository {
     const where = ['H.LastDateTime >= @from', 'H.LastDateTime < @to', 'H.DBWorkSeq > 0'];
     if (q.evdmOnly) where.push(EVDM_LIKE);
     const workKey = "CONVERT(varchar(20), H.DBPatchSeq) + '-' + CONVERT(varchar(20), H.DBWorkSeq)";
-    const bucketExpr = q.groupBy === 'month' ? "CONVERT(char(7), H.LastDateTime, 23)" : 'MAX(P.DBPatchName)';
+    const bucketExpr = q.groupBy === 'month' ? "CONVERT(char(7), H.LastDateTime, 23)" : "ISNULL(MAX(P.DBPatchName), N'(미분류)')";
     const groupBy = q.groupBy === 'month' ? "CONVERT(char(7), H.LastDateTime, 23)" : 'H.DBPatchSeq';
     const join = q.groupBy === 'module' ? `LEFT JOIN ${P} P ON P.DBPatchSeq = H.DBPatchSeq` : '';
     const result = await req.query(`
