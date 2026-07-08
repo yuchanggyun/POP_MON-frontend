@@ -1,15 +1,15 @@
 // app/(protected)/pop/proc-flow-manage/_components/PlanGrid.tsx
-// 생산계획(SS1) — 행 클릭으로 실적입력(SS2) 조회 대상 선택.
-// Lua 규칙: CompleteRate '100.00%' 행 배경 #DBEEF3 (스펙 §1.5-A).
+// 생산계획(SS1) — 행 클릭으로 실적입력 조회. A안: 완료율 미니 바 + 선택행 accent.
 
 "use client";
 
 import type { PlanRow } from "../_lib/api";
 import { nstr } from "../_lib/api";
+import { parseRate } from "../_lib/ui";
 
 const TH =
-  "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1.5 py-1 text-center text-[12px] font-bold text-[#1b2430]";
-const TD = "border border-[#c3c9d1] px-1.5 py-0.5 text-[12px]";
+  "sticky top-0 z-10 bg-[#fafbfd] px-2.5 py-2 text-left text-[10.5px] font-bold text-[#6b7a90] border-b border-[#eef1f5]";
+const TD = "border-b border-[#f4f6f9] px-2.5 py-2 text-[11.5px] text-[#33415c]";
 
 export function PlanGrid({
   rows,
@@ -27,28 +27,45 @@ export function PlanGrid({
       <thead>
         <tr>
           <th className={TH} style={{ minWidth: 130 }}>생산계획번호</th>
-          <th className={TH} style={{ minWidth: 90 }}>기종</th>
-          <th className={TH} style={{ minWidth: 50 }}>호기</th>
-          <th className={TH} style={{ minWidth: 130 }}>수요부(국가)</th>
-          <th className={TH} style={{ minWidth: 60 }}>완료율</th>
+          <th className={TH} style={{ minWidth: 80 }}>기종</th>
+          <th className={TH} style={{ minWidth: 46, textAlign: "center" }}>호기</th>
+          <th className={TH} style={{ minWidth: 120 }}>수요부(국가)</th>
+          <th className={TH} style={{ minWidth: 92 }}>완료율</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((r) => {
-          const done = nstr(r.CompleteRate) === "100.00%";
           const selected = r.ProdPlanNo === selectedProdPlanNo;
+          const rate = parseRate(r.CompleteRate);
+          const barCol = rate.tone === "mid" ? "#e59422" : "#2ea24a";
           return (
             <tr
               key={`${r.ProdPlanSeq}-${nstr(r.SerialNo)}`}
               onClick={() => onSelect(r)}
-              className={`cursor-pointer hover:bg-[#eaf3fb] ${selected ? "outline outline-2 -outline-offset-2 outline-[#2e6da4]" : ""}`}
-              style={{ backgroundColor: done ? "#DBEEF3" : "#FFFFFF" }}
+              className="cursor-pointer hover:bg-[#f5f9ff]"
+              style={
+                selected
+                  ? { backgroundColor: "#eff5ff", boxShadow: "inset 3px 0 0 #2a63d6" }
+                  : undefined
+              }
             >
-              <td className={`${TD} text-left`}>{r.ProdPlanNo}</td>
-              <td className={`${TD} text-left`}>{nstr(r.ModelName)}</td>
+              <td className={`${TD} font-bold text-[#26324a]`}>{r.ProdPlanNo}</td>
+              <td className={TD}>{nstr(r.ModelName)}</td>
               <td className={`${TD} text-center`}>{nstr(r.SerialNo)}</td>
-              <td className={`${TD} text-left`}>{nstr(r.SalesArea)}</td>
-              <td className={`${TD} text-right`}>{nstr(r.CompleteRate) || "-"}</td>
+              <td className={TD}>{nstr(r.SalesArea)}</td>
+              <td className={TD}>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-[6px] w-[44px] overflow-hidden rounded-full bg-[#eef1f6]">
+                    <i
+                      className="block h-full rounded-full"
+                      style={{ width: `${rate.pct}%`, backgroundColor: barCol }}
+                    />
+                  </span>
+                  <span className="text-[11px] font-extrabold" style={{ color: barCol }}>
+                    {rate.pct}%
+                  </span>
+                </span>
+              </td>
             </tr>
           );
         })}
