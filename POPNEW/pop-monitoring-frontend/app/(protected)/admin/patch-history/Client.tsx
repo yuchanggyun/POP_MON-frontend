@@ -30,14 +30,14 @@ export default function Client() {
 
   useEffect(() => { fetchModules().then(setModules).catch(() => setModules([])); }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (gb: "month" | "module" = groupBy) => {
     setLoading(true); setError(null);
     const f: WorksFilter = { from, to, module: moduleName || undefined, evdmOnly, keyword: keyword || undefined, failOnly };
     // to는 종료일 포함 위해 +1일
     const toPlus = ymd(new Date(new Date(to).getTime() + 86400000));
     try {
       const [s, w] = await Promise.all([
-        fetchSummary(from, toPlus, groupBy, evdmOnly),
+        fetchSummary(from, toPlus, gb, evdmOnly),
         fetchWorks({ ...f, to: toPlus }),
       ]);
       setSummary(s); setWorks(w); setSelected(null); setItems([]);
@@ -85,8 +85,8 @@ export default function Client() {
         <Kpi label="작업(배치) 수" value={works.length} />
       </div>
       <div style={{ marginBottom: 8 }}>
-        <button onClick={() => { setGroupBy("month"); void load(); }} style={{ fontWeight: groupBy === "month" ? 700 : 400 }}>월별</button>
-        <button onClick={() => { setGroupBy("module"); void load(); }} style={{ fontWeight: groupBy === "module" ? 700 : 400 }}>모듈별</button>
+        <button onClick={() => { setGroupBy("month"); void load("month"); }} style={{ fontWeight: groupBy === "month" ? 700 : 400 }}>월별</button>
+        <button onClick={() => { setGroupBy("module"); void load("module"); }} style={{ fontWeight: groupBy === "module" ? 700 : 400 }}>모듈별</button>
       </div>
       <SummaryBars rows={summary} />
 
