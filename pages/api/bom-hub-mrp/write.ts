@@ -59,6 +59,7 @@ const ACTION_SPECS: Record<string, { tag: 'U' | 'D' | 'A'; fields: FieldSpec[] }
 };
 
 function coerce(spec: FieldSpec, v: unknown): string | number | null {
+  if (Array.isArray(v)) return null;
   if (v === null || v === undefined || v === '') return spec.required ? null : '';
   if (spec.type === 'int') {
     const n = Number(v);
@@ -79,7 +80,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(403).json({ ok: false, error: '쓰기 경로가 비활성화되어 있습니다 (MRP_WRITE_ENABLED).', code: 'GATE_OFF' });
   }
   const { action, userSeq, rows } = req.body ?? {};
-  const spec = ACTION_SPECS[String(action)];
+  const actionKey = String(action);
+  const spec = Object.prototype.hasOwnProperty.call(ACTION_SPECS, actionKey) ? ACTION_SPECS[actionKey] : undefined;
   if (!spec) return res.status(400).json({ ok: false, error: '알 수 없는 action', code: 'BAD_PARAM' });
   const uid = Number(userSeq);
   if (!Number.isInteger(uid) || uid <= 0) {
@@ -94,9 +96,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // 행 재구성: 허용 필드만 + WorkingTag 서버 강제 (필드 밀반입·태그 혼입 차단)
   const clean: Record<string, unknown>[] = [];
   for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (typeof row !== 'object' || row === null || Array.isArray(row)) {
+      return res.status(400).json({ ok: false, error: `rows[${i}] 형식 오류(객체 필요)`, code: 'BAD_PARAM' });
+    }
     const out: Record<string, unknown> = { WorkingTag: spec.tag };
     for (const f of spec.fields) {
-      const v = coerce(f, (rows[i] as Record<string, unknown>)[f.key]);
+      const v = coerce(f, (row as Record<string, unknown>)[f.key]);
       if (v === null && f.required) {
         return res.status(400).json({ ok: false, error: `rows[${i}].${f.key} 값 오류`, code: 'BAD_PARAM' });
       }
