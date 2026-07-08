@@ -1,0 +1,176 @@
+{
+  "pgmSeq": 2003588,
+  "pgmId": "FrmPDLocation_POP_evdm",
+  "caption": "POP 공정로케이션_evdm",
+  "route": "pop/base/location",
+  "searchControls": [
+    {
+      "name": "txtProcLocName",
+      "caption": "공정로케이션",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProcLocName",
+      "maxLength": 10,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtBizUnitName",
+      "caption": "사업부문",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "BizUnitName",
+      "maxLength": 0,
+      "codeHelpConst": 10003
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS1",
+      "addRowsCount": 20,
+      "columns": [
+        {
+          "col": 1,
+          "title": "사업부코드",
+          "dataField": "BizUnit",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "사업부문",
+          "dataField": "BizUnitName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 10003,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "공정로케이션내부코드",
+          "dataField": "ProcLocSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "공정로케이션",
+          "dataField": "ProcLocName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "evdm_SPDLocationQuery",
+          "serviceSeq": 2003115,
+          "methodSeq": 1,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDLocationCheck",
+          "serviceSeq": 2003115,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDLocationSave",
+          "serviceSeq": 2003115,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143001
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDLocationCheck",
+          "serviceSeq": 2003093,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        },
+        {
+          "sp": "evdm_SPDLocationSave",
+          "serviceSeq": 2003093,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 0
+        }
+      ]
+    }
+  ],
+  "deadItems": [
+    {
+      "methodSeq": 5,
+      "executeSeq": 3,
+      "reason": "ServiceSeq=0"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 8,
+      "reason": "ServiceSeq=0"
+    }
+  ],
+  "lua": [
+    {
+      "methodSeq": 4,
+      "executeSeq": 0,
+      "methodName": "CutSS1",
+      "chars": 0,
+      "file": "mtd4_exec0_CutSS1.lua"
+    },
+    {
+      "methodSeq": 12,
+      "executeSeq": 1,
+      "methodName": "ChkProc",
+      "chars": 247,
+      "file": "mtd12_exec1_ChkProc.lua"
+    },
+    {
+      "methodSeq": 15,
+      "executeSeq": 1,
+      "methodName": "Init",
+      "chars": 57,
+      "file": "mtd15_exec1_Init.lua"
+    }
+  ]
+}

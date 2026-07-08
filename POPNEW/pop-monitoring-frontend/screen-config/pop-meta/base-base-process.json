@@ -1,0 +1,350 @@
+{
+  "pgmSeq": 2003570,
+  "pgmId": "FrmPDBaseProcess_POP_evdm",
+  "caption": "POP 공정명등록_evdm",
+  "route": "pop/base/base-process",
+  "searchControls": [
+    {
+      "name": "txtProcName",
+      "caption": "공정명",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProcName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "akFileUpload",
+      "caption": "",
+      "widget": "file",
+      "dataBlock": "DataBlock1",
+      "dataField": "FileSeq",
+      "maxLength": 0,
+      "codeHelpConst": 30
+    },
+    {
+      "name": "fltProcSeq",
+      "caption": "공정내부코드",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ProcSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS",
+      "addRowsCount": 15,
+      "columns": [
+        {
+          "col": 1,
+          "title": "공정내부코드",
+          "dataField": "ProcSeq",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "공정명",
+          "dataField": "ProcName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "비고",
+          "dataField": "Remark",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "첨부파일순번",
+          "dataField": "FileSeq",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "첨부파일명",
+          "dataField": "FileName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "파일삭제",
+          "dataField": "btnDelFile",
+          "cellType": 5,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
+      "name": "SS2",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "사업부문",
+          "dataField": "BizUnitName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "Loc코드",
+          "dataField": "LocSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "공정내부코드",
+          "dataField": "ProcSeq",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "공정로케이션내부코드",
+          "dataField": "ProcLocSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "공정로케이션명",
+          "dataField": "ProcLocName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 2000140,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "공정흐름명",
+          "dataField": "ProcTypeName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 2000139,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "공정흐름Seq",
+          "dataField": "ProcTypeSeq",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "기본여부",
+          "dataField": "IsDefault",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPBaseProcessQuery",
+          "serviceSeq": 2003115,
+          "methodSeq": 7,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPBaseProcessCheck",
+          "serviceSeq": 2003115,
+          "methodSeq": 10,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDPOPBaseProcessSave",
+          "serviceSeq": 2003115,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        },
+        {
+          "sp": "evdm_SPDLocationItemCheck",
+          "serviceSeq": 2003115,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143002
+        },
+        {
+          "sp": "evdm_SPDLocationItemSave",
+          "serviceSeq": 2003115,
+          "methodSeq": 4,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPBaseProcessCheck",
+          "serviceSeq": 2003115,
+          "methodSeq": 10,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDPOPBaseProcessSave",
+          "serviceSeq": 2003115,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    },
+    {
+      "event": "시트삭제(생산로케이션 연결)",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDLocationItemCheck",
+          "serviceSeq": 2003115,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143002
+        },
+        {
+          "sp": "evdm_SPDLocationItemSave",
+          "serviceSeq": 2003115,
+          "methodSeq": 4,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 2,
+      "executeSeq": 5,
+      "methodName": "Save",
+      "chars": 91,
+      "file": "mtd2_exec5_Save.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 8,
+      "methodName": "Save",
+      "chars": 24,
+      "file": "mtd2_exec8_Save.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 1,
+      "methodName": "AKFileUpDown",
+      "chars": 1218,
+      "file": "mtd4_exec1_AKFileUpDown.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "Compleate",
+      "chars": 257,
+      "file": "mtd5_exec1_Compleate.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 1,
+      "methodName": "DelFile",
+      "chars": 433,
+      "file": "mtd6_exec1_DelFile.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 3,
+      "methodName": "QuerySS2",
+      "chars": 132,
+      "file": "mtd7_exec3_QuerySS2.lua"
+    }
+  ]
+}

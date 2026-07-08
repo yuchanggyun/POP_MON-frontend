@@ -1,0 +1,335 @@
+{
+  "pgmSeq": 2003579,
+  "pgmId": "FrmPDProcTemplate_POP_evdm",
+  "caption": "POP 공정템플릿등록_evdm",
+  "route": "pop/base/proc-template",
+  "searchControls": [
+    {
+      "name": "txtTemplateNameQ",
+      "caption": "공정템플릿명",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "TemplateName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtClassName",
+      "caption": "중분류명",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ClassName",
+      "maxLength": 0,
+      "codeHelpConst": 2000084
+    },
+    {
+      "name": "fltTemplateSeq",
+      "caption": "TemplateSeq",
+      "widget": "hidden",
+      "dataBlock": "DataBlock1",
+      "dataField": "TemplateSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtTemplateName",
+      "caption": "공정템플릿명",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "TemplateName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS1",
+      "addRowsCount": 20,
+      "columns": [
+        {
+          "col": 1,
+          "title": "공정템플릿내부코드",
+          "dataField": "TemplateSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "중분류명",
+          "dataField": "ClassName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 2000084,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "공정템플릿명",
+          "dataField": "TemplateName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "중분류코드",
+          "dataField": "ClassSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "비고",
+          "dataField": "Remark",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
+      "name": "SS2",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "TemplateSeq",
+          "dataField": "TemplateSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "순번",
+          "dataField": "Serl",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "공정순서",
+          "dataField": "ProcNo",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "공정흐름유형코드",
+          "dataField": "ProcTypeSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "공정흐름명",
+          "dataField": "ProcTypeName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 2000139,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "후속공정순서",
+          "dataField": "ToProcNo",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "최종공정여부",
+          "dataField": "IsLastProc",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPProcTemplateQuery",
+          "serviceSeq": 2003084,
+          "methodSeq": 13,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPProcTemplateCheck",
+          "serviceSeq": 2003084,
+          "methodSeq": 14,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDPOPProcTemplateSave",
+          "serviceSeq": 2003084,
+          "methodSeq": 15,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        },
+        {
+          "sp": "evdm_SPDPOPProcTemplateItemCheck",
+          "serviceSeq": 2003084,
+          "methodSeq": 16,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDPOPProcTemplateItemSave",
+          "serviceSeq": 2003084,
+          "methodSeq": 17,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        },
+        {
+          "sp": "evdm_SPDProcTypeSubCheck_POP",
+          "serviceSeq": 2003047,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDProcTypeSubSave_POP",
+          "serviceSeq": 2003047,
+          "methodSeq": 6,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 1,
+      "executeSeq": 1,
+      "methodName": "New",
+      "chars": 0,
+      "file": "mtd1_exec1_New.lua"
+    },
+    {
+      "methodSeq": 1,
+      "executeSeq": 3,
+      "methodName": "New",
+      "chars": 0,
+      "file": "mtd1_exec3_New.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 7,
+      "methodName": "Query",
+      "chars": 20,
+      "file": "mtd2_exec7_Query.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 5,
+      "methodName": "Save",
+      "chars": 101,
+      "file": "mtd3_exec5_Save.lua"
+    },
+    {
+      "methodSeq": 10,
+      "executeSeq": 0,
+      "methodName": "QuerySS2",
+      "chars": 71,
+      "file": "mtd10_exec0_QuerySS2.lua"
+    },
+    {
+      "methodSeq": 10,
+      "executeSeq": 1,
+      "methodName": "QuerySS2",
+      "chars": 69,
+      "file": "mtd10_exec1_QuerySS2.lua"
+    },
+    {
+      "methodSeq": 10,
+      "executeSeq": 4,
+      "methodName": "QuerySS2",
+      "chars": 139,
+      "file": "mtd10_exec4_QuerySS2.lua"
+    },
+    {
+      "methodSeq": 11,
+      "executeSeq": 2,
+      "methodName": "Cut",
+      "chars": 104,
+      "file": "mtd11_exec2_Cut.lua"
+    },
+    {
+      "methodSeq": 12,
+      "executeSeq": 1,
+      "methodName": "ChkProc",
+      "chars": 247,
+      "file": "mtd12_exec1_ChkProc.lua"
+    },
+    {
+      "methodSeq": 15,
+      "executeSeq": 1,
+      "methodName": "Init",
+      "chars": 57,
+      "file": "mtd15_exec1_Init.lua"
+    }
+  ]
+}

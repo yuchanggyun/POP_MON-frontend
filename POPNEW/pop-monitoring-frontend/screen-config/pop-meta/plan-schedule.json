@@ -1,0 +1,186 @@
+{
+  "pgmSeq": 2003614,
+  "pgmId": "FrmPDPOPDailyWorkList_evdm",
+  "caption": "POP 공정일정조회_evdm",
+  "route": "pop/plan/schedule",
+  "searchControls": [
+    {
+      "name": "txtFactUnitNameS",
+      "caption": "생산사업장",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "FactUnitName",
+      "maxLength": 0,
+      "codeHelpConst": 60001
+    },
+    {
+      "name": "fltProdPlanSeq",
+      "caption": "생산계획Seq",
+      "widget": "hidden",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProdPlanSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtModelNameS",
+      "caption": "기종",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ModelName",
+      "maxLength": 0,
+      "codeHelpConst": 2000166
+    },
+    {
+      "name": "txtSerialNoS",
+      "caption": "호기",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "SerialNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtSpecNameS",
+      "caption": "사양구조",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "SpecName",
+      "maxLength": 0,
+      "codeHelpConst": 2000165
+    }
+  ],
+  "grids": [
+    {
+      "name": "SSNew",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "기종",
+          "dataField": "ModelName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "제작호기",
+          "dataField": "SerialNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "공정계획일자",
+          "dataField": "MinorName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
+      "name": "SSNew2",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "기종",
+          "dataField": "ModelName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "제작호기",
+          "dataField": "SerialNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "작업공수 / 작업상태",
+          "dataField": "StatusValue",
+          "cellType": 19,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 1,
+      "executeSeq": 1,
+      "methodName": "CodeHelp1",
+      "chars": 250,
+      "file": "mtd1_exec1_CodeHelp1.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 1,
+      "methodName": "CodeHelp2",
+      "chars": 202,
+      "file": "mtd2_exec1_CodeHelp2.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 1,
+      "methodName": "Save",
+      "chars": 150,
+      "file": "mtd4_exec1_Save.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 3,
+      "methodName": "Tab2Query",
+      "chars": 30,
+      "file": "mtd8_exec3_Tab2Query.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 5,
+      "methodName": "Tab2Query",
+      "chars": 51,
+      "file": "mtd8_exec5_Tab2Query.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 6,
+      "methodName": "Tab2Query",
+      "chars": 40,
+      "file": "mtd8_exec6_Tab2Query.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 1,
+      "methodName": "CodeHelp3",
+      "chars": 249,
+      "file": "mtd9_exec1_CodeHelp3.lua"
+    }
+  ]
+}

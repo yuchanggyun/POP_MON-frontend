@@ -1,0 +1,851 @@
+{
+  "pgmSeq": 2003819,
+  "pgmId": "FrmPDProdPlanUpdate_POP_evdm",
+  "caption": "POP 공정계획수정_evdm",
+  "route": "pop/plan/update",
+  "searchControls": [
+    {
+      "name": "txtProdPlanNo",
+      "caption": "생산계획번호",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProdPlanNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "datEndDate",
+      "caption": "~",
+      "widget": "date",
+      "dataBlock": "DataBlock1",
+      "dataField": "EndDate",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "fltProdPlanSeq",
+      "caption": "생산계획Seq",
+      "widget": "hidden",
+      "dataBlock": "DataBlock2",
+      "dataField": "ProdPlanSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtModelSeq",
+      "caption": "기종코드",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ModelSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtModelName",
+      "caption": "기종",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ModelName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtSerialNo",
+      "caption": "호기",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "SerialNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "fltTemplateSeq",
+      "caption": "템플릿seq",
+      "widget": "hidden",
+      "dataBlock": "DataBlock2",
+      "dataField": "TemplateSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtTemplateName",
+      "caption": "공정템플릿",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock2",
+      "dataField": "TemplateName",
+      "maxLength": 0,
+      "codeHelpConst": 2000141
+    },
+    {
+      "name": "fltAddDate",
+      "caption": "일정미루기",
+      "widget": "hidden",
+      "dataBlock": "DataBlock2",
+      "dataField": "AddDate",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtModelNameS",
+      "caption": "기종",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ModelName",
+      "maxLength": 0,
+      "codeHelpConst": 2000084
+    },
+    {
+      "name": "txtTemplateNameS",
+      "caption": "공정템플릿",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "TemplateName",
+      "maxLength": 0,
+      "codeHelpConst": 2000141
+    },
+    {
+      "name": "txtItemClassMNameS",
+      "caption": "중분류",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemClassMName",
+      "maxLength": 0,
+      "codeHelpConst": 18098
+    },
+    {
+      "name": "fltItemClassSeq",
+      "caption": "중분류코드",
+      "widget": "hidden",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemClassSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemClassMName",
+      "caption": "중분류",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemClassMName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtProcSrtDate",
+      "caption": "공정계획시작일",
+      "widget": "date",
+      "dataBlock": "DataBlock2",
+      "dataField": "ProcSrtDate",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "cmbBizUnit",
+      "caption": "생산사업장",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "FactUnitName",
+      "maxLength": 0,
+      "codeHelpConst": 60001
+    },
+    {
+      "name": "datSrtDate",
+      "caption": "생산계획시작일",
+      "widget": "date",
+      "dataBlock": "DataBlock1",
+      "dataField": "SrtDate",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SSNew",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "선택",
+          "dataField": "Select",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "공정계획코드",
+          "dataField": "PoPProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "계획코드",
+          "dataField": "ProdPlanSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "생산계획번호",
+          "dataField": "ProdPlanNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "생산사업장코드",
+          "dataField": "FactUnit",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "생산사업장",
+          "dataField": "FactUnitName",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "제품Seq",
+          "dataField": "ItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "제품번호",
+          "dataField": "ItemNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "제품명",
+          "dataField": "ItemName",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "생산계획수량",
+          "dataField": "ProdQty",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "시작일자",
+          "dataField": "SrtDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "종료일자",
+          "dataField": "EndDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "품목중분류코드",
+          "dataField": "ItemClassSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 14,
+          "title": "품목중분류",
+          "dataField": "ItemClassMName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 18098,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 15,
+          "title": "기종코드",
+          "dataField": "ModelSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 16,
+          "title": "기종",
+          "dataField": "ModelName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 2000104,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 17,
+          "title": "호기",
+          "dataField": "SerialNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 18,
+          "title": "템플릿코드",
+          "dataField": "TemplateSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 19,
+          "title": "템플릿",
+          "dataField": "TemplateName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 2000141,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 20,
+          "title": "공정계획시작일",
+          "dataField": "ProcSrtDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 21,
+          "title": "일정미루기",
+          "dataField": "AddDate",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
+      "name": "SSNew2",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 0,
+          "title": "선택",
+          "dataField": "Select",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "PoPProcSeq",
+          "dataField": "PoPProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "PoPProcSerl",
+          "dataField": "PoPProcSerl",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "TemplateSeq",
+          "dataField": "TemplateSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "TemplatProcNo",
+          "dataField": "TemplatProcNo",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "TemplatToProcNo",
+          "dataField": "TemplatToProcNo",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "ProcTypeSeq",
+          "dataField": "ProcTypeSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "ProcTypeProcNo",
+          "dataField": "ProcTypeProcNo",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "ProcTypeToProcNo",
+          "dataField": "ProcTypeToProcNo",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "ProcSeq",
+          "dataField": "ProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "공정명",
+          "dataField": "ProcName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "소요시간",
+          "dataField": "StdWorkTime",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "ProcLocSeq",
+          "dataField": "ProcLocSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 14,
+          "title": "공정로케이션",
+          "dataField": "ProcLocName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 2000140,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 15,
+          "title": "시작일자",
+          "dataField": "SrtDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 16,
+          "title": "시작시간",
+          "dataField": "SrtTime",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 17,
+          "title": "종료일자",
+          "dataField": "EndDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 18,
+          "title": "종료시간",
+          "dataField": "EndTime",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 19,
+          "title": "최초작업일시",
+          "dataField": "MinWT",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 20,
+          "title": "최종작업일시",
+          "dataField": "MaxWT",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 21,
+          "title": "작업공수",
+          "dataField": "ToTWorkTime",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 22,
+          "title": "실적수량",
+          "dataField": "OKQty",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 23,
+          "title": "작업인원수",
+          "dataField": "WorkerQty",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPProcPlanQuery",
+          "serviceSeq": 2003109,
+          "methodSeq": 1,
+          "via": "direct",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "개별계획저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPProcUpdateCheck",
+          "serviceSeq": 2003109,
+          "methodSeq": 20,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDPOPProcUpdateSave",
+          "serviceSeq": 2003109,
+          "methodSeq": 16,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    },
+    {
+      "event": "일괄계획저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPProcPlanAllCheck",
+          "serviceSeq": 2003109,
+          "methodSeq": 10,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDPOPProcPlanAllSave",
+          "serviceSeq": 2003109,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 1,
+      "executeSeq": 4,
+      "methodName": "Query",
+      "chars": 333,
+      "file": "mtd1_exec4_Query.lua"
+    },
+    {
+      "methodSeq": 1,
+      "executeSeq": 5,
+      "methodName": "Query",
+      "chars": 181,
+      "file": "mtd1_exec5_Query.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 4,
+      "methodName": "SSNewQuery",
+      "chars": 526,
+      "file": "mtd2_exec4_SSNewQuery.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 5,
+      "methodName": "SSNewQuery",
+      "chars": 268,
+      "file": "mtd2_exec5_SSNewQuery.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 6,
+      "methodName": "SSNewQuery",
+      "chars": 219,
+      "file": "mtd2_exec6_SSNewQuery.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 2,
+      "methodName": "Save",
+      "chars": 491,
+      "file": "mtd3_exec2_Save.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 3,
+      "methodName": "Save",
+      "chars": 123,
+      "file": "mtd3_exec3_Save.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 5,
+      "methodName": "Save",
+      "chars": 395,
+      "file": "mtd3_exec5_Save.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 6,
+      "methodName": "Save",
+      "chars": 304,
+      "file": "mtd3_exec6_Save.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 7,
+      "methodName": "Save",
+      "chars": 135,
+      "file": "mtd3_exec7_Save.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 2,
+      "methodName": "SaveAll",
+      "chars": 440,
+      "file": "mtd4_exec2_SaveAll.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 3,
+      "methodName": "SaveAll",
+      "chars": 508,
+      "file": "mtd4_exec3_SaveAll.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 6,
+      "methodName": "SaveAll",
+      "chars": 185,
+      "file": "mtd4_exec6_SaveAll.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "CodeHelp",
+      "chars": 214,
+      "file": "mtd5_exec1_CodeHelp.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 1,
+      "methodName": "TemplateView",
+      "chars": 184,
+      "file": "mtd6_exec1_TemplateView.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 2,
+      "methodName": "TemplateView",
+      "chars": 136,
+      "file": "mtd6_exec2_TemplateView.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 6,
+      "methodName": "TemplateView",
+      "chars": 267,
+      "file": "mtd6_exec6_TemplateView.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 1,
+      "methodName": "CodeHelp_T",
+      "chars": 405,
+      "file": "mtd7_exec1_CodeHelp_T.lua"
+    }
+  ]
+}
