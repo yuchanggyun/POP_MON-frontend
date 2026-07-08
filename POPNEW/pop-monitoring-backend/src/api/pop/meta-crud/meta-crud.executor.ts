@@ -57,14 +57,18 @@ export class MetaCrudExecutor {
     await tx.begin();
     try {
       const originalXml = buildWriteEnvelope(rows);
-      let previousRows: Record<string, unknown>[] = [];
+      let previousRows: Record<string, unknown>[] = recordsToRows(rows);
       let lastRows: Record<string, unknown>[] = [];
+      let executed = false;
       for (const step of chain) {
         if (!whitelist.has(step.sp)) {
           throw new Error(`화이트리스트 밖 SP: ${step.sp}`);
         }
-        if (step.input === 'previous' && previousRows.length === 0 && lastRows.length > 0) {
-          break; // 직전 단계가 0행 출력 → K-WF 후속 생략 재현
+        // K-WF 후속생략(work-entry proc.repository.ts:247-248 선례): 직전 단계가 실행됐고
+        // 그 출력이 0행이면, 직전출력을 입력으로 받는(previous) 단계는 건너뛴다.
+        // executed 플래그로 '첫 단계가 previous'인 경우의 오발화를 막는다(첫 단계는 초기 rows로 실행).
+        if (step.input === 'previous' && executed && lastRows.length === 0) {
+          break;
         }
         const xml =
           step.input === 'original' ? originalXml : buildWriteEnvelope(previousRows);
@@ -80,6 +84,7 @@ export class MetaCrudExecutor {
         lastRows = recordsToRows(
           (result.recordset ?? []) as Record<string, unknown>[],
         );
+        executed = true;
         if (hasErrorRows(lastRows)) {
           await tx.rollback();
           return { ok: false, rows: lastRows };

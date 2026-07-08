@@ -1,5 +1,14 @@
+import * as sql from 'mssql';
 import { MetaCrudExecutor } from './meta-crud.executor';
 import { MetaCrudRegistry } from './meta-crud.types';
+
+jest.mock('mssql', () => ({
+  Transaction: jest.fn(),
+  Request: jest.fn(),
+  NVarChar: jest.fn(() => 'NVarChar'),
+  Int: 'Int',
+  MAX: 'MAX',
+}));
 
 const REG: MetaCrudRegistry = {
   screenKey: 'test', pgmSeq: 9999, defaultServiceSeq: 1111, writeGateEnvKey: 'X',
@@ -55,5 +64,74 @@ describe('MetaCrudExecutor.execWriteChain', () => {
       executor.execWriteChain(REG, 'nope', [{ WorkingTag: 'A' }], 603),
     ).rejects.toThrow('미등록 체인');
     expect(mssql.getPool).not.toHaveBeenCalled();
+  });
+});
+
+describe('MetaCrudExecutor.execWriteChain 후속생략(subsequent-step skip)', () => {
+  const CHAIN_REG: MetaCrudRegistry = {
+    screenKey: 'test', pgmSeq: 9999, defaultServiceSeq: 1111, writeGateEnvKey: 'X',
+    queries: {},
+    chains: { save: [{ sp: 'S1', input: 'original' }, { sp: 'S2', input: 'previous' }] },
+  };
+
+  function setupTx(recordsBySp: Record<string, Record<string, unknown>[]>) {
+    const tx = {
+      begin: jest.fn().mockResolvedValue(undefined),
+      commit: jest.fn().mockResolvedValue(undefined),
+      rollback: jest.fn().mockResolvedValue(undefined),
+    };
+    (sql.Transaction as unknown as jest.Mock).mockImplementation(() => tx);
+    const requests: Array<{ input: jest.Mock; execute: jest.Mock }> = [];
+    (sql.Request as unknown as jest.Mock).mockImplementation(() => {
+      const r = {
+        input: jest.fn().mockReturnThis(),
+        execute: jest.fn((spName: string) =>
+          Promise.resolve({ recordset: recordsBySp[spName] ?? [] }),
+        ),
+      };
+      requests.push(r);
+      return r;
+    });
+    return { tx, requests };
+  }
+
+  function mockMssqlForChain() {
+    return { request: jest.fn(), getPool: jest.fn().mockReturnValue({}) };
+  }
+
+  beforeEach(() => {
+    (sql.Transaction as unknown as jest.Mock).mockReset();
+    (sql.Request as unknown as jest.Mock).mockReset();
+  });
+
+  it('상류 0행 출력 → 하류 previous 단계 미실행 + commit + ok', async () => {
+    const { tx, requests } = setupTx({ S1: [] });
+    const executor = new MetaCrudExecutor(mockMssqlForChain() as never);
+    const res = await executor.execWriteChain(
+      CHAIN_REG, 'save', [{ WorkingTag: 'A' }], 603,
+    );
+    // S2는 Request 생성조차 되지 않아야 한다(후속생략 break가 execute 전에 발화)
+    expect(requests).toHaveLength(1);
+    expect(requests[0].execute).toHaveBeenCalledWith('S1');
+    expect(tx.commit).toHaveBeenCalledTimes(1);
+    expect(tx.rollback).not.toHaveBeenCalled();
+    expect(res).toEqual({ ok: true, rows: [] });
+  });
+
+  it('상류 N행 출력 → 하류 previous 단계 실행(직전출력 봉투 반영) + commit + ok', async () => {
+    const { tx, requests } = setupTx({ S1: [{ Status: 0, X: 1 }], S2: [{ Status: 0 }] });
+    const executor = new MetaCrudExecutor(mockMssqlForChain() as never);
+    const res = await executor.execWriteChain(
+      CHAIN_REG, 'save', [{ WorkingTag: 'A' }], 603,
+    );
+    expect(requests).toHaveLength(2);
+    expect(requests[1].execute).toHaveBeenCalledWith('S2');
+    // S2 입력 xmlDocument 봉투가 S1 출력(X=1)을 반영해야 한다
+    const s2Xml = requests[1].input.mock.calls.find(
+      (c: unknown[]) => c[0] === 'xmlDocument',
+    )?.[2];
+    expect(s2Xml).toContain('<X>1</X>');
+    expect(tx.commit).toHaveBeenCalledTimes(1);
+    expect(res.ok).toBe(true);
   });
 });
