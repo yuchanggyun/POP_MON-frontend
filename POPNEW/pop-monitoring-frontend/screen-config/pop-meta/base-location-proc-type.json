@@ -14,24 +14,6 @@
       "codeHelpConst": 2000136
     },
     {
-      "name": "txtProcName_",
-      "caption": "공정명",
-      "widget": "text",
-      "dataBlock": "DataBlock2",
-      "dataField": "ProcName",
-      "maxLength": 0,
-      "codeHelpConst": 0
-    },
-    {
-      "name": "txtProcLocName_",
-      "caption": "생산로케이션명",
-      "widget": "text",
-      "dataBlock": "DataBlock2",
-      "dataField": "ProcLocName",
-      "maxLength": 0,
-      "codeHelpConst": 0
-    },
-    {
       "name": "txtProcLocName",
       "caption": "생산로케이션명",
       "widget": "codehelp",
