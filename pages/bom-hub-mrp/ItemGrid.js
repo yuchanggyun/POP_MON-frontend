@@ -26,6 +26,13 @@ export default function ItemGrid({ rows, activeKey, onRowClick, edits, onEdit, c
     }
     if (col.key === 'IsCfm') {
       const cur = edited?.IsCfm ?? trimFlag(r.IsCfm);
+      if (!editable) {
+        return (
+          <td key={col.key} style={{ textAlign: 'center' }}>
+            <span className={cur === '1' ? styles.badgeOn : styles.badgeOff}>{cur === '1' ? '●' : '○'}</span>
+          </td>
+        );
+      }
       return (
         <td key={col.key} style={{ textAlign: 'center' }} className={edited?.IsCfm !== undefined ? styles.cellDirty : ''}>
           <input type="checkbox" checked={cur === '1'} disabled={!editable}
@@ -37,6 +44,7 @@ export default function ItemGrid({ rows, activeKey, onRowClick, edits, onEdit, c
     if (col.key === 'StkQty') {
       return (
         <td key={col.key} className={styles.num} title="더블클릭: 창고별 재고"
+          onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => { e.stopPropagation(); onWhStock(r.ItemNo); }}>
           {fmtQty(r.StkQty)}
         </td>
