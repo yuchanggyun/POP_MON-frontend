@@ -24,6 +24,15 @@ const STATE_BADGE: Record<string, { label: string; cls: string }> = {
   D: { label: "삭제", cls: "bg-red-100 text-red-700" },
 };
 
+// 일시 셀(CellType 6) 표시 포맷 — SP는 datetime/문자열 반환. YYYY-MM-DD HH:MM 로.
+function formatDateTime(v: unknown): string {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`;
+  return s; // 예상 밖 포맷은 원문
+}
+
 export default function EditableGrid({
   columns,
   rows,
@@ -37,21 +46,42 @@ export default function EditableGrid({
 
   const renderCell = (row: CrudRow, col: ScreenColumn) => {
     const value = row.data[col.dataField];
-    const editable = row.editing && !col.readOnly && row.state !== "D";
+    // CellType 6(일시)은 표시 전용 — 편집 대상 제외
+    const editable =
+      row.editing && !col.readOnly && row.state !== "D" && col.cellType !== 6;
+
     if (!editable) {
-      if (col.cellType === 4) return <input type="checkbox" checked={value === 1 || value === "1"} readOnly />;
+      if (col.cellType === 4) {
+        const checked =
+          value === 1 || String(value ?? "").trim() === "1";
+        return <input type="checkbox" checked={checked} readOnly />;
+      }
+      if (col.cellType === 6) {
+        return <span className="whitespace-nowrap text-gray-600">{formatDateTime(value)}</span>;
+      }
       return (
         <span className={col.cellType === 1 ? "block text-right tabular-nums" : undefined}>
           {String(value ?? "")}
         </span>
       );
     }
+    if (col.cellType === 4) {
+      const checked = value === 1 || String(value ?? "").trim() === "1";
+      return (
+        <input
+          type="checkbox"
+          checked={checked}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => onCellChange(row.key, col.dataField, e.target.checked ? "1" : "0")}
+        />
+      );
+    }
     if (col.cellType === 2) {
-      // 그리드 코드헬프 셀: dataField는 표시명(이름)을 담는다. SearchSelect는 seq 공간에서 동작하므로
-      // 현재 이름값에서 seq를 역룩업해 선택값으로 넘긴다. onChange(seq)는 소비 화면의 transform
-      // (behaviors.applyCellChange)이 seq→(seq필드,이름필드)로 해석한다(escape-hatch). 콤보 name 유일 가정.
       const chItems = comboItems[col.codeHelpConst] ?? [];
-      const curSeq = chItems.find((it) => String(it.name) === String(value ?? ""))?.seq ?? 0;
+      // seqField 있으면 동반 seq 필드에서 직접(비유일 name 안전), 없으면 이름 역룩업(화면1 폴백)
+      const curSeq = col.seqField
+        ? Number(row.data[col.seqField]) || 0
+        : chItems.find((it) => String(it.name) === String(value ?? ""))?.seq ?? 0;
       return (
         <div onClick={(e) => e.stopPropagation()}>
           <SearchSelect
@@ -65,7 +95,7 @@ export default function EditableGrid({
     }
     return (
       <input
-        type={col.cellType === 1 ? "number" : col.cellType === 6 ? "date" : "text"}
+        type={col.cellType === 1 ? "number" : "text"}
         maxLength={col.maxLength > 0 ? col.maxLength : undefined}
         className="w-full rounded border border-blue-300 px-1 text-sm"
         value={String(value ?? "")}

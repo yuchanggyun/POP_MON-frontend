@@ -14,12 +14,15 @@ export interface ScreenColumn {
   col: number;
   title: string;
   dataField: string;
-  cellType: number; // 0 텍스트 / 1 숫자 / 2 코드헬프 / 4 체크 / 6 날짜
+  cellType: number; // 0 텍스트 / 1 숫자 / 2 코드헬프 / 4 체크 / 6 일시
   hidden: boolean;
   readOnly: boolean;
   codeHelpConst: number;
   maxLength: number;
   decLength: number;
+  /** 코드헬프(cellType 2) 컬럼의 동반 seq 필드. 있으면 SearchSelect가 이 필드에서 seq를 직접 읽는다
+   *  (비유일 name 안전). 없으면 이름→seq 역룩업(화면1 폴백). 화면 config/behaviors가 주입. */
+  seqField?: string;
 }
 
 export interface ScreenGrid {
