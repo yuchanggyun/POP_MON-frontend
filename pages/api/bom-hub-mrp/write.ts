@@ -90,7 +90,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > ROWS_MAX) {
     return res.status(400).json({ ok: false, error: `rows 1~${ROWS_MAX}건`, code: 'BAD_PARAM' });
   }
-  if (action === 'stkQtySum' && rows.length !== 1) {
+  if (actionKey === 'stkQtySum' && rows.length !== 1) {
     return res.status(400).json({ ok: false, error: '발주권고량 계산은 MRP 1건 단위', code: 'BAD_PARAM' });
   }
   // 행 재구성: 허용 필드만 + WorkingTag 서버 강제 (필드 밀반입·태그 혼입 차단)
@@ -112,7 +112,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   try {
     const pool = await getPool();
-    const result = await execWriteChain(pool, String(action), clean, uid);
+    const result = await execWriteChain(pool, actionKey, clean, uid);
     if (!result.ok) {
       return res.status(409).json({ ok: false, error: firstErrorMessage(result.rows), code: 'SP_REJECTED', rows: result.rows });
     }
