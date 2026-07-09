@@ -1,6 +1,10 @@
 import { getPool } from '../../../../lib/db.mjs';
+import { publicLimiter, sameOrigin } from '../../../../lib/erp/guard.mjs';
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
+  if (!sameOrigin(req)) return res.status(403).json({ error: 'origin' });
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'x').split(',')[0];
+  if (!publicLimiter(ip).ok) return res.status(429).json({ error: '요청이 많습니다. 잠시 후 다시 시도하세요.' });
   const { companySeq = 1, userId, email } = req.body || {};
   if (!userId || !email) return res.status(400).json({ error: 'ID/이메일 필요' });
   try {
