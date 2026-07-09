@@ -9,10 +9,26 @@ import ProductGrid from './ProductGrid';
 import BomGrid from './BomGrid';
 import ColumnPicker from './ColumnPicker';
 import Toolbar from './Toolbar';
-import { DEFAULT_BOM_KEYS, DEFAULTS } from '../../lib/bomHubBuyReqCodes.mjs';
+import { DEFAULT_BOM_KEYS, DEFAULTS, normalizeFlag } from '../../lib/bomHubBuyReqCodes.mjs';
 
 const VISIBLE_COLS_STORAGE_KEY = 'bomhub.buyreq.visibleCols.v1'; // /bom-hub의 v2 키와 구분
 const DEFAULT_FILTERS = { poYn: false, isStop: false, poChk: false, poStatus: DEFAULTS.poStatus };
+
+// U저장 전체행 병합 전송 정규화 — 조회 SP 산출값을 write API coerce 계약에 맞춘다(쓰기 경로 한정, 표시/조회 불변):
+//  (1) 중복컬럼(dup): 조회 SP UNION이 같은 컬럼명을 두 번 SELECT하면 mssql이 값을 배열로 준다
+//      (예: evdm_SPDPBOMChkQuery.SupplyInfo). coerce는 Array를 null→공백화하므로 마지막 스칼라로 접는다.
+//  (2) 플래그: 조회 SP가 nchar 패딩('1 ')을 반환하면 coerce 엄격매치(v==='1')가 '0'으로 뒤집는다 → 편집 안 한
+//      구매/생산 플래그가 조용히 꺼지는 데이터 손상. normalizeFlag로 '1'/'0' 정규화(체크박스 표시값과 동일 의미).
+//      편집값은 이미 '1'/'0'이라 정규화해도 불변. 최종 DB결과는 데스크톱(원값→NCHAR temp)과 동일(넷제로).
+const collapseDup = (v) => (Array.isArray(v) ? v[v.length - 1] : v);
+function normalizeWriteRow(row, flagKeys) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) out[k] = collapseDup(v);
+  for (const k of flagKeys) if (k in out) out[k] = normalizeFlag(out[k]) ? '1' : '0';
+  return out;
+}
+const PROC_FLAG_KEYS = ['POYn', 'PDYn', 'MatYn', 'ConsignedMatYN', 'IsStop']; // write.ts procSave flag 필드
+const ORDER_FLAG_KEYS = ['MRPYN']; // write.ts orderInfoSave flag 필드
 
 export default function BomHubBuyReqPage() {
   const [specs, setSpecs] = useState([]);
@@ -180,10 +196,15 @@ export default function BomHubBuyReqPage() {
 
   const writeActions = {
     // 구매-생산여부저장 — 편집된 BOM 행(키 BomOrderSeq:BomOrderSerl + 편집필드). 저장 후 자재생산BOM 재집계.
+    // 전체행 병합 전송(데스크톱 K-WF CopyDataBlock 재현): 현재 BOM 행 전체(102컬럼) 위에 편집을 덮어씀 →
+    // procSave 화이트리스트 14종이 전부 현재값-또는-편집값을 실어, evdm_SPDPBOMProcSave의 무조건 SET A.col=B.col이
+    // 편집 안 한 컬럼(PORemark/SupplyInfo/ProdItemNo 등)을 공백화하는 것을 차단(API 화이트리스트가 나머지 컬럼은 필터).
     onProcSave: () => {
+      const bomByKey = new Map((bomRows ?? []).map((r) => [`${r.BomOrderSeq}:${r.BomOrderSerl}`, r]));
       const rows = [...bomEdits.entries()].map(([key, e]) => {
         const [seq, serl] = key.split(':');
-        return { BomOrderSeq: Number(seq), BomOrderSerl: Number(serl), ...e };
+        const merged = { ...(bomByKey.get(key) ?? {}), ...e, BomOrderSeq: Number(seq), BomOrderSerl: Number(serl) };
+        return normalizeWriteRow(merged, PROC_FLAG_KEYS);
       });
       if (rows.length === 0) return;
       if (!window.confirm(`구매/생산 여부를 저장합니다 (${rows.length}건)\n저장 후 자재생산BOM이 재조회됩니다.`)) return;
@@ -197,9 +218,15 @@ export default function BomHubBuyReqPage() {
       if (!window.confirm(`MRP 자재집계를 실행합니다 (${rows.length}건)\n선택한 제품(호기)의 자재집계가 갱신됩니다.`)) return;
       doWrite('mrpItemSave', rows, onAggregate);
     },
-    // 수주정보저장 — 편집된 수주 행(U) {WorkingTag:'U', OrderInfoSeq + 편집필드}. 저장 후 제품/수주정보 재조회.
+    // 수주정보저장 — 편집된 수주 행(U). 전체행 병합 전송: 현재 제품/수주 행(queryOrderInfo 26필드) 위에 편집을 덮어씀 →
+    // orderInfoSave 화이트리스트 26종이 전부 현재값-또는-편집값을 실어, EVDM_SPDSpecOrderInfoSave U-branch의
+    // 무조건 SET A.col=B.col이 편집 안 한 컬럼(OrderInfo/Certi/Color/Chassis 등)을 공백화하는 것을 차단.
     onOrderInfoSave: () => {
-      const rows = [...orderEdits.entries()].map(([orderInfoSeq, e]) => ({ WorkingTag: 'U', OrderInfoSeq: orderInfoSeq, ...e }));
+      const orderById = new Map(orders.map((o) => [o.OrderInfoSeq, o]));
+      const rows = [...orderEdits.entries()].map(([orderInfoSeq, e]) => {
+        const merged = { ...(orderById.get(orderInfoSeq) ?? {}), ...e, WorkingTag: 'U', OrderInfoSeq: orderInfoSeq };
+        return normalizeWriteRow(merged, ORDER_FLAG_KEYS);
+      });
       if (rows.length === 0) return;
       if (!window.confirm(`수주정보를 저장합니다 (${rows.length}건)\n저장 후 제품/수주정보가 재조회됩니다.`)) return;
       doWrite('orderInfoSave', rows, reloadOrderInfo);
