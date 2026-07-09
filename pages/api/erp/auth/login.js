@@ -1,6 +1,7 @@
 import { authenticate } from '../../../../lib/erp/auth.mjs';
 import { loadPolicy } from '../../../../lib/erp/policy.mjs';
 import { signSession, buildSetCookie } from '../../../../lib/erp/session.mjs';
+import { loginLimiter, sameOrigin } from '../../../../lib/erp/guard.mjs';
 
 const MSG = {
   NO_USER: '등록되지 않은 사용자입니다.', BAD_PASSWORD: '비밀번호가 틀립니다. 새로 입력하세요!',
@@ -12,6 +13,10 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   const { companySeq = 1, userId, password } = req.body || {};
   if (!userId || !password) return res.status(400).json({ error: 'ID/비밀번호 필요' });
+  if (!sameOrigin(req)) return res.status(403).json({ error: 'origin' });
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'x').split(',')[0];
+  const rl = loginLimiter(`${ip}:${userId || ''}`);
+  if (!rl.ok) return res.status(429).json({ error: `잠시 후 다시 시도(${rl.retryAfter}s)` });
   try {
     const policy = await loadPolicy(Number(companySeq));
     const result = await authenticate({ companySeq: Number(companySeq), userId, password }, policy);

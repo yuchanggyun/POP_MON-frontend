@@ -2,11 +2,16 @@ import { requireSession } from '../../../../lib/erp/reqSession.mjs';
 import { loadPolicy, validateNewPassword } from '../../../../lib/erp/policy.mjs';
 import { hashPassword } from '../../../../lib/erp/hash.mjs';
 import { getPool } from '../../../../lib/db.mjs';
+import { loginLimiter, sameOrigin } from '../../../../lib/erp/guard.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
+  if (!sameOrigin(req)) return res.status(403).json({ error: 'origin' });
   const sess = requireSession(req);
   if (!sess) return res.status(401).json({ error: 'no session' });
+  const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'x').split(',')[0];
+  const rl = loginLimiter(`${ip}:${sess.userSeq || ''}`);
+  if (!rl.ok) return res.status(429).json({ error: `잠시 후 다시 시도(${rl.retryAfter}s)` });
   const { currentPw, newPw } = req.body || {};
   if (!currentPw || !newPw) return res.status(400).json({ error: '현재/신규 비밀번호 필요' });
   try {
