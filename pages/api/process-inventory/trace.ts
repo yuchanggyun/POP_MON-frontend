@@ -1,4 +1,4 @@
-// GET /api/process-inventory/trace?model=&part=&proc=&companySeq=1&fromDate=&includeFossil=0|1
+// GET /api/process-inventory/trace?model=&part=&proc=&companySeq=1&fromDate=&includeFossil=0|1  (재emit: .next stale-emit 복구)
 // 셀(기종·부품·공정) 드릴다운 — 생산계획번호 단위 추적. READ-ONLY.
 // includeFossil 은 매트릭스 호출과 동일 값이어야 셀==Σ드릴다운 불변식이 성립 (기본 0 = 잔재 제외).
 // 응답: { ok:true, data:{ rows } } / { ok:false, error, code }

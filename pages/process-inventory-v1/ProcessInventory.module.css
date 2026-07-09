@@ -1,0 +1,1247 @@
+/* 브레이커 외주 공정별 재고 모니터링 — process-completion 스타일 계승 */
+
+/* ── 레이아웃 ─────────────────────────────────────────────── */
+.container {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background-color: #f5f5f5;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+/* ── 헤더 ─────────────────────────────────────────────────── */
+.header {
+    background-color: #4a5568;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+}
+
+.headerContent {
+    width: 100%;
+    margin: 0;
+    padding: 1rem 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.headerLeft {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding-left: 1rem;
+}
+
+.headerRight {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-right: 1rem;
+}
+
+.title {
+    font-size: 1.55rem;
+    font-weight: 600;
+    color: #ffffff;
+    margin: 0;
+}
+
+.subtitle {
+    font-size: 0.75rem;
+    color: #cbd5e0;
+    margin: 0.25rem 0 0 0;
+}
+
+.badge {
+    font-size: 0.875rem;
+    background-color: #718096;
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 0.375rem;
+    font-weight: 600;
+}
+
+.updatedAt {
+    font-size: 0.75rem;
+    color: #cbd5e0;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* ── 버튼 ─────────────────────────────────────────────────── */
+.btn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 0.375rem;
+    font-weight: 500;
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.btnPrimary {
+    background-color: #4299e1;
+    color: white;
+}
+
+.btnPrimary:hover:not(:disabled) {
+    background-color: #3182ce;
+}
+
+.btnSecondary {
+    background-color: #718096;
+    color: white;
+}
+
+.btnSecondary:hover:not(:disabled) {
+    background-color: #4a5568;
+}
+
+.btnWarning {
+    background-color: #ed8936;
+    color: white;
+}
+
+.btnWarning:hover:not(:disabled) {
+    background-color: #dd6b20;
+}
+
+/* ── 필터 바 ──────────────────────────────────────────────── */
+.filterBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 0.85rem 1.5rem;
+    background-color: white;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.filterGroup {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.filterLabel {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #4a5568;
+    white-space: nowrap;
+}
+
+.select {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #cbd5e0;
+    border-radius: 0.375rem;
+    font-size: 0.8rem;
+    color: #2d3748;
+    background-color: white;
+    cursor: pointer;
+    min-width: 120px;
+}
+
+.checkGroup {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.checkItem {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+    color: #2d3748;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+}
+
+.checkItem input {
+    cursor: pointer;
+    width: 15px;
+    height: 15px;
+    accent-color: #4299e1;
+}
+
+/* ── 공정 흐름 요약 밴드 ──────────────────────────────────── */
+.flowBand {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    padding: 1.25rem 1.5rem 0.25rem;
+}
+
+.flowCard {
+    flex: 1;
+    background-color: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    padding: 0.9rem 1.1rem;
+    position: relative;
+}
+
+.flowCardHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+}
+
+.flowProcName {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #2d3748;
+    letter-spacing: 0.02em;
+}
+
+.flowTag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background-color: #e8eef4;
+    color: #2c5282;
+}
+
+.flowMetrics {
+    display: flex;
+    gap: 1.5rem;
+}
+
+.flowMetric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.flowMetricLabel {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #718096;
+}
+
+.flowMetricValue {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #2d3748;
+    line-height: 1.1;
+}
+
+.flowMetricValue.pendingVal {
+    color: #2c5282;
+}
+
+.flowMetricValue.completeVal {
+    color: #22673f;
+}
+
+/* 완성재고 카드 — 초록 틴트로 완성(finished) 표시. 진행공정 카드와 대비. */
+.flowCardComplete {
+    background-color: #eef8f1;
+    border-color: #9ae6b4;
+}
+
+.flowCardComplete .flowTag {
+    background-color: #c6f6d5;
+    color: #22543d;
+}
+
+.flowArrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #a0aec0;
+    padding: 0 0.4rem;
+    flex-shrink: 0;
+}
+
+/* ── 매트릭스 영역 ────────────────────────────────────────── */
+.tableContainer {
+    flex: 1;
+    width: 100%;
+    margin: 0;
+    padding: 1.25rem 1.5rem 2rem;
+}
+
+.tableWrapper {
+    background-color: white;
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+}
+
+/* 데이터 영역만 세로 스크롤 — 헤더행/좌측 라벨열은 sticky로 고정, 바디만 스크롤.
+   Change 4(sticky 헤더 고정): 스크롤 컨테이너를 명시적 높이로 경계짓고(bounded), 이 요소가 유일한
+   overflow:auto 스크롤러가 되게 한다. thead th 는 position:sticky; top:0 (border-collapse:separate 필수,
+   collapse면 sticky 헤더 경계선이 스크롤로 사라짐). 부모 .tableWrapper 의 overflow:hidden 이
+   sticky 컨테이닝 체인을 끊지 않도록 스크롤러(.tableScroll)를 sticky 기준으로 유지. */
+.tableScroll {
+    overflow: auto;
+    max-height: calc(100vh - 300px);
+    min-height: 200px;
+    position: relative;
+}
+
+.table {
+    width: 100%;
+    border-collapse: separate; /* sticky 헤더 필수: collapse면 헤더 border가 스크롤 시 사라짐 */
+    border-spacing: 0;
+}
+
+.headerRow {
+    background: #f7fafc;
+    color: #2d3748;
+}
+
+/* 헤더 1행(그룹) — 세로 sticky(top:0). 스크롤해도 상단 고정. */
+.groupRow th {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 2.3rem;
+    box-sizing: border-box;
+    background: #edf2f7;
+    color: #2d3748;
+    padding: 0.6rem 0.5rem;
+    font-size: 1.15rem;
+    font-weight: 800;
+    border-right: 1px solid #cbd5e0;
+    border-bottom: 1px solid #cbd5e0;
+    text-align: center;
+    letter-spacing: 0.02em;
+}
+
+/* 헤더 2행(하위) — 그룹행 바로 아래(top=그룹행 높이)에 sticky. */
+.subRow th {
+    position: sticky;
+    top: 2.3rem;
+    z-index: 20;
+    padding: 0.5rem 0.4rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 2px solid #e2e8f0;
+    text-align: center;
+    color: #5f6c7b;
+    white-space: nowrap;
+    background: #f7fafc;
+}
+
+.subRow th.subPending {
+    color: #2c5282;
+}
+
+/* 완성재고 컬럼(연삭 오른쪽) — 완성(finished) 초록 틴트로 재공과 시각 구분. */
+.groupRow th.thComplete {
+    color: #22543d;
+    background: #e6f4ea;
+    border-left: 2px solid #9ae6b4;
+}
+
+.subRow th.subComplete {
+    color: #276749;
+    background: #eef8f1;
+    border-left: 2px solid #9ae6b4;
+}
+
+/* 좌상단 라벨 헤더(기종/파워셀품번/연삭품번) — rowSpan=2, 세로+가로 동시 sticky(코너 고정).
+   z-index를 헤더행(20)보다 높여 스크롤 시 코너에 항상 최상단으로 남는다.
+   컬럼 순서(2026-07-01 재그룹): 기종(thModel) → 파워셀품번(thPc) → 연삭품번(thWan). */
+.thModel,
+.thPc,
+.thWan {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: #f7fafc;
+    padding: 0.5rem 0.6rem;
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #2d3748;
+    border-right: 1px solid #cbd5e0;
+    border-bottom: 2px solid #e2e8f0;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.thModel {
+    left: 0;
+    min-width: 96px;
+    width: 96px;
+}
+
+/* 파워셀 품번 헤더(2번째 sticky 컬럼) — 어셈블리 라벨 보라 틴트. */
+.groupRow th.thPc {
+    left: 96px;
+    min-width: 116px;
+    width: 116px;
+    color: #44337a;
+    background: #efeaf7;
+}
+
+.thWan {
+    left: 212px;
+    min-width: 150px;
+    width: 150px;
+}
+
+/* 부품 헤더(연삭품번 뒤, Change 5) — 비-sticky 일반 컬럼. 세로만 sticky(top:0)로 스크롤 시 상단 고정. */
+.groupRow th.thPart {
+    min-width: 78px;
+    width: 78px;
+    color: #2b4c6f;
+    background: #eef2f8;
+}
+
+/* ── 매트릭스 바디 ────────────────────────────────────────── */
+.tdModel,
+.tdPc,
+.tdWan {
+    position: sticky;
+    z-index: 10;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #2d3748;
+    border-right: 1px solid #cbd5e0;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: center;
+    background: white;
+    white-space: nowrap;
+}
+
+.tdModel {
+    left: 0;
+    min-width: 96px;
+    width: 96px;
+    font-size: 0.98rem;
+    color: #1f4040;
+    vertical-align: middle;
+}
+
+.tdWan {
+    left: 212px;
+    min-width: 150px;
+    width: 150px;
+    font-size: 0.92rem;
+    color: #2b4c6f;
+    font-weight: 700;
+    vertical-align: middle;
+    text-align: left;
+}
+
+/* 부품 셀(연삭품번 뒤, Change 5) — 비-sticky 일반 컬럼. 실린더/피스톤/프론트헤드/백헤드. */
+.tdPart {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #2b4c6f;
+    border-right: 1px solid #cbd5e0;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: center;
+    white-space: nowrap;
+    min-width: 78px;
+    width: 78px;
+    vertical-align: middle;
+}
+
+/* 연삭품번 행 라벨: 품번(진하게) + 품명(회색, 부품 노출). */
+.wanNoLabel {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #2b4c6f;
+    line-height: 1.2;
+}
+
+.wanNameLabel {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #718096;
+    line-height: 1.2;
+    margin-top: 0.1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 148px;
+}
+
+.wanRawFlag {
+    color: #dd6b20;
+    font-weight: 700;
+    cursor: help;
+}
+
+.rowOdd .tdModel,
+.rowOdd .tdPc,
+.rowOdd .tdWan {
+    background: #f7fafc;
+}
+
+.rowOdd {
+    background-color: #f7fafc;
+}
+
+.rowEven {
+    background-color: white;
+}
+
+.dataRow:hover td {
+    background-color: #eef5fb;
+}
+
+.dataRow:hover .tdModel,
+.dataRow:hover .tdPc,
+.dataRow:hover .tdWan {
+    background-color: #eef5fb;
+}
+
+.cell {
+    padding: 0.4rem 0.5rem;
+    font-size: 1.45rem;
+    font-weight: 700;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: center;
+    color: #2d3748;
+    cursor: default;
+    transition: background-color 0.12s;
+    min-width: 68px;
+}
+
+.cellPending {
+    color: #2c5282;
+}
+
+.cellZero {
+    color: #cbd5e0;
+    font-weight: 500;
+}
+
+/* 파워셀 품번 셀(2번째 sticky 컬럼, 기종과 연삭품번 사이) — 어셈블리 라벨. rowSpan으로 연삭품번 묶음 표시. */
+.tdPc {
+    left: 96px;
+    min-width: 116px;
+    width: 116px;
+    font-size: 0.9rem;
+    color: #553c9a;
+    background: #f5f0fb;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.rowOdd .tdPc {
+    background: #f2ecfa;
+}
+
+/* 가공 셀 워크센터(업체)별 분해 라인 (Change 3): "워크센터명 : 수량" 다중 라인. */
+.vendorLines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    align-items: stretch;
+    text-align: left;
+}
+
+.vendorLine {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #2c5282;
+    line-height: 1.25;
+}
+
+.vendorName {
+    color: #4a5568;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 130px;
+}
+
+.vendorQty {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #2c5282;
+    flex-shrink: 0;
+}
+
+.cellTotal {
+    margin-top: 0.15rem;
+    padding-top: 0.15rem;
+    border-top: 1px dashed #cbd5e0;
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #1a365d;
+    text-align: right;
+}
+
+/* 셀 외주금액(Change 1) — 수량 아래 작은 회색 금액. */
+.cellAmount {
+    margin-top: 0.15rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #718096;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* 셀 금액 2종(단독/누적) 스택 — 수량 아래. */
+.cellAmounts {
+    margin-top: 0.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    align-items: stretch;
+}
+
+.cellAmountLine {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.3rem;
+    font-size: 1.45rem;
+    font-weight: 600;
+    color: #718096;
+    line-height: 1.2;
+}
+
+/* 누적 라인 — 단독과 구분되도록 진한 청록/굵게. */
+.cellAmountCum {
+    color: #2b6cb0;
+    font-weight: 800;
+    border-top: 1px dashed #d6e4f0;
+    padding-top: 0.1rem;
+}
+
+.amountTag {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #a0aec0;
+    flex-shrink: 0;
+    letter-spacing: -0.02em;
+}
+
+.cellAmountCum .amountTag {
+    color: #4299e1;
+}
+
+.amountVal {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* [한 줄 레이아웃] 셀 = 수량 + 단독 + 누적 을 한 줄에. 수량 크게, 금액 약간 작게. */
+.cellMainRow {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.1rem 0.5rem;
+    white-space: nowrap;
+    line-height: 1.15;
+}
+
+.cellQty {
+    font-size: 1.45rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.amtChip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.18rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #718096;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.amtChipCum {
+    color: #2b6cb0;
+    font-weight: 800;
+}
+
+.amtTag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #a0aec0;
+    letter-spacing: -0.02em;
+}
+
+.amtChipCum .amtTag {
+    color: #4299e1;
+}
+
+/* [칸 분할] 공정별 수량·단독·누적을 별도 칸으로 — 숫자 세로 정렬 가독성. */
+.tdQty {
+    padding: 0.35rem 0.4rem;
+    border-right: 1px solid #edf2f7;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+    vertical-align: middle;
+    min-width: 58px;
+}
+.tdAmt {
+    padding: 0.35rem 0.4rem;
+    border-right: 1px solid #edf2f7;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+    vertical-align: middle;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #718096;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.tdAmtCum {
+    color: #2b6cb0;
+    font-weight: 800;
+}
+.tdAmt.cellComplete {
+    color: #22673f;
+    font-weight: 800;
+}
+.groupStart {
+    border-left: 2px solid #cbd5e0;
+}
+.thProcGroup {
+    border-left: 2px solid #cbd5e0;
+}
+.subAmtHead {
+    font-size: 0.74rem;
+    color: #718096;
+}
+.subGroupStart {
+    border-left: 2px solid #cbd5e0;
+}
+/* 부가 수량 칸 — 기록만/미가격/불용. */
+.tdSub {
+    padding: 0.35rem 0.4rem;
+    border-right: 1px solid #edf2f7;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+    vertical-align: middle;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #a0aec0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.tdSub.tdSubAmber {
+    color: #b7791f;
+}
+.tdSub.tdDisused {
+    color: #c53030;
+    font-weight: 800;
+}
+
+/* 밴드 외주금액 값(Change 1). */
+.flowMetricAmount {
+    font-size: 1.32rem;
+    font-weight: 800;
+    color: #4a5568;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 밴드 누적금액 값 — 단독과 구분(진한 청록). */
+.flowMetricCum {
+    color: #2b6cb0;
+}
+
+/* 완성재고 셀 — 완성(finished) 초록 틴트. 재공(파랑)과 대비. */
+.cellComplete {
+    background: #eef8f1;
+    color: #22673f;
+    font-weight: 800;
+    border-left: 2px solid #c6f6d5;
+}
+
+.cellComplete.cellZero {
+    background: #f4faf6;
+    color: #b6d8c2;
+    font-weight: 500;
+}
+
+/* 미가격 수량 마커 (STAGE B C5/M4) — 누적금액에서 제외된 수량의 명시 표기. */
+.cellUnpriced {
+    margin-top: 0.15rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #b7791f;
+    text-align: right;
+    line-height: 1.2;
+}
+
+/* 밴드 미가격 커버리지 값. */
+.flowMetricUnpriced {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #b7791f;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 드릴다운 공정품번 아래 공정품명(작은 회색). */
+.traceItemName {
+    font-size: 0.68rem;
+    color: #a0aec0;
+    line-height: 1.25;
+}
+
+/* [R2/R3] 셀 내 기록잔재 기여분 표기 ("기록잔재 포함" 토글 ON일 때만 >0). */
+.cellFossil {
+    margin-top: 0.15rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #718096;
+    text-align: right;
+    line-height: 1.2;
+}
+
+/* [2026-07-03] 열처리/연삭 카드 창고실물 대조 값 — 참고 지표(muted). */
+.flowMetricActual {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #718096;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* [2026-07-03] 드릴다운 실물0 배지 — 이전공정품번 외주창고 실재고 0 + 진행대기>0 (입고 미기록 후보). */
+.stockZeroBadge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background-color: #fff5f5;
+    border: 1px solid #feb2b2;
+    color: #c53030;
+    font-size: 0.62rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+/* [R2/R3] 드릴다운 기록잔재 행 배지 (isFossil). */
+.fossilBadge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background-color: #edf2f7;
+    border: 1px solid #cbd5e0;
+    color: #4a5568;
+    font-size: 0.62rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+/* [C1] 셀 '기록만' 서브라인 — 창고 실물이 뒷받침하지 않는 장부 대기 (muted). */
+.cellPaper {
+    margin-top: 0.15rem;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #a0aec0;
+    text-align: right;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+/* [C1] 밴드 '기록만' 값 — 실증(주 숫자)과 구분되는 muted 표기. */
+.flowMetricPaper {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #a0aec0;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* [C1] 드릴다운 '실물부족' 배지 — 현행(2025~) lot 인데 실물이 대기수량 미달 (amber, 실물0 배지와 구분). */
+.stockShortBadge {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background-color: #fffaf0;
+    border: 1px solid #fbd38d;
+    color: #b7791f;
+    font-size: 0.62rem;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.clickable {
+    cursor: pointer;
+}
+
+.clickable:hover {
+    outline: 2px solid #4299e1;
+    outline-offset: -2px;
+    background-color: #e6f0fa;
+}
+
+/* ── 상태(로딩/에러/빈결과) ───────────────────────────────── */
+.loadingBox {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 20rem;
+    background-color: white;
+    border-radius: 0.5rem;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+    border: 1px solid #e2e8f0;
+}
+
+.loadingBox svg {
+    color: #4299e1;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 1rem;
+}
+
+.loadingText {
+    color: #4a5568;
+    font-weight: 500;
+    font-size: 0.9rem;
+    margin: 0;
+}
+
+.errorContainer {
+    width: 100%;
+    margin: 1rem 0 0;
+    padding: 0 1.5rem;
+}
+
+.errorBox {
+    background: #fff5f5;
+    border-left: 4px solid #f56565;
+    border-radius: 0.375rem;
+    padding: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.errorContent {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: 0.75rem;
+}
+
+.errorContent svg {
+    color: #f56565;
+    flex-shrink: 0;
+}
+
+.errorTitle {
+    color: #c53030;
+    font-weight: 600;
+    font-size: 0.875rem;
+    margin: 0;
+}
+
+.errorMessage {
+    color: #e53e3e;
+    font-size: 0.75rem;
+    margin: 0.25rem 0 0 0;
+}
+
+.retryBtn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: 1rem;
+    padding: 0.5rem 1rem;
+    background-color: #f56565;
+    color: white;
+    border: none;
+    border-radius: 0.375rem;
+    font-weight: 600;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.retryBtn:hover:not(:disabled) {
+    background-color: #e53e3e;
+}
+
+.noData {
+    text-align: center;
+    padding: 4rem 1rem;
+    color: #718096;
+}
+
+.noDataContent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.noDataContent svg {
+    color: #cbd5e0;
+    width: 44px;
+    height: 44px;
+}
+
+.noDataTitle {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #4a5568;
+    margin: 0;
+}
+
+.noDataText {
+    font-size: 0.85rem;
+    color: #a0aec0;
+    margin: 0.25rem 0 0 0;
+}
+
+/* ── 드릴다운 패널(우측 슬라이드) ─────────────────────────── */
+.overlay {
+    position: fixed;
+    inset: 0;
+    background-color: transparent;
+    z-index: 100;
+}
+
+.panel {
+    width: min(720px, 92vw);
+    height: 100%;
+    background-color: #ffffff;
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.18);
+    display: flex;
+    flex-direction: column;
+    animation: slideIn 0.18s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(24px);
+        opacity: 0.6;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+/* 드릴다운 팝오버 — 클릭한 셀 위/아래에 뜨는 플로팅 카드 (위치·크기는 인라인 style). */
+.popover {
+    position: fixed;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e0;
+    border-radius: 10px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.28);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: popIn 0.14s ease-out;
+    z-index: 101;
+}
+
+@keyframes popIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.panelHeader {
+    background-color: #4a5568;
+    color: white;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+}
+
+.panelTitle {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+.panelSubtitle {
+    font-size: 0.78rem;
+    color: #cbd5e0;
+    margin: 0.3rem 0 0 0;
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.panelChip {
+    background-color: #718096;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+.panelNote {
+    background-color: #fffaf0;
+    border: 1px solid #f6ad55;
+    border-left-width: 4px;
+    color: #7b341e;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    padding: 0.6rem 0.85rem;
+    border-radius: 0.4rem;
+    margin-bottom: 0.85rem;
+}
+
+.closeBtn {
+    background: transparent;
+    border: none;
+    color: #cbd5e0;
+    cursor: pointer;
+    padding: 0.25rem;
+    display: flex;
+    align-items: center;
+    border-radius: 0.25rem;
+    transition: all 0.15s;
+}
+
+.closeBtn:hover {
+    color: white;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.panelBody {
+    flex: 1;
+    overflow: auto;
+    padding: 1rem 1.25rem;
+}
+
+.panelStat {
+    display: flex;
+    gap: 1.5rem;
+    padding: 0.5rem 0 1rem;
+    border-bottom: 1px solid #edf2f7;
+    margin-bottom: 0.75rem;
+}
+
+.panelStatItem {
+    display: flex;
+    flex-direction: column;
+}
+
+.panelStatLabel {
+    font-size: 0.72rem;
+    color: #718096;
+    font-weight: 600;
+}
+
+.panelStatValue {
+    font-size: 1.15rem;
+    color: #2d3748;
+    font-weight: 800;
+}
+
+.traceTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+
+.traceTable th {
+    background: #f7fafc;
+    color: #4a5568;
+    padding: 0.5rem 0.5rem;
+    text-align: right;
+    font-weight: 700;
+    border-bottom: 2px solid #e2e8f0;
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+}
+
+.traceTable th.thLeft {
+    text-align: left;
+}
+
+.traceTable td {
+    padding: 0.45rem 0.5rem;
+    border-bottom: 1px solid #edf2f7;
+    color: #2d3748;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.traceTable td.tdLeft {
+    text-align: left;
+    font-weight: 600;
+}
+
+.traceTable tr:hover td {
+    background-color: #f7fafc;
+}
+
+.traceNum {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.panelLoading,
+.panelEmpty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 4rem 1rem;
+    color: #718096;
+}
+
+.panelLoading svg {
+    color: #4299e1;
+    width: 36px;
+    height: 36px;
+}
+
+.panelEmpty svg {
+    color: #cbd5e0;
+    width: 40px;
+    height: 40px;
+}
+
+.panelError {
+    background: #fff5f5;
+    border-left: 4px solid #f56565;
+    border-radius: 0.375rem;
+    padding: 0.85rem 1rem;
+    color: #c53030;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+/* ── 스피너 ───────────────────────────────────────────────── */
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.spinner {
+    animation: spin 1s linear infinite;
+}

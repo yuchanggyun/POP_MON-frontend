@@ -1,4 +1,4 @@
-// GET /api/process-inventory/matrix?companySeq=1&factUnit=0&fromDate=&includeFossil=0|1
+// GET /api/process-inventory/matrix?companySeq=1&factUnit=0&fromDate=&includeFossil=0|1  (재emit: .next stale-emit 복구)
 // 브레이커 기종×부품×공정 보유분·가공중 매트릭스. READ-ONLY.
 // 응답: { ok:true, data:{ cells, summary }, meta:{ cachedAt, fresh, ageMs } } / { ok:false, error, code }
 // 각 cell / summary 는 두 금액을 노출한다:

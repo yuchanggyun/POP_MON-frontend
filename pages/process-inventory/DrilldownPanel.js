@@ -254,8 +254,29 @@ function WarehouseView({ rows }) {
  *   onClose: () => void,
  * }} props
  */
-export default function DrilldownPanel({ target, loading, error, rows, onClose }) {
+export default function DrilldownPanel({ target, anchor, loading, error, rows, onClose }) {
     if (!target) return null;
+
+    // 클릭한 셀(anchor) 위쪽에 팝오버 배치 — 위 공간 부족 시 아래로 플립. 뷰포트 클램프. (position:fixed 기준 = 뷰포트 좌표)
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const W = Math.min(1080, vw - 24);
+    const GAP = 10;
+    let popStyle;
+    if (anchor) {
+        const left = Math.max(8, Math.min(anchor.cx - W / 2, vw - W - 8));
+        const spaceAbove = anchor.top - GAP - 8;
+        const spaceBelow = vh - anchor.bottom - GAP - 8;
+        if (spaceAbove >= 150) {
+            // 클릭한 숫자 '바로 위'에 배치 — 하단을 숫자 위에 고정하고, 데이터가 다 보이도록 위 공간만큼 성장(내용이 넘칠 때만 스크롤).
+            popStyle = { left, width: W, bottom: Math.round(vh - anchor.top + GAP), maxHeight: Math.round(spaceAbove) };
+        } else {
+            // 예외: 숫자가 화면 최상단이라 위 공간이 거의 없을 때만 아래로.
+            popStyle = { left, width: W, top: Math.round(anchor.bottom + GAP), maxHeight: Math.round(Math.max(200, spaceBelow)) };
+        }
+    } else {
+        popStyle = { left: Math.max(8, (vw - W) / 2), width: W, top: 60, maxHeight: vh - 120 };
+    }
 
     // 완성재고만 창고재고 소스(자사 제품자재창고). 가공/열처리/연삭은 전부 생산계획번호 단위 추적.
     // row.kind가 우선, 없으면 proc로 판별(완성만 warehouse).
@@ -275,7 +296,7 @@ export default function DrilldownPanel({ target, loading, error, rows, onClose }
 
     return (
         <div className={styles.overlay} onMouseDown={onClose}>
-            <div className={styles.panel} onMouseDown={(e) => e.stopPropagation()}>
+            <div className={styles.popover} style={popStyle} onMouseDown={(e) => e.stopPropagation()}>
                 <div className={styles.panelHeader}>
                     <div>
                         <h2 className={styles.panelTitle}>{titleText}</h2>

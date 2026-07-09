@@ -1,4 +1,4 @@
-// 브레이커 외주 공정별 재고 모니터링 — 메인 페이지 (Task 5 + 6)
+// 브레이커 외주 공정별 재고 모니터링 — 메인 페이지 (Task 5 + 6) · 그리드 숫자·금액 폰트 확대 v2
 // 매트릭스(기종→부품 × 가공/열처리/연삭 × 진행대기수량) + 공정흐름 밴드 + 필터 + 30초 폴링 + 셀 드릴다운.
 // Consumes: GET /api/process-inventory/matrix, GET /api/process-inventory/trace.
 // 진행대기수량 = 생산계획 기준(2026-07-01 재설계), per (연삭품번 리비전, 생산계획번호), floor@0:
@@ -62,6 +62,7 @@ export default function ProcessInventoryPage() {
 
     // 드릴다운 상태
     const [traceTarget, setTraceTarget] = useState(null);
+    const [anchorRect, setAnchorRect] = useState(null); // 클릭 셀 위치(팝오버 앵커)
     const [traceLoading, setTraceLoading] = useState(false);
     const [traceError, setTraceError] = useState(null);
     const [traceRows, setTraceRows] = useState([]);
@@ -294,11 +295,15 @@ export default function ProcessInventoryPage() {
     }, []);
 
     // ── 드릴다운 ─────────────────────────────────────────────
-    const openTrace = useCallback(async (model, wanNo, part, proc, procName, displayNo) => {
+    const openTrace = useCallback(async (model, wanNo, part, proc, procName, displayNo, rect) => {
         if (abortRef.current) abortRef.current.abort();
         const ctrl = new AbortController();
         abortRef.current = ctrl;
 
+        // 클릭 시점에 넘어온 셀 rect(뷰포트 기준)를 팝오버 앵커로 저장 — 드릴다운이 그 숫자 바로 위에 뜬다.
+        if (rect) {
+            setAnchorRect({ cx: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom });
+        }
         // wanNo(base) 로 조회, displayNo(최신 리비전 실 연삭품번)는 패널 표시용.
         setTraceTarget({ model, wanNo, displayNo: displayNo || wanNo, part, proc, procName });
         setTraceLoading(true);
@@ -355,60 +360,41 @@ export default function ProcessInventoryPage() {
         const fossilQty = cell ? Number(cell.fossilQty || 0) : 0;     // 기록잔재 기여분(토글 ON)
         const split = backed != null; // 열처리/연삭 셀 — 실증/기록만 분리 표기
         const clickable = value > 0;
-        const classNames = [styles.cell];
-        if (value === 0) classNames.push(styles.cellZero);
-        else classNames.push(styles.cellPending);
-        if (clickable) classNames.push(styles.clickable);
-
-        const hint = "클릭하여 생산계획 추적 (셀 = 드릴다운 진행대기 합계)"
-            + (split ? ` · 실증 ${fmtNum(backed)} + 기록만 ${fmtNum(paper)} = 총 대기 ${fmtNum(value)}` : "");
         const dispAmt = split ? backedAmount : amount;
         const dispCum = split ? backedCumAmount : cumAmount;
-        const hasAmt = dispAmt != null && dispAmt > 0;
-        const hasCum = dispCum != null && dispCum > 0;
+        const onCell = clickable
+            ? (e) => openTrace(model, wanNo, "", proc, procName, displayNo, e.currentTarget.getBoundingClientRect())
+            : undefined;
+        const hint = "클릭하여 생산계획 추적"
+            + (split ? ` · 실증 ${fmtNum(backed)} + 기록만 ${fmtNum(paper)} = 총 대기 ${fmtNum(value)}` : "");
+        const qtyCls = [styles.tdQty, styles.groupStart];
+        if (value === 0) qtyCls.push(styles.cellZero); else qtyCls.push(styles.cellPending);
+        if (clickable) qtyCls.push(styles.clickable);
         return (
-            <td
-                className={classNames.join(" ")}
-                onClick={clickable ? () => openTrace(model, wanNo, "", proc, procName, displayNo) : undefined}
-                title={clickable ? hint : undefined}
-            >
-                <div>{fmtNum(split ? backed : value)}</div>
-                {split && paper > 0 && (
-                    <div className={styles.cellPaper} title="기록만 = 창고 실물이 뒷받침하지 않는 장부 대기(실행 불가) — 실물은 최신 lot 부터 배분">
-                        기록만 {fmtNum(paper)}
-                    </div>
-                )}
-                {(hasAmt || hasCum) && (
-                    <div className={styles.cellAmounts}>
-                        {hasAmt && (
-                            <div className={styles.cellAmountLine} title={split
-                                ? `단독 = 이 공정 외주단가 × 실증수량 (전체 대기 기준 총액 ₩${fmtAmount(amount)})`
-                                : "단독 = 이 공정 외주단가 × 수량 (단가 있는 수량만)"}>
-                                <span className={styles.amountTag}>단독</span>
-                                <span className={styles.amountVal}>₩{fmtAmount(dispAmt)}</span>
-                            </div>
-                        )}
-                        {hasCum && (
-                            <div className={`${styles.cellAmountLine} ${styles.cellAmountCum}`} title={split
-                                ? `누적 = 가공~이 공정 단가 합 × 실증수량 (전체 대기 기준 총액 ₩${fmtAmount(cumAmount)} — 전 단계 단가가 모두 있는 수량만)`
-                                : "누적 = 가공~이 공정 단가 합 × 수량 (전 단계 단가가 모두 있는 수량만 — 미가격 0원 합산 없음)"}>
-                                <span className={styles.amountTag}>누적</span>
-                                <span className={styles.amountVal}>₩{fmtAmount(dispCum)}</span>
-                            </div>
-                        )}
-                    </div>
-                )}
-                {unpricedQty > 0 && (
-                    <div className={styles.cellUnpriced} title="가공~이 공정 단가가 미비해 누적금액에서 제외된 수량 (0원으로 숨기지 않고 명시)">
-                        미가격 {fmtNum(unpricedQty)}
-                    </div>
-                )}
-                {fossilQty > 0 && (
-                    <div className={styles.cellFossil} title="기록잔재(전량취소마감 또는 2013년 이전 방치 lot) 기여 수량 — '기록잔재 포함' 토글 ON이라 집계에 포함됨">
-                        잔재 {fmtNum(fossilQty)}
-                    </div>
-                )}
-            </td>
+            <>
+                <td className={qtyCls.join(" ")} onClick={onCell} title={clickable ? hint : undefined}>
+                    <div className={styles.cellQty}>{(split ? backed : value) > 0 ? fmtNum(split ? backed : value) : ""}</div>
+                    {fossilQty > 0 && (
+                        <div className={styles.cellFossil} title="기록잔재(전량취소마감/2013년 이전 방치 lot) 기여 수량 — '기록잔재 포함' 토글 ON">
+                            잔재 {fmtNum(fossilQty)}
+                        </div>
+                    )}
+                </td>
+                <td className={styles.tdSub} title={split ? "기록만 = 창고 실물이 뒷받침하지 않는 장부 대기(실행 불가)" : "가공은 실증/기록만 분리 대상 아님"}>
+                    {split && paper > 0 ? fmtNum(paper) : ""}
+                </td>
+                <td className={`${styles.tdSub} ${styles.tdSubAmber}`} title="미가격 = 가공~이 공정 단가 미비로 누적금액에서 제외된 수량 (0원 합산 없음)">
+                    {unpricedQty > 0 ? fmtNum(unpricedQty) : ""}
+                </td>
+                <td className={clickable ? `${styles.tdAmt} ${styles.clickable}` : styles.tdAmt} onClick={onCell}
+                    title={split ? `단독 = 이 공정 외주단가 × 실증수량 (전체 대기 기준 총액 ₩${fmtAmount(amount)})` : "단독 = 이 공정 외주단가 × 수량 (단가 있는 수량만)"}>
+                    {dispAmt != null && dispAmt > 0 ? `₩${fmtAmount(dispAmt)}` : ""}
+                </td>
+                <td className={clickable ? `${styles.tdAmt} ${styles.tdAmtCum} ${styles.clickable}` : `${styles.tdAmt} ${styles.tdAmtCum}`} onClick={onCell}
+                    title={split ? `누적 = 가공~이 공정 단가 합 × 실증수량 (전체 대기 기준 총액 ₩${fmtAmount(cumAmount)})` : "누적 = 가공~이 공정 단가 합 × 수량 (전 단계 단가가 모두 있는 수량만)"}>
+                    {dispCum != null && dispCum > 0 ? `₩${fmtAmount(dispCum)}` : ""}
+                </td>
+            </>
         );
     };
 
@@ -419,35 +405,28 @@ export default function ProcessInventoryPage() {
             || { qty: 0, amount: 0, amountKnown: false, unpricedQty: 0, disusedQty: 0 };
         const value = e.qty;
         const clickable = value > 0;
-        const classNames = [styles.cell, styles.cellComplete];
-        if (value === 0) classNames.push(styles.cellZero);
-        if (clickable) classNames.push(styles.clickable);
+        const onCell = clickable
+            ? (ev) => openTrace(model, wanNo, "", COMPLETED_PROC, COMPLETED_NAME, displayNo, ev.currentTarget.getBoundingClientRect())
+            : undefined;
+        const qtyCls = [styles.tdQty, styles.cellComplete];
+        if (value === 0) qtyCls.push(styles.cellZero);
+        if (clickable) qtyCls.push(styles.clickable);
         return (
-            <td
-                className={classNames.join(" ")}
-                onClick={clickable ? () => openTrace(model, wanNo, "", COMPLETED_PROC, COMPLETED_NAME, displayNo) : undefined}
-                title={clickable ? "클릭하여 제품자재창고 완성재고 품목 보기" : undefined}
-            >
-                <div>{fmtNum(value)}</div>
-                {e.amountKnown && e.amount > 0 && (
-                    <div className={styles.cellAmounts}>
-                        <div className={`${styles.cellAmountLine} ${styles.cellAmountCum}`} title="재고금액 = 수량 × 누적 외주가공비(가공+열처리+연삭 단가 합) — 장부금액 아님">
-                            <span className={styles.amountTag}>금액</span>
-                            <span className={styles.amountVal}>₩{fmtAmount(e.amount)}</span>
-                        </div>
-                    </div>
-                )}
-                {e.disusedQty > 0 && (
-                    <div className={styles.cellUnpriced} title="불용창고(제품자재_불용 등) 실재고 — 완성재고 총계에 포함, 구분 표기">
-                        불용 {fmtNum(e.disusedQty)}
-                    </div>
-                )}
-                {e.unpricedQty > 0 && (
-                    <div className={styles.cellUnpriced} title="누적단가(가공+열처리+연삭) 미비로 재고금액에서 제외된 수량">
-                        미가격 {fmtNum(e.unpricedQty)}
-                    </div>
-                )}
-            </td>
+            <>
+                <td className={qtyCls.join(" ")} onClick={onCell} title={clickable ? "클릭하여 제품자재창고 완성재고 품목 보기" : undefined}>
+                    <div className={styles.cellQty}>{value > 0 ? fmtNum(value) : ""}</div>
+                </td>
+                <td className={`${styles.tdSub} ${styles.tdDisused} ${styles.cellComplete}`} title="불용창고(제품자재_불용 등) 실재고 — 완성재고 총계에 포함, 구분 표기">
+                    {e.disusedQty > 0 ? fmtNum(e.disusedQty) : ""}
+                </td>
+                <td className={`${styles.tdSub} ${styles.tdSubAmber} ${styles.cellComplete}`} title="미가격 = 누적단가(가공+열처리+연삭) 미비로 재고금액에서 제외된 수량">
+                    {e.unpricedQty > 0 ? fmtNum(e.unpricedQty) : ""}
+                </td>
+                <td className={clickable ? `${styles.tdAmt} ${styles.cellComplete} ${styles.clickable}` : `${styles.tdAmt} ${styles.cellComplete}`} onClick={onCell}
+                    title="재고금액 = 수량 × 누적 외주가공비(가공+열처리+연삭 단가 합) — 장부금액 아님">
+                    {e.amountKnown && e.amount > 0 ? `₩${fmtAmount(e.amount)}` : ""}
+                </td>
+            </>
         );
     };
 
@@ -483,6 +462,19 @@ export default function ProcessInventoryPage() {
                             {autoRefresh ? <PauseIcon /> : <PlayIcon />}
                             <span>{autoRefresh ? "자동갱신 중지" : "자동갱신 30s"}</span>
                         </button>
+                        <a
+                            href="/process-inventory-guide.html"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`${styles.btn} ${styles.btnSecondary}`}
+                            title="이 화면 사용법과 연관 입력화면(사내외주 생산실적 등) 설명 · 새 창"
+                        >
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                            </svg>
+                            <span>교육 매뉴얼</span>
+                        </a>
                         <div className={styles.badge}>KSYSTEM</div>
                     </div>
                 </div>
@@ -738,23 +730,29 @@ export default function ProcessInventoryPage() {
                                         <th className={styles.thWan} rowSpan={2}>연삭품번</th>
                                         <th className={styles.thPart} rowSpan={2}>부품</th>
                                         {PROC_COLUMNS.map((col) => (
-                                            <th key={col.proc}>{col.name}</th>
+                                            <th key={col.proc} colSpan={5} className={styles.thProcGroup}>{col.name}</th>
                                         ))}
-                                        <th className={styles.thComplete}>{COMPLETED_NAME}</th>
+                                        <th className={styles.thComplete} colSpan={4}>{COMPLETED_NAME}</th>
                                     </tr>
                                     <tr className={styles.subRow}>
                                         {PROC_COLUMNS.map((col) => (
-                                            <th
-                                                key={col.proc}
-                                                className={styles.subPending}
-                                                title={col.proc !== 256
-                                                    ? "실행가능(실증) = 외주창고 실물이 뒷받침하는 수량(주 숫자). 기록만 = 실물 없는 장부 대기(분리 표기). 금액은 실증수량 기준"
-                                                    : undefined}
-                                            >
-                                                {col.proc === 256 ? "진행대기수량 / 단독·누적금액" : "실행가능(실증) / 기록만 · 금액(실증)"}
-                                            </th>
+                                            <React.Fragment key={col.proc}>
+                                                <th className={`${styles.subPending} ${styles.subGroupStart}`}
+                                                    title={col.proc !== 256
+                                                        ? "실증 = 외주창고 실물이 뒷받침하는 실행가능 수량"
+                                                        : "진행대기 수량"}>
+                                                    {col.proc === 256 ? "진행대기" : "실증"}
+                                                </th>
+                                                <th className={styles.subAmtHead} title="기록만 = 실물 없는 장부 대기(실행 불가)">기록만</th>
+                                                <th className={styles.subAmtHead} title="미가격 = 단가 미비로 누적금액에서 제외된 수량">미가격</th>
+                                                <th className={styles.subAmtHead} title="단독 = 이 공정 외주단가 × 수량">단독</th>
+                                                <th className={styles.subAmtHead} title="누적 = 가공~이 공정 단가 합 × 수량">누적</th>
+                                            </React.Fragment>
                                         ))}
                                         <th className={styles.subComplete}>실재고</th>
+                                        <th className={styles.subAmtHead} title="불용창고 실재고(총계 포함)">불용</th>
+                                        <th className={styles.subAmtHead} title="누적단가 미비로 재고금액에서 제외된 수량">미가격</th>
+                                        <th className={styles.subAmtHead}>재고금액</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -803,6 +801,7 @@ export default function ProcessInventoryPage() {
             {/* 드릴다운 패널 */}
             <DrilldownPanel
                 target={traceTarget}
+                anchor={anchorRect}
                 loading={traceLoading}
                 error={traceError}
                 rows={traceRows}

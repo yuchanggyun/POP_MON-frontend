@@ -319,7 +319,7 @@
     background: #edf2f7;
     color: #2d3748;
     padding: 0.6rem 0.5rem;
-    font-size: 0.95rem;
+    font-size: 1.15rem;
     font-weight: 800;
     border-right: 1px solid #cbd5e0;
     border-bottom: 1px solid #cbd5e0;
@@ -333,7 +333,7 @@
     top: 2.3rem;
     z-index: 20;
     padding: 0.5rem 0.4rem;
-    font-size: 0.78rem;
+    font-size: 1.1rem;
     font-weight: 700;
     border-right: 1px solid #e2e8f0;
     border-bottom: 2px solid #e2e8f0;
@@ -371,7 +371,7 @@
     z-index: 30;
     background: #f7fafc;
     padding: 0.5rem 0.6rem;
-    font-size: 0.85rem;
+    font-size: 1.08rem;
     font-weight: 800;
     color: #2d3748;
     border-right: 1px solid #cbd5e0;
@@ -403,8 +403,8 @@
 
 /* 부품 헤더(연삭품번 뒤, Change 5) — 비-sticky 일반 컬럼. 세로만 sticky(top:0)로 스크롤 시 상단 고정. */
 .groupRow th.thPart {
-    min-width: 64px;
-    width: 64px;
+    min-width: 78px;
+    width: 78px;
     color: #2b4c6f;
     background: #eef2f8;
 }
@@ -430,7 +430,7 @@
     left: 0;
     min-width: 96px;
     width: 96px;
-    font-size: 0.9rem;
+    font-size: 0.98rem;
     color: #1f4040;
     vertical-align: middle;
 }
@@ -439,7 +439,7 @@
     left: 212px;
     min-width: 150px;
     width: 150px;
-    font-size: 0.82rem;
+    font-size: 0.92rem;
     color: #2b4c6f;
     font-weight: 700;
     vertical-align: middle;
@@ -449,28 +449,28 @@
 /* 부품 셀(연삭품번 뒤, Change 5) — 비-sticky 일반 컬럼. 실린더/피스톤/프론트헤드/백헤드. */
 .tdPart {
     padding: 0.45rem 0.5rem;
-    font-size: 0.82rem;
+    font-size: 0.92rem;
     font-weight: 700;
     color: #2b4c6f;
     border-right: 1px solid #cbd5e0;
     border-bottom: 1px solid #e2e8f0;
     text-align: center;
     white-space: nowrap;
-    min-width: 64px;
-    width: 64px;
+    min-width: 78px;
+    width: 78px;
     vertical-align: middle;
 }
 
 /* 연삭품번 행 라벨: 품번(진하게) + 품명(회색, 부품 노출). */
 .wanNoLabel {
-    font-size: 0.82rem;
+    font-size: 0.92rem;
     font-weight: 700;
     color: #2b4c6f;
     line-height: 1.2;
 }
 
 .wanNameLabel {
-    font-size: 0.7rem;
+    font-size: 0.76rem;
     font-weight: 600;
     color: #718096;
     line-height: 1.2;
@@ -513,7 +513,7 @@
 
 .cell {
     padding: 0.4rem 0.5rem;
-    font-size: 0.9rem;
+    font-size: 1.45rem;
     font-weight: 700;
     border-right: 1px solid #e2e8f0;
     border-bottom: 1px solid #e2e8f0;
@@ -538,7 +538,7 @@
     left: 96px;
     min-width: 116px;
     width: 116px;
-    font-size: 0.82rem;
+    font-size: 0.9rem;
     color: #553c9a;
     background: #f5f0fb;
     font-weight: 700;
@@ -562,7 +562,7 @@
     display: flex;
     justify-content: space-between;
     gap: 0.5rem;
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: #2c5282;
     line-height: 1.25;
@@ -587,7 +587,7 @@
     margin-top: 0.15rem;
     padding-top: 0.15rem;
     border-top: 1px dashed #cbd5e0;
-    font-size: 0.82rem;
+    font-size: 1.08rem;
     font-weight: 800;
     color: #1a365d;
     text-align: right;
@@ -617,7 +617,7 @@
     justify-content: space-between;
     align-items: baseline;
     gap: 0.3rem;
-    font-size: 0.7rem;
+    font-size: 1.45rem;
     font-weight: 600;
     color: #718096;
     line-height: 1.2;
@@ -632,7 +632,7 @@
 }
 
 .amountTag {
-    font-size: 0.62rem;
+    font-size: 1.05rem;
     font-weight: 700;
     color: #a0aec0;
     flex-shrink: 0;
@@ -648,9 +648,116 @@
     text-align: right;
 }
 
+/* [한 줄 레이아웃] 셀 = 수량 + 단독 + 누적 을 한 줄에. 수량 크게, 금액 약간 작게. */
+.cellMainRow {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.1rem 0.5rem;
+    white-space: nowrap;
+    line-height: 1.15;
+}
+
+.cellQty {
+    font-size: 1.45rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.amtChip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.18rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #718096;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.amtChipCum {
+    color: #2b6cb0;
+    font-weight: 800;
+}
+
+.amtTag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #a0aec0;
+    letter-spacing: -0.02em;
+}
+
+.amtChipCum .amtTag {
+    color: #4299e1;
+}
+
+/* [칸 분할] 공정별 수량·단독·누적을 별도 칸으로 — 숫자 세로 정렬 가독성. */
+.tdQty {
+    padding: 0.4rem 0.55rem;
+    border-right: 1px solid #edf2f7;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+    vertical-align: middle;
+    min-width: 58px;
+}
+.tdAmt {
+    padding: 0.4rem 0.55rem;
+    border-right: 1px solid #edf2f7;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+    vertical-align: middle;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #718096;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.tdAmtCum {
+    color: #2b6cb0;
+    font-weight: 800;
+}
+.tdAmt.cellComplete {
+    color: #22673f;
+    font-weight: 800;
+}
+.groupStart {
+    border-left: 2px solid #cbd5e0;
+}
+.thProcGroup {
+    border-left: 2px solid #cbd5e0;
+}
+.subAmtHead {
+    font-size: 0.74rem;
+    color: #718096;
+}
+.subGroupStart {
+    border-left: 2px solid #cbd5e0;
+}
+/* 부가 수량 칸 — 기록만/미가격/불용. */
+.tdSub {
+    padding: 0.4rem 0.55rem;
+    border-right: 1px solid #edf2f7;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+    vertical-align: middle;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #a0aec0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.tdSub.tdSubAmber {
+    color: #b7791f;
+}
+.tdSub.tdDisused {
+    color: #c53030;
+    font-weight: 800;
+}
+
 /* 밴드 외주금액 값(Change 1). */
 .flowMetricAmount {
-    font-size: 1.05rem;
+    font-size: 1.32rem;
     font-weight: 800;
     color: #4a5568;
     line-height: 1.1;
@@ -679,7 +786,7 @@
 /* 미가격 수량 마커 (STAGE B C5/M4) — 누적금액에서 제외된 수량의 명시 표기. */
 .cellUnpriced {
     margin-top: 0.15rem;
-    font-size: 0.64rem;
+    font-size: 0.88rem;
     font-weight: 700;
     color: #b7791f;
     text-align: right;
@@ -705,7 +812,7 @@
 /* [R2/R3] 셀 내 기록잔재 기여분 표기 ("기록잔재 포함" 토글 ON일 때만 >0). */
 .cellFossil {
     margin-top: 0.15rem;
-    font-size: 0.64rem;
+    font-size: 0.88rem;
     font-weight: 700;
     color: #718096;
     text-align: right;
@@ -752,7 +859,7 @@
 /* [C1] 셀 '기록만' 서브라인 — 창고 실물이 뒷받침하지 않는 장부 대기 (muted). */
 .cellPaper {
     margin-top: 0.15rem;
-    font-size: 0.66rem;
+    font-size: 0.94rem;
     font-weight: 700;
     color: #a0aec0;
     text-align: right;
@@ -917,10 +1024,8 @@
 .overlay {
     position: fixed;
     inset: 0;
-    background-color: rgba(31, 41, 55, 0.45);
+    background-color: transparent;
     z-index: 100;
-    display: flex;
-    justify-content: flex-end;
 }
 
 .panel {
@@ -942,6 +1047,25 @@
         transform: translateX(0);
         opacity: 1;
     }
+}
+
+/* 드릴다운 팝오버 — 클릭한 셀 위/아래에 뜨는 플로팅 카드 (위치·크기는 인라인 style). */
+.popover {
+    position: fixed;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e0;
+    border-radius: 10px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.28);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: popIn 0.14s ease-out;
+    z-index: 101;
+}
+
+@keyframes popIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 .panelHeader {
@@ -1006,7 +1130,7 @@
 
 .panelBody {
     flex: 1;
-    overflow-y: auto;
+    overflow: auto;
     padding: 1rem 1.25rem;
 }
 

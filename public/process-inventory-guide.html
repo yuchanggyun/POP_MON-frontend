@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>브레이커 공정별 재고 모니터링 · 사용자 교육 자료</title>
+<style>
+  :root {
+    --ground: #eef1f4;
+    --surface: #ffffff;
+    --surface-2: #f6f8fa;
+    --ink: #1e2733;
+    --ink-2: #46536a;
+    --ink-3: #6d7c92;
+    --line: #dce2ea;
+    --line-2: #eaeef3;
+    --slate: #3f4a5c;
+    --slate-d: #2c3542;
+    --accent: #2f6fb0;
+    --accent-d: #245a92;
+    --good: #157f45;      --good-bg: #e4f4ea;   --good-line:#bfe4cd;
+    --warn: #a86a12;      --warn-bg: #fbf0d9;   --warn-line:#efd9a8;
+    --crit: #bf2f2f;      --crit-bg: #fbe6e6;   --crit-line:#efc2c2;
+    --orange: #cf6a1c;    --orange-bg: #fbead9; --orange-line:#f0d0ad;
+    --muted: #5f6c80;     --muted-bg: #eceff3;  --muted-line:#d8dee6;
+    --font-sans: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, -apple-system, sans-serif;
+    --font-mono: "Consolas", "D2Coding", "Menlo", monospace;
+    --maxw: 1000px;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 20px; }
+  h1,h2,h3,h4 { color: var(--ink); text-wrap: balance; margin: 0; }
+  p { margin: 0; }
+  strong { color: var(--ink); font-weight: 700; }
+  code, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  a { color: var(--accent); }
+
+  /* ── eyebrow / section head ── */
+  .eyebrow {
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--accent);
+  }
+  .sec { padding: 46px 0; border-top: 1px solid var(--line); }
+  .sec:first-of-type { border-top: none; }
+  .sec-num {
+    display:inline-flex; align-items:center; justify-content:center;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--slate); color:#fff; font-weight:800; font-size:0.95rem;
+    font-family: var(--font-mono);
+  }
+  .sec-head { display:flex; align-items:center; gap:12px; margin-bottom: 8px; }
+  .sec h2 { font-size: 1.5rem; font-weight: 800; letter-spacing:-0.01em; }
+  .sec-lead { color: var(--ink-3); max-width: 66ch; margin-top: 6px; }
+
+  /* ── hero ── */
+  .hero {
+    background: linear-gradient(160deg, #45526a 0%, #3a4457 55%, #2f3848 100%);
+    color: #eef2f7;
+  }
+  .hero .wrap { padding-top: 52px; padding-bottom: 48px; }
+  .hero .kicker {
+    font-size: 0.72rem; font-weight:700; letter-spacing:0.16em; text-transform:uppercase;
+    color: #a9c4e4;
+  }
+  .hero h1 {
+    color:#fff; font-weight: 800; letter-spacing:-0.02em;
+    font-size: clamp(1.85rem, 4.2vw, 2.65rem); line-height:1.15;
+    margin: 14px 0 10px;
+  }
+  .hero .sub { color:#c4d0e0; max-width: 62ch; font-size: 1.02rem; }
+  .hero .official { color:#93a6bf; font-size:0.85rem; margin-top:10px; }
+
+  .facts { display:flex; flex-wrap:wrap; gap:10px; margin-top: 26px; }
+  .fact {
+    background: rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14);
+    border-radius: 10px; padding: 10px 14px; min-width: 150px;
+  }
+  .fact .k { font-size:0.68rem; letter-spacing:0.08em; text-transform:uppercase; color:#9fb3cc; }
+  .fact .v { color:#fff; font-weight:700; font-size:0.98rem; margin-top:2px; }
+  .fact .v small { font-weight:500; color:#c4d0e0; }
+
+  /* ── pipeline motif ── */
+  .pipeline { display:flex; align-items:stretch; gap:0; flex-wrap:wrap; margin-top:26px; }
+  .pnode {
+    flex:1 1 0; min-width: 128px; position:relative;
+    background: rgba(255,255,255,0.10); border:1px solid rgba(255,255,255,0.16);
+    border-radius:10px; padding:12px 14px; margin-right: 22px;
+  }
+  .pnode:last-child { margin-right:0; }
+  .pnode::after {
+    content:"›"; position:absolute; right:-18px; top:50%; transform:translateY(-50%);
+    color:#8ea6c4; font-size:1.5rem; font-weight:700;
+  }
+  .pnode:last-child::after { content:none; }
+  .pnode.done { background: rgba(63,157,107,0.20); border-color: rgba(107,214,158,0.4); }
+  .pstage { font-size:0.66rem; letter-spacing:0.1em; text-transform:uppercase; color:#9fb3cc; }
+  .pname { color:#fff; font-weight:800; font-size:1.05rem; margin-top:2px; }
+  .pdesc { color:#bccbde; font-size:0.78rem; margin-top:4px; line-height:1.45; }
+  .pnode.done .pstage { color:#a7e0c1; }
+
+  /* light pipeline (in-body) */
+  .pipe-lite { display:flex; flex-wrap:wrap; gap:10px 22px; margin: 4px 0 0; }
+  .pl {
+    position:relative; background:var(--surface-2); border:1px solid var(--line);
+    border-left:4px solid var(--slate); border-radius:8px; padding:10px 14px; flex:1 1 150px;
+  }
+  .pl.done { border-left-color: var(--good); }
+  .pl::after { content:"›"; position:absolute; right:-17px; top:50%; transform:translateY(-50%); color:var(--ink-3); font-weight:700; font-size:1.3rem;}
+  .pl:last-child::after{content:none;}
+  .pl .n { font-size:0.68rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-3); }
+  .pl .t { font-weight:800; color:var(--ink); }
+
+  /* ── cards / grid ── */
+  .grid { display:grid; gap:16px; }
+  .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  @media (max-width:760px){ .g2,.g3{ grid-template-columns:1fr; } }
+  .card {
+    background: var(--surface); border:1px solid var(--line); border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .card h3 { font-size:1.05rem; font-weight:800; }
+  .card .lead { color:var(--ink-3); font-size:0.9rem; margin-top:2px; }
+
+  /* concept card */
+  .concept { border-top: 3px solid var(--accent); }
+  .concept .tag {
+    display:inline-block; font-size:0.68rem; font-weight:700; letter-spacing:0.06em;
+    color:var(--accent); background:#e9f1fa; border-radius:5px; padding:2px 8px; margin-bottom:8px;
+  }
+
+  /* ── badges (semantic, match the actual screen) ── */
+  .b {
+    display:inline-flex; align-items:center; gap:5px; font-size:0.74rem; font-weight:700;
+    padding:2px 9px; border-radius:999px; border:1px solid; white-space:nowrap; line-height:1.5;
+    font-family:var(--font-sans);
+  }
+  .b-good{ color:var(--good); background:var(--good-bg); border-color:var(--good-line);}
+  .b-warn{ color:var(--warn); background:var(--warn-bg); border-color:var(--warn-line);}
+  .b-crit{ color:var(--crit); background:var(--crit-bg); border-color:var(--crit-line);}
+  .b-orange{ color:var(--orange); background:var(--orange-bg); border-color:var(--orange-line);}
+  .b-muted{ color:var(--muted); background:var(--muted-bg); border-color:var(--muted-line);}
+  .b-accent{ color:var(--accent); background:#e9f1fa; border-color:#c8ddf1;}
+  .dot{ width:8px;height:8px;border-radius:50%; display:inline-block; }
+
+  /* ── tables ── */
+  .tbl-scroll { overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
+  table.data { width:100%; border-collapse:collapse; font-size:0.88rem; background:var(--surface); min-width:640px; }
+  table.data th, table.data td { text-align:left; padding:10px 13px; border-bottom:1px solid var(--line-2); vertical-align:top; }
+  table.data thead th { background:var(--slate); color:#fff; font-weight:700; font-size:0.8rem; letter-spacing:0.02em; position:sticky; top:0; }
+  table.data tbody tr:last-child td { border-bottom:none; }
+  table.data tbody tr:nth-child(even){ background:var(--surface-2); }
+  table.data td.num { text-align:right; font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+  .pgm { font-family:var(--font-mono); font-size:0.8rem; color:var(--accent-d); font-weight:700; }
+  .tblcap { font-size:0.78rem; color:var(--ink-3); margin-top:8px; }
+
+  /* ── screen mock (anatomy) ── */
+  .mock { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); }
+  .mock-h { background:var(--slate); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+  .mock-h .t { font-weight:700; font-size:0.98rem; }
+  .mock-h .r { display:flex; gap:8px; align-items:center; }
+  .chip-btn { font-size:0.72rem; padding:5px 10px; border-radius:6px; background:#4299e1; color:#fff; font-weight:600;}
+  .chip-btn.w { background:#ed8936; }
+  .chip-btn.k { background:#718096; }
+  .mock-filter { display:flex; flex-wrap:wrap; gap:14px; padding:11px 16px; background:var(--surface-2); border-bottom:1px solid var(--line); font-size:0.8rem; color:var(--ink-2); }
+  .mock-filter .fg { display:flex; align-items:center; gap:7px; }
+  .mock-filter .fl { font-weight:700; color:var(--ink-3); font-size:0.72rem; }
+  .pillbox{ border:1px solid var(--line); background:#fff; border-radius:6px; padding:3px 9px; font-size:0.76rem;}
+
+  .mock-band { display:flex; gap:0; padding:16px; flex-wrap:wrap; }
+  .fcard { flex:1 1 0; min-width:150px; background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-right:20px; position:relative;}
+  .fcard:last-child{ margin-right:0; }
+  .fcard::after{ content:"›"; position:absolute; right:-15px; top:50%; transform:translateY(-50%); color:var(--ink-3); font-weight:700; font-size:1.3rem;}
+  .fcard:last-child::after{ content:none;}
+  .fcard.done{ background:var(--good-bg); border-color:var(--good-line);}
+  .fcard .fh{ display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+  .fcard .fname{ font-weight:800; color:var(--ink); font-size:0.95rem;}
+  .fcard .ft{ font-size:0.62rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--ink-3); border:1px solid var(--line); border-radius:4px; padding:1px 6px;}
+  .metric{ display:flex; flex-direction:column; margin-top:6px; }
+  .metric .ml{ font-size:0.66rem; color:var(--ink-3); }
+  .metric .mv{ font-weight:800; font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:1.15rem; color:var(--ink);}
+  .metric .mv.g{ color:var(--good); }
+  .metric .mv.p{ color:var(--warn); font-size:0.95rem; }
+  .metric .mv.money{ color:var(--accent-d); font-size:0.9rem; }
+  .metric .mv.done{ color:var(--good); }
+
+  /* callout / annotation list */
+  .annot { list-style:none; margin:16px 0 0; padding:0; display:grid; gap:10px; }
+  .annot li { display:flex; gap:12px; align-items:flex-start; }
+  .annot .mk {
+    flex:0 0 auto; width:24px; height:24px; border-radius:6px; background:var(--accent); color:#fff;
+    font-weight:800; font-size:0.78rem; display:flex; align-items:center; justify-content:center; margin-top:2px;
+    font-family:var(--font-mono);
+  }
+  .annot .tx b { color:var(--ink); }
+  .annot .tx { font-size:0.92rem; }
+
+  /* ── input-screen causal card ── */
+  .flow-card { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); }
+  .flow-card .fc-h { display:flex; align-items:center; gap:12px; padding:14px 18px; background:var(--surface-2); border-bottom:1px solid var(--line); }
+  .fc-idx { flex:0 0 auto; width:34px; height:34px; border-radius:9px; background:var(--slate); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; font-family:var(--font-mono);}
+  .fc-h .fc-t { font-weight:800; color:var(--ink); font-size:1.05rem; }
+  .fc-h .fc-s { font-size:0.8rem; color:var(--ink-3); }
+  .fc-body { padding:16px 18px; }
+  .fc-chain { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; font-size:0.82rem; }
+  .fc-chain .node { background:#fff; border:1px solid var(--line); border-radius:7px; padding:6px 11px; font-weight:600; color:var(--ink-2); }
+  .fc-chain .node.screen { border-color:#c8ddf1; background:#eaf2fb; color:var(--accent-d); }
+  .fc-chain .node.table { font-family:var(--font-mono); font-size:0.76rem; }
+  .fc-chain .node.out { border-color:var(--good-line); background:var(--good-bg); color:var(--good); font-weight:700; }
+  .fc-chain .arr { color:var(--ink-3); font-weight:700; }
+  .fc-scr { margin:0 0 14px; }
+  .starred { box-shadow: 0 0 0 2px rgba(47,111,176,0.18); }
+  .starred .fc-idx { background: var(--accent); }
+  .keytag { display:inline-block; font-size:0.66rem; font-weight:800; letter-spacing:0.06em; color:#fff; background:var(--accent); border-radius:5px; padding:2px 8px; vertical-align:middle; margin-left:8px;}
+
+  /* ── playbook ── */
+  .play { border:1px solid var(--line); border-radius:11px; background:var(--surface); overflow:hidden; }
+  .play .p-h { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line-2); background:var(--surface-2); }
+  .play .p-b { padding:12px 16px; display:grid; gap:8px; font-size:0.9rem; }
+  .play .row { display:flex; gap:10px; }
+  .play .row .lab { flex:0 0 68px; font-size:0.72rem; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; color:var(--ink-3); padding-top:2px; }
+  .play .row .val { flex:1; }
+
+  /* callout box */
+  .note { border-left:4px solid var(--accent); background:#eef4fb; border-radius:0 10px 10px 0; padding:14px 18px; font-size:0.92rem; }
+  .note.warnbox { border-left-color:var(--orange); background:var(--orange-bg); }
+  .note.critbox { border-left-color:var(--crit); background:var(--crit-bg); }
+  .note b { color:var(--ink); }
+
+  /* faq */
+  details.faq { border:1px solid var(--line); border-radius:10px; background:var(--surface); padding:0; overflow:hidden; }
+  details.faq + details.faq { margin-top:10px; }
+  details.faq summary { cursor:pointer; padding:14px 18px; font-weight:700; color:var(--ink); list-style:none; display:flex; gap:10px; align-items:flex-start; }
+  details.faq summary::-webkit-details-marker{ display:none; }
+  details.faq summary::before{ content:"Q"; flex:0 0 auto; width:22px;height:22px;border-radius:6px;background:var(--slate);color:#fff;font-size:0.76rem;font-weight:800;display:flex;align-items:center;justify-content:center; font-family:var(--font-mono);}
+  details.faq[open] summary { border-bottom:1px solid var(--line-2); }
+  details.faq .fa { padding:14px 18px 16px 50px; font-size:0.92rem; color:var(--ink-2); }
+  details.faq .fa b{ color:var(--ink); }
+
+  .toc { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 22px; margin-top:22px; }
+  @media (max-width:640px){ .toc{ grid-template-columns:1fr; } }
+  .toc a { display:flex; gap:10px; align-items:center; color:var(--ink-2); text-decoration:none; font-size:0.9rem; padding:7px 10px; border-radius:8px; border:1px solid transparent; }
+  .toc a:hover { background:var(--surface); border-color:var(--line); }
+  .toc a .n { font-family:var(--font-mono); color:var(--accent); font-weight:800; font-size:0.82rem; }
+
+  .footer { border-top:1px solid var(--line); padding:26px 0 40px; color:var(--ink-3); font-size:0.82rem; }
+
+  .kbd { font-family:var(--font-mono); font-size:0.82rem; background:#fff; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:1px 6px; color:var(--ink); }
+  ul.tight { margin:8px 0 0; padding-left:20px; }
+  ul.tight li { margin:4px 0; }
+
+  @media print {
+    body{ background:#fff; }
+    .hero{ background:#3a4457 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .sec{ break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+
+
+<!-- ══════════════ HERO ══════════════ -->
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">K-SYSTEM · 생산관리 모니터링</div>
+    <h1>공정별 재고 모니터링 — 브레이커<br>사용자 교육 자료</h1>
+    <p class="sub">브레이커(어태치먼트) 4대 핵심부품이 <b style="color:#fff">가공 → 열처리 → 연삭</b>을 거쳐
+      완성되기까지, <b style="color:#fff">어느 공정에 얼마가 대기 중인지</b>를 ERP 데이터만으로 실시간 조회하는 화면입니다.
+      이 문서는 화면을 읽는 법과, 화면의 숫자가 <b style="color:#fff">어느 입력화면에서 만들어지는지</b>를 설명합니다.</p>
+    <p class="official">정식 명칭: <b style="color:#c4d0e0">ATT 외주가공 공정재고현황</b> · 조회 전용(입력 없음) · 실적 소스: <b style="color:#c4d0e0">사내외주 생산실적등록(SCM)</b></p>
+
+    <div class="pipeline">
+      <div class="pnode"><div class="pstage">공정 1</div><div class="pname">가공</div><div class="pdesc">소재를 깎아 형상 가공 · 외주 (조광·윤성)</div></div>
+      <div class="pnode"><div class="pstage">공정 2</div><div class="pname">열처리</div><div class="pdesc">경도 확보 열처리 · 외주 (미성)</div></div>
+      <div class="pnode"><div class="pstage">공정 3</div><div class="pname">연삭</div><div class="pdesc">치수 정밀 연삭 → 반제품 완성 · 외주 (신진·지큐)</div></div>
+      <div class="pnode done"><div class="pstage">최종</div><div class="pname">완성재고</div><div class="pdesc">자사 제품자재창고 입고 실재고</div></div>
+    </div>
+
+    <div class="facts">
+      <div class="fact"><div class="k">접속 주소</div><div class="v">/process-inventory <small>(사내망)</small></div></div>
+      <div class="fact"><div class="k">대상 부품</div><div class="v">실린더 · 피스톤 · 프론트헤드 · 백헤드</div></div>
+      <div class="fact"><div class="k">갱신 주기</div><div class="v">30초 자동 <small>(캐시 약 25초)</small></div></div>
+      <div class="fact"><div class="k">데이터</div><div class="v">K-System 실데이터 <small>· 읽기 전용</small></div></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- TOC -->
+  <nav class="sec" style="border-top:none; padding-bottom:8px;">
+    <div class="eyebrow">목차</div>
+    <div class="toc">
+      <a href="#s1"><span class="n">01</span> 한눈에 보기 — 화면 구조</a>
+      <a href="#s2"><span class="n">02</span> 꼭 알아야 할 5가지 개념</a>
+      <a href="#s3"><span class="n">03</span> 화면 읽는 법 (밴드·매트릭스·드릴다운)</a>
+      <a href="#s4"><span class="n">04</span> 배지 사전 — 색으로 읽는 경보</a>
+      <a href="#s5"><span class="n">05</span> 이 숫자는 어디서 오는가 — 입력화면 인과체인</a>
+      <a href="#s6"><span class="n">06</span> 연관 입력화면 5종 상세</a>
+      <a href="#s7"><span class="n">07</span> 경보 → 조치 플레이북</a>
+      <a href="#s8"><span class="n">08</span> 자주 묻는 질문 · 오해 방지</a>
+    </div>
+  </nav>
+
+  <!-- ══════════════ 1. ANATOMY ══════════════ -->
+  <section class="sec" id="s1">
+    <div class="sec-head"><span class="sec-num">01</span><h2>한눈에 보기 — 화면 구조</h2></div>
+    <p class="sec-lead">화면은 위에서 아래로 4개 영역입니다. <b>공정 흐름 밴드</b>에서 전체 상황을 보고,
+      <b>매트릭스</b>에서 품번별로 좁힌 뒤, 셀을 클릭해 <b>드릴다운</b>으로 원인 생산계획까지 추적합니다.</p>
+
+    <div class="mock" style="margin-top:22px;">
+      <div class="mock-h">
+        <div><div class="t">공정별 재고 모니터링 — 브레이커</div></div>
+        <div class="r">
+          <span style="color:#cbd5e0;font-size:0.72rem;">갱신 14:32:07</span>
+          <span class="chip-btn">새로고침</span>
+          <span class="chip-btn w">자동갱신 30s</span>
+          <span class="chip-btn k">KSYSTEM</span>
+        </div>
+      </div>
+      <div class="mock-filter">
+        <div class="fg"><span class="fl">기종</span><span class="pillbox">전체 ▾</span></div>
+        <div class="fg"><span class="fl">부품</span><span class="pillbox">☑실린더 ☑피스톤 ☑프론트헤드 ☑백헤드</span></div>
+        <div class="fg"><span class="fl">외주처</span><span class="pillbox">전체 ▾</span></div>
+        <div class="fg"><span class="pillbox">☑ 활동 없는 품번 숨기기</span></div>
+        <div class="fg"><span class="pillbox">☐ 기록잔재 포함</span></div>
+      </div>
+      <div class="mock-band">
+        <div class="fcard">
+          <div class="fh"><span class="fname">가공</span><span class="ft">진행공정</span></div>
+          <div class="metric"><span class="ml">진행대기수량</span><span class="mv">4,921</span></div>
+          <div class="metric"><span class="ml">누적금액(₩)</span><span class="mv money">998,000,000</span></div>
+        </div>
+        <div class="fcard">
+          <div class="fh"><span class="fname">열처리</span><span class="ft">진행공정</span></div>
+          <div class="metric"><span class="ml">실행가능(실증)</span><span class="mv g">908</span></div>
+          <div class="metric"><span class="ml">기록만</span><span class="mv p">542</span></div>
+          <div class="metric"><span class="ml">창고실물 · 장부실증</span><span class="mv" style="font-size:0.85rem;color:var(--ink-2)">939 · 63%</span></div>
+        </div>
+        <div class="fcard">
+          <div class="fh"><span class="fname">연삭</span><span class="ft">진행공정</span></div>
+          <div class="metric"><span class="ml">실행가능(실증)</span><span class="mv g">2,521</span></div>
+          <div class="metric"><span class="ml">기록만</span><span class="mv p">1,437</span></div>
+          <div class="metric"><span class="ml">창고실물 · 장부실증</span><span class="mv" style="font-size:0.85rem;color:var(--ink-2)">2,615 · 64%</span></div>
+        </div>
+        <div class="fcard done">
+          <div class="fh"><span class="fname">완성재고</span><span class="ft">완성</span></div>
+          <div class="metric"><span class="ml">완성재고수량</span><span class="mv done">1,933</span></div>
+          <div class="metric"><span class="ml">재고금액(₩)</span><span class="mv money">795,000,000</span></div>
+        </div>
+      </div>
+      <div style="padding:14px 16px; border-top:1px solid var(--line); color:var(--ink-3); font-size:0.82rem; background:var(--surface-2);">
+        ▼ 아래로 <b style="color:var(--ink-2)">매트릭스</b> (기종 › 파워셀품번 › 연삭품번 › 부품 × 가공/열처리/연삭/완성재고) ·
+        셀 클릭 시 우측에서 <b style="color:var(--ink-2)">드릴다운 패널</b>(생산계획번호별 추적)이 열립니다.
+      </div>
+    </div>
+    <p class="tblcap">※ 위 수치는 이해를 돕기 위한 2026-07-03 스냅샷 예시입니다. 실제 화면은 30초마다 갱신되어 값이 달라집니다.</p>
+
+    <ol class="annot">
+      <li><span class="mk">A</span><span class="tx"><b>공정 흐름 밴드</b> — 가공 → 열처리 → 연삭 → 완성재고 4개 카드로 전체 대기·금액을 요약. 화면을 열면 가장 먼저 보는 곳.</span></li>
+      <li><span class="mk">B</span><span class="tx"><b>필터 바</b> — 기종·부품(4종 체크)·외주처로 범위를 좁힙니다. <b>활동 없는 품번 숨기기</b>(기본 켬)와 <b>기록잔재 포함</b>(기본 끔) 토글이 여기 있습니다.</span></li>
+      <li><span class="mk">C</span><span class="tx"><b>매트릭스</b> — 행은 기종 › 파워셀품번 › 연삭품번(리비전) › 부품, 열은 4개 공정. 각 셀이 그 품번·공정의 대기 상태입니다.</span></li>
+      <li><span class="mk">D</span><span class="tx"><b>드릴다운 패널</b> — 셀을 클릭하면 그 숫자를 만든 <b>생산계획번호별 내역</b>이 열립니다. <b>셀 값 = 드릴다운 합계</b>가 항상 일치합니다.</span></li>
+    </ol>
+  </section>
+
+  <!-- ══════════════ 2. CONCEPTS ══════════════ -->
+  <section class="sec" id="s2">
+    <div class="sec-head"><span class="sec-num">02</span><h2>꼭 알아야 할 5가지 개념</h2></div>
+    <p class="sec-lead">이 5가지만 이해하면 화면의 모든 숫자와 배지를 해석할 수 있습니다.
+      특히 <b>실증 vs 기록만</b>의 구분이 이 화면의 핵심입니다.</p>
+
+    <div class="grid g2" style="margin-top:22px;">
+      <div class="card concept">
+        <span class="tag">개념 1</span>
+        <h3>진행대기수량</h3>
+        <p class="lead" style="margin-bottom:8px;">“업체 창고에 물량이 넘어와 있고, 아직 다음 공정으로 넘어가지 않은 수량”</p>
+        <p style="font-size:0.9rem;">현장에 <b>작업 시작/종료 버튼이 없어서</b> “가공 중”을 단정할 수 없습니다. 그래서 화면은
+          <b>공정 사이에 멈춰 있는 수량</b>을 셉니다. 계산은 생산입고 기록의 차이로 합니다:</p>
+        <div class="note" style="margin-top:10px; font-size:0.86rem;">
+          가공대기 = 지시수량 − 가공입고<br>
+          열처리대기 = 가공입고 − 열처리입고<br>
+          연삭대기 = 열처리입고 − 연삭입고
+        </div>
+      </div>
+
+      <div class="card concept" style="border-top-color:var(--good)">
+        <span class="tag" style="color:var(--good);background:var(--good-bg)">개념 2 · 가장 중요</span>
+        <h3>실증(실행가능) vs 기록만</h3>
+        <p style="font-size:0.9rem; margin-bottom:8px;">사장님 확정 업무규칙:
+          <b>“실제 창고에 존재하는 수량만큼만 작업이 진행 가능하다.”</b></p>
+        <ul class="tight" style="font-size:0.9rem;">
+          <li><span class="b b-good"><span class="dot" style="background:var(--good)"></span>실증</span> = 외주창고 <b>실물이 뒷받침</b>하는 대기 = <b>실제로 작업 가능한 수량</b> (열처리/연삭 카드의 주 숫자)</li>
+          <li><span class="b b-warn"><span class="dot" style="background:var(--warn)"></span>기록만</span> = 장부에는 대기인데 <b>창고에 실물이 없는</b> 수량. 대부분 과거 기록 잔존 또는 <b>실적 입력 지연</b></li>
+        </ul>
+        <p style="font-size:0.86rem; margin-top:8px; color:var(--ink-3)">→ 열처리·연삭은 <b>실증</b>만 “지금 시킬 수 있는 일”입니다. 가공은 창고 매핑이 없어 이 분리를 하지 않습니다.</p>
+      </div>
+
+      <div class="card concept">
+        <span class="tag">개념 3</span>
+        <h3>단독금액 · 누적금액</h3>
+        <ul class="tight" style="font-size:0.9rem;">
+          <li><b>단독금액</b> = 대기수량 × <b>이 공정</b> 외주단가 (이 공정에 지불할 돈)</li>
+          <li><b>누적금액</b> = 대기수량 × <b>가공~이 공정까지 단가 합</b> (이 물량에 이미 들어간 총 외주비)</li>
+          <li><b>완성재고 금액</b> = 수량 × (가공+열처리+연삭 단가 합) — 장부금액이 아니라 투입 외주비 기준 재고금액</li>
+        </ul>
+        <p style="font-size:0.86rem; margin-top:8px; color:var(--ink-3)">금액은 <b>실증수량 기준</b>으로 표시되고, 전체 대기 기준 총액은 마우스 툴팁에 나옵니다.</p>
+      </div>
+
+      <div class="card concept" style="border-top-color:var(--muted)">
+        <span class="tag" style="color:var(--muted);background:var(--muted-bg)">개념 4</span>
+        <h3>미가격</h3>
+        <p style="font-size:0.9rem;">외주단가가 <b>등록되지 않은</b> 수량입니다. 화면은 이 수량을 <b>0원으로 섞지 않고</b>
+          <span class="b b-muted">미가격 N</span> 으로 따로 표기합니다 — 금액이 실제보다 적게 보이는 것을 막기 위함입니다.</p>
+        <p style="font-size:0.86rem; margin-top:8px; color:var(--ink-3)">미가격이 크면 “금액이 과소”가 아니라 <b>단가 등록이 필요</b>하다는 신호입니다.</p>
+      </div>
+
+      <div class="card concept" style="border-top-color:var(--muted)">
+        <span class="tag" style="color:var(--muted);background:var(--muted-bg)">개념 5</span>
+        <h3>기록잔재(화석)</h3>
+        <p style="font-size:0.9rem;">2011~2013년경 생산계획 중 <b>실물은 이미 다 소진됐는데 장부에만 남은</b> 대기입니다.
+          기본 화면에서는 <b>분리(제외)</b>되며, 삭제가 아니라 <b>“기록잔재 포함” 토글</b>로 언제든 다시 볼 수 있습니다.</p>
+        <ul class="tight" style="font-size:0.86rem; color:var(--ink-3)">
+          <li><span class="b b-muted">잔재</span> 취소지시로 마감됐거나(취소마감), 2013년 이전 방치(방치)</li>
+          <li><span class="b b-muted">잔재(하류완결)</span> 연삭 이후 완성·조립 소비 증거가 확인된 물량 (연삭 한정)</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ 3. HOW TO READ ══════════════ -->
+  <section class="sec" id="s3">
+    <div class="sec-head"><span class="sec-num">03</span><h2>화면 읽는 법</h2></div>
+    <p class="sec-lead">밴드 → 매트릭스 셀 → 드릴다운 순서로 읽습니다.</p>
+
+    <h3 style="margin:22px 0 6px; font-size:1.1rem;">① 공정 흐름 밴드 — 4개 카드</h3>
+    <p style="font-size:0.92rem;">가공은 <b>진행대기수량</b>만, 열처리·연삭은 <b>실행가능(실증) / 기록만</b>으로 나뉩니다.
+      각 카드는 아래 순서로 읽습니다.</p>
+    <div class="tbl-scroll" style="margin-top:12px;">
+      <table class="data">
+        <thead><tr><th>표시</th><th>의미</th><th>이렇게 읽으세요</th></tr></thead>
+        <tbody>
+          <tr><td><b>실행가능(실증)</b></td><td>창고 실물이 뒷받침하는, 지금 작업 가능한 대기</td><td>“오늘 시킬 수 있는 일감”. 생산 계획의 기준.</td></tr>
+          <tr><td><span class="b b-warn">기록만</span></td><td>실물 없는 장부 대기</td><td>클수록 <b>실적 입력이 밀렸다</b>는 신호 → 드릴다운으로 원인 lot 확인.</td></tr>
+          <tr><td><b>창고실물 · 장부실증</b></td><td>외주창고 표준 실재고 · (화면대기 중 실물로 확인된 비율)</td><td>장부실증 %가 낮으면 <b>기록만 대기가 많다</b>는 경보.</td></tr>
+          <tr><td><b>단독 / 누적금액</b></td><td>이 공정 / 가공~이 공정 누적 외주비</td><td>실증수량 기준. 전체 대기 총액은 툴팁.</td></tr>
+          <tr><td><span class="b b-muted">미가격 N개 제외</span></td><td>단가 미등록 수량</td><td>금액에서 빠진 수량. 단가 등록 대상.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:26px 0 6px; font-size:1.1rem;">② 매트릭스 셀 — 한 칸 안에 담긴 정보</h3>
+    <div class="grid g2" style="margin-top:12px; align-items:start;">
+      <div class="card" style="background:var(--surface-2)">
+        <div style="font-size:0.72rem; color:var(--ink-3); font-weight:700; letter-spacing:0.06em; text-transform:uppercase;">열처리 셀 예시</div>
+        <div style="border:1px dashed var(--line); border-radius:8px; padding:14px; margin-top:10px; background:#fff;">
+          <div style="font-family:var(--font-mono); font-weight:800; font-size:1.5rem; color:var(--ink);">168</div>
+          <div class="b b-warn" style="margin-top:4px;">기록만 42</div>
+          <div style="margin-top:8px; font-size:0.82rem; color:var(--ink-2);">
+            <span class="b b-accent" style="font-size:0.68rem;">단독</span> ₩1,260,000<br>
+            <span class="b b-accent" style="font-size:0.68rem;">누적</span> ₩3,400,000
+          </div>
+          <div class="b b-muted" style="margin-top:6px;">미가격 12</div>
+        </div>
+      </div>
+      <div>
+        <ul class="annot" style="margin-top:0;">
+          <li><span class="mk" style="background:var(--good)">1</span><span class="tx"><b>큰 숫자 = 실증</b> (열처리/연삭). 지금 작업 가능한 수량입니다. 가공 셀에서는 이 자리가 그냥 진행대기수량입니다.</span></li>
+          <li><span class="mk" style="background:var(--warn)">2</span><span class="tx"><b><span class="b b-warn" style="font-size:0.7rem">기록만 N</span></b> 서브라인 — 실물 없는 장부 대기. 숨기지 않고 항상 보여줍니다.</span></li>
+          <li><span class="mk" style="background:var(--accent)">3</span><span class="tx"><b>단독 / 누적 금액</b> — 실증수량 기준 외주비.</span></li>
+          <li><span class="mk" style="background:var(--muted)">4</span><span class="tx"><b><span class="b b-muted" style="font-size:0.7rem">미가격 N</span></b> — 단가 미등록으로 금액에서 빠진 수량.</span></li>
+          <li><span class="mk" style="background:var(--slate)">↧</span><span class="tx"><b>셀 클릭</b> → 생산계획번호별 드릴다운. 대기가 0이면 클릭되지 않습니다.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin:26px 0 6px; font-size:1.1rem;">③ 드릴다운 — 원인 생산계획 추적</h3>
+    <p style="font-size:0.92rem;">셀을 클릭하면 그 숫자를 만든 <b>생산계획번호별 내역</b>이 우측 패널에 열립니다.
+      열처리·연삭 행에는 <b>이전공정품번의 창고 실물</b> 컬럼이 있어, 실적 미기록을 바로 짚어낼 수 있습니다.</p>
+    <div class="tbl-scroll" style="margin-top:12px;">
+      <table class="data">
+        <thead><tr><th>생산계획번호</th><th>이전공정품번</th><th>실물</th><th>진행대기</th><th>실증</th><th>기록만</th><th>누적금액</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">AT202605180024</td><td class="mono">XP-AB-00002498</td><td class="num">0 <span class="b b-crit">실물0</span></td><td class="num">56</td><td class="num">0</td><td class="num">56</td><td class="num">2,240,000</td></tr>
+          <tr><td class="mono">AT202604140189</td><td class="mono">XP-AB-00002414</td><td class="num">53 <span class="b b-orange">실물부족</span></td><td class="num">101</td><td class="num">53</td><td class="num">48</td><td class="num">4,040,000</td></tr>
+          <tr><td class="mono">AT201212030077 <span class="b b-muted">잔재</span></td><td class="mono">XP-AB-00000912</td><td class="num">0</td><td class="num">40</td><td class="num">0</td><td class="num">40</td><td class="num">미가격</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tblcap">※ 예시 데이터. <b>실물0</b>·<b>실물부족</b>·<b>잔재</b> 배지가 각 행에서 무엇을 조치해야 하는지 알려줍니다 (배지 사전은 §04).</p>
+
+    <div class="note" style="margin-top:18px;">
+      <b>핵심 검증 규칙 — 셀 = Σ드릴다운.</b> 매트릭스 셀의 진행대기·실증·기록만·금액은
+      항상 드릴다운 행들의 합과 <b>정확히 일치</b>합니다(수량·단독·누적 각각). 숫자가 의심되면 셀을 클릭해
+      내역을 직접 확인하세요 — 이 화면은 “합계가 안 맞는” 상황을 설계상 허용하지 않습니다.
+    </div>
+  </section>
+
+  <!-- ══════════════ 4. BADGE DICTIONARY ══════════════ -->
+  <section class="sec" id="s4">
+    <div class="sec-head"><span class="sec-num">04</span><h2>배지 사전 — 색으로 읽는 경보</h2></div>
+    <p class="sec-lead">화면의 색깔 라벨은 장식이 아니라 <b>조치 신호</b>입니다. 색만 봐도 무엇을 해야 하는지 알 수 있습니다.</p>
+
+    <div class="tbl-scroll" style="margin-top:20px;">
+      <table class="data">
+        <thead><tr><th style="min-width:110px;">배지</th><th>어디에</th><th>뜻</th><th>조치</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="b b-good"><span class="dot" style="background:var(--good)"></span>실증</span></td>
+            <td>열처리·연삭 (주 숫자)</td>
+            <td>창고 실물이 뒷받침하는 <b>실행가능</b> 대기</td>
+            <td>정상. 이 수량 기준으로 작업·출고 계획.</td>
+          </tr>
+          <tr>
+            <td><span class="b b-warn">기록만</span></td>
+            <td>열처리·연삭 셀/카드</td>
+            <td>실물 없는 장부 대기 (과거 잔존 + 실적 지연)</td>
+            <td>드릴다운으로 원인 lot 확인 → 실적/입고 정정.</td>
+          </tr>
+          <tr>
+            <td><span class="b b-crit">실물0</span></td>
+            <td>드릴다운 (이전공정품번 실물)</td>
+            <td>실물은 <b>이미 다음 공정으로 갔는데</b> 이 공정 입고가 미기록</td>
+            <td><b>실적(입고) 정정 입력</b>. 대표적 “선유출” 케이스.</td>
+          </tr>
+          <tr>
+            <td><span class="b b-orange">실물부족</span></td>
+            <td>드릴다운 (현행 2025~ lot)</td>
+            <td>실물이 대기수량을 다 채우지 못함 = SCM 외주실적 기록 지연</td>
+            <td>외주 실적 입력 <b>독촉</b> (신규 화석층 형성 차단).</td>
+          </tr>
+          <tr>
+            <td><span class="b b-muted">미가격</span></td>
+            <td>모든 공정 셀/밴드</td>
+            <td>외주단가 미등록으로 금액에서 제외된 수량</td>
+            <td><b>외주단가 등록</b> (§06 ④ 참조).</td>
+          </tr>
+          <tr>
+            <td><span class="b b-muted">잔재 / 잔재(하류완결)</span></td>
+            <td>드릴다운 · 셀(토글 ON 시)</td>
+            <td>실물 소진된 과거 기록잔재 (분리, 삭제 아님)</td>
+            <td>SCM 마감 처리로 장부 정리. 평소엔 무시 가능.</td>
+          </tr>
+          <tr>
+            <td><span class="b b-muted">불용</span></td>
+            <td>완성재고 셀/밴드</td>
+            <td>불용창고 실재고 (총계 포함, 구분 표기)</td>
+            <td>“가용재고”로 읽지 말 것. 실사·처분 대상.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note critbox" style="margin-top:18px;">
+      <b>가장 중요한 두 배지 — <span style="color:var(--crit)">실물0</span> · <span style="color:var(--orange)">실물부족</span>.</b>
+      둘 다 “현장은 진행됐는데 ERP 실적이 안 들어왔다”는 뜻입니다. 이 배지가 붙은 lot이 곧
+      <b>기록만 대기</b>의 정체이고, 실적을 정정 입력하면 화면의 대기 숫자가 실제와 맞아집니다.
+    </div>
+  </section>
+
+  <!-- ══════════════ 5. CAUSAL CHAIN ══════════════ -->
+  <section class="sec" id="s5">
+    <div class="sec-head"><span class="sec-num">05</span><h2>이 숫자는 어디서 오는가 — 입력화면 인과체인</h2></div>
+    <p class="sec-lead">이 화면은 <b>스스로 아무것도 만들지 않습니다.</b> 모든 숫자는 다른 담당자가
+      <b>입력화면</b>에 넣은 데이터를 읽어 계산한 것입니다. 그래서 화면이 이상하면, 원인은 거의 항상
+      <b>입력이 늦었거나 빠졌기</b> 때문입니다. 특히 외주공정(가공·열처리·연삭) 실적은
+      <b>사내외주 생산실적등록(SCM)</b>으로 기록됩니다 — POP 공정실적과는 무관합니다.</p>
+
+    <div class="tbl-scroll" style="margin-top:20px;">
+      <table class="data">
+        <thead>
+          <tr><th style="min-width:150px;">입력화면 (누가 넣나)</th><th>ERP 테이블</th><th>이 화면의 무엇을 만드나</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><b>① 생산계획 입력</b><br><span style="font-size:0.8rem;color:var(--ink-3)">생산관리</span></td>
+            <td class="mono">_TPDMPSDailyProdPlan</td>
+            <td>매트릭스의 <b>행(로트)</b> — 연삭품번(리비전)·기종·파워셀·부품 축</td>
+          </tr>
+          <tr>
+            <td><b>② 사내외주 작업지시</b><br><span style="font-size:0.8rem;color:var(--ink-3)">생산관리 · 외주</span></td>
+            <td class="mono">_TPDSFCWorkOrder</td>
+            <td><b>지시수량</b>(가공 대기의 상한) · <b>취소 플래그</b></td>
+          </tr>
+          <tr style="background:#eaf2fb;">
+            <td><b>③ 사내외주 생산실적등록(SCM)</b> <span class="keytag">핵심</span><br><span style="font-size:0.8rem;color:var(--accent-d)">FrmSCMSFCWorkReport_evdm · 2002609</span></td>
+            <td class="mono">_TPDSFCWorkReport → _TPDSFCGoodIn</td>
+            <td><b>진행대기 감소 · 실증 뒷받침 · 실물0/기록만</b> 전부 결정</td>
+          </tr>
+          <tr>
+            <td><b>④ 외주단가 등록</b><br><span style="font-size:0.8rem;color:var(--ink-3)">생산관리</span></td>
+            <td class="mono">_TPDOSPPriceItem</td>
+            <td><b>단독·누적·재고금액</b> · 누락 시 <b>미가격</b></td>
+          </tr>
+          <tr>
+            <td><b>⑤ 물류 자재불출 · 입출고</b><br><span style="font-size:0.8rem;color:var(--ink-3)">물류 / SCM</span></td>
+            <td class="mono">_TLGInOutStock · _TLGWHStock</td>
+            <td><b>창고실물 · 장부실증</b> 대조 · 완성재고 실재고</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note warnbox" style="margin-top:18px;">
+      <b>가장 흔한 오해의 근원.</b> 물류(⑤)에는 “자재를 외주업체로 보냈다”가 찍히는데,
+      <b>사내외주 생산실적등록(SCM)</b>(③)에 “열처리 완료 입고”가 <b>입력되지 않으면</b> — 화면에는 실물이 다음 공정에 있는데도
+      이 공정 대기가 <b>기록만</b>으로 남습니다. 두 입력이 <b>짝을 이뤄야</b> 화면이 현장과 맞습니다.
+    </div>
+  </section>
+
+  <!-- ══════════════ 6. INPUT SCREENS DETAIL ══════════════ -->
+  <section class="sec" id="s6">
+    <div class="sec-head"><span class="sec-num">06</span><h2>연관 입력화면 5종 상세</h2></div>
+    <p class="sec-lead">각 입력화면의 실제 ERP 화면명·PgmId와, 그 입력이 모니터링 화면의 어떤 숫자를 움직이는지입니다.</p>
+
+    <div class="grid" style="margin-top:22px; gap:18px;">
+
+      <!-- 1 -->
+      <div class="flow-card">
+        <div class="fc-h"><span class="fc-idx">1</span>
+          <div><div class="fc-t">생산계획 입력</div><div class="fc-s">모니터링의 “행(로트)”을 만드는 뿌리</div></div>
+        </div>
+        <div class="fc-body">
+          <div class="fc-chain">
+            <span class="node screen">생산계획 입력</span><span class="arr">→</span>
+            <span class="node table">_TPDMPSDailyProdPlan</span><span class="arr">→</span>
+            <span class="node out">매트릭스 행 · 연삭품번 · 기종 · 파워셀</span>
+          </div>
+          <div class="fc-scr">
+            <div class="tbl-scroll"><table class="data">
+              <thead><tr><th>화면명</th><th>PgmId</th><th>비고</th></tr></thead>
+              <tbody>
+                <tr><td>생산계획입력_evdm</td><td class="pgm">FrmPDMPSProdPlan_evdm</td><td>연삭 최종부품 계획 = 로트 루트</td></tr>
+                <tr><td>주간일자별생산계획입력 / 생산계획입력</td><td class="pgm">FrmPDMPSDailyProdPlan · FrmPDMPSProdPlan</td><td>표준 계획(참조)</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <p style="font-size:0.9rem;"><b>여기서 넣으면</b> 새 연삭품번이 매트릭스에 <b>행으로 생깁니다.</b> 로트 = 생산계획번호이며,
+            한 계획이 공정별로 나뉘어 가공/열처리/연삭 대기의 기준이 됩니다. 리비전(품번 끝자리)이 다르면 <b>다른 행</b>입니다.</p>
+        </div>
+      </div>
+
+      <!-- 2 -->
+      <div class="flow-card">
+        <div class="fc-h"><span class="fc-idx">2</span>
+          <div><div class="fc-t">사내외주 작업지시</div><div class="fc-s">가공 대기의 상한과 “취소” 플래그</div></div>
+        </div>
+        <div class="fc-body">
+          <div class="fc-chain">
+            <span class="node screen">사내외주 작업지시</span><span class="arr">→</span>
+            <span class="node table">_TPDSFCWorkOrder</span><span class="arr">→</span>
+            <span class="node out">지시수량 (가공대기 상한)</span>
+          </div>
+          <div class="fc-scr">
+            <div class="tbl-scroll"><table class="data">
+              <thead><tr><th>화면명</th><th>PgmId</th><th>비고</th></tr></thead>
+              <tbody>
+                <tr><td>작업지시입력</td><td class="pgm">FrmPDSFCWorkOrder</td><td>SFC 작업지시(지시수량·취소)</td></tr>
+                <tr><td>작업지시조회(SCM)_evdm</td><td class="pgm">FrmSCMSFCWorkOrderWCList_evdm</td><td>사내외주 작업지시 확인</td></tr>
+                <tr><td>작업지시조정 / 작업지시조회_evdm</td><td class="pgm">FrmPDSFCWorkOrderModify · FrmPDSFCWorkOrderList_evdm</td><td>조정·조회</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <p style="font-size:0.9rem;"><b>지시수량</b>이 <b>가공 진행대기의 상한</b>(가공대기 = 지시 − 가공입고)입니다.
+            지시를 <b>취소(IsCancel)</b>하면 지시수량은 빠지지만, 이미 들어온 <b>실물 입고는 계속 집계</b>됩니다.</p>
+          <div class="note warnbox" style="font-size:0.86rem;"><b>“취소=마감” 관행 주의.</b> 연삭입고를 넣는 대신 <b>지시를 취소해 마감</b>하면,
+            화면에는 입고만 남아 대기가 이상해집니다. 정상 마감은 <b>연삭 생산입고 처리</b>입니다 (2026년에도 재발 중).</div>
+        </div>
+      </div>
+
+      <!-- 3 -->
+      <div class="flow-card starred">
+        <div class="fc-h"><span class="fc-idx">3</span>
+          <div><div class="fc-t">사내외주 생산실적등록 (SCM) <span class="keytag">이 화면을 좌우</span></div><div class="fc-s">외주공정(가공·열처리·연삭) 완료 실적을 기록 — 진행대기·실증·실물0·기록만을 전부 결정</div></div>
+        </div>
+        <div class="fc-body">
+          <div class="fc-chain">
+            <span class="node screen">사내외주 생산실적등록(SCM)</span><span class="arr">→</span>
+            <span class="node table">_TPDSFCWorkReport</span><span class="arr">→</span>
+            <span class="node table">_TPDSFCGoodIn</span><span class="arr">→</span>
+            <span class="node out">공정입고(가공/열처리/연삭)</span>
+          </div>
+          <div class="fc-scr">
+            <div class="tbl-scroll"><table class="data">
+              <thead><tr><th>화면명</th><th>PgmId</th><th>비고</th></tr></thead>
+              <tbody>
+                <tr style="background:#eaf2fb;"><td><b>사내외주 생산실적등록(SCM)_evdm</b></td><td class="pgm">FrmSCMSFCWorkReport_evdm</td><td><b>외주공정 실적·입고 주 입력화면 (PgmSeq 2002609)</b></td></tr>
+                <tr><td>SCM생산실적조회 / 생산실적조회(SCM)</td><td class="pgm">FrmPDSCMSFCWorkReportList_evdm · FrmPDSFCWorkReportListSCM_evdm</td><td>실적 조회</td></tr>
+                <tr><td>사내외주 생산입고최종금액조회_evdm</td><td class="pgm">FrmPDSFCGoodInListAmt_evdm</td><td>입고·금액 확인</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <p style="font-size:0.9rem;">공정별 <b>완료 실적을 등록하면 생산입고가 생기고</b>, 그만큼 <b>그 공정 대기가 줄고 다음 공정 대기로 넘어갑니다.</b>
+            나아가 이 입고가 창고 실물과 대조되어 <b>실증(실행가능)</b>을 뒷받침합니다.</p>
+          <div class="note critbox" style="font-size:0.86rem;">
+            <b>입력이 늦으면 이렇게 보입니다.</b> 실물은 이미 열처리·연삭으로 넘어갔는데 실적 미입력 →
+            드릴다운에 <span class="b b-crit">실물0</span>/<span class="b b-orange">실물부족</span>, 밴드에 <span class="b b-warn">기록만</span> 증가,
+            장부실증률 하락. <b>이 화면에서 실적을 정정 입력하면</b> 모두 해소됩니다.
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 -->
+      <div class="flow-card">
+        <div class="fc-h"><span class="fc-idx">4</span>
+          <div><div class="fc-t">외주단가 등록</div><div class="fc-s">금액 표시와 “미가격”을 결정</div></div>
+        </div>
+        <div class="fc-body">
+          <div class="fc-chain">
+            <span class="node screen">외주단가 요청/적용</span><span class="arr">→</span>
+            <span class="node table">_TPDOSPPriceItem</span><span class="arr">→</span>
+            <span class="node out">단독·누적·재고금액 / 미가격</span>
+          </div>
+          <div class="fc-scr">
+            <div class="tbl-scroll"><table class="data">
+              <thead><tr><th>화면명</th><th>PgmId</th><th>비고</th></tr></thead>
+              <tbody>
+                <tr><td>외주단가요청_evdm</td><td class="pgm">FrmPDOSPPriceReq_evdm</td><td>단가 요청·등록</td></tr>
+                <tr><td>외주구매단가적용_evdm</td><td class="pgm">FrmPDOSPPriceApply_evdm</td><td>단가 적용</td></tr>
+                <tr><td>외주단가요청현황 / 복제 / 변경내역조회</td><td class="pgm">FrmPDOSPPriceListReqList_evdm · FrmPDOSPPriceCopy_evdm</td><td>현황·복제</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <p style="font-size:0.9rem;">공정별 <b>외주단가</b>가 등록되어 있어야 금액이 계산됩니다. 단가 적용 규칙은
+            <b>유효기간 내 · 최신 시작일 우선</b>입니다. 단가가 없는 수량은 <b>0원으로 섞지 않고</b>
+            <span class="b b-muted">미가격</span> 으로 표기 — 금액이 실제보다 낮게 보이는 것을 막습니다.</p>
+        </div>
+      </div>
+
+      <!-- 5 -->
+      <div class="flow-card">
+        <div class="fc-h"><span class="fc-idx">5</span>
+          <div><div class="fc-t">물류 자재불출 · 입출고</div><div class="fc-s">창고 실물(=실증 대조축)과 완성재고</div></div>
+        </div>
+        <div class="fc-body">
+          <div class="fc-chain">
+            <span class="node screen">자재불출 · 재고이동 · 생산입고</span><span class="arr">→</span>
+            <span class="node table">_TLGInOutStock · _TLGWHStock</span><span class="arr">→</span>
+            <span class="node out">창고실물 대조 · 완성재고</span>
+          </div>
+          <div class="fc-scr">
+            <div class="tbl-scroll"><table class="data">
+              <thead><tr><th>기능 / 화면 계열</th><th>PgmId (대표)</th><th>비고</th></tr></thead>
+              <tbody>
+                <tr><td>사내외주 창고이동 처리 / 요청</td><td class="pgm">FrmSCMMove_evdm · FrmSCMTransReq_evdm</td><td>외주창고(미성/신진/지큐)로 자재 이동</td></tr>
+                <tr><td>생산계획별 자재출고입력(생산)</td><td class="pgm">FrmPDMMOutProcProdPlan</td><td>외주 투입 자재 불출</td></tr>
+                <tr><td>연삭 완료 생산입고 → 제품자재창고</td><td class="pgm">(③ 사내외주 생산실적등록(SCM)과 동일)</td><td>완성재고를 만드는 입고</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <p style="font-size:0.9rem;">외주창고(열처리=미성, 연삭=신진·지큐)의 <b>표준 실재고</b>가 여기서 만들어지고,
+            화면의 <b>창고실물 · 장부실증</b> 배지가 이것과 화면 대기를 대조합니다.
+            <b>완성재고</b>는 연삭 완료품이 <b>제품자재창고(WH3)</b>에 생산입고되어 쌓인 실재고입니다.</p>
+          <p style="font-size:0.86rem; color:var(--ink-3);">※ 실물은 물류에, 진행 실적은 SFC(③)에 각각 찍힙니다. <b>실무 조치는 대개 ③에서</b> 실적을 맞추는 일입니다.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══════════════ 7. PLAYBOOK ══════════════ -->
+  <section class="sec" id="s7">
+    <div class="sec-head"><span class="sec-num">07</span><h2>경보 → 조치 플레이북</h2></div>
+    <p class="sec-lead">화면에서 이런 신호를 보면, 이 순서로 처리하세요. 대부분 <b>③ 사내외주 생산실적등록(SCM)</b>에서 끝납니다.</p>
+
+    <div class="grid g2" style="margin-top:22px;">
+      <div class="play">
+        <div class="p-h"><span class="b b-warn">기록만 급증 / 장부실증률 하락</span></div>
+        <div class="p-b">
+          <div class="row"><span class="lab">증상</span><span class="val">밴드의 기록만·장부실증 %가 나쁘다</span></div>
+          <div class="row"><span class="lab">원인</span><span class="val">SFC 생산입고(실적) 미입력·지연</span></div>
+          <div class="row"><span class="lab">조치</span><span class="val">셀 클릭 → <b>실물0/실물부족</b> 행 확인 → <b>③ 사내외주 생산실적등록(SCM)</b>에서 정정 입력</span></div>
+        </div>
+      </div>
+
+      <div class="play">
+        <div class="p-h"><span class="b b-crit">실물0</span> <span style="font-size:0.85rem; color:var(--ink-3)">(드릴다운)</span></div>
+        <div class="p-b">
+          <div class="row"><span class="lab">증상</span><span class="val">이전공정품번 실물 0인데 진행대기 &gt; 0</span></div>
+          <div class="row"><span class="lab">원인</span><span class="val">실물은 다음 공정으로 갔는데 이 공정 입고 미기록(선유출)</span></div>
+          <div class="row"><span class="lab">조치</span><span class="val">해당 공정 <b>완료 입고를 실적 등록</b> → 대기가 다음 공정으로 정상 이동</span></div>
+        </div>
+      </div>
+
+      <div class="play">
+        <div class="p-h"><span class="b b-orange">실물부족</span> <span style="font-size:0.85rem; color:var(--ink-3)">(현행 lot)</span></div>
+        <div class="p-b">
+          <div class="row"><span class="lab">증상</span><span class="val">2025년~ 최근 lot에서 실물 &lt; 대기</span></div>
+          <div class="row"><span class="lab">원인</span><span class="val">SCM 외주실적 기록 지연 (닫히는 중인 시차)</span></div>
+          <div class="row"><span class="lab">조치</span><span class="val">외주업체 실적 입력 <b>독촉</b> → 신규 화석층 형성 차단</span></div>
+        </div>
+      </div>
+
+      <div class="play">
+        <div class="p-h"><span class="b b-muted">취소로 마감된 지시</span></div>
+        <div class="p-b">
+          <div class="row"><span class="lab">증상</span><span class="val">취소 지시인데 입고 물량이 대기에 남음</span></div>
+          <div class="row"><span class="lab">원인</span><span class="val">연삭입고 대신 <b>지시취소로 마감</b>하는 관행</span></div>
+          <div class="row"><span class="lab">조치</span><span class="val">정상 <b>연삭 생산입고 처리</b>로 마감 / 잔재는 SCM 마감</span></div>
+        </div>
+      </div>
+
+      <div class="play">
+        <div class="p-h"><span class="b b-muted">미가격 N 제외</span></div>
+        <div class="p-b">
+          <div class="row"><span class="lab">증상</span><span class="val">금액이 대시(—)이거나 미가격 수량이 큼</span></div>
+          <div class="row"><span class="lab">원인</span><span class="val">공정 외주단가 미등록</span></div>
+          <div class="row"><span class="lab">조치</span><span class="val"><b>④ 외주단가요청/적용</b>에서 해당 품목·공정 단가 등록</span></div>
+        </div>
+      </div>
+
+      <div class="play">
+        <div class="p-h"><span class="b b-muted">완성재고 “불용 N 포함”</span></div>
+        <div class="p-b">
+          <div class="row"><span class="lab">증상</span><span class="val">완성재고에 불용창고분이 섞여 있음</span></div>
+          <div class="row"><span class="lab">원인</span><span class="val">불용창고 실재고 (총계 포함·구분 표기)</span></div>
+          <div class="row"><span class="lab">조치</span><span class="val">가용재고로 오해 금지 → 실사·처분 검토</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════ 8. FAQ ══════════════ -->
+  <section class="sec" id="s8">
+    <div class="sec-head"><span class="sec-num">08</span><h2>자주 묻는 질문 · 오해 방지</h2></div>
+
+    <div style="margin-top:20px;">
+      <details class="faq" open>
+        <summary>진행대기가 실제 현장 물량보다 많아 보여요.</summary>
+        <div class="fa">대부분 <b>SFC 생산입고(실적) 미기록</b> 때문입니다. 열처리·연삭은 <b>실증</b>만 실제 작업 가능한
+          수량이고, 나머지는 <b>기록만</b>입니다. 셀을 클릭해 <span class="b b-crit">실물0</span>·<span class="b b-orange">실물부족</span> 행을 찾아
+          <b>③ 사내외주 생산실적등록(SCM)</b>에서 정정하면 실제와 맞아집니다.</div>
+      </details>
+
+      <details class="faq">
+        <summary>어제 열처리 입고를 넣었는데 대기가 안 줄었어요.</summary>
+        <div class="fa">① 화면은 30초마다 갱신되지만 서버 캐시가 약 <b>25초</b> 있습니다. <span class="kbd">새로고침</span>을 눌러보세요.
+          ② 넣은 입고가 <b>다른 공정/다른 로트(생산계획번호)</b>일 수 있습니다 — 드릴다운에서 해당 생산계획번호의 입고가 잡혔는지 확인하세요.</div>
+      </details>
+
+      <details class="faq">
+        <summary>취소한 지시의 물량이 왜 아직 보이나요?</summary>
+        <div class="fa">지시를 취소해도 <b>이미 들어온 실물 입고는 집계</b>됩니다(실제 물량이므로). 문제는 연삭입고 대신
+          <b>취소로 마감하는 관행</b>입니다. 정상 마감은 <b>연삭 생산입고 처리</b>이고, 오래된 취소 잔재는
+          <b>기록잔재(잔재)</b>로 분리되어 기본 화면에서는 빠져 있습니다.</div>
+      </details>
+
+      <details class="faq">
+        <summary>“기록잔재 포함” 토글은 언제 켜나요?</summary>
+        <div class="fa">평소엔 <b>끈 채로</b> 보세요(기본값). 과거(2011~2013년) 잔재까지 <b>전체 장부 기준</b>으로 보고 싶을 때만 켭니다.
+          토글을 켜면 셀에 <span class="b b-muted">잔재 N</span>이 더해지고, 드릴다운에도 잔재 행이 나타납니다. <b>삭제가 아니라 표시/숨김</b>입니다.</div>
+      </details>
+
+      <details class="faq">
+        <summary>금액이 “—”(대시)로 나와요.</summary>
+        <div class="fa">해당 공정 <b>외주단가가 등록되지 않은</b> 수량입니다(<span class="b b-muted">미가격</span>). 0원이 아니라 “아직 모름”이라는 뜻이며,
+          <b>④ 외주단가요청/적용</b>에서 단가를 등록하면 금액이 채워집니다.</div>
+      </details>
+
+      <details class="faq">
+        <summary>완성재고의 “불용 N”은 재고로 봐도 되나요?</summary>
+        <div class="fa">아니요. <b>불용창고</b> 실재고입니다. 완성재고 총계에는 포함하되 <b>가용재고(출고 가능)로 읽으면 안 됩니다.</b>
+          실사·처분 대상으로 관리하세요.</div>
+      </details>
+
+      <details class="faq">
+        <summary>이 화면에서 데이터를 고칠 수 있나요?</summary>
+        <div class="fa"><b>없습니다. 조회 전용입니다.</b> 화면은 ERP를 <b>읽기만</b> 합니다. 숫자를 바꾸려면 반드시
+          <b>입력화면(§06)</b>에서 원본 데이터를 정정해야 하고, 그러면 다음 갱신 때 이 화면에 반영됩니다.</div>
+      </details>
+    </div>
+
+    <div class="note" style="margin-top:24px;">
+      <b>한 문장 요약.</b> 이 화면은 <b>거울</b>입니다 — 현장·물류·실적이 ERP에 제때 기록되면 정확히 비추고,
+      기록이 밀리면 <b>기록만·실물0·실물부족</b> 배지로 “어디를 입력해야 하는지”까지 알려줍니다. <b>실증</b>이 곧 “지금 할 수 있는 일”입니다.
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p><b>공정별 재고 모니터링 — 브레이커 (ATT 외주가공 공정재고현황)</b> · 사용자 교육 자료</p>
+    <p style="margin-top:4px;">데이터 출처: K-System(EVDM) 실데이터 · 조회 전용 · 화면 갱신 30초.
+      예시 수치는 2026-07-03 스냅샷이며 실제 값은 실시간으로 달라집니다.</p>
+    <p style="margin-top:4px;">입력화면 PgmId는 K-System 메타데이터(_TCAPgm) 기준. 환경에 따라 메뉴 위치·명칭이 다를 수 있습니다.</p>
+  </footer>
+
+</div>
+
+</body>
+</html>
