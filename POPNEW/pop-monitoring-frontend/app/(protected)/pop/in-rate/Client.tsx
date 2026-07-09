@@ -69,18 +69,23 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 
 type Eff = { pct: number; blocks: number };
 
-/** 셀의 유효 완료율 — 기준일 활성 시 수량(입고/소요)에서 계산, 아니면 저장된 막대 파싱 */
+/**
+ * 셀의 유효 완료율.
+ * 라이브 수량(입고/소요)이 있으면 **항상** 그것으로 계산 → 막대와 수량 컬럼이 일치하고
+ * 기준일도 현재 이하로 단조적. 수량 미로드(계산중)에는 저장 막대로 폴백(기본 모드),
+ * 기준일 모드에서 매칭 수량이 없으면 null(빈 막대).
+ */
 function effectivePct(
   proc: ProcCellData,
   qty: InRateQtyRow | undefined,
   asOfActive: boolean,
 ): Eff | null {
-  if (asOfActive) {
-    if (!qty) return null;
+  if (qty) {
     const pct = qty.needQty > 0 ? (100 * qty.delvInQty) / qty.needQty : 0;
     return { pct, blocks: Math.min(10, Math.floor(pct / 10)) }; // 원 Lua: floor(pct/10)
   }
-  const parsed = parseInRate(proc.rate);
+  if (asOfActive) return null; // 기준일 모드는 라이브 수량이 근거 — 없으면 표시 안 함
+  const parsed = parseInRate(proc.rate); // 계산 전 폴백: ERP 저장 막대
   return parsed ? { pct: parsed.pct, blocks: parsed.blocks } : null;
 }
 
