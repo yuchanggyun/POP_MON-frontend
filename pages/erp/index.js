@@ -27,7 +27,7 @@ export default function ErpShell() {
   const [active, setActive] = useState(null);
 
   useEffect(() => {
-    fetch('/api/erp/session').then((r) => { if (!r.ok) throw 0; return r.json(); })
+    fetch('/api/erp/auth/session').then((r) => { if (!r.ok) throw 0; return r.json(); })
       .then((d) => setMe(d.user)).catch(() => router.replace('/erp/login'));
     fetch('/api/erp/menu').then((r) => r.json()).then((d) => setTree(d.tree || [])).catch(() => {});
   }, []);
