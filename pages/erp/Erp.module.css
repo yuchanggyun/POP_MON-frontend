@@ -41,3 +41,7 @@
 .chev { color: #fff; font-size: 14px; }
 .expandPanel { display: flex; gap: 24px; justify-content: center; padding: 10px; background: #7a7a7a; }
 .expandPanel a { color: #fff; cursor: pointer; text-decoration: underline; }
+.mgmtPanel { position: relative; display: flex; gap: 48px; justify-content: center; flex-wrap: wrap;
+  padding: 24px 32px 40px; background: rgba(0,0,0,0.15); color: #fff; }
+.mgmtClose { position: absolute; top: -8px; right: 12px; color: #fff; cursor: pointer;
+  text-decoration: underline; font-size: 13px; }
