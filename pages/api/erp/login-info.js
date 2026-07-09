@@ -10,7 +10,7 @@ export default async function handler(req, res) {
          JOIN _TCACompanyMultiUser mu ON mu.CompanySeq=co.CompanySeq AND mu.UserSeq=@u
        UNION SELECT us.CompanySeq, co2.CompanyName FROM _TCAUser us
          JOIN _TCACompany co2 ON co2.CompanySeq=us.CompanySeq WHERE us.UserSeq=@u
-       ORDER BY co.CompanySeq`);
+       ORDER BY CompanySeq`);
     res.status(200).json({ companies: rs.recordset });
   } catch (e) { console.error('login-info error:', e.message); res.status(500).json({ error: '조회 중 오류' }); }
 }
