@@ -301,8 +301,18 @@ const planKey = (r: { PoPProcSeq: number; ProcTypeSeq: number; ProcSeq: number }
 const ymdToDate = (ymd: string): Date =>
   new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)));
 
-export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
-  const openErr = new Set(input.openErrorWorkSeqs);
+/** 공정 카드 + 로케이션 부가정보 (내부 전용) */
+interface CardWithLoc extends ProcCardItem {
+  procLocSeq: number;
+  procLocName: string;
+}
+
+/** 공정 카드 배열 생성 (수순 = planRows 정렬 유지) */
+function buildCards(
+  input: DetailInput,
+  openErr: ReadonlySet<number>,
+  minByWorkSeq: Map<number, number>,
+): CardWithLoc[] {
   const workByPlan = new Map<string, RawWorkRow[]>();
   for (const w of input.workRows) {
     const k = planKey(w);
@@ -310,14 +320,7 @@ export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
     if (list) list.push(w);
     else workByPlan.set(k, [w]);
   }
-  const minByWorkSeq = new Map(input.workerAggs.map((a) => [a.WorkSeq, a.workMin]));
-
-  /* ----- 공정 카드 (수순 = planRows 정렬 유지) ----- */
-  interface CardWithLoc extends ProcCardItem {
-    procLocSeq: number;
-    procLocName: string;
-  }
-  const cards: CardWithLoc[] = input.planRows.map((p) => {
+  return input.planRows.map((p) => {
     const rows = workByPlan.get(planKey(p)) ?? [];
     const status = procStatus(rows, openErr);
     const started = rows
@@ -345,8 +348,10 @@ export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
       achievementPct: achievementPct(std, workMin),
     };
   });
+}
 
-  /* ----- 로케이션 그룹 (등장 순서 유지) ----- */
+/** 로케이션 그룹핑 (등장 순서 유지) + 대표 상태 산정 */
+function buildLocationGroups(cards: CardWithLoc[]): LocationGroup[] {
   const locOrder: number[] = [];
   const locMap = new Map<number, LocationGroup>();
   for (const c of cards) {
@@ -364,7 +369,7 @@ export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
       stdMin: c.stdMin, workMin: c.workMin, achievementPct: c.achievementPct,
     });
   }
-  const locations = locOrder.map((seq) => {
+  return locOrder.map((seq) => {
     const g = locMap.get(seq)!;
     const st = g.procs.map((p) => p.status);
     const status: ProcStatus = st.includes('error')
@@ -376,15 +381,22 @@ export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
           : 'idle';
     return { ...g, status };
   });
+}
 
-  /* ----- 요약 ----- */
+/** 요약 지표 계산 (완료율/표준·작업 합계/출하 위험도) */
+function buildSummary(
+  cards: CardWithLoc[],
+  planRows: RawPlanProcRow[],
+  mps: RawMpsRow | null,
+  today: Date,
+): UnitDetailSummary {
   const doneProcs = cards.filter((c) => c.status === 'done').length;
   const stdKnown = cards.filter((c) => c.stdMin != null);
   const stdTotalMin = stdKnown.length
     ? stdKnown.reduce((a, c) => a + (c.stdMin ?? 0), 0)
     : null;
   const workTotalMin = cards.reduce((a, c) => a + c.workMin, 0);
-  const shipDates = input.planRows
+  const shipDates = planRows
     .map((p) => (p.EndDate ?? '').trim())
     .filter((d) => /^\d{8}$/.test(d));
   const shipDate = shipDates.length ? shipDates.reduce((a, b) => (a > b ? a : b)) : null;
@@ -399,7 +411,30 @@ export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
         .reduce((a, c) => a + (c.stdMin ?? 0), 0) /
         WORKDAY_MIN) * 10,
     ) / 10;
-  const first = input.planRows[0];
+  const first = planRows[0];
+  return {
+    modelName: (first?.ModelName ?? '').trim(),
+    serialNo: (first?.SerialNo ?? '').trim(),
+    prodPlanNo: (mps?.ProdPlanNo ?? '').trim(),
+    factUnit: mps?.FactUnit ?? 0,
+    doneProcs,
+    totalProcs: cards.length,
+    progressPct: progressPct(doneProcs, cards.length),
+    shipDate,
+    remainDays,
+    remainStdDays,
+    risk: shipRisk(remainDays, remainStdDays),
+    stdTotalMin,
+    workTotalMin,
+  };
+}
+
+export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
+  const openErr = new Set(input.openErrorWorkSeqs);
+  const minByWorkSeq = new Map(input.workerAggs.map((a) => [a.WorkSeq, a.workMin]));
+  const cards = buildCards(input, openErr, minByWorkSeq);
+  const locations = buildLocationGroups(cards);
+  const summary = buildSummary(cards, input.planRows, input.mps, today);
 
   /* ----- 작업 상세 (실적행 플랫) ----- */
   const planByKey = new Map(input.planRows.map((p) => [planKey(p), p]));
@@ -420,23 +455,5 @@ export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
   });
   workDetails.sort((a, b) => (a.inputAt ?? '').localeCompare(b.inputAt ?? ''));
 
-  return {
-    summary: {
-      modelName: (first?.ModelName ?? '').trim(),
-      serialNo: (first?.SerialNo ?? '').trim(),
-      prodPlanNo: (input.mps?.ProdPlanNo ?? '').trim(),
-      factUnit: input.mps?.FactUnit ?? 0,
-      doneProcs,
-      totalProcs: cards.length,
-      progressPct: progressPct(doneProcs, cards.length),
-      shipDate,
-      remainDays,
-      remainStdDays,
-      risk: shipRisk(remainDays, remainStdDays),
-      stdTotalMin,
-      workTotalMin,
-    },
-    locations,
-    workDetails,
-  };
+  return { summary, locations, workDetails };
 }

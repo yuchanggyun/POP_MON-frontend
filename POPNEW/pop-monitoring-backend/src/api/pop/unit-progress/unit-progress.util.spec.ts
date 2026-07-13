@@ -198,4 +198,39 @@ describe('assembleDetail', () => {
     expect(d.summary.risk).toBe('판정불가');
     expect(d.summary.stdTotalMin).toBeNull();
   });
+
+  it('동일 공정 다중 실적행: 투입=MIN, 산출=완료행 MAX, 작업시간=워커집계 합', () => {
+    const planRows = [base.planRows[0]]; // PoPProcSeq=10, ProcTypeSeq=100, ProcSeq=5
+    const workRows = [
+      work({
+        WorkSeq: 1, PoPProcSeq: 10, ProcTypeSeq: 100, ProcSeq: 5,
+        WorkingSTDate: '20260702', WorkingSTTime: '09:00',
+        EndYN: '1', WorkingENDDate: '20260702', WorkingENDTime: '15:00',
+      }),
+      work({
+        WorkSeq: 2, PoPProcSeq: 10, ProcTypeSeq: 100, ProcSeq: 5,
+        WorkingSTDate: '20260701', WorkingSTTime: '08:00',
+        EndYN: '1', WorkingENDDate: '20260703', WorkingENDTime: '11:00',
+      }),
+    ];
+    const d = assembleDetail(
+      {
+        ...base,
+        planRows,
+        workRows,
+        workerAggs: [
+          { WorkSeq: 1, workMin: 100 },
+          { WorkSeq: 2, workMin: 50 },
+        ],
+        openErrorWorkSeqs: [],
+      },
+      new Date(2026, 6, 10),
+    );
+    expect(d.locations[0].procs[0]).toMatchObject({
+      inputAt: '20260701 08:00', // MIN(행A 20260702 09:00, 행B 20260701 08:00)
+      outputAt: '20260703 11:00', // 완료행 MAX(행A 20260702 15:00, 행B 20260703 11:00)
+      status: 'done',
+      workMin: 150, // 100 + 50
+    });
+  });
 });
