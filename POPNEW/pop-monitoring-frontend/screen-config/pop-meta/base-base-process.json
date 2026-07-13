@@ -12,24 +12,6 @@
       "dataField": "ProcName",
       "maxLength": 0,
       "codeHelpConst": 0
-    },
-    {
-      "name": "akFileUpload",
-      "caption": "",
-      "widget": "file",
-      "dataBlock": "DataBlock1",
-      "dataField": "FileSeq",
-      "maxLength": 0,
-      "codeHelpConst": 30
-    },
-    {
-      "name": "fltProcSeq",
-      "caption": "공정내부코드",
-      "widget": "text",
-      "dataBlock": "DataBlock2",
-      "dataField": "ProcSeq",
-      "maxLength": 0,
-      "codeHelpConst": 0
     }
   ],
   "grids": [
@@ -42,7 +24,7 @@
           "title": "공정내부코드",
           "dataField": "ProcSeq",
           "cellType": 0,
-          "hidden": false,
+          "hidden": true,
           "readOnly": true,
           "codeHelpConst": 0,
           "maxLength": 0,
@@ -75,7 +57,7 @@
           "title": "첨부파일순번",
           "dataField": "FileSeq",
           "cellType": 1,
-          "hidden": false,
+          "hidden": true,
           "readOnly": true,
           "codeHelpConst": 0,
           "maxLength": 0,
@@ -86,7 +68,7 @@
           "title": "첨부파일명",
           "dataField": "FileName",
           "cellType": 0,
-          "hidden": false,
+          "hidden": true,
           "readOnly": true,
           "codeHelpConst": 0,
           "maxLength": 0,
@@ -97,7 +79,7 @@
           "title": "파일삭제",
           "dataField": "btnDelFile",
           "cellType": 5,
-          "hidden": false,
+          "hidden": true,
           "readOnly": true,
           "codeHelpConst": 0,
           "maxLength": 0,
