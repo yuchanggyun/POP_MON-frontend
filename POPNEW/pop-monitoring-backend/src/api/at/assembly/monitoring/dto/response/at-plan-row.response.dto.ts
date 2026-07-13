@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AtPlanDeliveryRiskDto } from './at-delivery.response.dto';
 
 /**
  * AT 활성 생산계획 행 (evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery, ProcLocSeq별).
@@ -41,4 +42,10 @@ export class AtPlanRowResponseDto {
 
   @ApiProperty({ type: String, description: '종합 진행상태 (해당 로케이션)' })
   workStatusName!: string;
+
+  @ApiPropertyOptional({
+    type: AtPlanDeliveryRiskDto,
+    description: '납기 지연 리스크 (규칙 v1) — proc-status 응답에서만 부착',
+  })
+  deliveryRisk?: AtPlanDeliveryRiskDto;
 }

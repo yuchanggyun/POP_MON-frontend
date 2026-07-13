@@ -25,6 +25,13 @@ import {
   matchPlansForProcStatus,
   partitionPlansByFreshness,
 } from './at-monitoring.selection.util';
+import {
+  DELIVERY_BASELINE_DAYS,
+  DELIVERY_THRESHOLD_DAYS,
+  buildDeliveryRiskByPlan,
+  deliveryPlanKey,
+  summarizeDeliveryRisk,
+} from './at-monitoring.risk.util';
 
 /** AT 브레이커 라인 공장단위 (실측: FactUnit=4) */
 const DEFAULT_FACT_UNIT = 4;
@@ -373,6 +380,20 @@ export class AtMonitoringService {
     ]);
     const procs = procRowsNested.flat().map(mapProcRow);
 
+    // 납기 지연 리스크 (규칙 v1) — plans[]/procs[] 재사용, 추가 DB 호출 없음
+    const riskByPlan = buildDeliveryRiskByPlan(activePlans, procs, windowEnd);
+    const plansWithRisk = activePlans.map((plan) => ({
+      ...plan,
+      deliveryRisk: riskByPlan.get(
+        deliveryPlanKey(plan.prodPlanSeq, plan.procLocSeq),
+      ),
+    }));
+    const delivery = {
+      baselineDays: { ...DELIVERY_BASELINE_DAYS },
+      thresholdDays: DELIVERY_THRESHOLD_DAYS,
+      riskCounts: summarizeDeliveryRisk([...riskByPlan.values()]),
+    };
+
     this.logger.debug(
       {
         event: 'svc.at_proc_status.built',
@@ -384,6 +405,7 @@ export class AtMonitoringService {
         carryoverLivePlanCount: carryover.carryoverLivePlanCount,
         fossilPlanCount: carryover.fossilPlanCount,
         procRowCount: procs.length,
+        deliveryRiskCounts: delivery.riskCounts,
       },
       'proc status built',
     );
@@ -393,9 +415,10 @@ export class AtMonitoringService {
       windowStart,
       windowEnd,
       locations,
-      plans: activePlans,
+      plans: plansWithRisk,
       procs,
       carryover,
+      delivery,
     };
   }
 

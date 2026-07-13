@@ -7,7 +7,12 @@ import {
   UNMATCHED_TINT,
 } from "./constants";
 import { normalizeProcName } from "./parse";
-import type { AtPlanRow, AtProcRow, AtProcStatus } from "./types";
+import type {
+  AtPlanDeliveryRisk,
+  AtPlanRow,
+  AtProcRow,
+  AtProcStatus,
+} from "./types";
 
 /**
  * 계획진행 뷰 데이터 정의 (2026-07-06 proc-status 실측 근거):
@@ -75,6 +80,8 @@ export type AtPlanCard = {
   startDate: string | null;
   /** plans[] 원본에 없는 고아 proc 그룹에서 합성된 행 여부 */
   isOrphan: boolean;
+  /** 납기 지연 리스크 (백엔드 규칙 v1) — 고아 합성행/구백엔드는 null */
+  deliveryRisk: AtPlanDeliveryRisk | null;
 };
 
 export type AtPlansView = {
@@ -87,6 +94,8 @@ export type AtPlansView = {
   statusCounts: Record<AtPlanStatusKey, number>;
   /** PLAN_STATUS_KEYS 외 상태의 플랜 행수 (유실 감지) */
   otherStatusCount: number;
+  /** 납기리스크 카운트 (백엔드 delivery 요약) — 구백엔드는 null (밴드 숨김) */
+  riskCounts: { risk: number; warn: number; ok: number; excluded: number } | null;
 };
 
 const groupKey = (row: { prodPlanSeq: number; procLocSeq: number }): string =>
@@ -157,6 +166,7 @@ const buildCard = (
     doneSteps: steps.filter((s) => DONE_STATUSES.has(s.workStatusName)).length,
     startDate: minStartDate(procs),
     isOrphan: false,
+    deliveryRisk: plan.deliveryRisk ?? null,
   };
 };
 
@@ -187,6 +197,7 @@ const buildOrphanCard = (
     doneSteps: steps.filter((s) => DONE_STATUSES.has(s.workStatusName)).length,
     startDate: minStartDate(procs),
     isOrphan: true,
+    deliveryRisk: null,
   };
 };
 
@@ -248,5 +259,6 @@ export function buildPlansView(procStatus: AtProcStatus | null): AtPlansView {
     procCount: cards.reduce((sum, card) => sum + card.steps.length, 0),
     statusCounts,
     otherStatusCount,
+    riskCounts: procStatus?.delivery?.riskCounts ?? null,
   };
 }

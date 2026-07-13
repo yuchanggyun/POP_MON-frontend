@@ -45,6 +45,38 @@ const stepChipStyle = (step: AtPlanStep) =>
     ? STEP_CHIP_CLASSES.공정이상
     : STEP_CHIP_CLASSES[step.workStatusName]) ?? STEP_CHIP_FALLBACK;
 
+/**
+ * 납기리스크 뱃지 (규칙 v1 — 기준선 18일 × 스텝진행률, 백엔드 산출):
+ * 위험 red / 주의 orange. 정상·제외는 무표시 (TV 뷰 소음 억제).
+ */
+const RISK_BADGE: Record<string, { cls: string; label: string }> = {
+  risk: {
+    cls: "bg-red-50 border-red-300 text-red-700",
+    label: "지연위험",
+  },
+  warn: {
+    cls: "bg-orange-50 border-orange-300 text-orange-700",
+    label: "주의",
+  },
+};
+
+function DeliveryRiskBadge({ card }: { card: AtPlanCard }) {
+  const risk = card.deliveryRisk;
+  if (!risk?.level || !(risk.level in RISK_BADGE)) return null;
+  const style = RISK_BADGE[risk.level];
+  return (
+    <span
+      data-testid="plan-risk-badge"
+      data-risk-level={risk.level}
+      title={`계획일 기준 ${risk.elapsedDays}일 경과 · 완료공정 ${risk.doneSteps}/${risk.totalSteps} (기준선 18일)`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[13px] leading-none font-bold ${style.cls}`}
+    >
+      {style.label}
+      <span className="tabular-nums">{risk.elapsedDays}일</span>
+    </span>
+  );
+}
+
 /** 스텝 칩 — 병렬공정이므로 연결선 없이 나열 (procNo는 참고 순번) */
 function StepChip({ step }: { step: AtPlanStep }) {
   const style = stepChipStyle(step);
@@ -116,6 +148,7 @@ export default function PlanProgressRow({ card }: { card: AtPlanCard }) {
           >
             {card.workStatusName || "상태미상"}
           </span>
+          <DeliveryRiskBadge card={card} />
         </div>
       </div>
 

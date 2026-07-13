@@ -10,6 +10,25 @@ export type AtLocation = {
   procLocName: string;
 };
 
+/**
+ * 납기 지연 리스크 (규칙 v1, 2026-07-13 — 백엔드 산출):
+ * 기준선 T=18일(완주 소요일 P90 실측 n=361) × 스텝진행률 2차원 판정.
+ * level null = 산정 제외(완료행). 구백엔드 응답엔 없어 optional.
+ */
+export type AtDeliveryRiskLevel = "risk" | "warn" | "ok";
+export type AtPlanDeliveryRisk = {
+  level: AtDeliveryRiskLevel | null;
+  elapsedDays: number;
+  doneSteps: number;
+  totalSteps: number;
+};
+
+export type AtDeliverySummary = {
+  baselineDays: { median: number; p80: number; p90: number; sampleN: number };
+  thresholdDays: number;
+  riskCounts: { risk: number; warn: number; ok: number; excluded: number };
+};
+
 /** 활성 생산계획 (로케이션별) — plannedQty=계획, actualQty=실적(완성단위 MIN) */
 export type AtPlanRow = {
   prodPlanSeq: number;
@@ -24,6 +43,7 @@ export type AtPlanRow = {
   plannedQty: number;
   actualQty: number;
   workStatusName: string;
+  deliveryRisk?: AtPlanDeliveryRisk;
 };
 
 /** 공정별 수량/상태 — plannedQty=계획, completedQty=완성 */
@@ -86,6 +106,7 @@ export type AtProcStatus = {
   plans: AtPlanRow[];
   procs: AtProcRow[];
   carryover?: AtCarryoverSummary;
+  delivery?: AtDeliverySummary;
 };
 
 /**

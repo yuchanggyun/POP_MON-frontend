@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AtCarryoverSummaryDto } from './at-carryover.response.dto';
+import { AtDeliverySummaryDto } from './at-delivery.response.dto';
 import { AtLocationResponseDto } from './at-location.response.dto';
 import { AtPlanRowResponseDto } from './at-plan-row.response.dto';
 import { AtProcRowResponseDto } from './at-proc-row.response.dto';
@@ -39,4 +40,10 @@ export class AtProcStatusResponseDto {
     description: '이월 처리 요약 (60일 무활동 fossil 컷 — 목록은 별도 API)',
   })
   carryover!: AtCarryoverSummaryDto;
+
+  @ApiProperty({
+    type: AtDeliverySummaryDto,
+    description: '납기 지연 리스크 요약 (규칙 v1 — 기준선/카운트)',
+  })
+  delivery!: AtDeliverySummaryDto;
 }

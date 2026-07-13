@@ -25,6 +25,14 @@ const locationSchema = z.object({
   procLocName: z.string(),
 });
 
+/** 납기 지연 리스크 (규칙 v1, 2026-07-13) — 구백엔드 호환 위해 optional */
+const deliveryRiskSchema = z.object({
+  level: z.enum(["risk", "warn", "ok"]).nullable(),
+  elapsedDays: z.number(),
+  doneSteps: z.number(),
+  totalSteps: z.number(),
+});
+
 const planRowSchema = z.object({
   prodPlanSeq: z.number(),
   prodPlanNo: z.string(),
@@ -38,6 +46,7 @@ const planRowSchema = z.object({
   plannedQty: z.number(),
   actualQty: z.number(),
   workStatusName: z.string(),
+  deliveryRisk: deliveryRiskSchema.optional(),
 });
 
 const procRowSchema = z.object({
@@ -72,6 +81,22 @@ const carryoverSummarySchema = z.object({
   fossilRowCount: z.number(),
 });
 
+const deliverySummarySchema = z.object({
+  baselineDays: z.object({
+    median: z.number(),
+    p80: z.number(),
+    p90: z.number(),
+    sampleN: z.number(),
+  }),
+  thresholdDays: z.number(),
+  riskCounts: z.object({
+    risk: z.number(),
+    warn: z.number(),
+    ok: z.number(),
+    excluded: z.number(),
+  }),
+});
+
 const procStatusSchema = z.object({
   generatedAt: z.string(),
   windowStart: z.string(),
@@ -80,6 +105,7 @@ const procStatusSchema = z.object({
   plans: z.array(planRowSchema),
   procs: z.array(procRowSchema),
   carryover: carryoverSummarySchema.optional(),
+  delivery: deliverySummarySchema.optional(),
 });
 
 const fossilPlanSchema = z.object({

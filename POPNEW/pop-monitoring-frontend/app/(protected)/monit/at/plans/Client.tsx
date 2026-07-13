@@ -1,7 +1,7 @@
 // app/(protected)/monit/at/plans/Client.tsx
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import TopBar from "../../cp/_components/TopBar";
 import type { GridStats } from "../../cp/_lib/types";
 import ViewSwitcher from "../_components/ViewSwitcher";
@@ -13,7 +13,38 @@ import {
 } from "../_lib/constants";
 import { buildPlansView, PLAN_STATUS_KEYS } from "../_lib/plans";
 import type { AtPlanCard } from "../_lib/plans";
+import type { AtDeliveryRiskLevel } from "../_lib/types";
 import { formatTime } from "../_lib/utils";
+
+/**
+ * 납기리스크 필터 칩 (규칙 v1 — 기준선 18일 × 스텝진행률, 백엔드 산출).
+ * 클릭 시 해당 레벨만 표시, 재클릭 해제. 구백엔드(riskCounts null)면 밴드 숨김.
+ */
+const RISK_CHIPS: {
+  level: AtDeliveryRiskLevel;
+  label: string;
+  cls: string;
+  activeCls: string;
+}[] = [
+  {
+    level: "risk",
+    label: "지연위험",
+    cls: "bg-red-50 border-red-300 text-red-700",
+    activeCls: "ring-2 ring-red-400",
+  },
+  {
+    level: "warn",
+    label: "주의",
+    cls: "bg-orange-50 border-orange-300 text-orange-700",
+    activeCls: "ring-2 ring-orange-400",
+  },
+  {
+    level: "ok",
+    label: "정상",
+    cls: "bg-emerald-50 border-emerald-300 text-emerald-700",
+    activeCls: "ring-2 ring-emerald-400",
+  },
+];
 
 /** 계획진행 뷰는 작업자/공수 개념이 없어 TopBar 스탯을 숨긴다 (waiting 관용구) */
 const EMPTY_STATS: GridStats = {
@@ -50,8 +81,16 @@ export default function AtPlansClient() {
     useAtMonitQuery("plans");
 
   const view = useMemo(() => buildPlansView(procStatus), [procStatus]);
+  // 납기리스크 필터 (null=전체) — 정렬은 기존 상태 우선 유지 (TV 뷰 안정성)
+  const [riskFilter, setRiskFilter] = useState<AtDeliveryRiskLevel | null>(
+    null,
+  );
+  const visibleCards = riskFilter
+    ? view.cards.filter((card) => card.deliveryRisk?.level === riskFilter)
+    : view.cards;
+  const riskCounts = view.riskCounts;
   const showSkeleton = loading && view.cards.length === 0;
-  const columns = splitColumns(view.cards);
+  const columns = splitColumns(visibleCards);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F6F8FB] text-slate-900">
@@ -99,6 +138,39 @@ export default function AtPlansClient() {
             <span className="tabular-nums">{view.otherStatusCount}</span>
           </span>
         )}
+
+        {/* 납기리스크 칩 (규칙 v1) — 클릭 필터, 재클릭 해제 */}
+        {riskCounts && (
+          <>
+            <span className="mx-1 h-5 w-px bg-slate-300" aria-hidden="true" />
+            <span className="text-[13px] font-bold text-slate-500">
+              납기리스크
+            </span>
+            {RISK_CHIPS.map((chip) => (
+              <button
+                key={chip.level}
+                type="button"
+                data-risk-chip={chip.level}
+                onClick={() =>
+                  setRiskFilter((prev) =>
+                    prev === chip.level ? null : chip.level,
+                  )
+                }
+                className={`cursor-pointer rounded-lg border px-3 py-1.5 text-[16px] leading-none font-bold transition ${chip.cls} ${
+                  riskFilter === chip.level ? chip.activeCls : ""
+                }`}
+              >
+                {chip.label}{" "}
+                <span className="tabular-nums">{riskCounts[chip.level]}</span>
+              </button>
+            ))}
+            {riskFilter && (
+              <span className="text-[13px] font-semibold text-slate-400">
+                {visibleCards.length}행 표시 중 · 칩 재클릭으로 해제
+              </span>
+            )}
+          </>
+        )}
       </div>
 
       {/* 본문: 플랜 행 리스트 (26행 초과 시 2컬럼, 그래도 초과 시 내부 스크롤) */}
@@ -114,7 +186,7 @@ export default function AtPlansClient() {
           </div>
         )}
 
-        {!showSkeleton && view.cards.length > 0 && (
+        {!showSkeleton && visibleCards.length > 0 && (
           <div
             className={`grid items-start gap-x-3 ${
               columns.length === 2 ? "grid-cols-2" : "grid-cols-1"
@@ -130,9 +202,11 @@ export default function AtPlansClient() {
           </div>
         )}
 
-        {!loading && view.cards.length === 0 && (
+        {!loading && visibleCards.length === 0 && (
           <div className="px-5 py-10 text-center text-[16px] font-semibold text-slate-400">
-            표시할 생산계획이 없습니다
+            {riskFilter
+              ? "해당 리스크 레벨의 생산계획이 없습니다"
+              : "표시할 생산계획이 없습니다"}
           </div>
         )}
       </main>
