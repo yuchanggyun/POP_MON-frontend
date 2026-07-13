@@ -36,7 +36,7 @@ import {
  */
 
 const NOT_ENDED =
-  "(W.WorkStatus IS NULL OR W.WorkStatus NOT IN (2000278003, 2000278004))";
+  '(W.WorkStatus IS NULL OR W.WorkStatus NOT IN (2000278003, 2000278004))';
 
 /** 사이클타임 — 세션 'HH:MM' 파싱, WorkSeq당 MIN(Fr)~MAX(To), 야간 넘김 보정, 1~1440분 */
 const CYCLE_TIME_SQL = `

@@ -10,7 +10,11 @@ const toNum = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const toStr = (v: unknown): string => (v == null ? '' : String(v).trim());
+const toStr = (v: unknown): string => {
+  if (typeof v === 'string') return v.trim();
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  return '';
+};
 
 /** 구버전 응답 가공과 동일한 소수 1자리 반올림 */
 const round1 = (v: unknown): number => Math.round(toNum(v) * 10) / 10;
