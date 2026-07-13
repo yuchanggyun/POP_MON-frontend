@@ -47,6 +47,8 @@ describe('hed AT dashboard repository (int)', () => {
       expect(k.avgLotLead).toBeGreaterThanOrEqual(0);
       expect(k.avgLotLead).toBeLessThan(120);
     }
+    expect(k.doneQty).toBeGreaterThanOrEqual(932);
+    expect(k.lotsDone).toBeGreaterThanOrEqual(141);
   });
 
   it('fetchKpi(2025): 계획수량 ≥ 1,771 (실측 하한)·공수 > 500', async () => {
