@@ -1,6 +1,7 @@
 import {
   MAX_PLANS_PER_LOCATION,
   SELECTED_PLAN_STATUSES,
+  partitionPlansByFreshness,
   selectPlansForProcStatus,
 } from './at-monitoring.selection.util';
 
@@ -64,11 +65,53 @@ describe('at-monitoring.selection.util', () => {
     });
   });
 
+  describe('partitionPlansByFreshness (2계층 캐시 분류)', () => {
+    const freshStart = '20260630';
+
+    it('신선윈도우 내 플랜은 상태 무관 fresh', () => {
+      const plans = [
+        plan('미진행', 'AT202607010001'),
+        plan('부분진행', 'AT202607130002'),
+      ];
+      const { fresh, archive } = partitionPlansByFreshness(plans, freshStart);
+      expect(fresh).toHaveLength(2);
+      expect(archive).toHaveLength(0);
+    });
+
+    it('윈도우 밖 미진행/부분진행(이월 fossil)은 archive', () => {
+      const plans = [
+        plan('미진행', 'AT202605010001'),
+        plan('부분진행', 'AT202606080002'),
+      ];
+      const { fresh, archive } = partitionPlansByFreshness(plans, freshStart);
+      expect(fresh).toHaveLength(0);
+      expect(archive).toHaveLength(2);
+    });
+
+    it('윈도우 밖이라도 작업중/공정이상이면 fresh로 승격 (재작업 감지)', () => {
+      const plans = [
+        plan('작업중', 'AT202605010001'),
+        plan('공정이상', 'AT202606080002'),
+      ];
+      const { fresh, archive } = partitionPlansByFreshness(plans, freshStart);
+      expect(fresh).toHaveLength(2);
+      expect(archive).toHaveLength(0);
+    });
+
+    it('플랜번호가 날짜 패턴이 아니면 안전하게 fresh 취급', () => {
+      const plans = [plan('미진행', 'ATX-SPECIAL-01')];
+      const { fresh, archive } = partitionPlansByFreshness(plans, freshStart);
+      expect(fresh).toHaveLength(1);
+      expect(archive).toHaveLength(0);
+    });
+  });
+
   describe('MAX_PLANS_PER_LOCATION (실측 근거 캡)', () => {
-    it('실측 최대치(13, 2026-07-13)를 여유 있게 상회한다', () => {
-      // 구캡 12는 2026-07-13 실측에서 loc=36~39 각 13건으로 절단 발생.
-      // 14일 윈도우 × 일1건 페이스 대비 2배 이상 여유를 보장한다.
-      expect(MAX_PLANS_PER_LOCATION).toBeGreaterThanOrEqual(28);
+    it('60일 윈도우 실측 최대치(71, 2026-07-13)를 상회한다', () => {
+      // 구캡 12는 14일 윈도우 실측 loc당 13건으로 절단 발생.
+      // 60일 윈도우 전환(사용자 결정 2026-07-13) 후 실측 최대는
+      // loc=39 기준 71건(이월 미완료 58 + 윈도우 내 13) — 절단 없어야 한다.
+      expect(MAX_PLANS_PER_LOCATION).toBeGreaterThanOrEqual(75);
     });
   });
 });

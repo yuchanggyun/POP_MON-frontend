@@ -18,15 +18,32 @@ import {
 
 import {
   MAX_PLANS_PER_LOCATION,
+  partitionPlansByFreshness,
   selectPlansForProcStatus,
 } from './at-monitoring.selection.util';
 
 /** AT 브레이커 라인 공장단위 (실측: FactUnit=4) */
 const DEFAULT_FACT_UNIT = 4;
-/** 플랜 조회 윈도우 (금일 포함 과거 일수) */
-const PLAN_WINDOW_DAYS = 14;
-/** proc-status 서버 캐시 TTL (ms) — 다중 클라이언트 SP 폭주 방지 */
-const PROC_STATUS_CACHE_TTL_MS = 8_000;
+/**
+ * 플랜 조회 윈도우 (금일 포함 과거 일수).
+ * 14 → 60 확장 (사용자 결정 2026-07-13: 이월 미완료 전부 표시).
+ */
+const PLAN_WINDOW_DAYS = 60;
+/** 매 리빌드마다 공정상세를 새로 조회하는 신선윈도우 (금일 포함 과거 일수) */
+const FRESH_WINDOW_DAYS = 14;
+/**
+ * proc-status 서버 캐시 TTL (ms) — 다중 클라이언트 SP 폭주 방지.
+ * 15s = 뷰 로테이션 주기 정렬 (60일 윈도우 전환 시 8s에서 상향).
+ */
+const PROC_STATUS_CACHE_TTL_MS = 15_000;
+/**
+ * 이월(archive) 플랜 공정상세 캐시 TTL (ms).
+ * 이월분은 4~10주 전 종료처리 누락 기록이라 사실상 불변 (실측 2026-07-13,
+ * 전체 리빌드 12.9s 실측 → 이월 ~196건을 매 리빌드마다 재조회하면
+ * 운영 DB에 상시 부하). 재작업 시작(작업중 전환)은 플랜 조회(매 리빌드)가
+ * 감지해 fresh 계층으로 즉시 승격되므로 상세 지연은 대기 상태에만 국한된다.
+ */
+const ARCHIVE_PROC_TTL_MS = 600_000;
 
 const toYmd = (date: Date): string => {
   const y = String(date.getFullYear()).padStart(4, '0');
@@ -103,9 +120,15 @@ type ProcStatusCacheEntry = {
   promise: Promise<AtProcStatusResponseDto>;
 };
 
+type ArchiveProcCacheEntry = {
+  expiresAt: number;
+  rows: AtProcRowDbDto[];
+};
+
 @Injectable()
 export class AtMonitoringService {
   private readonly procStatusCache = new Map<number, ProcStatusCacheEntry>();
+  private readonly archiveProcCache = new Map<string, ArchiveProcCacheEntry>();
 
   constructor(
     private readonly repository: AtMonitoringRepository,
@@ -236,15 +259,25 @@ export class AtMonitoringService {
       return selected;
     });
 
-    const procRowsNested = await Promise.all(
-      activePlans.map((plan) =>
+    const freshStart = toYmd(
+      new Date(now.getTime() - (FRESH_WINDOW_DAYS - 1) * 86_400_000),
+    );
+    const { fresh, archive } = partitionPlansByFreshness(
+      activePlans,
+      freshStart,
+    );
+    this.pruneArchiveProcCache();
+
+    const procRowsNested = await Promise.all([
+      ...fresh.map((plan) =>
         this.repository.findProcRows(
           factUnit,
           plan.procLocSeq,
           plan.prodPlanSeq,
         ),
       ),
-    );
+      ...archive.map((plan) => this.findArchiveProcRows(factUnit, plan)),
+    ]);
     const procs = procRowsNested.flat().map(mapProcRow);
 
     this.logger.debug(
@@ -253,6 +286,8 @@ export class AtMonitoringService {
         factUnit,
         locationCount: locations.length,
         activePlanCount: activePlans.length,
+        freshPlanCount: fresh.length,
+        archivePlanCount: archive.length,
         procRowCount: procs.length,
       },
       'proc status built',
@@ -266,5 +301,37 @@ export class AtMonitoringService {
       plans: activePlans,
       procs,
     };
+  }
+
+  /** 이월 플랜 공정상세 — 장TTL 캐시 히트 시 SP 호출 생략 */
+  private async findArchiveProcRows(
+    factUnit: number,
+    plan: AtPlanRowResponseDto,
+  ): Promise<AtProcRowDbDto[]> {
+    const key = `${factUnit}:${plan.procLocSeq}:${plan.prodPlanSeq}`;
+    const hit = this.archiveProcCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.rows;
+    }
+    const rows = await this.repository.findProcRows(
+      factUnit,
+      plan.procLocSeq,
+      plan.prodPlanSeq,
+    );
+    this.archiveProcCache.set(key, {
+      expiresAt: Date.now() + ARCHIVE_PROC_TTL_MS,
+      rows,
+    });
+    return rows;
+  }
+
+  /** 만료된 이월 캐시 정리 (완료 전환 등으로 더는 조회되지 않는 키 회수) */
+  private pruneArchiveProcCache(): void {
+    const cutoff = Date.now();
+    for (const [key, entry] of this.archiveProcCache) {
+      if (entry.expiresAt <= cutoff) {
+        this.archiveProcCache.delete(key);
+      }
+    }
   }
 }
