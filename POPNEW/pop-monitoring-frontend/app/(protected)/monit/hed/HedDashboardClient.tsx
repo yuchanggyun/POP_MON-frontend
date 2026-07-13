@@ -10,6 +10,7 @@ import KpiCard from "./_components/KpiCard";
 import TrendChart from "./_components/TrendChart";
 import LeadtimeWorstTable from "./_components/LeadtimeWorstTable";
 import ErrorTypeTable from "./_components/ErrorTypeTable";
+import FitScreen from "./_components/FitScreen";
 
 const THIS_YEAR = new Date().getFullYear();
 const YEARS = [THIS_YEAR, THIS_YEAR - 1];
@@ -20,15 +21,24 @@ const EMPTY_TREND = Array.from({ length: 12 }, (_, i) => ({
   previous: 0,
 }));
 
-export default function HedDashboardClient({ bu }: { bu: BuKey }) {
+interface Props {
+  bu: BuKey;
+  /** 4K 사이니지용 — 1920 설계를 스크롤 없이 화면에 꼭 맞게 자동 확대 */
+  fit?: boolean;
+}
+
+export default function HedDashboardClient({ bu, fit = false }: Props) {
   const [year, setYear] = useState(THIS_YEAR);
   const { data, loading, status, error, lastUpdated, refetch } =
     useHedDashboardQuery(bu, year);
   const cfg = BU_CONFIG[bu];
   const kpi = data?.kpi ?? null;
 
-  return (
-    <div className="min-h-screen bg-[#0b1526] pb-10 text-slate-100">
+  const content = (
+    // fit 모드에선 min-h-screen이 원본 높이 측정을 오염시키므로 제외
+    <div
+      className={`${fit ? "" : "min-h-screen "}bg-[#0b1526] pb-10 text-slate-100`}
+    >
       {/* 상단 티일 밴드 */}
       <div className="flex items-center justify-between bg-[#0e4a43] px-6 py-3 shadow-md">
         <span className="text-[19px] font-bold italic tracking-wide text-amber-300">
@@ -149,4 +159,6 @@ export default function HedDashboardClient({ bu }: { bu: BuKey }) {
       </div>
     </div>
   );
+
+  return fit ? <FitScreen>{content}</FitScreen> : content;
 }

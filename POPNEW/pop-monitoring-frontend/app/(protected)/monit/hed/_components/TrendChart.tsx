@@ -7,8 +7,8 @@ interface Props {
 }
 
 const W = 1080;
-const H = 250;
-const PAD = { l: 46, r: 20, t: 16, b: 32 };
+const H = 258;
+const PAD = { l: 46, r: 20, t: 28, b: 32 }; // t: 수량 라벨 헤드룸
 const CUR = "#22c55e"; // 올해(초록) — 목업
 const PREV = "#f97316"; // 전년(주황) — 목업
 
@@ -81,36 +81,65 @@ export default function TrendChart({ data, year }: Props) {
         />
         <path d={path((d) => d.previous)} fill="none" stroke={PREV} strokeWidth={2.5} />
         <path d={path((d) => d.current)} fill="none" stroke={CUR} strokeWidth={2.5} />
-        {data.map((d, i) => (
-          <g key={d.month}>
-            <circle
-              cx={x(i)}
-              cy={y(d.previous)}
-              r={5.5}
-              fill={PREV}
-              stroke="#0d1626"
-              strokeWidth={1.5}
-            />
-            <circle
-              cx={x(i)}
-              cy={y(d.current)}
-              r={5.5}
-              fill={CUR}
-              stroke="#0d1626"
-              strokeWidth={1.5}
-            />
-            <text
-              x={x(i)}
-              y={H - 10}
-              textAnchor="middle"
-              fontSize={13}
-              fontWeight={600}
-              fill="#cbd5e1"
-            >
-              {d.month}월
-            </text>
-          </g>
-        ))}
+        {data.map((d, i) => {
+          // 수량 라벨: 올해=점 위, 전년=점 아래(바닥 근처면 위로 뒤집어 월 라벨과 충돌 방지)
+          const prevLabelY =
+            y(d.previous) > H - PAD.b - 26 ? y(d.previous) - 11 : y(d.previous) + 21;
+          return (
+            <g key={d.month}>
+              <circle
+                cx={x(i)}
+                cy={y(d.previous)}
+                r={5.5}
+                fill={PREV}
+                stroke="#0d1626"
+                strokeWidth={1.5}
+              />
+              <circle
+                cx={x(i)}
+                cy={y(d.current)}
+                r={5.5}
+                fill={CUR}
+                stroke="#0d1626"
+                strokeWidth={1.5}
+              />
+              {d.previous > 0 && (
+                <text
+                  x={x(i)}
+                  y={prevLabelY}
+                  textAnchor="middle"
+                  fontSize={12}
+                  fontWeight={700}
+                  fill="#fdba74"
+                >
+                  {d.previous}
+                </text>
+              )}
+              {d.current > 0 && (
+                <text
+                  x={x(i)}
+                  y={y(d.current) - 11}
+                  textAnchor="middle"
+                  fontSize={12}
+                  fontWeight={700}
+                  fill="#86efac"
+                >
+                  {d.current}
+                </text>
+              )}
+              <text
+                x={x(i)}
+                y={H - 10}
+                textAnchor="middle"
+                fontSize={13}
+                fontWeight={600}
+                fill="#cbd5e1"
+              >
+                {d.month}월
+              </text>
+            </g>
+          );
+        })}
         {/* 라벨 dedupe: maxV가 작으면 0.5/1 지점 반올림값이 겹침 */}
         {[0.5, 1]
           .map((r) => ({ r, label: Math.round(maxV * r) }))
