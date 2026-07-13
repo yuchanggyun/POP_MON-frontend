@@ -31,11 +31,21 @@ export class PopInRateDelayRowDto {
   @ApiProperty({ type: Number, description: '입고량' })
   delvInQty: number;
 
-  @ApiProperty({ type: Number, description: '생산불출량 (참고 — 판정 미사용)' })
+  @ApiProperty({ type: Number, description: '생산불출량' })
   outQty: number;
 
-  @ApiProperty({ type: Number, description: '부족수량 = max(0, 소요-입고)' })
+  @ApiProperty({ type: Number, description: '입고부족 = max(0, 소요-입고)' })
   shortQty: number;
+
+  @ApiProperty({ type: Number, description: '불출부족 = max(0, 소요-불출)' })
+  shortOutQty: number;
+
+  @ApiProperty({
+    enum: ['unreceived', 'unissued'],
+    description:
+      '지연 카테고리 — unreceived: 입고<소요(미입고), unissued: 입고충족&불출<소요(미불출)',
+  })
+  category: 'unreceived' | 'unissued';
 
   @ApiProperty({ type: String, description: "공정흐름 계획 시작일 'YYYYMMDD'" })
   flowSrt: string;

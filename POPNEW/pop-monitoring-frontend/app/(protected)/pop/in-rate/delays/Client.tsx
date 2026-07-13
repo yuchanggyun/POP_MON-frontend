@@ -1,6 +1,7 @@
 // app/(protected)/pop/in-rate/delays/Client.tsx
-// POP 자재 입고 지연현황 — in-rate 계산(RS2)의 자재단위 지연 리스트 뷰 (조회 전용)
-// 지연 = 공정흐름 계획시작일 도래 & 입고 < 소요 (계획종료+30일 fossil 컷, 백엔드 판정)
+// POP 자재 입고/불출 지연현황 — in-rate 계산(RS2)의 자재단위 지연 리스트 뷰 (조회 전용)
+// 지연 = 공정흐름 계획시작일 도래 & (입고<소요 = 미입고 | 입고충족·불출<소요 = 미불출)
+// (계획종료+30일 fossil 컷, 백엔드 판정 — 카테고리는 매퍼 분류 2026-07-13)
 // 디자인: in-rate "관제실 라이트" 팔레트 계승
 
 "use client";
@@ -9,6 +10,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
+  delayShortOf,
   fetchInRateDelays,
   fetchInRateFilters,
   type InRateDelayRow,
@@ -33,6 +35,18 @@ function delayTone(days: number): { bg: string; fg: string } {
   return { bg: "#eef4ff", fg: "#1e5fb4" };
 }
 
+type DelayCategory = "" | "unreceived" | "unissued";
+
+const CATEGORY_LABEL: Record<string, string> = {
+  unreceived: "미입고",
+  unissued: "미불출",
+};
+
+const CATEGORY_TONE: Record<string, { bg: string; fg: string }> = {
+  unreceived: { bg: "#fde8e8", fg: "#b42318" },
+  unissued: { bg: "#fef3e2", fg: "#b54708" },
+};
+
 const fmtYmd = (v: string): string =>
   /^\d{8}$/.test(v) ? `${v.slice(2, 4)}.${v.slice(4, 6)}.${v.slice(6, 8)}` : v;
 
@@ -45,6 +59,7 @@ export default function DelaysClient() {
   const [factUnit, setFactUnit] = useState(3);
   const [asOf, setAsOf] = useState(""); // 'YYYY-MM-DD' — 빈값 = 현재
   const [flowFilter, setFlowFilter] = useState("");
+  const [category, setCategory] = useState<DelayCategory>("");
   const [keyword, setKeyword] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("delayDays");
 
@@ -80,6 +95,7 @@ export default function DelaysClient() {
   const rows = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     const filtered = allRows.filter((r) => {
+      if (category && r.category !== category) return false;
       if (flowFilter && r.procTypeName !== flowFilter) return false;
       if (kw) {
         const hay =
@@ -92,18 +108,29 @@ export default function DelaysClient() {
       {
         delayDays: (a, b) => b.delayDays - a.delayDays,
         serialNo: (a, b) => a.serialNo.localeCompare(b.serialNo),
-        shortQty: (a, b) => b.shortQty - a.shortQty,
+        shortQty: (a, b) => delayShortOf(b) - delayShortOf(a),
       };
     return [...filtered].sort(
       (a, b) => cmp[sortKey](a, b) || a.serialNo.localeCompare(b.serialNo),
     );
-  }, [allRows, flowFilter, keyword, sortKey, modelNameOf]);
+  }, [allRows, category, flowFilter, keyword, sortKey, modelNameOf]);
 
   const stats = useMemo(() => {
     const serials = new Set(rows.map((r) => `${r.modelSeq}|${r.serialNo}`));
     const maxDelay = rows.reduce((m, r) => Math.max(m, r.delayDays), 0);
-    const shortSum = rows.reduce((s, r) => s + r.shortQty, 0);
-    return { count: rows.length, serials: serials.size, maxDelay, shortSum };
+    const shortSum = rows.reduce((s, r) => s + delayShortOf(r), 0);
+    const unreceived = rows.reduce(
+      (n, r) => n + (r.category === "unreceived" ? 1 : 0),
+      0,
+    );
+    return {
+      count: rows.length,
+      unreceived,
+      unissued: rows.length - unreceived,
+      serials: serials.size,
+      maxDelay,
+      shortSum,
+    };
   }, [rows]);
 
   const status = delaysQ.data?.status;
@@ -115,10 +142,10 @@ export default function DelaysClient() {
       <div className="px-5 py-3" style={{ background: INK }}>
         <div className="flex items-baseline gap-3">
           <h1 className="text-[19px] font-black tracking-tight text-white">
-            자재 입고 지연현황
+            자재 입고/불출 지연현황
           </h1>
           <span className="text-[12px] text-slate-300">
-            공정 계획시작 도래 &amp; 입고 &lt; 소요 (계획종료+30일 이내)
+            공정 계획시작 도래 &amp; (입고&lt;소요 = 미입고 · 입고충족&amp;불출&lt;소요 = 미불출, 계획종료+30일 이내)
           </span>
           <a
             href="/pop/in-rate"
@@ -157,6 +184,18 @@ export default function DelaysClient() {
             value={asOf}
             onChange={(e) => setAsOf(e.target.value)}
           />
+        </label>
+        <label className="flex items-center gap-2">
+          <span className={FILTER_LABEL_CLS}>구분</span>
+          <select
+            className={FILTER_INPUT_CLS}
+            value={category}
+            onChange={(e) => setCategory(e.target.value as DelayCategory)}
+          >
+            <option value="">전체</option>
+            <option value="unreceived">미입고</option>
+            <option value="unissued">미불출</option>
+          </select>
         </label>
         <label className="flex items-center gap-2">
           <span className={FILTER_LABEL_CLS}>공정흐름</span>
@@ -210,7 +249,11 @@ export default function DelaysClient() {
           <b className="text-[16px]" style={{ fontFamily: NUM_FONT }}>
             {stats.count.toLocaleString()}
           </b>{" "}
-          건
+          건{" "}
+          <span className="text-[11.5px] text-[#5b6b7c]">
+            (미입고 {stats.unreceived.toLocaleString()} · 미불출{" "}
+            {stats.unissued.toLocaleString()})
+          </span>
         </span>
         <span>
           호기{" "}
@@ -249,7 +292,7 @@ export default function DelaysClient() {
         </div>
       ) : rows.length === 0 ? (
         <div className="px-5 py-16 text-center text-[14px] text-[#5b6b7c]">
-          조건에 해당하는 입고 지연 자재가 없습니다.
+          조건에 해당하는 지연 자재가 없습니다.
         </div>
       ) : (
         <div className="overflow-x-auto px-5 pb-8">
@@ -261,13 +304,14 @@ export default function DelaysClient() {
                 <th className={HEADER_TH}>공정흐름</th>
                 <th className={HEADER_TH}>계획기간</th>
                 <th className={HEADER_TH}>경과</th>
+                <th className={HEADER_TH}>구분</th>
                 <th className={HEADER_TH}>품번</th>
                 <th className={HEADER_TH}>품명</th>
                 <th className={HEADER_TH}>소요</th>
                 <th className={HEADER_TH}>납품</th>
                 <th className={HEADER_TH}>입고</th>
                 <th className={HEADER_TH}>부족</th>
-                <th className={HEADER_TH}>불출(참고)</th>
+                <th className={HEADER_TH}>불출</th>
               </tr>
             </thead>
             <tbody>
@@ -306,6 +350,17 @@ export default function DelaysClient() {
                         D+{r.delayDays}
                       </span>
                     </td>
+                    <td className={`${CELL_TD} text-center`}>
+                      <span
+                        className="inline-block rounded px-1.5 py-[1px] text-[11px] font-bold"
+                        style={{
+                          background: CATEGORY_TONE[r.category].bg,
+                          color: CATEGORY_TONE[r.category].fg,
+                        }}
+                      >
+                        {CATEGORY_LABEL[r.category]}
+                      </span>
+                    </td>
                     <td className={CELL_TD} style={{ fontFamily: NUM_FONT }}>
                       {r.itemNo}
                     </td>
@@ -329,10 +384,13 @@ export default function DelaysClient() {
                       {r.delvInQty.toLocaleString()}
                     </td>
                     <td
-                      className={`${CELL_TD} text-right font-black text-[#b42318]`}
-                      style={{ fontFamily: NUM_FONT }}
+                      className={`${CELL_TD} text-right font-black`}
+                      style={{
+                        fontFamily: NUM_FONT,
+                        color: CATEGORY_TONE[r.category].fg,
+                      }}
                     >
-                      {r.shortQty.toLocaleString()}
+                      {delayShortOf(r).toLocaleString()}
                     </td>
                     <td
                       className={`${CELL_TD} text-right text-[#a16207]`}

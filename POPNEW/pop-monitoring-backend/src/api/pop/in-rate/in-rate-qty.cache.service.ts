@@ -7,7 +7,7 @@ import {
   PopInRateQtyRowDto,
   PopInRateQuantitiesResponseDto,
 } from './dto/response';
-import { mapDelayRow } from './in-rate-delay.map.util';
+import { isRoundingDustRow, mapDelayRow } from './in-rate-delay.map.util';
 
 const TTL_MS = 30 * 60 * 1000; // 계산 60~90초 소요 — 30분 캐시 + 요청 시 백그라운드 재계산
 
@@ -130,7 +130,9 @@ export class PopInRateQtyCacheService {
           status: 'ready',
           computedAt: new Date().toISOString(),
           rows,
-          delays: result.delays.map(mapDelayRow),
+          delays: result.delays
+            .map(mapDelayRow)
+            .filter((row) => !isRoundingDustRow(row)),
           error: null,
         });
       })

@@ -97,11 +97,17 @@ const delayRowSchema = z.object({
   delvInQty: z.number(),
   outQty: z.number(),
   shortQty: z.number(),
+  shortOutQty: z.number(),
+  category: z.enum(["unreceived", "unissued"]),
   flowSrt: z.string(),
   flowEnd: z.string(),
   delayDays: z.number(),
 });
 export type InRateDelayRow = z.infer<typeof delayRowSchema>;
+
+/** 카테고리별 부족수량 — 미입고는 입고부족, 미불출은 불출부족 */
+export const delayShortOf = (r: InRateDelayRow): number =>
+  r.category === "unissued" ? r.shortOutQty : r.shortQty;
 
 const delaysSchema = z.object({
   data: z.object({

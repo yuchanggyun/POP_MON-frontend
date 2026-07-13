@@ -331,16 +331,20 @@ GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName;
 `;
 
 /**
- * RS2: 자재 단위 입고지연 (QTY_SQL / QTY_SQL_ASOF 뒤에 이어붙이는 공용 블록.
+ * RS2: 자재 단위 입고/불출 지연 (QTY_SQL / QTY_SQL_ASOF 뒤에 이어붙이는 공용 블록.
  * 선행 블록이 @refDate NCHAR(8) 를 선언해야 한다).
  *
- * 지연 정의 (2026-07-13 실DB 실측으로 확정):
+ * 지연 정의 (2026-07-13 실DB 실측으로 확정, 당일 재실측으로 미불출 추가):
  * - 자재가 귀속된 공정흐름의 POP 계획 시작일(FlowSrt)이 기준일 이전인데
- *   입고(DelvInQty) < 소요(NeedQty) — "공정이 시작됐는데 자재 미입고".
+ *   ① 입고(DelvInQty) < 소요(NeedQty) — 미입고(구매/납품 문제), 또는
+ *   ② 입고 충족 & 불출(OutQty) < 소요 — 미불출(창고/현장 불출 문제).
+ *   카테고리 분류는 매퍼(mapDelayRow)가 수행한다.
  * - 계획 종료 후 30일 지난 공정은 제외 (fossil 컷 — 취소/설계변경 잔재.
  *   무컷 시 86,194행, 컷 적용 시 1,585행/36호기로 조치 가능 물량).
- * - 생산불출(OutQty)은 등록 데이터가 희박해 판정 기준으로 무의미 (실측
- *   미불출 85,580/86,194행) — 참고 수치로만 반환한다.
+ * - 미불출 판정 근거 재실측(2026-07-13): 불출은 WO 귀속 99.997%(366,026/366,036,
+ *   최근 1년), POP 플랜의 79%(927/1,174)가 불출 연결 보유, 소요 흐름의 74.5%
+ *   (2,326/3,122)에 불출 기록 존재 — 구실측 "미불출 85,580/86,194 = 판정 무의미"는
+ *   fossil 미컷 원시 자재행 기준의 왜곡이었다. 판정 기준으로 유효.
  * - 계획시작일 미도래 호기의 부족은 '예정'이지 지연이 아니므로 제외.
  */
 const DELAY_RS2_SQL = `
@@ -371,7 +375,8 @@ JOIN #FlowDates D ON D.ModelSeq=F.ModelSeq AND D.SerialNo=F.SerialNo AND D.ProcT
 WHERE D.FlowSrt <= @refDate
   AND D.FlowEnd >= @fossilCut
 GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName, F.ItemSeq, D.FlowSrt, D.FlowEnd
-HAVING SUM(F.DelvInQty) < SUM(F.NeedQty);
+HAVING SUM(F.DelvInQty) < SUM(F.NeedQty)
+    OR ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) < SUM(F.NeedQty);
 `;
 
 /** 현재 시점 경로: 기준일 = 오늘 (DB 서버 시간) */
