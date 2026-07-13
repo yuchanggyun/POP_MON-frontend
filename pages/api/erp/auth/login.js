@@ -2,6 +2,7 @@ import { authenticate } from '../../../../lib/erp/auth.mjs';
 import { loadPolicy } from '../../../../lib/erp/policy.mjs';
 import { signSession, buildSetCookie } from '../../../../lib/erp/session.mjs';
 import { loginLimiter, sameOrigin } from '../../../../lib/erp/guard.mjs';
+import { recordLoginFailure, recordLoginSuccess } from '../../../../lib/erp/loginState.mjs';
 
 const MSG = {
   NO_USER: '등록되지 않은 사용자입니다.', BAD_PASSWORD: '비밀번호가 틀립니다. 새로 입력하세요!',
@@ -20,7 +21,14 @@ export default async function handler(req, res) {
   try {
     const policy = await loadPolicy(Number(companySeq));
     const result = await authenticate({ companySeq: Number(companySeq), userId, password }, policy);
-    if (!result.ok) return res.status(401).json({ error: MSG[result.reason] || '로그인 실패' });
+    if (!result.ok) {
+      // 비밀번호 오류 시 실패 카운터 누적(쓰기 게이트 내부 적용). 정지/만료/잠금은 카운터 미변경.
+      if (result.reason === 'BAD_PASSWORD' && result.user) {
+        await recordLoginFailure(result.user, policy);
+      }
+      return res.status(401).json({ error: MSG[result.reason] || '로그인 실패' });
+    }
+    await recordLoginSuccess(result.user); // 성공 시 실패 카운터 초기화(쓰기 게이트 내부 적용)
     const exp = Date.now() + 8 * 60 * 60 * 1000;
     const token = signSession({
       userSeq: result.user.userSeq, empSeq: result.user.empSeq,
