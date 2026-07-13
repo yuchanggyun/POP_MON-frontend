@@ -6,6 +6,14 @@ import styles from "./OspWorkLog.module.css";
 
 const PROCS = [{ v: 256, n: "가공" }, { v: 257, n: "열처리" }, { v: 258, n: "연삭" }];
 const nowLocalInput = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+// DB StartTime/EndTime(ISO 문자열 또는 Date) → datetime-local 입력값("YYYY-MM-DDTHH:mm") 변환.
+const toLocalInput = (v) => {
+  if (!v) return "";
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return "";
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
 
 // matrix cells + active 세션 병합 — (연삭품번, 공정, 생산계획) 단위 작업 행 평탄화.
 function buildWorklist(cells, activeByCell) {
@@ -68,9 +76,13 @@ function StartModal({ target, onClose, onDone }) {
   );
 }
 
-// ── 세션 이력 패널 ([종료]/삭제) ──────────────────────────────
+// ── 세션 이력 패널 ([종료]/[편집]/삭제) ──────────────────────────
 function SessionPanel({ target, onClose, onDone }) {
   const [rows, setRows] = useState([]); const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(null); // 편집중인 LogSeq, 없으면 null
+  const [eQty, setEQty] = useState("");
+  const [eStart, setEStart] = useState("");
+  const [eEnd, setEEnd] = useState("");
   const reload = useCallback(async () => {
     const r = await fetch(`/api/osp-work-log/sessions?companySeq=1&planNo=${encodeURIComponent(target.prodPlanNo)}&proc=${target.proc}`).then(x => x.json());
     setRows(r.ok ? r.data.rows : []);
@@ -89,20 +101,47 @@ function SessionPanel({ target, onClose, onDone }) {
     }
   };
   const dur = (s, e) => (s && e ? Math.round((new Date(e) - new Date(s)) / 60000) + "분" : "-");
+  const startEdit = (s) => {
+    setEditing(s.LogSeq);
+    setEQty(String(s.Qty));
+    setEStart(toLocalInput(s.StartTime));
+    setEEnd(toLocalInput(s.EndTime));
+  };
+  const cancelEdit = () => setEditing(null);
+  const saveEdit = async (s) => {
+    await post("update", { logSeq: s.LogSeq, qty: Number(eQty), startTime: eStart, endTime: eEnd || null });
+    setEditing(null);
+  };
   return (
     <div className={styles.overlay} onMouseDown={onClose}>
       <div className={styles.panel} onMouseDown={e => e.stopPropagation()}>
         <h3>세션 이력 — {target.procName} · {target.prodPlanNo}</h3>
         <table className={styles.sessTable}><thead><tr><th>수량</th><th>시작</th><th>종료</th><th>소요</th><th>상태</th><th></th></tr></thead>
           <tbody>{rows.map(s => (
-            <tr key={s.LogSeq}>
-              <td>{s.Qty}</td><td>{s.StartTime}</td><td>{s.EndTime || "-"}</td><td>{dur(s.StartTime, s.EndTime)}</td>
-              <td>{s.EndTime ? "완료" : "진행중"}</td>
-              <td>
-                {!s.EndTime && <button disabled={busy} onClick={() => post("end", { logSeq: s.LogSeq, endTime: nowLocalInput() })}>종료</button>}
-                <button disabled={busy} onClick={() => post("delete", { logSeq: s.LogSeq })}>삭제</button>
-              </td>
-            </tr>))}
+            editing === s.LogSeq ? (
+              <tr key={s.LogSeq}>
+                <td><input type="number" min="1" className={styles.editInput} value={eQty} onChange={e => setEQty(e.target.value)} /></td>
+                <td><input type="datetime-local" className={styles.editInput} value={eStart} onChange={e => setEStart(e.target.value)} /></td>
+                <td><input type="datetime-local" className={styles.editInput} value={eEnd} onChange={e => setEEnd(e.target.value)} /></td>
+                <td>-</td>
+                <td>-</td>
+                <td>
+                  <button disabled={busy || !(Number(eQty) > 0) || !eStart} onClick={() => saveEdit(s)}>저장</button>
+                  <button disabled={busy} onClick={cancelEdit}>취소</button>
+                </td>
+              </tr>
+            ) : (
+              <tr key={s.LogSeq}>
+                <td>{s.Qty}</td><td>{s.StartTime}</td><td>{s.EndTime || "-"}</td><td>{dur(s.StartTime, s.EndTime)}</td>
+                <td>{s.EndTime ? "완료" : "진행중"}</td>
+                <td>
+                  {!s.EndTime && <button disabled={busy} onClick={() => post("end", { logSeq: s.LogSeq, endTime: nowLocalInput() })}>종료</button>}
+                  <button disabled={busy} onClick={() => startEdit(s)}>편집</button>
+                  <button disabled={busy} onClick={() => post("delete", { logSeq: s.LogSeq })}>삭제</button>
+                </td>
+              </tr>
+            )
+          ))}
           </tbody></table>
         <button onClick={onClose}>닫기</button>
       </div>
@@ -118,6 +157,7 @@ export default function OspWorkLogPage() {
   const [fModel, setFModel] = useState("전체");
   const [fPart, setFPart] = useState("전체");
   const [fProc, setFProc] = useState(0);
+  const [fCust, setFCust] = useState("전체");
   const [startTarget, setStartTarget] = useState(null); // {prodPlanNo,proc,wanNo,...}
   const [sessTarget, setSessTarget] = useState(null);
 
@@ -141,11 +181,13 @@ export default function OspWorkLogPage() {
     .filter(r => (fModel === "전체" || r.model === fModel))
     .filter(r => (fPart === "전체" || r.part === fPart))
     .filter(r => (!fProc || r.proc === fProc))
+    .filter(r => (fCust === "전체" || r.vendorName === fCust))
     .sort((a, b) => (b.activeCount - a.activeCount) || String(a.prodPlanNo).localeCompare(b.prodPlanNo)),
-    [worklist, fModel, fPart, fProc]);
+    [worklist, fModel, fPart, fProc, fCust]);
 
   const models = useMemo(() => Array.from(new Set(worklist.map(r => r.model))).sort((a, b) => String(a).localeCompare(String(b), "ko-KR")), [worklist]);
   const parts = useMemo(() => Array.from(new Set(worklist.map(r => r.part))).sort((a, b) => String(a).localeCompare(String(b), "ko-KR")), [worklist]);
+  const custs = useMemo(() => Array.from(new Set(worklist.map(r => r.vendorName).filter(Boolean))).sort((a, b) => String(a).localeCompare(String(b), "ko-KR")), [worklist]);
 
   return (
     <div className={styles.container}>
@@ -186,6 +228,13 @@ export default function OspWorkLogPage() {
           <select className={styles.select} value={fProc} onChange={e => setFProc(Number(e.target.value))}>
             <option value={0}>전체</option>
             {PROCS.map(p => <option key={p.v} value={p.v}>{p.n}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterGroup}>
+          <span className={styles.filterLabel}>외주처</span>
+          <select className={styles.select} value={fCust} onChange={e => setFCust(e.target.value)}>
+            <option value="전체">전체 ({custs.length})</option>
+            {custs.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
         <div className={styles.filterGroup}>
