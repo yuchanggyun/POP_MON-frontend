@@ -16,16 +16,17 @@ import {
   AtWorkTimeDbDto,
 } from './dto/internal/at-monitoring.db.dto';
 
+import {
+  MAX_PLANS_PER_LOCATION,
+  selectPlansForProcStatus,
+} from './at-monitoring.selection.util';
+
 /** AT 브레이커 라인 공장단위 (실측: FactUnit=4) */
 const DEFAULT_FACT_UNIT = 4;
 /** 플랜 조회 윈도우 (금일 포함 과거 일수) */
 const PLAN_WINDOW_DAYS = 14;
-/** 로케이션당 공정 상세를 조회할 활성 플랜 상한 (DB 보호) */
-const MAX_ACTIVE_PLANS_PER_LOCATION = 12;
 /** proc-status 서버 캐시 TTL (ms) — 다중 클라이언트 SP 폭주 방지 */
 const PROC_STATUS_CACHE_TTL_MS = 8_000;
-/** 진행중으로 간주하는 플랜 종합상태 */
-const ACTIVE_STATUSES = new Set(['작업중', '공정이상', '부분진행']);
 
 const toYmd = (date: Date): string => {
   const y = String(date.getFullYear()).padStart(4, '0');
@@ -180,11 +181,12 @@ export class AtMonitoringService {
   }
 
   /**
-   * 활성 플랜 선정 기준 (SP 실측 근거):
+   * 플랜 선정 기준 (SP 실측 근거, Phase1 2026-07-13):
    * - evdm_SPDPOPDailyWorkProcQuery_AT는 ProdPlanSeq/ProcLocSeq 강제 등치라
-   *   플랜×로케이션 단위로만 호출 가능 → 활성 플랜만 선별해 호출한다.
-   * - 활성 = 로케이션 종합상태가 작업중/공정이상/부분진행 이거나 금일 시작 플랜
+   *   플랜×로케이션 단위로만 호출 가능 → 선별한 플랜만 호출한다.
+   * - 선별 = 작업중/공정이상/부분진행/미진행 이거나 금일 시작 플랜
    *   (ProdPlanNo = 'AT' + yyyymmdd + seq 실측 패턴).
+   *   규칙 상세·실측 근거는 at-monitoring.selection.util.ts 참조.
    */
   private async buildProcStatus(
     factUnit: number,
@@ -215,23 +217,23 @@ export class AtMonitoringService {
 
     const todayPrefix = `AT${windowEnd}`;
     const activePlans = plansPerLocation.flatMap((planRows, index) => {
-      const active = planRows.filter(
-        (plan) =>
-          ACTIVE_STATUSES.has(plan.workStatusName) ||
-          plan.prodPlanNo.startsWith(todayPrefix),
+      const { selected, overflow } = selectPlansForProcStatus(
+        planRows,
+        todayPrefix,
       );
-      if (active.length > MAX_ACTIVE_PLANS_PER_LOCATION) {
+      if (overflow > 0) {
         this.logger.warn(
           {
             event: 'svc.at_proc_status.capped',
             procLocSeq: locations[index].procLocSeq,
-            activeCount: active.length,
-            cap: MAX_ACTIVE_PLANS_PER_LOCATION,
+            selectedCount: selected.length,
+            overflow,
+            cap: MAX_PLANS_PER_LOCATION,
           },
-          'active plans capped',
+          'plans capped',
         );
       }
-      return active.slice(0, MAX_ACTIVE_PLANS_PER_LOCATION);
+      return selected;
     });
 
     const procRowsNested = await Promise.all(
