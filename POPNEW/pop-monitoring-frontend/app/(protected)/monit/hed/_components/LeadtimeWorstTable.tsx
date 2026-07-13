@@ -16,8 +16,12 @@ const rateBadge = (rate: number | null) => {
 
 export default function LeadtimeWorstTable({
   rows,
+  stdLabel = "표준 LT",
+  emptyText = "당해연도 완성(완성체크) 실적이 없습니다",
 }: {
   rows: LeadtimeWorstRow[];
+  stdLabel?: string;
+  emptyText?: string;
 }) {
   return (
     <div className="rounded-xl border border-slate-700/60 bg-[#111c30] p-4">
@@ -29,7 +33,7 @@ export default function LeadtimeWorstTable({
           <tr className="bg-[#1b2a44] text-[13px] font-bold text-slate-300">
             <th className="rounded-l px-2 py-2">순위</th>
             <th className="px-2 py-2">기종</th>
-            <th className="px-2 py-2">표준 LT</th>
+            <th className="px-2 py-2">{stdLabel}</th>
             <th className="px-2 py-2">실제 LT</th>
             <th className="rounded-r px-2 py-2">달성률</th>
           </tr>
@@ -38,7 +42,7 @@ export default function LeadtimeWorstTable({
           {rows.length === 0 && (
             <tr>
               <td colSpan={5} className="py-8 text-[13px] text-slate-500">
-                당해연도 완성(완성체크) 실적이 없습니다
+                {emptyText}
               </td>
             </tr>
           )}

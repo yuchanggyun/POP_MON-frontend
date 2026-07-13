@@ -4,6 +4,8 @@ import type { TrendPoint } from "../_lib/types";
 interface Props {
   data: TrendPoint[];
   year: number;
+  metricLabel?: string; // y축 라벨 (기본: 출고대수)
+  title?: string; // 차트 제목 (기본: 전년 대비 월별 출고현황 추이)
 }
 
 const W = 1080;
@@ -12,7 +14,12 @@ const PAD = { l: 46, r: 20, t: 28, b: 32 }; // t: 수량 라벨 헤드룸
 const CUR = "#22c55e"; // 올해(초록) — 목업
 const PREV = "#f97316"; // 전년(주황) — 목업
 
-export default function TrendChart({ data, year }: Props) {
+export default function TrendChart({
+  data,
+  year,
+  metricLabel = "출고대수",
+  title = "전년 대비 월별 출고현황 추이",
+}: Props) {
   const innerW = W - PAD.l - PAD.r;
   const innerH = H - PAD.t - PAD.b;
   const maxV = Math.max(1, ...data.map((d) => Math.max(d.current, d.previous)));
@@ -30,10 +37,10 @@ export default function TrendChart({ data, year }: Props) {
     <div className="rounded-xl border border-slate-700/60 bg-[#111c30] p-4">
       <div className="mb-1 flex items-center justify-between px-2">
         <span className="text-[13px] font-semibold text-slate-400">
-          출고대수
+          {metricLabel}
         </span>
         <span className="text-[15px] font-bold text-slate-100">
-          전년 대비 월별 출고현황 추이
+          {title}
         </span>
         <div className="flex items-center gap-4 text-[12px] font-semibold">
           <span className="flex items-center gap-1.5 text-slate-300">
@@ -50,7 +57,7 @@ export default function TrendChart({ data, year }: Props) {
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
         role="img"
-        aria-label="전년 대비 월별 출고현황 추이"
+        aria-label={title}
       >
         {gridYs.map((gy, i) => (
           <line
