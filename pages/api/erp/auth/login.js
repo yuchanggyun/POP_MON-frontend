@@ -23,12 +23,16 @@ export default async function handler(req, res) {
     const result = await authenticate({ companySeq: Number(companySeq), userId, password }, policy);
     if (!result.ok) {
       // 비밀번호 오류 시 실패 카운터 누적(쓰기 게이트 내부 적용). 정지/만료/잠금은 카운터 미변경.
+      // 부기 실패가 로그인 응답을 깨지 않도록 격리(카운터는 자가치유).
       if (result.reason === 'BAD_PASSWORD' && result.user) {
-        await recordLoginFailure(result.user, policy);
+        try { await recordLoginFailure(result.user, policy); }
+        catch (e) { console.error('recordLoginFailure error:', e.message); }
       }
       return res.status(401).json({ error: MSG[result.reason] || '로그인 실패' });
     }
-    await recordLoginSuccess(result.user); // 성공 시 실패 카운터 초기화(쓰기 게이트 내부 적용)
+    // 성공 시 실패 카운터 초기화(쓰기 게이트 내부). 부기 실패로 유효 로그인을 막지 않는다.
+    try { await recordLoginSuccess(result.user); }
+    catch (e) { console.error('recordLoginSuccess error:', e.message); }
     const exp = Date.now() + 8 * 60 * 60 * 1000;
     const token = signSession({
       userSeq: result.user.userSeq, empSeq: result.user.empSeq,
