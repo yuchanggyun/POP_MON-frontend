@@ -1,6 +1,7 @@
 import {
   AtGridRowDbDto,
   AtLocationDbDto,
+  AtPlanActivityDbDto,
   AtPlanRowDbDto,
   AtProcRowDbDto,
   AtWorkTimeDbDto,
@@ -39,4 +40,12 @@ export abstract class AtMonitoringRepository {
     factUnit: number,
     dateYmd: string,
   ): Promise<AtWorkTimeDbDto[]>;
+
+  /**
+   * 플랜별 마지막 POP 작업활동일 (EVDM_TPDPOPDailyWork 직접 집계, 읽기 전용).
+   * 이월 fossil 판정(60일 무활동 컷)의 기준일 원천.
+   */
+  abstract findLastActivityByPlan(
+    factUnit: number,
+  ): Promise<AtPlanActivityDbDto[]>;
 }

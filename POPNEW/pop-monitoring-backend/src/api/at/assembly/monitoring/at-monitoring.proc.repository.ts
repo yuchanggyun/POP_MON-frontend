@@ -6,6 +6,7 @@ import { AtMonitoringRepository } from './at-monitoring.repository';
 import {
   AtGridRowDbDto,
   AtLocationDbDto,
+  AtPlanActivityDbDto,
   AtPlanRowDbDto,
   AtProcRowDbDto,
   AtWorkTimeDbDto,
@@ -206,5 +207,44 @@ export class AtMonitoringProcRepository extends AtMonitoringRepository {
       },
       'at_work_times',
     );
+  }
+
+  /**
+   * 플랜별 마지막 POP 작업활동일 — EVDM_TPDPOPDailyWork 직접 집계
+   * (읽기 전용 SELECT, 파라미터화). 작업 시작/종료일 중 큰 값의 플랜별
+   * 최댓값을 yyyymmdd로 반환한다. 이월 fossil 판정(60일 무활동 컷) 원천.
+   */
+  async findLastActivityByPlan(
+    factUnit: number,
+  ): Promise<AtPlanActivityDbDto[]> {
+    assertSafeInt('factUnit', factUnit);
+
+    this.logger.debug(
+      { event: 'db.query.call', operation: 'at_last_activity' },
+      'query last activity',
+    );
+
+    const request = this.mssql.request();
+    request.input('FactUnit', sql.Int, factUnit);
+    const result = await request.query(
+      `SELECT ProdPlanSeq,
+              MAX(CASE WHEN ISNULL(WorkingENDDate, '') > ISNULL(WorkingSTDate, '')
+                       THEN WorkingENDDate ELSE WorkingSTDate END) AS LastActivityDate
+         FROM EVDM_TPDPOPDailyWork
+        WHERE CompanySeq = 1 AND FactUnit = @FactUnit
+        GROUP BY ProdPlanSeq`,
+    );
+    const rows = (result.recordset ?? []) as AtPlanActivityDbDto[];
+
+    this.logger.debug(
+      {
+        event: 'db.query.result',
+        operation: 'at_last_activity',
+        rowCount: rows.length,
+      },
+      'query result',
+    );
+
+    return rows;
   }
 }

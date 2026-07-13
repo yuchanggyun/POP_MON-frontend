@@ -80,6 +80,15 @@ export type AtWorkTimeDbDto = {
 };
 
 /**
+ * 플랜별 마지막 POP 작업활동일 (EVDM_TPDPOPDailyWork 직접 집계 —
+ * 작업 시작/종료일 중 최댓값, yyyymmdd). 이월 fossil 판정 기준일 원천.
+ */
+export type AtPlanActivityDbDto = {
+  ProdPlanSeq: number;
+  LastActivityDate: string | null;
+};
+
+/**
  * evdm_SPDPOPDailyWorkProcQuery_AT raw row (실측 2026-07-06).
  * PlannedQty=B.ProdQty(계획수량), CompletedQty=SUM(Worker.ActualQty)(완성수량),
  * ActualQty는 SP에서 0 하드코딩 — 실적수량은 플랜 레벨 ActualQty를 사용할 것.

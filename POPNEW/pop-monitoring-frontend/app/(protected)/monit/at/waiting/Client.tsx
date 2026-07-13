@@ -12,6 +12,7 @@ import {
   UNMATCHED_NAME,
   UNMATCHED_TINT,
 } from "../_lib/constants";
+import CarryoverFossilBar from "../_components/CarryoverFossilBar";
 import ViewSwitcher from "../_components/ViewSwitcher";
 import WaitingLocationSection, {
   waitingGridCols,
@@ -98,6 +99,9 @@ export default function AtWaitingClient() {
             대기 중인 공정이 없습니다
           </div>
         )}
+
+        {/* 이월 fossil 카운트 뱃지 + 토글 목록 (60일 무활동 컷 제외분) */}
+        <CarryoverFossilBar carryover={waiting.carryover} />
       </main>
     </div>
   );

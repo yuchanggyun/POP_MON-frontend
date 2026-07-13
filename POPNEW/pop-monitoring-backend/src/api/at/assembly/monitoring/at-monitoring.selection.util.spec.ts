@@ -1,6 +1,7 @@
 import {
   MAX_PLANS_PER_LOCATION,
   SELECTED_PLAN_STATUSES,
+  classifyCarryover,
   partitionPlansByFreshness,
   selectPlansForProcStatus,
 } from './at-monitoring.selection.util';
@@ -9,6 +10,12 @@ const plan = (workStatusName: string, prodPlanNo = 'AT20260701001') => ({
   workStatusName,
   prodPlanNo,
 });
+
+const carryPlan = (
+  prodPlanSeq: number,
+  prodPlanNo: string,
+  workStatusName = '미진행',
+) => ({ prodPlanSeq, prodPlanNo, workStatusName });
 
 describe('at-monitoring.selection.util', () => {
   describe('selectPlansForProcStatus (Phase1: 윈도우 내 미진행 포함)', () => {
@@ -103,6 +110,103 @@ describe('at-monitoring.selection.util', () => {
       const { fresh, archive } = partitionPlansByFreshness(plans, freshStart);
       expect(fresh).toHaveLength(1);
       expect(archive).toHaveLength(0);
+    });
+  });
+
+  describe('classifyCarryover (60일 무활동 fossil 컷 — 사용자 결정 2026-07-13)', () => {
+    const freshStart = '20260630'; // 14일 신선윈도우 시작
+    const cutoff = '20260514'; // 오늘-60일
+
+    it('신선윈도우 내 플랜은 활동 무관 live', () => {
+      const plans = [carryPlan(1, 'AT202607010001')];
+      const { live, fossil } = classifyCarryover(
+        plans,
+        freshStart,
+        cutoff,
+        new Map(),
+      );
+      expect(live).toHaveLength(1);
+      expect(fossil).toHaveLength(0);
+    });
+
+    it('윈도우 밖이라도 최근 활동(컷 이내)이 있으면 live — 계획일 단독 컷 금지', () => {
+      // 실측 사례 AT202509240003: 계획일 292일 전인데 최종 작업 3일 전
+      const plans = [carryPlan(2, 'AT202509240003')];
+      const lastAct = new Map([[2, '20260710']]);
+      const { live, fossil } = classifyCarryover(
+        plans,
+        freshStart,
+        cutoff,
+        lastAct,
+      );
+      expect(live).toHaveLength(1);
+      expect(fossil).toHaveLength(0);
+    });
+
+    it('윈도우 밖 + 활동 전무 + 계획일이 컷 이전이면 fossil', () => {
+      const plans = [carryPlan(3, 'AT202506040004')];
+      const { live, fossil } = classifyCarryover(
+        plans,
+        freshStart,
+        cutoff,
+        new Map(),
+      );
+      expect(live).toHaveLength(0);
+      expect(fossil).toHaveLength(1);
+    });
+
+    it('윈도우 밖 + 활동 전무여도 계획일이 컷 이내면 live (계획일 폴백)', () => {
+      const plans = [carryPlan(4, 'AT202606080005')];
+      const { live, fossil } = classifyCarryover(
+        plans,
+        freshStart,
+        cutoff,
+        new Map(),
+      );
+      expect(live).toHaveLength(1);
+      expect(fossil).toHaveLength(0);
+    });
+
+    it('윈도우 밖 + 마지막 활동이 컷 이전이면 fossil (옛 활동은 생존 신호 아님)', () => {
+      const plans = [carryPlan(5, 'AT202506030158')];
+      const lastAct = new Map([[5, '20250820']]);
+      const { live, fossil } = classifyCarryover(
+        plans,
+        freshStart,
+        cutoff,
+        lastAct,
+      );
+      expect(live).toHaveLength(0);
+      expect(fossil).toHaveLength(1);
+    });
+
+    it('플랜번호가 날짜 패턴이 아니면 안전하게 live 취급', () => {
+      const plans = [carryPlan(6, 'ATX-SPECIAL-01')];
+      const { live, fossil } = classifyCarryover(
+        plans,
+        freshStart,
+        cutoff,
+        new Map(),
+      );
+      expect(live).toHaveLength(1);
+      expect(fossil).toHaveLength(0);
+    });
+
+    it('혼합 입력에서 입력 순서를 보존하며 분류한다', () => {
+      const plans = [
+        carryPlan(10, 'AT202607130001'), // fresh live
+        carryPlan(11, 'AT202506040001'), // fossil (활동 전무)
+        carryPlan(12, 'AT202506080001', '부분진행'), // live (최근 활동)
+      ];
+      const lastAct = new Map([[12, '20260620']]);
+      const { live, fossil } = classifyCarryover(
+        plans,
+        freshStart,
+        cutoff,
+        lastAct,
+      );
+      expect(live.map((p) => p.prodPlanSeq)).toEqual([10, 12]);
+      expect(fossil.map((p) => p.prodPlanSeq)).toEqual([11]);
     });
   });
 

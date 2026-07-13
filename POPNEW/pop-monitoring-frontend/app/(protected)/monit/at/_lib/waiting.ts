@@ -2,7 +2,7 @@
 
 import { LOCATION_SECTIONS, type AtLocationDef } from "./constants";
 import { normalizeProcName } from "./parse";
-import type { AtProcRow, AtProcStatus } from "./types";
+import type { AtCarryoverSummary, AtProcRow, AtProcStatus } from "./types";
 
 /**
  * 공정 대기 정의 (2026-07-06 proc-status 108행 실측 근거):
@@ -14,6 +14,9 @@ import type { AtProcRow, AtProcStatus } from "./types";
  *    procNo=3 PISTON_사상 전체완료인데 procNo 1,2 미진행 = 부품별 병렬공정).
  * - 대기 경과는 플랜 계획시작일(startDate, 108/108 존재) 대비 경과일.
  *   workingStDate/EndDate는 미진행 행에서 전부 null이라 사용 불가.
+ * - 이월분(신선윈도우 밖 미완료)은 서버가 60일 무활동 컷으로 live/fossil
+ *   분류 (사용자 결정 2026-07-13) — live는 카드로 합류, fossil은
+ *   carryover 요약(하단 뱃지+토글 목록)으로만 노출.
  */
 export const WAITING_STATUSES: readonly string[] = ["미진행", "부분진행"];
 
@@ -51,6 +54,8 @@ export type AtWaitingView = {
   sections: AtWaitingSectionVM[];
   unmatched: AtWaitingCard[];
   totalCount: number;
+  /** 이월 처리 요약 (fossil 카운트 뱃지 원천) — 구백엔드 응답이면 null */
+  carryover: AtCarryoverSummary | null;
 };
 
 /** yyyymmdd → 로컬 자정 Date (형식 불일치 시 null) */
@@ -120,5 +125,10 @@ export function buildWaitingView(
     (card) => !knownLocSeqs.has(card.procLocSeq),
   );
 
-  return { sections, unmatched, totalCount: cards.length };
+  return {
+    sections,
+    unmatched,
+    totalCount: cards.length,
+    carryover: procStatus?.carryover ?? null,
+  };
 }

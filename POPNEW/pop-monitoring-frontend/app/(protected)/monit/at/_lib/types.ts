@@ -49,6 +49,35 @@ export type AtProcRow = {
   completedQty: number;
 };
 
+/**
+ * 이월 처리 요약 (사용자 결정 2026-07-13: 60일 무활동 fossil 컷).
+ * 기준일(마지막 POP 작업활동일, 없으면 계획일)이 컷 이내면 살아있는 이월로
+ * 대기 뷰 포함, 넘으면 fossil — 카운트/목록만 노출. 구백엔드 응답엔 없어
+ * optional.
+ */
+export type AtCarryoverSummary = {
+  freshWindowDays: number;
+  idleCutoffDays: number;
+  cutoffYmd: string;
+  carryoverLivePlanCount: number;
+  fossilPlanCount: number;
+  fossilRowCount: number;
+};
+
+/** fossil 플랜 목록 행 (distinct 플랜 — 대기 뷰 토글 목록) */
+export type AtFossilPlan = {
+  prodPlanSeq: number;
+  prodPlanNo: string;
+  planDate: string | null;
+  modelName: string;
+  serialNo: string;
+  plannedQty: number;
+  workStatusName: string;
+  lastActivityDate: string | null;
+  idleDays: number;
+  procLocSeqs: number[];
+};
+
 export type AtProcStatus = {
   generatedAt: string;
   windowStart: string;
@@ -56,6 +85,7 @@ export type AtProcStatus = {
   locations: AtLocation[];
   plans: AtPlanRow[];
   procs: AtProcRow[];
+  carryover?: AtCarryoverSummary;
 };
 
 /**

@@ -3,6 +3,8 @@ import { PinoLogger } from 'nestjs-pino';
 import { AtMonitoringRepository } from './at-monitoring.repository';
 import { AtFactUnitQueryDto } from './dto/request';
 import {
+  AtCarryoverFossilPlanDto,
+  AtCarryoverSummaryDto,
   AtLocationResponseDto,
   AtPlanRowResponseDto,
   AtProcRowResponseDto,
@@ -18,19 +20,31 @@ import {
 
 import {
   MAX_PLANS_PER_LOCATION,
+  applyPlanCap,
+  classifyCarryover,
+  matchPlansForProcStatus,
   partitionPlansByFreshness,
-  selectPlansForProcStatus,
 } from './at-monitoring.selection.util';
 
 /** AT 브레이커 라인 공장단위 (실측: FactUnit=4) */
 const DEFAULT_FACT_UNIT = 4;
 /**
- * 플랜 조회 윈도우 (금일 포함 과거 일수).
- * 14 → 60 확장 (사용자 결정 2026-07-13: 이월 미완료 전부 표시).
+ * 플랜 스윕 시작일 (고정 origin — POP AT 운영 개시 이전).
+ * 계획일 롤링 윈도우가 아닌 고정 origin인 이유: (i) 계획일이 오래돼도
+ * 최근 작업활동이 있는 살아있는 이월을 포착해야 하고 (실측 사례
+ * AT202509240003 — 계획 292일 전, 최종 작업 3일 전), (ii) fossil
+ * 카운트/목록은 전수 집계가 필요하다. 스윕 행수는 로케이션 합산 ~2,000행
+ * (2026-07-13 실측) — TTL 캐시 + in-flight 공유로 흡수.
  */
-const PLAN_WINDOW_DAYS = 60;
+const PLAN_SWEEP_START_YMD = '20250101';
 /** 매 리빌드마다 공정상세를 새로 조회하는 신선윈도우 (금일 포함 과거 일수) */
 const FRESH_WINDOW_DAYS = 14;
+/**
+ * 이월 fossil 무활동 컷 (일) — 사용자 결정 2026-07-13.
+ * 기준일 = 마지막 POP 작업활동일(없으면 계획일). 컷 이내면 살아있는
+ * 이월로 대기 뷰 포함, 넘으면 fossil (공정상세 미조회, 카운트/목록만).
+ */
+const CARRYOVER_IDLE_CUTOFF_DAYS = 60;
 /**
  * proc-status 서버 캐시 TTL (ms) — 다중 클라이언트 SP 폭주 방지.
  * 15s = 뷰 로테이션 주기 정렬 (60일 윈도우 전환 시 8s에서 상향).
@@ -38,10 +52,10 @@ const FRESH_WINDOW_DAYS = 14;
 const PROC_STATUS_CACHE_TTL_MS = 15_000;
 /**
  * 이월(archive) 플랜 공정상세 캐시 TTL (ms).
- * 이월분은 4~10주 전 종료처리 누락 기록이라 사실상 불변 (실측 2026-07-13,
- * 전체 리빌드 12.9s 실측 → 이월 ~196건을 매 리빌드마다 재조회하면
- * 운영 DB에 상시 부하). 재작업 시작(작업중 전환)은 플랜 조회(매 리빌드)가
- * 감지해 fresh 계층으로 즉시 승격되므로 상세 지연은 대기 상태에만 국한된다.
+ * archive = 살아있는 이월 중 현재 미작업분(미진행/부분진행) — 상세 변화가
+ * 드물어 장TTL 재사용으로 운영 DB 부하를 줄인다 (전체 리빌드 12.9s 실측).
+ * 재작업 시작(작업중 전환)은 플랜 스윕(매 리빌드)이 감지해 fresh 계층으로
+ * 즉시 승격되므로 상세 지연은 대기 상태에만 국한된다.
  */
 const ARCHIVE_PROC_TTL_MS = 600_000;
 
@@ -125,10 +139,34 @@ type ArchiveProcCacheEntry = {
   rows: AtProcRowDbDto[];
 };
 
+/** fossil 상태 집계 우선순위 (로케이션별 상이 시 가장 진행된 상태 대표) */
+const FOSSIL_STATUS_PRIORITY = ['작업중', '공정이상', '부분진행', '미진행'];
+
+const parseYmd = (ymd: string): Date | null => {
+  if (!/^\d{8}$/.test(ymd)) return null;
+  return new Date(
+    Number(ymd.slice(0, 4)),
+    Number(ymd.slice(4, 6)) - 1,
+    Number(ymd.slice(6, 8)),
+  );
+};
+
+const daysBetweenYmd = (fromYmd: string, to: Date): number => {
+  const from = parseYmd(fromYmd);
+  if (!from) return 0;
+  const today = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.max(0, Math.round((today.getTime() - from.getTime()) / 86_400_000));
+};
+
 @Injectable()
 export class AtMonitoringService {
   private readonly procStatusCache = new Map<number, ProcStatusCacheEntry>();
   private readonly archiveProcCache = new Map<string, ArchiveProcCacheEntry>();
+  /** 최근 리빌드의 fossil 목록 (carryover-fossil API 응답 원천) */
+  private readonly fossilPlansCache = new Map<
+    number,
+    AtCarryoverFossilPlanDto[]
+  >();
 
   constructor(
     private readonly repository: AtMonitoringRepository,
@@ -204,27 +242,56 @@ export class AtMonitoringService {
   }
 
   /**
-   * 플랜 선정 기준 (SP 실측 근거, Phase1 2026-07-13):
+   * fossil 목록 조회 (사용자 결정 2026-07-13: 카운트 뱃지 + 토글 목록).
+   * proc-status 리빌드의 부산물을 그대로 반환 — TTL 캐시/in-flight를
+   * 공유하므로 추가 DB 부하가 없다.
+   */
+  async findCarryoverFossil(
+    query: AtFactUnitQueryDto,
+  ): Promise<AtCarryoverFossilPlanDto[]> {
+    const factUnit = this.resolveFactUnit(query);
+    await this.findProcStatus(query);
+    return this.fossilPlansCache.get(factUnit) ?? [];
+  }
+
+  /**
+   * 플랜 선정 기준 (SP 실측 근거, Phase1+개정 Phase2 2026-07-13):
    * - evdm_SPDPOPDailyWorkProcQuery_AT는 ProdPlanSeq/ProcLocSeq 강제 등치라
    *   플랜×로케이션 단위로만 호출 가능 → 선별한 플랜만 호출한다.
-   * - 선별 = 작업중/공정이상/부분진행/미진행 이거나 금일 시작 플랜
+   * - 매칭 = 작업중/공정이상/부분진행/미진행 이거나 금일 시작 플랜
    *   (ProdPlanNo = 'AT' + yyyymmdd + seq 실측 패턴).
-   *   규칙 상세·실측 근거는 at-monitoring.selection.util.ts 참조.
+   * - 매칭분을 60일 무활동 컷으로 live/fossil 분류 — live만 공정상세 조회,
+   *   fossil은 카운트/목록(별도 API)만. 규칙 상세·실측 근거는
+   *   at-monitoring.selection.util.ts 참조.
    */
   private async buildProcStatus(
     factUnit: number,
   ): Promise<AtProcStatusResponseDto> {
     const now = new Date();
     const windowEnd = toYmd(now);
-    const windowStart = toYmd(
-      new Date(now.getTime() - (PLAN_WINDOW_DAYS - 1) * 86_400_000),
+    const windowStart = PLAN_SWEEP_START_YMD;
+    const cutoffYmd = toYmd(
+      new Date(now.getTime() - CARRYOVER_IDLE_CUTOFF_DAYS * 86_400_000),
+    );
+    const freshStart = toYmd(
+      new Date(now.getTime() - (FRESH_WINDOW_DAYS - 1) * 86_400_000),
     );
 
-    const locationRows = await this.repository.findLocations(factUnit);
+    const [locationRows, activityRows] = await Promise.all([
+      this.repository.findLocations(factUnit),
+      this.repository.findLastActivityByPlan(factUnit),
+    ]);
     const locations: AtLocationResponseDto[] = locationRows.map((row) => ({
       procLocSeq: toNumber(row.ProcLocSeq),
       procLocName: toTrimmed(row.ProcLocName),
     }));
+    const lastActivityByPlanSeq = new Map<number, string>();
+    for (const row of activityRows) {
+      const ymd = toTrimmed(row.LastActivityDate);
+      if (/^\d{8}$/.test(ymd)) {
+        lastActivityByPlanSeq.set(toNumber(row.ProdPlanSeq), ymd);
+      }
+    }
 
     const plansPerLocation = await Promise.all(
       locations.map(async (location) => {
@@ -239,11 +306,17 @@ export class AtMonitoringService {
     );
 
     const todayPrefix = `AT${windowEnd}`;
+    const fossilRows: AtPlanRowResponseDto[] = [];
     const activePlans = plansPerLocation.flatMap((planRows, index) => {
-      const { selected, overflow } = selectPlansForProcStatus(
-        planRows,
-        todayPrefix,
+      const matched = matchPlansForProcStatus(planRows, todayPrefix);
+      const { live, fossil } = classifyCarryover(
+        matched,
+        freshStart,
+        cutoffYmd,
+        lastActivityByPlanSeq,
       );
+      fossilRows.push(...fossil);
+      const { selected, overflow } = applyPlanCap(live);
       if (overflow > 0) {
         this.logger.warn(
           {
@@ -259,9 +332,29 @@ export class AtMonitoringService {
       return selected;
     });
 
-    const freshStart = toYmd(
-      new Date(now.getTime() - (FRESH_WINDOW_DAYS - 1) * 86_400_000),
+    const fossilPlans = this.aggregateFossilPlans(
+      fossilRows,
+      lastActivityByPlanSeq,
+      now,
     );
+    this.fossilPlansCache.set(factUnit, fossilPlans);
+
+    const carryover: AtCarryoverSummaryDto = {
+      freshWindowDays: FRESH_WINDOW_DAYS,
+      idleCutoffDays: CARRYOVER_IDLE_CUTOFF_DAYS,
+      cutoffYmd,
+      carryoverLivePlanCount: new Set(
+        activePlans
+          .filter((plan) => {
+            const planDate = plan.prodPlanNo.slice(2, 10);
+            return /^\d{8}$/.test(planDate) && planDate < freshStart;
+          })
+          .map((plan) => plan.prodPlanSeq),
+      ).size,
+      fossilPlanCount: fossilPlans.length,
+      fossilRowCount: fossilRows.length,
+    };
+
     const { fresh, archive } = partitionPlansByFreshness(
       activePlans,
       freshStart,
@@ -288,6 +381,8 @@ export class AtMonitoringService {
         activePlanCount: activePlans.length,
         freshPlanCount: fresh.length,
         archivePlanCount: archive.length,
+        carryoverLivePlanCount: carryover.carryoverLivePlanCount,
+        fossilPlanCount: carryover.fossilPlanCount,
         procRowCount: procs.length,
       },
       'proc status built',
@@ -300,7 +395,64 @@ export class AtMonitoringService {
       locations,
       plans: activePlans,
       procs,
+      carryover,
     };
+  }
+
+  /**
+   * fossil plan×loc 행 → distinct 플랜 집계 (토글 목록용).
+   * 상태는 우선순위 대표, 무활동 경과일 오름차순(살아있음에 가까운 순) 정렬.
+   */
+  private aggregateFossilPlans(
+    fossilRows: AtPlanRowResponseDto[],
+    lastActivityByPlanSeq: ReadonlyMap<number, string>,
+    now: Date,
+  ): AtCarryoverFossilPlanDto[] {
+    const byPlan = new Map<
+      number,
+      { row: AtPlanRowResponseDto; locs: number[]; statuses: Set<string> }
+    >();
+    for (const row of fossilRows) {
+      const entry = byPlan.get(row.prodPlanSeq);
+      if (entry) {
+        entry.locs.push(row.procLocSeq);
+        entry.statuses.add(row.workStatusName);
+      } else {
+        byPlan.set(row.prodPlanSeq, {
+          row,
+          locs: [row.procLocSeq],
+          statuses: new Set([row.workStatusName]),
+        });
+      }
+    }
+
+    const plans = [...byPlan.values()].map(({ row, locs, statuses }) => {
+      const planDateRaw = row.prodPlanNo.slice(2, 10);
+      const planDate = /^\d{8}$/.test(planDateRaw) ? planDateRaw : null;
+      const lastActivityDate =
+        lastActivityByPlanSeq.get(row.prodPlanSeq) ?? null;
+      const refYmd =
+        lastActivityDate && (!planDate || lastActivityDate > planDate)
+          ? lastActivityDate
+          : (planDate ?? '');
+      return {
+        prodPlanSeq: row.prodPlanSeq,
+        prodPlanNo: row.prodPlanNo,
+        planDate,
+        modelName: row.modelName,
+        serialNo: row.serialNo,
+        plannedQty: row.plannedQty,
+        workStatusName:
+          FOSSIL_STATUS_PRIORITY.find((status) => statuses.has(status)) ??
+          (statuses.values().next().value as string | undefined) ??
+          '미진행',
+        lastActivityDate,
+        idleDays: daysBetweenYmd(refYmd, now),
+        procLocSeqs: locs,
+      };
+    });
+
+    return plans.sort((a, b) => a.idleDays - b.idleDays);
   }
 
   /** 이월 플랜 공정상세 — 장TTL 캐시 히트 시 SP 호출 생략 */

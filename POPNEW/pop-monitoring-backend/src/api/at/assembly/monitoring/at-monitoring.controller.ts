@@ -4,6 +4,7 @@ import { ApiOkStandard } from 'src/common/decorators/api-ok-response.decorator';
 import { AtMonitoringService } from './at-monitoring.service';
 import { AtFactUnitQueryDto } from './dto/request';
 import {
+  AtCarryoverFossilPlanDto,
   AtGridRowResponseDto,
   AtLocationResponseDto,
   AtProcStatusResponseDto,
@@ -98,5 +99,23 @@ export class AtMonitoringController {
     @Query() query: AtFactUnitQueryDto,
   ): Promise<AtProcStatusResponseDto> {
     return this.service.findProcStatus(query);
+  }
+
+  /**
+   * GET /api/at/assembly/carryover-fossil
+   * 이월 fossil 플랜 목록 (60일 무활동 컷 제외분 — 대기 뷰 토글 목록)
+   */
+  @Get('carryover-fossil')
+  @ApiOperation({
+    summary: 'AT 이월 fossil 플랜 목록 조회 (무활동 경과일 오름차순)',
+  })
+  @ApiOkStandard(AtCarryoverFossilPlanDto, {
+    description: 'Fossil plans (distinct, proc-status 리빌드 부산물)',
+    isArray: true,
+  })
+  async findCarryoverFossil(
+    @Query() query: AtFactUnitQueryDto,
+  ): Promise<AtCarryoverFossilPlanDto[]> {
+    return this.service.findCarryoverFossil(query);
   }
 }

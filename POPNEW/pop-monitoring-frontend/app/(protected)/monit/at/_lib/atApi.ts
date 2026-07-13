@@ -2,7 +2,12 @@
 
 import { z } from "zod";
 import { FACT_UNIT } from "./constants";
-import type { AtGridRow, AtProcStatus, AtWorkTimeRow } from "./types";
+import type {
+  AtFossilPlan,
+  AtGridRow,
+  AtProcStatus,
+  AtWorkTimeRow,
+} from "./types";
 
 /** 백엔드 ResponseInterceptor 표준 응답 {success, data, meta} 경계 검증 */
 const gridRowSchema = z.record(
@@ -57,6 +62,16 @@ const procRowSchema = z.object({
   completedQty: z.number(),
 });
 
+/** 이월 처리 요약 (60일 무활동 fossil 컷) — 구백엔드 호환 위해 optional */
+const carryoverSummarySchema = z.object({
+  freshWindowDays: z.number(),
+  idleCutoffDays: z.number(),
+  cutoffYmd: z.string(),
+  carryoverLivePlanCount: z.number(),
+  fossilPlanCount: z.number(),
+  fossilRowCount: z.number(),
+});
+
 const procStatusSchema = z.object({
   generatedAt: z.string(),
   windowStart: z.string(),
@@ -64,6 +79,25 @@ const procStatusSchema = z.object({
   locations: z.array(locationSchema),
   plans: z.array(planRowSchema),
   procs: z.array(procRowSchema),
+  carryover: carryoverSummarySchema.optional(),
+});
+
+const fossilPlanSchema = z.object({
+  prodPlanSeq: z.number(),
+  prodPlanNo: z.string(),
+  planDate: z.string().nullable(),
+  modelName: z.string(),
+  serialNo: z.string(),
+  plannedQty: z.number(),
+  workStatusName: z.string(),
+  lastActivityDate: z.string().nullable(),
+  idleDays: z.number(),
+  procLocSeqs: z.array(z.number()),
+});
+
+const fossilResponseSchema = z.object({
+  success: z.boolean(),
+  data: z.array(fossilPlanSchema).nullable(),
 });
 
 const procStatusResponseSchema = z.object({
@@ -124,6 +158,17 @@ export const fetchAtProcStatus = async (): Promise<AtProcStatus | null> => {
     throw new Error("API returned success=false");
   }
   return parsed.data;
+};
+
+/** 이월 fossil 플랜 목록 (60일 무활동 컷 제외분 — 대기 뷰 토글 목록) */
+export const fetchAtCarryoverFossil = async (): Promise<AtFossilPlan[]> => {
+  const parsed = fossilResponseSchema.parse(
+    await fetchJson(`/api/at/assembly/carryover-fossil?factUnit=${FACT_UNIT}`),
+  );
+  if (!parsed.success) {
+    throw new Error("API returned success=false");
+  }
+  return parsed.data ?? [];
 };
 
 /** 금일 작업자 세션 시각 (금일 뷰 '시작 ~ 종료' 표기 원천) */
