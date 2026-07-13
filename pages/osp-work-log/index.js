@@ -1,0 +1,250 @@
+// 외주공정 작업 시작/종료 로그 — 등록 화면.
+// 작업목록은 새 SQL 없이 기존 matrix API의 cells[].byPlan + /api/osp-work-log/active 를
+// 클라이언트에서 병합해 구성한다(buildWorklist). 시작/종료/삭제는 게이트(OFF 시 안내)로 보호됨.
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import styles from "./OspWorkLog.module.css";
+
+const PROCS = [{ v: 256, n: "가공" }, { v: 257, n: "열처리" }, { v: 258, n: "연삭" }];
+const nowLocalInput = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+// matrix cells + active 세션 병합 — (연삭품번, 공정, 생산계획) 단위 작업 행 평탄화.
+function buildWorklist(cells, activeByCell) {
+  const rows = [];
+  for (const c of cells || []) {
+    for (const bp of c.byPlan || []) {
+      const key = `${c.wanNo}|${c.proc}`;
+      const act = activeByCell ? activeByCell[key] : null;
+      rows.push({
+        model: c.model, wanNo: c.wanNo, part: c.part, proc: c.proc,
+        procName: ({ 256: '가공', 257: '열처리', 258: '연삭' })[c.proc] || String(c.proc),
+        prodPlanNo: bp.prodPlanNo, itemNo: bp.itemNo, vendorName: bp.vendorName,
+        pendingQty: Number(bp.pendingQty || 0),
+        activeCount: act ? act.activeCount : 0, lastStart: act ? act.lastStart : null,
+      });
+    }
+  }
+  return rows;
+}
+
+// ── [시작] 모달 (수량+시각) → POST start ─────────────────────
+function StartModal({ target, onClose, onDone }) {
+  const [qty, setQty] = useState("");
+  const [startTime, setStartTime] = useState(nowLocalInput());
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(null);
+  if (!target) return null;
+  const submit = async () => {
+    setBusy(true); setMsg(null);
+    const res = await fetch("/api/osp-work-log/start", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        planNo: target.prodPlanNo, wanNo: target.wanNo, proc: target.proc,
+        qty: Number(qty), startTime, note,
+      }),
+    }).then(r => r.json());
+    setBusy(false);
+    if (res.ok) { onDone(); onClose(); }
+    else setMsg(res.gated ? "쓰기 비활성(게이트 OFF)" : (res.error || "실패"));
+  };
+  return (
+    <div className={styles.overlay} onMouseDown={onClose}>
+      <div className={styles.modal} onMouseDown={e => e.stopPropagation()}>
+        <h3>작업 시작 — {target.procName} · {target.prodPlanNo}</h3>
+        <label>수량 <input type="number" min="1" value={qty} onChange={e => setQty(e.target.value)} /></label>
+        <label>시작시각 <input type="datetime-local" value={startTime} onChange={e => setStartTime(e.target.value)} /></label>
+        <label>비고 <input value={note} onChange={e => setNote(e.target.value)} /></label>
+        {msg && <p className={styles.err}>{msg}</p>}
+        <div className={styles.modalActions}>
+          <button disabled={busy || !(Number(qty) > 0)} onClick={submit}>시작</button>
+          <button onClick={onClose}>취소</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 세션 이력 패널 ([종료]/삭제) ──────────────────────────────
+function SessionPanel({ target, onClose, onDone }) {
+  const [rows, setRows] = useState([]); const [busy, setBusy] = useState(false);
+  const reload = useCallback(async () => {
+    const r = await fetch(`/api/osp-work-log/sessions?companySeq=1&planNo=${encodeURIComponent(target.prodPlanNo)}&proc=${target.proc}`).then(x => x.json());
+    setRows(r.ok ? r.data.rows : []);
+  }, [target]);
+  useEffect(() => { reload(); }, [reload]);
+  if (!target) return null;
+  const post = async (path, body) => {
+    setBusy(true);
+    const r = await fetch(`/api/osp-work-log/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(x => x.json());
+    setBusy(false);
+    if (r.ok) { await reload(); onDone(); } else alert(r.gated ? "쓰기 비활성(게이트 OFF)" : (r.error || "실패"));
+  };
+  const dur = (s, e) => (s && e ? Math.round((new Date(e) - new Date(s)) / 60000) + "분" : "-");
+  return (
+    <div className={styles.overlay} onMouseDown={onClose}>
+      <div className={styles.panel} onMouseDown={e => e.stopPropagation()}>
+        <h3>세션 이력 — {target.procName} · {target.prodPlanNo}</h3>
+        <table className={styles.sessTable}><thead><tr><th>수량</th><th>시작</th><th>종료</th><th>소요</th><th>상태</th><th></th></tr></thead>
+          <tbody>{rows.map(s => (
+            <tr key={s.LogSeq}>
+              <td>{s.Qty}</td><td>{s.StartTime}</td><td>{s.EndTime || "-"}</td><td>{dur(s.StartTime, s.EndTime)}</td>
+              <td>{s.EndTime ? "완료" : "진행중"}</td>
+              <td>
+                {!s.EndTime && <button disabled={busy} onClick={() => post("end", { logSeq: s.LogSeq, endTime: nowLocalInput() })}>종료</button>}
+                <button disabled={busy} onClick={() => post("delete", { logSeq: s.LogSeq })}>삭제</button>
+              </td>
+            </tr>))}
+          </tbody></table>
+        <button onClick={onClose}>닫기</button>
+      </div>
+    </div>
+  );
+}
+
+export default function OspWorkLogPage() {
+  const [cells, setCells] = useState([]);
+  const [activeByCell, setActiveByCell] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState(null);
+  const [fModel, setFModel] = useState("전체");
+  const [fPart, setFPart] = useState("전체");
+  const [fProc, setFProc] = useState(0);
+  const [startTarget, setStartTarget] = useState(null); // {prodPlanNo,proc,wanNo,...}
+  const [sessTarget, setSessTarget] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true); setErr(null);
+    try {
+      const [mx, ac] = await Promise.all([
+        fetch("/api/process-inventory/matrix?companySeq=1&factUnit=0&includeFossil=0").then(r => r.json()),
+        fetch("/api/osp-work-log/active?companySeq=1").then(r => r.json()).catch(() => ({ ok: false })),
+      ]);
+      if (!mx.ok) throw new Error(mx.error || "matrix 오류");
+      setCells(mx.data.cells || []);
+      setActiveByCell(ac.ok ? (ac.data.byCell || {}) : {});
+    } catch (e) { setErr(e.message); } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const worklist = useMemo(() => buildWorklist(cells, activeByCell), [cells, activeByCell]);
+
+  const rows = useMemo(() => worklist
+    .filter(r => (fModel === "전체" || r.model === fModel))
+    .filter(r => (fPart === "전체" || r.part === fPart))
+    .filter(r => (!fProc || r.proc === fProc))
+    .sort((a, b) => (b.activeCount - a.activeCount) || String(a.prodPlanNo).localeCompare(b.prodPlanNo)),
+    [worklist, fModel, fPart, fProc]);
+
+  const models = useMemo(() => Array.from(new Set(worklist.map(r => r.model))).sort((a, b) => String(a).localeCompare(String(b), "ko-KR")), [worklist]);
+  const parts = useMemo(() => Array.from(new Set(worklist.map(r => r.part))).sort((a, b) => String(a).localeCompare(String(b), "ko-KR")), [worklist]);
+
+  return (
+    <div className={styles.container}>
+      <header className={styles.header}>
+        <div className={styles.headerContent}>
+          <div className={styles.headerLeft}>
+            <div>
+              <h1 className={styles.title}>외주공정 작업 시작/종료 로그</h1>
+              <p className={styles.subtitle}>OSP Work Log · 가공 · 열처리 · 연삭</p>
+            </div>
+          </div>
+          <div className={styles.headerRight}>
+            <button onClick={load} disabled={loading} className={`${styles.btn} ${styles.btnPrimary}`}>
+              {loading ? "조회중..." : "새로고침"}
+            </button>
+            <div className={styles.badge}>KSYSTEM</div>
+          </div>
+        </div>
+      </header>
+
+      <div className={styles.filterBar}>
+        <div className={styles.filterGroup}>
+          <span className={styles.filterLabel}>기종</span>
+          <select className={styles.select} value={fModel} onChange={e => setFModel(e.target.value)}>
+            <option value="전체">전체 ({models.length})</option>
+            {models.map(m => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterGroup}>
+          <span className={styles.filterLabel}>부품</span>
+          <select className={styles.select} value={fPart} onChange={e => setFPart(e.target.value)}>
+            <option value="전체">전체</option>
+            {parts.map(p => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterGroup}>
+          <span className={styles.filterLabel}>공정</span>
+          <select className={styles.select} value={fProc} onChange={e => setFProc(Number(e.target.value))}>
+            <option value={0}>전체</option>
+            {PROCS.map(p => <option key={p.v} value={p.v}>{p.n}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterGroup}>
+          <span className={styles.filterLabel}>표시 {rows.length}건 / 전체 {worklist.length}건</span>
+        </div>
+      </div>
+
+      {err && (
+        <div className={styles.errorContainer}>
+          <div className={styles.errorBox}>
+            <p className={styles.errorMessage}>{err}</p>
+            <button onClick={load} disabled={loading} className={styles.retryBtn}>재시도</button>
+          </div>
+        </div>
+      )}
+
+      <div className={styles.tableContainer}>
+        {loading ? (
+          <div className={styles.loadingBox}><p className={styles.loadingText}>데이터를 불러오는 중...</p></div>
+        ) : rows.length === 0 ? (
+          <div className={styles.tableWrapper}>
+            <div className={styles.noData}>
+              <p className={styles.noDataTitle}>표시할 작업이 없습니다</p>
+              <p className={styles.noDataText}>기종/부품/공정 필터를 변경해 보세요</p>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.tableWrapper}>
+            <div className={styles.tableScroll}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>기종</th>
+                    <th>연삭품번</th>
+                    <th>부품</th>
+                    <th>공정</th>
+                    <th>생산계획번호</th>
+                    <th>진행대기</th>
+                    <th>진행중</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={`${r.wanNo}-${r.proc}-${r.prodPlanNo}`} className={i % 2 === 0 ? styles.rowEven : styles.rowOdd}>
+                      <td>{r.model}</td>
+                      <td>{r.wanNo}</td>
+                      <td>{r.part}</td>
+                      <td>{r.procName}</td>
+                      <td>{r.prodPlanNo}</td>
+                      <td className={styles.numCell}>{r.pendingQty.toLocaleString("ko-KR")}</td>
+                      <td className={styles.numCell}>
+                        {r.activeCount > 0 ? <span className={styles.activeBadge}>{r.activeCount}</span> : "-"}
+                      </td>
+                      <td className={styles.actionCell}>
+                        <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`} onClick={() => setStartTarget(r)}>시작</button>
+                        <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} onClick={() => setSessTarget(r)}>종료/이력</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {startTarget && <StartModal target={startTarget} onClose={() => setStartTarget(null)} onDone={load} />}
+      {sessTarget && <SessionPanel target={sessTarget} onClose={() => setSessTarget(null)} onDone={load} />}
+    </div>
+  );
+}
