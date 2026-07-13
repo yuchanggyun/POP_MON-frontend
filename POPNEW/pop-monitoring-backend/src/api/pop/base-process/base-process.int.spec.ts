@@ -82,9 +82,19 @@ describe('base-process (int)', () => {
     via.forEach((r, i) => expect(r).toEqual(sorted[i]));
   });
 
-  it('디테일 detail(첫 마스터 ProcSeq) = evdm_SPDProcLocationQuery 일치', async () => {
-    const master = await service.list('');
-    const procSeq = Number(master[0].ProcSeq);
+  it('디테일 detail = evdm_SPDProcLocationQuery 일치 (디테일 N>0 보장)', async () => {
+    // 디테일 동등성이 이 태스크의 핵심 요구. 첫 마스터 ProcSeq는 디테일 0행일 수 있어
+    // (실측 ProcSeq=204→0행) 0==0 공허통과가 되므로, 디테일이 실제로 존재하는 ProcSeq를
+    // 단일 직접쿼리로 결정적으로 선택한다(느린 마스터 순회 금지). ProcSeq는 nvarchar.
+    const pick = await mssql
+      .request()
+      .query(
+        'SELECT TOP 1 ProcSeq FROM EVDM_TPDPOPLocationProc WHERE CompanySeq = 1 GROUP BY ProcSeq HAVING COUNT(*) > 0 ORDER BY COUNT(*) DESC',
+      );
+    const picked = pick.recordset?.[0] as { ProcSeq?: unknown } | undefined;
+    // 디테일 행이 있는 ProcSeq가 하나도 없으면 skip이 아니라 loud fail.
+    expect(picked?.ProcSeq).toBeDefined();
+    const procSeq = Number(picked!.ProcSeq);
     const via = await service.detail(procSeq);
 
     const rq = mssql.request();
@@ -107,6 +117,7 @@ describe('base-process (int)', () => {
     );
 
     expect(via.length).toBe(sorted.length);
+    expect(via.length).toBeGreaterThan(0);
     via.forEach((r, i) => expect(r).toEqual(sorted[i]));
   });
 
