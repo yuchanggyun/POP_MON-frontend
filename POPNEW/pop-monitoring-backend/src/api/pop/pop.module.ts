@@ -6,6 +6,7 @@ import { LocationProcTypeModule } from './location-proc-type/location-proc-type.
 import { BaseProcessModule } from './base-process/base-process.module';
 import { ProcErrorModule } from './proc-error/proc-error.module';
 import { SpeedModule } from './speed/speed.module';
+import { LeadTimeModule } from './lead-time/lead-time.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { SpeedModule } from './speed/speed.module';
     BaseProcessModule,
     ProcErrorModule,
     SpeedModule,
+    LeadTimeModule,
   ],
 })
 export class PopModule {}
