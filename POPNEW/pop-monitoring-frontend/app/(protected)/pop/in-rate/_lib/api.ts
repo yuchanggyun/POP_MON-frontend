@@ -84,6 +84,34 @@ const quantitiesSchema = z.object({
 export type InRateQuantities = z.infer<typeof quantitiesSchema>["data"];
 export type InRateQtyRow = InRateQuantities["rows"][number];
 
+const delayRowSchema = z.object({
+  modelSeq: z.number(),
+  serialNo: z.string(),
+  procTypeName: z.string(),
+  itemSeq: z.number(),
+  itemNo: z.string(),
+  itemName: z.string(),
+  needQty: z.number(),
+  delvQty: z.number(),
+  delvInQty: z.number(),
+  outQty: z.number(),
+  shortQty: z.number(),
+  flowSrt: z.string(),
+  flowEnd: z.string(),
+  delayDays: z.number(),
+});
+export type InRateDelayRow = z.infer<typeof delayRowSchema>;
+
+const delaysSchema = z.object({
+  data: z.object({
+    status: z.enum(["ready", "computing", "error"]),
+    computedAt: z.string().nullable(),
+    asOf: z.string().nullable().optional(),
+    rows: z.array(delayRowSchema),
+  }),
+});
+export type InRateDelays = z.infer<typeof delaysSchema>["data"];
+
 function apiUrl(apiBaseOverride: string | null): string {
   // ?apiBase= 진단용 오버라이드 (jegwan 관용구)
   return apiBaseOverride || process.env.NEXT_PUBLIC_API_URL || "";
@@ -132,6 +160,24 @@ export async function fetchInRateQuantities(
   if (!response.ok) throw new Error(`수량 조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return quantitiesSchema.parse(body).data;
+}
+
+export async function fetchInRateDelays(
+  factUnit: number,
+  refresh: boolean,
+  apiBase: string | null,
+  asOf?: string | null,
+): Promise<InRateDelays> {
+  const qs = new URLSearchParams({ factUnit: String(factUnit) });
+  if (refresh) qs.set("refresh", "1");
+  if (asOf) qs.set("asOf", asOf); // 'YYYY-MM-DD' — 백엔드가 정규화
+  const response = await fetch(
+    `${apiUrl(apiBase)}/api/pop/in-rate/delays?${qs.toString()}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) throw new Error(`지연 조회 실패 (HTTP ${response.status})`);
+  const body: unknown = await response.json();
+  return delaysSchema.parse(body).data;
 }
 
 export async function fetchInRateFilters(

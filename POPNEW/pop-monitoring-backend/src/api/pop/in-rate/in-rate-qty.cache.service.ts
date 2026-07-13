@@ -2,9 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { PopInRateQtyRepository } from './in-rate-qty.repository';
 import {
+  PopInRateDelayRowDto,
+  PopInRateDelaysResponseDto,
   PopInRateQtyRowDto,
   PopInRateQuantitiesResponseDto,
 } from './dto/response';
+import { mapDelayRow } from './in-rate-delay.map.util';
 
 const TTL_MS = 30 * 60 * 1000; // 계산 60~90초 소요 — 30분 캐시 + 요청 시 백그라운드 재계산
 
@@ -12,6 +15,7 @@ type CacheEntry = {
   status: 'ready' | 'computing' | 'error';
   computedAt: string | null;
   rows: PopInRateQtyRowDto[];
+  delays: PopInRateDelayRowDto[];
   error: string | null;
 };
 
@@ -61,6 +65,36 @@ export class PopInRateQtyCacheService {
     };
   }
 
+  /** 자재 입고지연 — quantities 와 같은 계산·캐시 슬롯의 RS2 를 반환한다 */
+  getDelays(
+    factUnit: number,
+    refresh: boolean,
+    asOf: string | null = null,
+  ): PopInRateDelaysResponseDto {
+    const key = this.key(factUnit, asOf);
+    const entry = this.cache.get(key);
+    const stale =
+      !entry ||
+      entry.status === 'error' ||
+      (entry.computedAt !== null &&
+        Date.now() - Date.parse(entry.computedAt) > TTL_MS);
+
+    if ((refresh || stale) && !this.inFlight.has(key)) {
+      this.startCompute(key, factUnit, asOf, entry);
+    }
+
+    const current = this.cache.get(key);
+    if (!current) {
+      return { status: 'computing', computedAt: null, asOf, rows: [] };
+    }
+    return {
+      status: current.status,
+      computedAt: current.computedAt,
+      asOf,
+      rows: current.delays,
+    };
+  }
+
   private key(factUnit: number, asOf: string | null): string {
     return `${factUnit}|${asOf ?? 'now'}`;
   }
@@ -76,13 +110,14 @@ export class PopInRateQtyCacheService {
       status: 'computing',
       computedAt: prev?.computedAt ?? null,
       rows: prev?.rows ?? [],
+      delays: prev?.delays ?? [],
       error: null,
     });
 
     void this.repository
       .computeQuantities(factUnit, asOf)
-      .then((dbRows) => {
-        const rows = dbRows.map((r) => ({
+      .then((result) => {
+        const rows = result.flows.map((r) => ({
           modelSeq: Number(r.ModelSeq),
           serialNo: String(r.SerialNo ?? '').trim(),
           procTypeName: String(r.ProcTypeName ?? '').trim(),
@@ -95,6 +130,7 @@ export class PopInRateQtyCacheService {
           status: 'ready',
           computedAt: new Date().toISOString(),
           rows,
+          delays: result.delays.map(mapDelayRow),
           error: null,
         });
       })
@@ -113,6 +149,7 @@ export class PopInRateQtyCacheService {
           status: 'error',
           computedAt: prev?.computedAt ?? null,
           rows: prev?.rows ?? [],
+          delays: prev?.delays ?? [],
           error: error.message,
         });
       })

@@ -7,7 +7,9 @@ import {
   getRequiredNumber,
 } from 'src/common/utils/config.util';
 import {
+  PopInRateDelayRowDbDto,
   PopInRateQtyRepository,
+  PopInRateQtyResultDbDto,
   PopInRateQtyRowDbDto,
 } from './in-rate-qty.repository';
 
@@ -328,6 +330,58 @@ LEFT JOIN #OutSerialItem O ON O.ModelSeq=F.ModelSeq AND O.SerialNo=F.SerialNo AN
 GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName;
 `;
 
+/**
+ * RS2: 자재 단위 입고지연 (QTY_SQL / QTY_SQL_ASOF 뒤에 이어붙이는 공용 블록.
+ * 선행 블록이 @refDate NCHAR(8) 를 선언해야 한다).
+ *
+ * 지연 정의 (2026-07-13 실DB 실측으로 확정):
+ * - 자재가 귀속된 공정흐름의 POP 계획 시작일(FlowSrt)이 기준일 이전인데
+ *   입고(DelvInQty) < 소요(NeedQty) — "공정이 시작됐는데 자재 미입고".
+ * - 계획 종료 후 30일 지난 공정은 제외 (fossil 컷 — 취소/설계변경 잔재.
+ *   무컷 시 86,194행, 컷 적용 시 1,585행/36호기로 조치 가능 물량).
+ * - 생산불출(OutQty)은 등록 데이터가 희박해 판정 기준으로 무의미 (실측
+ *   미불출 85,580/86,194행) — 참고 수치로만 반환한다.
+ * - 계획시작일 미도래 호기의 부족은 '예정'이지 지연이 아니므로 제외.
+ */
+const DELAY_RS2_SQL = `
+DECLARE @fossilCut NCHAR(8) =
+  CONVERT(NCHAR(8), DATEADD(DAY, -30, CONVERT(DATE, @refDate)), 112);
+
+SELECT T.ModelSeq, T.SerialNo, C.ProcTypeName,
+       MIN(NULLIF(P.SrtDate,'')) AS FlowSrt, MAX(NULLIF(P.EndDate,'')) AS FlowEnd
+INTO #FlowDates
+FROM (SELECT ModelSeq, SerialNo, ProdPlanSeq FROM #TMPPBOM GROUP BY ModelSeq, SerialNo, ProdPlanSeq) T
+JOIN EVDM_TPDPOPDailyProdPlan P ON P.CompanySeq=1 AND P.ProdPlanSeq=T.ProdPlanSeq
+JOIN EVDM_TPDPOPProcType C ON C.CompanySeq=1 AND C.ProcTypeSeq=P.ProcTypeSeq
+GROUP BY T.ModelSeq, T.SerialNo, C.ProcTypeName;
+
+SELECT F.ModelSeq, F.SerialNo, F.ProcTypeName, F.ItemSeq,
+       MAX(RTRIM(I.ItemNo)) AS ItemNo, MAX(RTRIM(I.ItemName)) AS ItemName,
+       SUM(F.NeedQty) AS NeedQty, SUM(F.DelvQty) AS DelvQty, SUM(F.DelvInQty) AS DelvInQty,
+       ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) AS OutQty,
+       D.FlowSrt, D.FlowEnd,
+       DATEDIFF(DAY, CONVERT(DATE, D.FlowSrt), CONVERT(DATE, @refDate)) AS DelayDays
+FROM #FlowItem F
+JOIN #ItemTot T ON T.ModelSeq=F.ModelSeq AND T.SerialNo=F.SerialNo AND T.ItemSeq=F.ItemSeq
+LEFT JOIN #OutSerialItem O ON O.ModelSeq=F.ModelSeq AND O.SerialNo=F.SerialNo AND O.ItemSeq=F.ItemSeq
+LEFT JOIN _TDAItem I ON I.CompanySeq=1 AND I.ItemSeq=F.ItemSeq
+JOIN #FlowDates D ON D.ModelSeq=F.ModelSeq AND D.SerialNo=F.SerialNo AND D.ProcTypeName=F.ProcTypeName
+WHERE D.FlowSrt <= @refDate
+  AND D.FlowEnd >= @fossilCut
+GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName, F.ItemSeq, D.FlowSrt, D.FlowEnd
+HAVING SUM(F.DelvInQty) < SUM(F.NeedQty);
+`;
+
+/** 현재 시점 경로: 기준일 = 오늘 (DB 서버 시간) */
+const QTY_SQL_FULL =
+  QTY_SQL +
+  `\nDECLARE @refDate NCHAR(8) = CONVERT(NCHAR(8), GETDATE(), 112);\n` +
+  DELAY_RS2_SQL;
+
+/** as-of 경로: 기준일 = @asOf (수량 컷오프와 동일 기준일로 지연 판정) */
+const QTY_SQL_ASOF_FULL =
+  QTY_SQL_ASOF + `\nDECLARE @refDate NCHAR(8) = @asOf;\n` + DELAY_RS2_SQL;
+
 @Injectable()
 export class PopInRateQtyProcRepository
   extends PopInRateQtyRepository
@@ -350,7 +404,7 @@ export class PopInRateQtyProcRepository
   async computeQuantities(
     factUnit: number,
     asOf: string | null = null,
-  ): Promise<PopInRateQtyRowDbDto[]> {
+  ): Promise<PopInRateQtyResultDbDto> {
     const startedAt = Date.now();
     this.logger.info(
       { event: 'db.query.call', operation: 'pop_in_rate_qty', factUnit, asOf },
@@ -360,13 +414,15 @@ export class PopInRateQtyProcRepository
     const pool = await this.getPool();
     const request = pool.request();
     request.input('factUnit', sql.Int, factUnit);
-    let query = QTY_SQL;
+    let query = QTY_SQL_FULL;
     if (asOf) {
       request.input('asOf', sql.NVarChar(8), asOf);
-      query = QTY_SQL_ASOF;
+      query = QTY_SQL_ASOF_FULL;
     }
     const result = await request.query(query);
-    const rows = (result.recordset ?? []) as PopInRateQtyRowDbDto[];
+    const flows = (result.recordsets?.[0] ?? []) as PopInRateQtyRowDbDto[];
+    const delays = (result.recordsets?.[1] ??
+      []) as unknown as PopInRateDelayRowDbDto[];
 
     this.logger.info(
       {
@@ -374,13 +430,14 @@ export class PopInRateQtyProcRepository
         operation: 'pop_in_rate_qty',
         factUnit,
         asOf,
-        rowCount: rows.length,
+        rowCount: flows.length,
+        delayCount: delays.length,
         elapsedMs: Date.now() - startedAt,
       },
       'compute quantities done',
     );
 
-    return rows;
+    return { flows, delays };
   }
 
   async onApplicationShutdown(): Promise<void> {

@@ -5,6 +5,7 @@ import { PopInRateService } from './in-rate.service';
 import { PopInRateQtyCacheService } from './in-rate-qty.cache.service';
 import { PopInRateQueryDto } from './dto/request';
 import {
+  PopInRateDelaysResponseDto,
   PopInRateFiltersResponseDto,
   PopInRateQuantitiesResponseDto,
   PopInRateResponseDto,
@@ -51,6 +52,26 @@ export class PopInRateController {
     const unit = Number(factUnit) > 0 ? Number(factUnit) : 3;
     const asOfYmd = this.normalizeAsOf(asOf);
     return this.qtyCache.getQuantities(unit, refresh === '1', asOfYmd);
+  }
+
+  /**
+   * GET /api/pop/in-rate/delays?factUnit=3&refresh=&asOf=YYYY-MM-DD
+   * 자재 입고지연 리스트 — quantities 와 동일 계산·캐시 슬롯의 자재단위 결과셋.
+   * 지연 = 공정흐름 계획시작일 도래 & 입고<소요 (계획종료+30일 fossil 컷).
+   */
+  @Get('delays')
+  @ApiOperation({ summary: 'POP 자재 입고지연 리스트 (캐시·기준일)' })
+  @ApiOkStandard(PopInRateDelaysResponseDto, {
+    description: 'status=computing 이면 10초 후 재요청',
+  })
+  getDelays(
+    @Query('factUnit') factUnit?: string,
+    @Query('refresh') refresh?: string,
+    @Query('asOf') asOf?: string,
+  ): PopInRateDelaysResponseDto {
+    const unit = Number(factUnit) > 0 ? Number(factUnit) : 3;
+    const asOfYmd = this.normalizeAsOf(asOf);
+    return this.qtyCache.getDelays(unit, refresh === '1', asOfYmd);
   }
 
   /** 'YYYY-MM-DD' | 'YYYYMMDD' → 'YYYYMMDD', 유효하지 않으면 null(현재/최신) */
