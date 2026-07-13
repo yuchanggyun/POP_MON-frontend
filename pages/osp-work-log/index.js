@@ -35,16 +35,21 @@ function StartModal({ target, onClose, onDone }) {
   if (!target) return null;
   const submit = async () => {
     setBusy(true); setMsg(null);
-    const res = await fetch("/api/osp-work-log/start", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        planNo: target.prodPlanNo, wanNo: target.wanNo, proc: target.proc,
-        qty: Number(qty), startTime, note,
-      }),
-    }).then(r => r.json());
-    setBusy(false);
-    if (res.ok) { onDone(); onClose(); }
-    else setMsg(res.gated ? "쓰기 비활성(게이트 OFF)" : (res.error || "실패"));
+    try {
+      const res = await fetch("/api/osp-work-log/start", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planNo: target.prodPlanNo, wanNo: target.wanNo, proc: target.proc,
+          qty: Number(qty), startTime, note,
+        }),
+      }).then(r => r.json());
+      if (res.ok) { onDone(); onClose(); }
+      else setMsg(res.gated ? "쓰기 비활성(게이트 OFF)" : (res.error || "실패"));
+    } catch (e) {
+      setMsg("요청 실패: " + (e && e.message ? e.message : "네트워크 오류"));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <div className={styles.overlay} onMouseDown={onClose}>
@@ -74,9 +79,14 @@ function SessionPanel({ target, onClose, onDone }) {
   if (!target) return null;
   const post = async (path, body) => {
     setBusy(true);
-    const r = await fetch(`/api/osp-work-log/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(x => x.json());
-    setBusy(false);
-    if (r.ok) { await reload(); onDone(); } else alert(r.gated ? "쓰기 비활성(게이트 OFF)" : (r.error || "실패"));
+    try {
+      const r = await fetch(`/api/osp-work-log/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(x => x.json());
+      if (r.ok) { await reload(); onDone(); } else alert(r.gated ? "쓰기 비활성(게이트 OFF)" : (r.error || "실패"));
+    } catch (e) {
+      alert("요청 실패: " + (e && e.message ? e.message : "네트워크 오류"));
+    } finally {
+      setBusy(false);
+    }
   };
   const dur = (s, e) => (s && e ? Math.round((new Date(e) - new Date(s)) / 60000) + "분" : "-");
   return (
