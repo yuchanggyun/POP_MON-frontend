@@ -16,5 +16,6 @@ import { AtMonitoringProcRepository } from './at-monitoring.proc.repository';
       useExisting: AtMonitoringProcRepository,
     },
   ],
+  exports: [AtMonitoringService, AtMonitoringRepository],
 })
 export class AtMonitoringModule {}
