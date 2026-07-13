@@ -1,6 +1,8 @@
 // src/api/hed/dashboard/dashboard-at.equiv.int.spec.ts
 // 등가 게이트: AT 로트 완성수량(병목 MIN) 쿼리 vs 운영 SP evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery
 // 실DB(.206/evdm READ-ONLY). AT 로케이션(BizUnit=5) 전수 × 최근 90일 착수 로트의 ActualQty 전건 비교.
+// 대시보드 리포지토리(dashboard-at.repository.ts)는 완성수량에 SP 주석 변형 #1(수량보고 공정만 MIN)을 사용한다 —
+// 본 스펙은 SP 활성 변형(미착수 계획공정=0)과의 파리티 증명으로 유지.
 import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import type { INestApplication } from '@nestjs/common';
