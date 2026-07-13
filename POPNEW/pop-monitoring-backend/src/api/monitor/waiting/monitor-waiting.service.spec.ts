@@ -56,6 +56,11 @@ describe('MonitorWaitingService', () => {
     service = moduleRef.get(MonitorWaitingService);
   });
 
+  afterEach(() => {
+    // Date.now 스파이 등 spyOn 복원 (테스트 간 시간 조작 누출 방지)
+    jest.restoreAllMocks();
+  });
+
   it('proc-status 재사용 + 활동맵으로 대기 카드/부문 위치를 조립한다', async () => {
     const res = await service.findWaiting(4);
     expect(findProcStatus).toHaveBeenCalledWith({ factUnit: 4 });
@@ -80,5 +85,38 @@ describe('MonitorWaitingService', () => {
     expect(findLastActivityByPlan).toHaveBeenCalledTimes(1);
     await service.findWaiting(2);
     expect(findLastActivityByPlan).toHaveBeenCalledTimes(2);
+  });
+
+  it('TTL(15s) 만료 후 재호출 시 활동 SELECT를 다시 실행한다', async () => {
+    // 구현이 Date.now() 기반이므로 spyOn으로 시간 경과를 직접 시뮬레이트
+    const base = Date.now();
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(base);
+
+    await service.findWaiting(4);
+    expect(findLastActivityByPlan).toHaveBeenCalledTimes(1);
+
+    // 만료 직전(14,999ms) — 캐시 재사용
+    nowSpy.mockReturnValue(base + 14_999);
+    await service.findWaiting(4);
+    expect(findLastActivityByPlan).toHaveBeenCalledTimes(1);
+
+    // 만료 시점(15,000ms) — 재조회
+    nowSpy.mockReturnValue(base + 15_000);
+    await service.findWaiting(4);
+    expect(findLastActivityByPlan).toHaveBeenCalledTimes(2);
+  });
+
+  it('활동 SELECT 실패 시 조회가 실패하고, 죽은 캐시 없이 다음 호출은 재시도한다', async () => {
+    findLastActivityByPlan.mockRejectedValueOnce(new Error('DB down'));
+
+    // (a) 실패가 조회 호출자에게 전파된다
+    await expect(service.findWaiting(4)).rejects.toThrow('DB down');
+    expect(findLastActivityByPlan).toHaveBeenCalledTimes(1);
+
+    // (b) 실패 캐시는 삭제됨 — TTL 내 재호출이지만 죽은 캐시를 재사용하지 않고
+    //     재시도하여 정상 응답한다 (기본 mock은 성공 응답)
+    const res = await service.findWaiting(4);
+    expect(findLastActivityByPlan).toHaveBeenCalledTimes(2);
+    expect(res.cards[0].lastWorkDate).toBe('20260706');
   });
 });
