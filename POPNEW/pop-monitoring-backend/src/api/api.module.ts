@@ -6,8 +6,9 @@ import { PopModule } from './pop/pop.module';
 import { PartsModule } from './parts/parts.module';
 import { AdminModule } from './admin/admin.module';
 import { HedModule } from './hed/hed.module';
+import { MonitorModule } from './monitor/monitor.module';
 
 @Module({
-  imports: [CpModule, FeModule, AtModule, PopModule, PartsModule, AdminModule, HedModule],
+  imports: [CpModule, FeModule, AtModule, PopModule, PartsModule, AdminModule, HedModule, MonitorModule],
 })
 export class ApiModule {}
