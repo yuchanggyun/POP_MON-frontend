@@ -94,8 +94,10 @@ function SessionPanel({ target, onClose, onDone }) {
     try {
       const r = await fetch(`/api/osp-work-log/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(x => x.json());
       if (r.ok) { await reload(); onDone(); } else alert(r.gated ? "쓰기 비활성(게이트 OFF)" : (r.error || "실패"));
+      return r;
     } catch (e) {
       alert("요청 실패: " + (e && e.message ? e.message : "네트워크 오류"));
+      return { ok: false };
     } finally {
       setBusy(false);
     }
@@ -109,8 +111,8 @@ function SessionPanel({ target, onClose, onDone }) {
   };
   const cancelEdit = () => setEditing(null);
   const saveEdit = async (s) => {
-    await post("update", { logSeq: s.LogSeq, qty: Number(eQty), startTime: eStart, endTime: eEnd || null });
-    setEditing(null);
+    const r = await post("update", { logSeq: s.LogSeq, qty: Number(eQty), startTime: eStart, endTime: eEnd || null });
+    if (r && r.ok) setEditing(null);
   };
   return (
     <div className={styles.overlay} onMouseDown={onClose}>
