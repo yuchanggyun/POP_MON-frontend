@@ -1,0 +1,442 @@
+import { escapeXml } from 'src/common/utils/xml.util';
+
+/**
+ * POP 호기별 작업 진도 현황 (/pop/unit-progress) — 순수함수 계층.
+ * 원화면 PgmSeq 2003796 (FrmPDPOPProcProgressTrackBySerialNo_evdm).
+ * 지표 정의·상태 판정: docs/superpowers/specs/2026-07-13-pop-unit-progress-web-design.md §3
+ */
+
+export const UNIT_PROGRESS_PGM_SEQ = 2003796;
+
+/** READ-ONLY SP 화이트리스트 — 호기 리스트 1종만 EXEC 허용 */
+export const UNIT_PROGRESS_SP = 'evdm_SPDPOPModelSerialMonthlyQuery' as const;
+
+/** K-System 표준 조회 봉투: <ROOT><DataBlock1>…</DataBlock1></ROOT> */
+export function buildEnvelope(fields: Record<string, unknown>): string {
+  const inner = Object.entries(fields)
+    .map(([k, v]) => `<${k}>${escapeXml(v)}</${k}>`)
+    .join('');
+  return `<ROOT><DataBlock1>${inner}</DataBlock1></ROOT>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* 원천 행 계약                                                        */
+/* ------------------------------------------------------------------ */
+
+/** SP1 evdm_SPDPOPModelSerialMonthlyQuery 결과 행 (사용 컬럼만) */
+export interface RawUnitRow {
+  QNo: number;
+  ModelSeq: number;
+  ModelName: string | null;
+  SerialNo: string;
+  ProdPlanNo: string;
+  ProdPlanSeq: number;
+  ProdPlanSrtDate: string | null;
+  ProdPlanEndDate: string | null;
+  RecentWorkingDate: string | null;
+}
+
+/** 호기별 완료/전체 공정 집계 행 (웹 쿼리) */
+export interface RawProgressRow {
+  ProdPlanSeq: number;
+  total: number;
+  done: number;
+}
+
+/** 공정 계획행 (EVDM_TPDPOPDailyProdPlan ⋈ TemplateItem ⋈ ProcType ⋈ Location ⋈ BaseProcess) */
+export interface RawPlanProcRow {
+  PoPProcSeq: number;
+  ProcTypeSeq: number;
+  ProcSeq: number;
+  ProcLocSeq: number | null;
+  ProcLocName: string | null;
+  ProcTypeName: string | null;
+  ProcName: string | null;
+  ProcNo: string;
+  ToProcNo: string;
+  SrtDate: string | null;
+  SrtTime: string | null;
+  EndDate: string | null;
+  EndTime: string | null;
+  ModelSeq: number;
+  ModelName: string | null;
+  SerialNo: string;
+}
+
+/** 실적행 (EVDM_TPDPOPDailyWork) */
+export interface RawWorkRow {
+  WorkSeq: number;
+  PoPProcSeq: number;
+  ProcTypeSeq: number;
+  ProcSeq: number;
+  WorkingSTDate: string | null;
+  WorkingSTTime: string | null;
+  WorkingENDDate: string | null;
+  WorkingENDTime: string | null;
+  ToTWorkerCNT: number | null;
+  WorkStatus: number | null;
+  EndYN: string | null;
+  StopType: number | null;
+}
+
+/** WorkSeq별 작업분 합계 (EVDM_TPDPOPDailyWorker 'HH:MM' 합산) */
+export interface RawWorkerAgg {
+  WorkSeq: number;
+  workMin: number;
+}
+
+/** _TPDMPSDailyProdPlan 단건 */
+export interface RawMpsRow {
+  ProdPlanNo: string;
+  FactUnit: number;
+  SrtDate: string | null;
+  EndDate: string | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* 파싱/지표 순수함수 (스펙 §3)                                          */
+/* ------------------------------------------------------------------ */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WORKDAY_MIN = 8 * 60; // 남은표준일수 환산 (스펙 §3)
+
+/** 'HH:MM' → 분. 비정형 → null */
+export function parseHhmmToMin(v: string | null | undefined): number | null {
+  const s = (v ?? '').trim();
+  const m = /^(\d{2}):(\d{2})$/.exec(s);
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/** 'YYYYMMDD'+'HH:MM' → Date. 비정형 → null */
+function toDate(ymd: string | null | undefined, hm: string | null | undefined): Date | null {
+  const d = (ymd ?? '').trim();
+  const t = (hm ?? '').trim();
+  if (!/^\d{8}$/.test(d) || !/^\d{2}:\d{2}$/.test(t)) return null;
+  return new Date(
+    Number(d.slice(0, 4)), Number(d.slice(4, 6)) - 1, Number(d.slice(6, 8)),
+    Number(t.slice(0, 2)), Number(t.slice(3, 5)),
+  );
+}
+
+/** 표준시간(분) = 계획 Srt~End 간격. 결측·음수 → null (가짜 수치 금지) */
+export function stdMinutes(
+  srtDate: string | null | undefined, srtTime: string | null | undefined,
+  endDate: string | null | undefined, endTime: string | null | undefined,
+): number | null {
+  const s = toDate(srtDate, srtTime);
+  const e = toDate(endDate, endTime);
+  if (!s || !e) return null;
+  const min = Math.round((e.getTime() - s.getTime()) / 60000);
+  return min < 0 ? null : min;
+}
+
+export type ProcStatus = 'error' | 'done' | 'working' | 'idle';
+
+const isDoneRow = (w: RawWorkRow): boolean =>
+  (w.EndYN ?? '').trim() === '1' || w.WorkStatus === 2000278004;
+
+const isWorkingRow = (w: RawWorkRow): boolean =>
+  (w.WorkingSTDate ?? '').trim() !== '' && !isDoneRow(w);
+
+/**
+ * 공정 대표 상태 (스펙 §3.1): 이상 > 작업중 > 완료 > 미진행.
+ * (단일 행 판정도 이상>완료>작업중 순이나, 대표 산정에서 작업중 행이 하나라도
+ *  있으면 공정 전체는 아직 진행 중이므로 작업중이 완료보다 우선)
+ */
+export function procStatus(
+  workRows: RawWorkRow[],
+  openErrorWorkSeqs: ReadonlySet<number>,
+): ProcStatus {
+  if (workRows.some((w) => openErrorWorkSeqs.has(w.WorkSeq))) return 'error';
+  if (workRows.some(isWorkingRow)) return 'working';
+  if (workRows.some(isDoneRow)) return 'done';
+  return 'idle';
+}
+
+/** 달성률 = 표준÷작업×100 (반올림). 표준 null 또는 작업 0 → null */
+export function achievementPct(stdMin: number | null, workMin: number): number | null {
+  if (stdMin == null || workMin <= 0) return null;
+  return Math.round((stdMin / workMin) * 100);
+}
+
+export function progressPct(done: number, total: number): number {
+  return total ? Math.round((done / total) * 100) : 0;
+}
+
+/** 출하 가능성: 여유(잔여-남은표준일) ≥3 높음 / ≥0 보통 / <0 위험 (스펙 §3) */
+export function shipRisk(
+  remainDays: number | null,
+  remainStdDays: number,
+): '높음' | '보통' | '위험' | '판정불가' {
+  if (remainDays == null) return '판정불가';
+  const margin = remainDays - remainStdDays;
+  if (margin >= 3) return '높음';
+  if (margin >= 0) return '보통';
+  return '위험';
+}
+
+/* ------------------------------------------------------------------ */
+/* 조립                                                                */
+/* ------------------------------------------------------------------ */
+
+export interface UnitListItem {
+  qno: number;
+  prodPlanSeq: number;
+  prodPlanNo: string;
+  modelSeq: number;
+  modelName: string;
+  serialNo: string;
+  planSrtDate: string;
+  planEndDate: string;
+  recentWorkingDate: string;
+  doneProcs: number;
+  totalProcs: number;
+  progressPct: number;
+}
+
+export function assembleUnits(
+  sp1Rows: RawUnitRow[],
+  progressRows: RawProgressRow[],
+): UnitListItem[] {
+  const prog = new Map(progressRows.map((p) => [p.ProdPlanSeq, p]));
+  return sp1Rows.map((r) => {
+    const p = prog.get(r.ProdPlanSeq);
+    const done = p?.done ?? 0;
+    const total = p?.total ?? 0;
+    return {
+      qno: r.QNo,
+      prodPlanSeq: r.ProdPlanSeq,
+      prodPlanNo: (r.ProdPlanNo ?? '').trim(),
+      modelSeq: r.ModelSeq,
+      modelName: (r.ModelName ?? '').trim(),
+      serialNo: (r.SerialNo ?? '').trim(),
+      planSrtDate: (r.ProdPlanSrtDate ?? '').trim(),
+      planEndDate: (r.ProdPlanEndDate ?? '').trim(),
+      recentWorkingDate: (r.RecentWorkingDate ?? '').trim(),
+      doneProcs: done,
+      totalProcs: total,
+      progressPct: progressPct(done, total),
+    };
+  });
+}
+
+export interface ProcCardItem {
+  procTypeSeq: number;
+  procTypeName: string;
+  procName: string;
+  status: ProcStatus;
+  /** 'YYYYMMDD HH:MM' 또는 null */
+  inputAt: string | null;
+  outputAt: string | null;
+  stdMin: number | null;
+  workMin: number;
+  achievementPct: number | null;
+}
+
+export interface LocationGroup {
+  procLocSeq: number;
+  procLocName: string;
+  status: ProcStatus;
+  done: number;
+  total: number;
+  procs: ProcCardItem[];
+}
+
+export interface WorkDetailItem {
+  workSeq: number;
+  modelName: string;
+  serialNo: string;
+  procTypeName: string;
+  procName: string;
+  inputAt: string | null;
+  outputAt: string | null;
+  workMin: number;
+  workerCnt: number;
+  status: ProcStatus;
+}
+
+export interface UnitDetailSummary {
+  modelName: string;
+  serialNo: string;
+  prodPlanNo: string;
+  factUnit: number;
+  doneProcs: number;
+  totalProcs: number;
+  progressPct: number;
+  /** 공정 계획 EndDate 최대 ('YYYYMMDD') 또는 null */
+  shipDate: string | null;
+  remainDays: number | null;
+  remainStdDays: number;
+  risk: '높음' | '보통' | '위험' | '판정불가';
+  stdTotalMin: number | null;
+  workTotalMin: number;
+}
+
+export interface UnitDetail {
+  summary: UnitDetailSummary;
+  locations: LocationGroup[];
+  workDetails: WorkDetailItem[];
+}
+
+export interface DetailInput {
+  planRows: RawPlanProcRow[];
+  workRows: RawWorkRow[];
+  workerAggs: RawWorkerAgg[];
+  openErrorWorkSeqs: number[];
+  mps: RawMpsRow | null;
+}
+
+const fmtAt = (d: string | null | undefined, t: string | null | undefined): string | null => {
+  const dd = (d ?? '').trim();
+  const tt = (t ?? '').trim();
+  if (!/^\d{8}$/.test(dd)) return null;
+  return tt ? `${dd} ${tt}` : dd;
+};
+
+const planKey = (r: { PoPProcSeq: number; ProcTypeSeq: number; ProcSeq: number }): string =>
+  `${r.PoPProcSeq}-${r.ProcTypeSeq}-${r.ProcSeq}`;
+
+/** 'YYYYMMDD' → 로컬 자정 Date */
+const ymdToDate = (ymd: string): Date =>
+  new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)));
+
+export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
+  const openErr = new Set(input.openErrorWorkSeqs);
+  const workByPlan = new Map<string, RawWorkRow[]>();
+  for (const w of input.workRows) {
+    const k = planKey(w);
+    const list = workByPlan.get(k);
+    if (list) list.push(w);
+    else workByPlan.set(k, [w]);
+  }
+  const minByWorkSeq = new Map(input.workerAggs.map((a) => [a.WorkSeq, a.workMin]));
+
+  /* ----- 공정 카드 (수순 = planRows 정렬 유지) ----- */
+  interface CardWithLoc extends ProcCardItem {
+    procLocSeq: number;
+    procLocName: string;
+  }
+  const cards: CardWithLoc[] = input.planRows.map((p) => {
+    const rows = workByPlan.get(planKey(p)) ?? [];
+    const status = procStatus(rows, openErr);
+    const started = rows
+      .map((w) => fmtAt(w.WorkingSTDate, w.WorkingSTTime))
+      .filter((s): s is string => s != null)
+      .sort();
+    const ended = rows
+      .filter(isDoneRow)
+      .map((w) => fmtAt(w.WorkingENDDate, w.WorkingENDTime))
+      .filter((s): s is string => s != null)
+      .sort();
+    const workMin = rows.reduce((acc, w) => acc + (minByWorkSeq.get(w.WorkSeq) ?? 0), 0);
+    const std = stdMinutes(p.SrtDate, p.SrtTime, p.EndDate, p.EndTime);
+    return {
+      procLocSeq: p.ProcLocSeq ?? 0,
+      procLocName: (p.ProcLocName ?? '').trim() || '미지정',
+      procTypeSeq: p.ProcTypeSeq,
+      procTypeName: (p.ProcTypeName ?? '').trim(),
+      procName: (p.ProcName ?? '').trim(),
+      status,
+      inputAt: started.length ? started[0] : null,
+      outputAt: ended.length ? ended[ended.length - 1] : null,
+      stdMin: std,
+      workMin,
+      achievementPct: achievementPct(std, workMin),
+    };
+  });
+
+  /* ----- 로케이션 그룹 (등장 순서 유지) ----- */
+  const locOrder: number[] = [];
+  const locMap = new Map<number, LocationGroup>();
+  for (const c of cards) {
+    let g = locMap.get(c.procLocSeq);
+    if (!g) {
+      g = { procLocSeq: c.procLocSeq, procLocName: c.procLocName, status: 'idle', done: 0, total: 0, procs: [] };
+      locMap.set(c.procLocSeq, g);
+      locOrder.push(c.procLocSeq);
+    }
+    g.total++;
+    if (c.status === 'done') g.done++;
+    g.procs.push({
+      procTypeSeq: c.procTypeSeq, procTypeName: c.procTypeName, procName: c.procName,
+      status: c.status, inputAt: c.inputAt, outputAt: c.outputAt,
+      stdMin: c.stdMin, workMin: c.workMin, achievementPct: c.achievementPct,
+    });
+  }
+  const locations = locOrder.map((seq) => {
+    const g = locMap.get(seq)!;
+    const st = g.procs.map((p) => p.status);
+    const status: ProcStatus = st.includes('error')
+      ? 'error'
+      : st.includes('working')
+        ? 'working'
+        : g.total > 0 && g.done === g.total
+          ? 'done'
+          : 'idle';
+    return { ...g, status };
+  });
+
+  /* ----- 요약 ----- */
+  const doneProcs = cards.filter((c) => c.status === 'done').length;
+  const stdKnown = cards.filter((c) => c.stdMin != null);
+  const stdTotalMin = stdKnown.length
+    ? stdKnown.reduce((a, c) => a + (c.stdMin ?? 0), 0)
+    : null;
+  const workTotalMin = cards.reduce((a, c) => a + c.workMin, 0);
+  const shipDates = input.planRows
+    .map((p) => (p.EndDate ?? '').trim())
+    .filter((d) => /^\d{8}$/.test(d));
+  const shipDate = shipDates.length ? shipDates.reduce((a, b) => (a > b ? a : b)) : null;
+  const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const remainDays = shipDate
+    ? Math.round((ymdToDate(shipDate).getTime() - base.getTime()) / DAY_MS)
+    : null;
+  const remainStdDays =
+    Math.round(
+      (cards
+        .filter((c) => c.status !== 'done')
+        .reduce((a, c) => a + (c.stdMin ?? 0), 0) /
+        WORKDAY_MIN) * 10,
+    ) / 10;
+  const first = input.planRows[0];
+
+  /* ----- 작업 상세 (실적행 플랫) ----- */
+  const planByKey = new Map(input.planRows.map((p) => [planKey(p), p]));
+  const workDetails: WorkDetailItem[] = input.workRows.map((w) => {
+    const p = planByKey.get(planKey(w));
+    return {
+      workSeq: w.WorkSeq,
+      modelName: (p?.ModelName ?? '').trim(),
+      serialNo: (p?.SerialNo ?? '').trim(),
+      procTypeName: (p?.ProcTypeName ?? '').trim(),
+      procName: (p?.ProcName ?? '').trim(),
+      inputAt: fmtAt(w.WorkingSTDate, w.WorkingSTTime),
+      outputAt: isDoneRow(w) ? fmtAt(w.WorkingENDDate, w.WorkingENDTime) : null,
+      workMin: minByWorkSeq.get(w.WorkSeq) ?? 0,
+      workerCnt: w.ToTWorkerCNT ?? 0,
+      status: procStatus([w], openErr),
+    };
+  });
+  workDetails.sort((a, b) => (a.inputAt ?? '').localeCompare(b.inputAt ?? ''));
+
+  return {
+    summary: {
+      modelName: (first?.ModelName ?? '').trim(),
+      serialNo: (first?.SerialNo ?? '').trim(),
+      prodPlanNo: (input.mps?.ProdPlanNo ?? '').trim(),
+      factUnit: input.mps?.FactUnit ?? 0,
+      doneProcs,
+      totalProcs: cards.length,
+      progressPct: progressPct(doneProcs, cards.length),
+      shipDate,
+      remainDays,
+      remainStdDays,
+      risk: shipRisk(remainDays, remainStdDays),
+      stdTotalMin,
+      workTotalMin,
+    },
+    locations,
+    workDetails,
+  };
+}
