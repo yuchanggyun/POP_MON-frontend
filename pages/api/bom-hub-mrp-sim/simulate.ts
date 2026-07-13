@@ -4,6 +4,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getPool } from '../../../lib/db.mjs';
 // @ts-ignore
 import { querySimulate } from '../../../lib/mrpSim.mjs';
+// @ts-ignore
+import { dedupeSimOrders } from '../../../lib/mrpSimCodes.mjs';
 
 const ORDERS_MAX = 100;
 
@@ -27,9 +29,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
   try {
     const t0 = Date.now();
+    const deduped = dedupeSimOrders(clean);
     const pool = await getPool();
-    const rows = await querySimulate(pool, biz, clean);
-    return res.status(200).json({ ok: true, data: { rows }, meta: { elapsedMs: Date.now() - t0, rowCount: rows.length, orderCount: clean.length } });
+    const rows = await querySimulate(pool, biz, deduped);
+    return res.status(200).json({ ok: true, data: { rows }, meta: { elapsedMs: Date.now() - t0, rowCount: rows.length, orderCount: deduped.length } });
   } catch (e: any) {
     console.error('[bom-hub-mrp-sim/simulate]', e);
     return res.status(500).json({ ok: false, error: '시뮬 조회 실패', code: 'DB_ERROR' });
