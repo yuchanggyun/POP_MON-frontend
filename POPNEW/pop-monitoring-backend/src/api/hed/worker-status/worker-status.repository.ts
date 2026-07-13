@@ -96,7 +96,7 @@ export class HedWorkerStatusRepository {
         FROM EVDM_TPDPOPDailyProdPlan PP
         WHERE PP.CompanySeq = w.CompanySeq AND PP.ProdPlanSeq = w.ProdPlanSeq
           AND PP.PoPProcSeq = w.PoPProcSeq
-        ORDER BY PP.PoPProcSeq
+        ORDER BY PP.PoPProcSerl
       ) pop
       LEFT JOIN (SELECT MinorSeq, MIN(MinorName) AS MinorName FROM _TDAUMinor GROUP BY MinorSeq) st
         ON st.MinorSeq = k.WorkStatus
