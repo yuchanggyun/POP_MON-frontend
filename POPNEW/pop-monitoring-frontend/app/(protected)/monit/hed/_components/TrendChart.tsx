@@ -111,18 +111,22 @@ export default function TrendChart({ data, year }: Props) {
             </text>
           </g>
         ))}
-        {[0.5, 1].map((r) => (
-          <text
-            key={r}
-            x={PAD.l - 8}
-            y={PAD.t + innerH * (1 - r) + 4}
-            textAnchor="end"
-            fontSize={11}
-            fill="#64748b"
-          >
-            {Math.round(maxV * r)}
-          </text>
-        ))}
+        {/* 라벨 dedupe: maxV가 작으면 0.5/1 지점 반올림값이 겹침 */}
+        {[0.5, 1]
+          .map((r) => ({ r, label: Math.round(maxV * r) }))
+          .filter((t, i, arr) => arr.findIndex((u) => u.label === t.label) === i)
+          .map((t) => (
+            <text
+              key={t.r}
+              x={PAD.l - 8}
+              y={PAD.t + innerH * (1 - t.r) + 4}
+              textAnchor="end"
+              fontSize={11}
+              fill="#64748b"
+            >
+              {t.label}
+            </text>
+          ))}
       </svg>
     </div>
   );
