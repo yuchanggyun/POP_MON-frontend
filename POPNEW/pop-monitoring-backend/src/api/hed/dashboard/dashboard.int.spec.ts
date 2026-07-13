@@ -59,13 +59,17 @@ describe('hed dashboard repository (int)', () => {
     }
   });
 
-  it('fetchLeadtimeWorst(CP, 2026): ≤5행, 실제LT 내림차순·음수 없음', async () => {
+  it('fetchLeadtimeWorst(CP, 2026): ≤5행, 실제LT 내림차순·음수 없음·기종명 해석(_TDAUMinor)', async () => {
     const rows = await repo.fetchLeadtimeWorst(2, 2026, 5);
     expect(rows.length).toBeLessThanOrEqual(5);
+    expect(rows.length).toBeGreaterThan(0);
     for (let i = 1; i < rows.length; i++) {
       expect(rows[i].actLeadDays! <= rows[i - 1].actLeadDays!).toBe(true);
     }
-    for (const r of rows) expect(r.actLeadDays).toBeGreaterThanOrEqual(0);
+    for (const r of rows) {
+      expect(r.actLeadDays).toBeGreaterThanOrEqual(0);
+      expect((r.modelName ?? '').length).toBeGreaterThan(0); // 기종명 디코딩 (CP77CS 등)
+    }
   });
 
   it('fetchProcErrorTypes(CP, 2025): 합계 30건, 유형명 디코딩(결품 등 비공백)', async () => {

@@ -139,7 +139,7 @@ export class HedDashboardRepository {
         )
         SELECT TOP (@Top)
                p.ModelSeq AS modelSeq,
-               MAX(ISNULL(m.ModelName, '')) AS modelName,
+               MAX(ISNULL(m.MinorName, '')) AS modelName,
                COUNT(*) AS units,
                AVG(CAST(DATEDIFF(DAY, p.pStart, p.pEnd) AS float)) AS stdLeadDays,
                AVG(CAST(DATEDIFF(DAY, s.stDate, CONVERT(date, c.cd, 112)) AS float)) AS actLeadDays
@@ -147,7 +147,9 @@ export class HedDashboardRepository {
         JOIN fu f ON f.ProdPlanSeq = c.ProdPlanSeq AND f.fu = @FactUnit
         JOIN st s ON s.ProdPlanSeq = c.ProdPlanSeq
         JOIN pl p ON p.ProdPlanSeq = c.ProdPlanSeq
-        LEFT JOIN _TDAModel m ON m.CompanySeq = @CompanySeq AND m.ModelSeq = p.ModelSeq
+        -- 기종명: POP ModelSeq는 _TDAModel이 아닌 _TDAUMinor 해석 (원본 SP evdm_TPDPOPDailyWorkProcTypeWorkEndQuery 준거)
+        LEFT JOIN (SELECT MinorSeq, MAX(MinorName) AS MinorName FROM _TDAUMinor GROUP BY MinorSeq) m
+               ON m.MinorSeq = p.ModelSeq
         WHERE LEFT(c.cd, 4) = @Year AND s.stDate IS NOT NULL AND p.pStart IS NOT NULL
           AND DATEDIFF(DAY, s.stDate, CONVERT(date, c.cd, 112)) >= 0
         GROUP BY p.ModelSeq
