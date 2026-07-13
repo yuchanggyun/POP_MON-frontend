@@ -47,6 +47,8 @@ export default function ProcessInventoryPage() {
     const [completedSummary, setCompletedSummary] = useState(null);
     const [allWan, setAllWan] = useState([]);
     const [updatedAt, setUpdatedAt] = useState(null);
+    // [Task 6] 진행중 작업 배지 — /api/osp-work-log/active byCell 오버레이 (조회 전용).
+    const [activeByCell, setActiveByCell] = useState({});
 
     // 필터 상태
     const [modelFilter, setModelFilter] = useState("전체");
@@ -78,6 +80,11 @@ export default function ProcessInventoryPage() {
     const fetchMatrix = useCallback(async (silent = false) => {
         if (!silent) setLoading(true);
         setError(null);
+        // [Task 6] 진행중 작업 배지 — matrix와 병렬 조회, 실패해도 화면은 정상(graceful).
+        fetch(`/api/osp-work-log/active?companySeq=${COMPANY_SEQ}`)
+            .then((r) => r.json())
+            .then((j) => setActiveByCell(j && j.ok ? (j.data.byCell || {}) : {}))
+            .catch(() => setActiveByCell({}));
         try {
             const res = await fetch(
                 `/api/process-inventory/matrix?companySeq=${COMPANY_SEQ}&factUnit=${FACT_UNIT}&includeFossil=${includeFossil ? 1 : 0}`
@@ -370,6 +377,8 @@ export default function ProcessInventoryPage() {
         const qtyCls = [styles.tdQty, styles.groupStart];
         if (value === 0) qtyCls.push(styles.cellZero); else qtyCls.push(styles.cellPending);
         if (clickable) qtyCls.push(styles.clickable);
+        // [Task 6] 진행중 작업 배지 — osp-work-log active 세션 오버레이 (조회 전용).
+        const act = activeByCell[`${wanNo}|${proc}`];
         return (
             <>
                 <td className={qtyCls.join(" ")} onClick={onCell} title={clickable ? hint : undefined}>
@@ -377,6 +386,11 @@ export default function ProcessInventoryPage() {
                     {fossilQty > 0 && (
                         <div className={styles.cellFossil} title="기록잔재(전량취소마감/2013년 이전 방치 lot) 기여 수량 — '기록잔재 포함' 토글 ON">
                             잔재 {fmtNum(fossilQty)}
+                        </div>
+                    )}
+                    {act && act.activeCount > 0 && (
+                        <div className={styles.cellWorking} title={`진행중 세션 ${act.activeCount} · 최근 시작 ${act.lastStart || ""}`}>
+                            작업중 {act.activeCount}
                         </div>
                     )}
                 </td>

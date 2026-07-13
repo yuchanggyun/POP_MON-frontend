@@ -819,6 +819,19 @@
     line-height: 1.2;
 }
 
+/* [Task 6] 셀 내 osp-work-log 진행중 작업 배지 (조회 전용 오버레이). */
+.cellWorking {
+    margin-top: 0.15rem;
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #2f855a;
+    background: #e6f4ea;
+    border: 1px solid #9ae6b4;
+    border-radius: 999px;
+    padding: 0 0.4rem;
+    display: inline-block;
+}
+
 /* [2026-07-03] 열처리/연삭 카드 창고실물 대조 값 — 참고 지표(muted). */
 .flowMetricActual {
     font-size: 0.9rem;
