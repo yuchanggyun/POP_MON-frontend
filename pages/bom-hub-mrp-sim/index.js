@@ -14,7 +14,8 @@ export default function BomHubMrpSimPage() {
   const [checked, setChecked] = useState(new Set()); // OrderInfoSeq
   const [simRows, setSimRows] = useState(null);
   const [loading, setLoading] = useState({ orders: false, sim: false });
-  const [error, setError] = useState(null);
+  // 패널별 에러 분리 — 시뮬 실패가 정상 로드된 호기 목록을 지우지 않도록 (loading과 동일 패턴)
+  const [error, setError] = useState({ orders: null, sim: null });
   const reqSeq = useRef(0);
 
   useEffect(() => { loadCodes(DEFAULTS.bizUnit); }, []);
@@ -22,22 +23,22 @@ export default function BomHubMrpSimPage() {
   const loadCodes = (bu) => {
     fetch(`/api/bom-hub-mrp/codes?bizUnit=${bu}`)
       .then((r) => r.json())
-      .then((j) => { if (j.ok) setCombos(j.data); else setError(j.error); })
-      .catch(() => setError('코드 조회 실패'));
+      .then((j) => { if (j.ok) setCombos(j.data); else setError((e) => ({ ...e, orders: j.error })); })
+      .catch(() => setError((e) => ({ ...e, orders: '코드 조회 실패' })));
   };
 
   const loadOrders = useCallback((bu, sp) => {
     const seq = ++reqSeq.current;
-    setOrders(null); setChecked(new Set()); setSimRows(null); setError(null);
+    setOrders(null); setChecked(new Set()); setSimRows(null); setError({ orders: null, sim: null });
     setLoading((l) => ({ ...l, orders: true }));
     fetch(`/api/bom-hub-mrp-sim/orders?bizUnit=${bu}&specSeq=${sp}`)
       .then((r) => r.json())
-      .then((j) => { if (seq !== reqSeq.current) return; if (j.ok) setOrders(j.data.rows); else setError(j.error); })
-      .catch(() => { if (seq === reqSeq.current) setError('호기 목록 조회 실패'); })
+      .then((j) => { if (seq !== reqSeq.current) return; if (j.ok) setOrders(j.data.rows); else setError((e) => ({ ...e, orders: j.error })); })
+      .catch(() => { if (seq === reqSeq.current) setError((e) => ({ ...e, orders: '호기 목록 조회 실패' })); })
       .finally(() => { if (seq === reqSeq.current) setLoading((l) => ({ ...l, orders: false })); });
   }, []);
 
-  const onBiz = (v) => { setBizUnit(v); setSpecSeq(0); loadCodes(v); setOrders(null); setChecked(new Set()); setSimRows(null); };
+  const onBiz = (v) => { setBizUnit(v); setSpecSeq(0); loadCodes(v); setOrders(null); setChecked(new Set()); setSimRows(null); setError({ orders: null, sim: null }); };
   const onSpec = (v) => { setSpecSeq(v); if (v) loadOrders(bizUnit, v); };
 
   const runSim = useCallback(() => {
@@ -45,14 +46,14 @@ export default function BomHubMrpSimPage() {
     const seq = ++reqSeq.current;
     const sel = orders.filter((o) => checked.has(o.OrderInfoSeq))
       .map((o) => ({ specSeq: o.SpecSeq, orderInfoSeq: o.OrderInfoSeq }));
-    setSimRows(null); setError(null); setLoading((l) => ({ ...l, sim: true }));
+    setSimRows(null); setError((e) => ({ ...e, sim: null })); setLoading((l) => ({ ...l, sim: true }));
     fetch('/api/bom-hub-mrp-sim/simulate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bizUnit, orders: sel }),
     })
       .then((r) => r.json())
-      .then((j) => { if (seq !== reqSeq.current) return; if (j.ok) setSimRows(j.data.rows); else setError(j.error); })
-      .catch(() => { if (seq === reqSeq.current) setError('시뮬레이션 실패'); })
+      .then((j) => { if (seq !== reqSeq.current) return; if (j.ok) setSimRows(j.data.rows); else setError((e) => ({ ...e, sim: j.error })); })
+      .catch(() => { if (seq === reqSeq.current) setError((e) => ({ ...e, sim: '시뮬레이션 실패' })); })
       .finally(() => { if (seq === reqSeq.current) setLoading((l) => ({ ...l, sim: false })); });
   }, [checked, orders, bizUnit]);
 
@@ -77,7 +78,7 @@ export default function BomHubMrpSimPage() {
             <div className={styles.paneTitle}>호기 목록{orders ? ` (${orders.length})` : ''} — 다중 선택</div>
             <div className={styles.paneBody}>
               <OrderPicker rows={orders} checked={checked} onChecked={setChecked}
-                loading={loading.orders} error={error} />
+                loading={loading.orders} error={error.orders} />
             </div>
           </div>
           <div className={styles.runBar}>
@@ -89,7 +90,7 @@ export default function BomHubMrpSimPage() {
           <div className={styles.pane}>
             <div className={styles.paneTitle}>MRP 시뮬레이션 결과{simRows ? ` (${simRows.length} 자재)` : ''}</div>
             <div className={styles.paneBody}>
-              <SimResultGrid rows={simRows} loading={loading.sim} error={error} />
+              <SimResultGrid rows={simRows} loading={loading.sim} error={error.sim} />
             </div>
           </div>
         </div>
