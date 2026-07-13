@@ -10,6 +10,7 @@ export type PopInRateQtyRowDbDto = {
 
 export type PopInRateDelayRowDbDto = {
   ModelSeq: number;
+  ModelName: string | null;
   SerialNo: string;
   ProcTypeName: string;
   ItemSeq: number;

@@ -355,7 +355,8 @@ JOIN EVDM_TPDPOPDailyProdPlan P ON P.CompanySeq=1 AND P.ProdPlanSeq=T.ProdPlanSe
 JOIN EVDM_TPDPOPProcType C ON C.CompanySeq=1 AND C.ProcTypeSeq=P.ProcTypeSeq
 GROUP BY T.ModelSeq, T.SerialNo, C.ProcTypeName;
 
-SELECT F.ModelSeq, F.SerialNo, F.ProcTypeName, F.ItemSeq,
+SELECT F.ModelSeq, MAX(ISNULL(RTRIM(MN.MinorName),'')) AS ModelName,
+       F.SerialNo, F.ProcTypeName, F.ItemSeq,
        MAX(RTRIM(I.ItemNo)) AS ItemNo, MAX(RTRIM(I.ItemName)) AS ItemName,
        SUM(F.NeedQty) AS NeedQty, SUM(F.DelvQty) AS DelvQty, SUM(F.DelvInQty) AS DelvInQty,
        ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) AS OutQty,
@@ -365,6 +366,7 @@ FROM #FlowItem F
 JOIN #ItemTot T ON T.ModelSeq=F.ModelSeq AND T.SerialNo=F.SerialNo AND T.ItemSeq=F.ItemSeq
 LEFT JOIN #OutSerialItem O ON O.ModelSeq=F.ModelSeq AND O.SerialNo=F.SerialNo AND O.ItemSeq=F.ItemSeq
 LEFT JOIN _TDAItem I ON I.CompanySeq=1 AND I.ItemSeq=F.ItemSeq
+LEFT JOIN _TDAUMinor MN ON MN.CompanySeq=1 AND MN.MinorSeq=F.ModelSeq
 JOIN #FlowDates D ON D.ModelSeq=F.ModelSeq AND D.SerialNo=F.SerialNo AND D.ProcTypeName=F.ProcTypeName
 WHERE D.FlowSrt <= @refDate
   AND D.FlowEnd >= @fossilCut

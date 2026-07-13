@@ -17,6 +17,7 @@ export function mapDelayRow(r: PopInRateDelayRowDbDto): PopInRateDelayRowDto {
   const delvInQty = Math.round(toNum(r.DelvInQty));
   return {
     modelSeq: toNum(r.ModelSeq),
+    modelName: toStr(r.ModelName),
     serialNo: toStr(r.SerialNo),
     procTypeName: toStr(r.ProcTypeName),
     itemSeq: toNum(r.ItemSeq),

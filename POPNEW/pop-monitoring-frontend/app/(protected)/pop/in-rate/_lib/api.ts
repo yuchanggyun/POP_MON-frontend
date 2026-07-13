@@ -86,6 +86,7 @@ export type InRateQtyRow = InRateQuantities["rows"][number];
 
 const delayRowSchema = z.object({
   modelSeq: z.number(),
+  modelName: z.string(),
   serialNo: z.string(),
   procTypeName: z.string(),
   itemSeq: z.number(),

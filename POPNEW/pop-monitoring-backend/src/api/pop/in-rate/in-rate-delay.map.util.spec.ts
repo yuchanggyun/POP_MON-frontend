@@ -3,6 +3,7 @@ import { mapDelayRow } from './in-rate-delay.map.util';
 describe('in-rate-delay.map.util', () => {
   const dbRow = {
     ModelSeq: 20012324,
+    ModelName: 'ERL35C ',
     SerialNo: '2026_001 ',
     ProcTypeName: 'FE_사다리 사다리제관_53C ',
     ItemSeq: 15767,
@@ -20,6 +21,7 @@ describe('in-rate-delay.map.util', () => {
   it('트림·반올림·부족수량(소요-입고)을 산출한다', () => {
     const row = mapDelayRow(dbRow);
     expect(row.serialNo).toBe('2026_001');
+    expect(row.modelName).toBe('ERL35C');
     expect(row.procTypeName).toBe('FE_사다리 사다리제관_53C');
     expect(row.delvQty).toBe(1);
     expect(row.shortQty).toBe(4); // 4 - 0

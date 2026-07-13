@@ -4,6 +4,9 @@ export class PopInRateDelayRowDto {
   @ApiProperty({ type: Number })
   modelSeq: number;
 
+  @ApiProperty({ type: String, description: '기종명 (_TDAUMinor)' })
+  modelName: string;
+
   @ApiProperty({ type: String })
   serialNo: string;
 

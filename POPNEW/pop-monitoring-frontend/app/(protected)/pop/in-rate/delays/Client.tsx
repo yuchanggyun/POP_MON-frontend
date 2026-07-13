@@ -83,7 +83,7 @@ export default function DelaysClient() {
       if (flowFilter && r.procTypeName !== flowFilter) return false;
       if (kw) {
         const hay =
-          `${modelNameOf(r.modelSeq)} ${r.serialNo} ${r.itemNo} ${r.itemName}`.toLowerCase();
+          `${r.modelName || modelNameOf(r.modelSeq)} ${r.serialNo} ${r.itemNo} ${r.itemName}`.toLowerCase();
         if (!hay.includes(kw)) return false;
       }
       return true;
@@ -278,7 +278,9 @@ export default function DelaysClient() {
                     key={`${r.modelSeq}|${r.serialNo}|${r.procTypeName}|${r.itemSeq}`}
                     style={{ background: i % 2 === 1 ? ZEBRA_BG : "white" }}
                   >
-                    <td className={CELL_TD}>{modelNameOf(r.modelSeq)}</td>
+                    <td className={CELL_TD}>
+                      {r.modelName || modelNameOf(r.modelSeq)}
+                    </td>
                     <td
                       className={`${CELL_TD} font-bold`}
                       style={{ fontFamily: NUM_FONT }}
