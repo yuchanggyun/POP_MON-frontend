@@ -15,7 +15,17 @@ describe('validateMasterRows', () => {
       ProcName: '조립',
       Remark: '',
       FileSeq: 0,
+      FileName: '',
     });
+  });
+  it('FileName 통과(U가 FileName을 널로 덮지 않도록) + 누락 시 빈문자 기본', () => {
+    expect(
+      validateMasterRows([
+        { ...v, WorkingTag: 'U', ProcSeq: 7, FileName: '도면.pdf' },
+      ])[0].FileName,
+    ).toBe('도면.pdf');
+    // FileName 미지정 → '' 기본
+    expect(validateMasterRows([v])[0].FileName).toBe('');
   });
   it('A/U는 ProcName 필수', () => {
     expect(() => validateMasterRows([{ ...v, ProcName: ' ' }])).toThrow(

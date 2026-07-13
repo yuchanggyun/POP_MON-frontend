@@ -165,6 +165,7 @@ export default function Client() {
       ProcName: String(r.data.ProcName ?? ""),
       Remark: String(r.data.Remark ?? ""),
       FileSeq: Number(r.data.FileSeq ?? 0),
+      FileName: String(r.data.FileName ?? ""),
     }));
     // 디테일: 부모키(ProcSeq)는 백엔드가 selectedProcSeq/채번값으로 주입 → 여기선 미포함.
     const detailPayload = detail.dirtyRows.map((r) => ({

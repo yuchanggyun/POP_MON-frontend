@@ -6,6 +6,7 @@ export interface MasterSaveRow {
   ProcName: string;
   Remark: string;
   FileSeq: number;
+  FileName: string;
 }
 export interface DetailSaveRow {
   WorkingTag: 'A' | 'U' | 'D';
@@ -37,6 +38,7 @@ export function validateMasterRows(input: unknown): MasterSaveRow[] {
       ProcName: procName,
       Remark: String(r.Remark ?? ''),
       FileSeq: Number(r.FileSeq ?? 0),
+      FileName: String(r.FileName ?? ''),
     };
   });
 }
