@@ -54,6 +54,19 @@ describe('MetaCrudExecutor.execQuery', () => {
     expect(byName.ServiceSeq).toBe(1111);
     expect(mssql._request.execute).toHaveBeenCalledWith('SpQuery');
   });
+
+  it('execQuery: def.dataBlock 우선 (없으면 reg.dataBlock)', async () => {
+    const mssql = mockMssql();
+    const executor = new MetaCrudExecutor(mssql as never);
+    const reg = { screenKey: 't', pgmSeq: 1, defaultServiceSeq: 1, writeGateEnvKey: 'X',
+      dataBlock: 'DataBlock2',
+      queries: { m: { sp: 'SpM', dataBlock: 'DataBlock1' }, d: { sp: 'SpD' } }, chains: {} } as never;
+    await executor.execQuery(reg, 'm', { A: 1 });
+    await executor.execQuery(reg, 'd', { A: 1 });
+    const xmls = mssql._request.input.mock.calls.filter((c: unknown[]) => c[0] === 'xmlDocument').map((c: unknown[]) => c[2]);
+    expect(xmls[0]).toContain('<DataBlock1>');  // def override
+    expect(xmls[1]).toContain('<DataBlock2>');  // reg fallback
+  });
 });
 
 describe('MetaCrudExecutor.execWriteChain', () => {
@@ -133,5 +146,18 @@ describe('MetaCrudExecutor.execWriteChain 후속생략(subsequent-step skip)', (
     expect(s2Xml).toContain('<X>1</X>');
     expect(tx.commit).toHaveBeenCalledTimes(1);
     expect(res.ok).toBe(true);
+  });
+
+  it('execWriteChain: chainDataBlocks[chainKey] 사용', async () => {
+    const { requests } = setupTx({});
+    const executor = new MetaCrudExecutor(mockMssqlForChain() as never);
+    const reg = { screenKey: 't', pgmSeq: 1, defaultServiceSeq: 1, writeGateEnvKey: 'X',
+      chainDataBlocks: { saveDetail: 'DataBlock2' },
+      queries: {}, chains: { saveDetail: [{ sp: 'SpC', input: 'original' }] } } as never;
+    await executor.execWriteChain(reg, 'saveDetail', [{ WorkingTag: 'A' }], 603);
+    const xml = requests[0].input.mock.calls.find(
+      (c: unknown[]) => c[0] === 'xmlDocument',
+    )?.[2];
+    expect(xml).toContain('<DataBlock2>');
   });
 });

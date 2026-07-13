@@ -33,7 +33,7 @@ export class MetaCrudExecutor {
     if (!def) throw new Error(`미등록 조회: ${reg.screenKey}.${queryKey}`);
     const request = this.mssql.request();
     this.bindStandardParams(request, {
-      xml: buildQueryEnvelope(fields, reg.dataBlock),
+      xml: buildQueryEnvelope(fields, def.dataBlock ?? reg.dataBlock),
       serviceSeq: def.serviceSeq ?? reg.defaultServiceSeq,
       workingTag: 'Q',
       userSeq,
@@ -53,10 +53,11 @@ export class MetaCrudExecutor {
     const chain = reg.chains[chainKey];
     if (!chain) throw new Error(`미등록 체인: ${reg.screenKey}.${chainKey}`);
     const whitelist = spWhitelist(reg);
+    const chainBlock = reg.chainDataBlocks?.[chainKey] ?? reg.dataBlock;
     const tx = new sql.Transaction(this.mssql.getPool());
     await tx.begin();
     try {
-      const originalXml = buildWriteEnvelope(rows, reg.dataBlock);
+      const originalXml = buildWriteEnvelope(rows, chainBlock);
       let previousRows: Record<string, unknown>[] = recordsToRows(rows);
       let lastRows: Record<string, unknown>[] = [];
       let executed = false;
@@ -73,7 +74,7 @@ export class MetaCrudExecutor {
         const xml =
           step.input === 'original'
             ? originalXml
-            : buildWriteEnvelope(previousRows, reg.dataBlock);
+            : buildWriteEnvelope(previousRows, chainBlock);
         const request = new sql.Request(tx);
         this.bindStandardParams(request, {
           xml,

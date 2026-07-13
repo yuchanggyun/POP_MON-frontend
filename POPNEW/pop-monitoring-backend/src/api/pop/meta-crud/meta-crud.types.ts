@@ -1,6 +1,8 @@
 export interface MetaCrudQueryDef {
   sp: string;
   serviceSeq?: number;
+  /** 조회별 봉투 데이터블록명 (미지정 시 reg.dataBlock → 'DataBlock1' 폴백) */
+  dataBlock?: string;
 }
 
 export interface MetaCrudWriteStep {
@@ -20,6 +22,8 @@ export interface MetaCrudRegistry {
   writeGateEnvKey: string;
   /** SP 봉투 데이터블록명 (기본 'DataBlock1'). 화면2 등 DataBlock2 SP는 명시. */
   dataBlock?: string;
+  /** 쓰기 체인별 봉투 데이터블록명 (미지정 시 reg.dataBlock → 'DataBlock1' 폴백). 화면3 디테일=DataBlock2. */
+  chainDataBlocks?: Record<string, string>;
 }
 
 export function spWhitelist(reg: MetaCrudRegistry): Set<string> {
