@@ -4,6 +4,7 @@ import { PopInRateModule } from './in-rate/in-rate.module';
 import { BaseLocationModule } from './base-location/base-location.module';
 import { LocationProcTypeModule } from './location-proc-type/location-proc-type.module';
 import { BaseProcessModule } from './base-process/base-process.module';
+import { ProcErrorModule } from './proc-error/proc-error.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { BaseProcessModule } from './base-process/base-process.module';
     BaseLocationModule,
     LocationProcTypeModule,
     BaseProcessModule,
+    ProcErrorModule,
   ],
 })
 export class PopModule {}
