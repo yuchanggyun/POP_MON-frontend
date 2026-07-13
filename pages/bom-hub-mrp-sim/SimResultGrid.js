@@ -1,31 +1,8 @@
 // MRP 시뮬 결과 그리드 — 조회 전용. SIM_COLS 순서 렌더.
+// SIM_COLS는 순수 모듈 mrpSimCodes.mjs에서 import — 서버 전용 mrpSim.mjs를 import하면 mssql이 번들에 끌려옴.
 import styles from './BomHubMrpSim.module.css';
+import { SIM_COLS } from '../../lib/mrpSimCodes.mjs';
 import { fmtQty } from '../../lib/mrpCodes.mjs';
-
-// SIM_COLS는 원래 ../../lib/mrpSim.mjs에서 import 예정이었으나(브리프 원안),
-// mrpSim.mjs가 최상단에서 `import { execQuerySpRows } from './ksXml.mjs'`를 갖고 있어
-// (ksXml.mjs → db.mjs → mssql/tedious → Node 내장 'tls') 클라이언트 번들에 서버전용 DB 체인이
-// 딸려와 "Module not found: Can't resolve 'tls'"로 컴파일 실패함(실측, next dev 3101 로그).
-// 이 저장소의 기존 관례(bomHub.mjs/bomHubCodes.mjs, mrp.mjs/mrpCodes.mjs처럼 순수상수와
-// 서버전용 DB 코드를 별도 파일로 분리)를 mrpSim.mjs는 따르지 않아 발생한 문제 — Task 5(프론트,
-// 신규 4파일 한정) 범위에서 lib/mrpSim.mjs를 수정할 수 없어 SIM_COLS를 여기 리터럴로 고정.
-// ⚠ mrpSim.mjs의 SIM_COLS(14컬럼)와 반드시 동기화 유지. 후속: lib/mrpSimCodes.mjs로 분리 권고.
-const SIM_COLS = [
-  { key: 'ItemNo', label: '자재번호', kind: 'text' },
-  { key: 'ItemName', label: '자재명', kind: 'text' },
-  { key: 'Spec', label: '규격', kind: 'text' },
-  { key: 'UnitName', label: '단위', kind: 'text' },
-  { key: 'OrderQty', label: '총 소요수량', kind: 'num' },
-  { key: 'OrderPlanQty', label: '순 소요수량', kind: 'num' },
-  { key: 'StkQty', label: '현재고', kind: 'num' },
-  { key: 'InQty', label: '입고예정', kind: 'num' },
-  { key: 'OutQty', label: '출고예정', kind: 'num' },
-  { key: 'AtpQty', label: '가용재고', kind: 'num' },
-  { key: 'PoQty', label: '발주권고량', kind: 'num' },
-  { key: 'OrderSerl', label: '순번', kind: 'text' },
-  { key: 'ItemSeq', label: '자재코드', kind: 'text' },
-  { key: 'UnitSeq', label: '단위코드', kind: 'text' },
-];
 
 export default function SimResultGrid({ rows, loading, error }) {
   if (error) return <div className={styles.error}>{error}</div>;
