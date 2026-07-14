@@ -38,8 +38,8 @@ const ITEM_FIELDS: FieldSpec[] = [
   { key: 'DelvDate', type: 'str', required: false, max: 20 },
   { key: 'SMInOutType', type: 'int', required: false },
   { key: 'Remark', type: 'str', required: false, max: 500 },
-  { key: 'StdUnitSeq', type: 'int', required: false },
-  { key: 'StdUnitQty', type: 'num', required: false },
+  { key: 'STDUnitSeq', type: 'int', required: false }, // [D1] .226 라이브 실측: OPENXML 요소=대문자 STD* (probe §2.4 소문자는 _SCOMLog 인자 표기 — XML 스키마 아님)
+  { key: 'STDUnitQty', type: 'num', required: false }, // [D1] 동일 근거
   { key: 'PJTSeq', type: 'int', required: false }, // SP ISNULL 0
   { key: 'WBSSeq', type: 'int', required: false },
   { key: 'CurrSeq', type: 'int', required: false },
