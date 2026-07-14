@@ -44,9 +44,9 @@ export default function LocationColumn({
             </span>
           </div>
         ) : (
-          cards.map((card) => (
+          cards.map((card, idx) => (
             <WaitingQueryCard
-              key={`${card.prodPlanSeq}:${card.procLocSeq}:${card.procName}`}
+              key={`${card.prodPlanSeq}:${card.procLocSeq}:${card.procName}:${card.procSeq ?? `i${idx}`}`}
               card={card}
             />
           ))

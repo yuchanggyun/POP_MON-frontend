@@ -14,6 +14,7 @@ export type WaitingCardDto = {
   serialNo: string;
   itemName: string;
   procLocSeq: number;
+  procSeq: number | null;
   procName: string;
   workStatusName: string;
   procError: boolean;
@@ -100,6 +101,7 @@ export function buildWaitingCards(
         serialNo: proc.serialNo,
         itemName: plan?.itemName ?? '',
         procLocSeq: proc.procLocSeq,
+        procSeq: proc.procSeq,
         procName: proc.procName,
         workStatusName: proc.workStatusName,
         procError: proc.procError,

@@ -45,6 +45,14 @@ describe('buildWaitingCards', () => {
     expect(cards.map((c) => c.workStatusName)).toEqual(['미진행', '부분진행']);
   });
 
+  it('procSeq를 카드에 전달 (key 유일성 근거 — null도 통과)', () => {
+    const cards = buildWaitingCards(
+      [proc({ procSeq: 100 }), proc({ prodPlanSeq: 2, procSeq: null })],
+      [], new Map(), '20260713');
+    expect(cards.find((c) => c.prodPlanSeq === 1)?.procSeq).toBe(100);
+    expect(cards.find((c) => c.prodPlanSeq === 2)?.procSeq).toBeNull();
+  });
+
   it('itemName은 plan(prodPlanSeq+procLocSeq) 조인, 미매칭은 빈문자 보존', () => {
     const cards = buildWaitingCards(
       [proc({}), proc({ prodPlanSeq: 99, procSeq: 200 })],

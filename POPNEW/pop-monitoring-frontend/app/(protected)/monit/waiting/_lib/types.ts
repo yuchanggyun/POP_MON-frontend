@@ -17,6 +17,7 @@ export const cardSchema = z.object({
   serialNo: z.string(),
   itemName: z.string(),
   procLocSeq: z.number(),
+  procSeq: z.number().nullable(),
   procName: z.string(),
   workStatusName: z.string(),
   procError: z.boolean(),

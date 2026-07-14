@@ -18,7 +18,7 @@ test("badgeTier: 5/10/30 이상(≥) 경계", () => {
 
 const card = (over: Partial<WaitingCardData>): WaitingCardData => ({
   prodPlanSeq: 1, prodPlanNo: "P1", modelName: "EAP70", serialNo: "#001",
-  itemName: "POWER CELL ASSY", procLocSeq: 10, procName: "밸브조립",
+  itemName: "POWER CELL ASSY", procLocSeq: 10, procSeq: 100, procName: "밸브조립",
   workStatusName: "미진행", procError: false, plannedQty: 1, completedQty: 0,
   lastWorkDate: null, lastWorkProcName: null, startDate: "20260701",
   waitingDays: 7,

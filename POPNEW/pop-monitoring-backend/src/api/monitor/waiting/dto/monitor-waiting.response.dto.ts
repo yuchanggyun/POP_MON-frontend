@@ -16,6 +16,7 @@ export class MonitorWaitingCardDto implements WaitingCardDto {
   @ApiProperty() serialNo!: string;
   @ApiProperty() itemName!: string;
   @ApiProperty() procLocSeq!: number;
+  @ApiProperty({ type: Number, nullable: true }) procSeq!: number | null;
   @ApiProperty() procName!: string;
   @ApiProperty() workStatusName!: string;
   @ApiProperty() procError!: boolean;
