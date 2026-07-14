@@ -12,6 +12,31 @@ export interface MetaCrudWriteStep {
   serviceSeq?: number;
 }
 
+/** 파이프라인 체인 페이로드 출처: 원본 배열('master'|'detail') | 직전 체인 출력행 투영 */
+export type PipelineSource =
+  | 'master'
+  | 'detail'
+  | { fromChainOutput: string; project: string[] };
+
+/**
+ * 선언형 ORDERED N-체인 저장의 한 체인 (스펙 §4.1).
+ * runPipeline이 배열 순서대로 실행하며 keyBag으로 전방 키스레딩.
+ */
+export interface PipelineChain {
+  /** keyBag 키 + reg.chains[key] 매핑 */
+  key: string;
+  /** 페이로드 출처: 원본 배열 | 직전 체인 출력행 투영 */
+  source: PipelineSource;
+  /** 봉투 데이터블록명 (chainDataBlocks와 동일 의미) */
+  dataBlock: string;
+  /** keyBag[from].scalar[field] 스칼라 → 각 페이로드 행에 type대로 스탬프 */
+  injectKeys?: { field: string; from: string; type: 'int' | 'string' }[];
+  /** 실행 후 출력행(WorkingTag='A' && Number(field)>0 첫 행)에서 스칼라 키 캡처 → keyBag[key].scalar */
+  exportKey?: { field: string; scope: 'scalar' };
+  /** 실행 후 전 출력행 캡처 → keyBag[key].rows */
+  exportRows?: boolean;
+}
+
 export interface MetaCrudRegistry {
   screenKey: string;
   pgmSeq: number;
@@ -24,6 +49,8 @@ export interface MetaCrudRegistry {
   dataBlock?: string;
   /** 쓰기 체인별 봉투 데이터블록명 (미지정 시 reg.dataBlock → 'DataBlock1' 폴백). 화면3 디테일=DataBlock2. */
   chainDataBlocks?: Record<string, string>;
+  /** 선언형 ORDERED N-체인 저장 (미지정 시 chains/chainDataBlocks 폴백). 화면4 3-체인 2단계 키스레딩. */
+  chainPipeline?: PipelineChain[];
 }
 
 export function spWhitelist(reg: MetaCrudRegistry): Set<string> {
