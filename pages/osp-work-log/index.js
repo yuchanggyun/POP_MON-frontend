@@ -15,25 +15,6 @@ const toLocalInput = (v) => {
   return d.toISOString().slice(0, 16);
 };
 
-// matrix cells + active 세션 병합 — (연삭품번, 공정, 생산계획) 단위 작업 행 평탄화.
-function buildWorklist(cells, activeByCell) {
-  const rows = [];
-  for (const c of cells || []) {
-    for (const bp of c.byPlan || []) {
-      const key = `${c.wanNo}|${c.proc}`;
-      const act = activeByCell ? activeByCell[key] : null;
-      rows.push({
-        model: c.model, wanNo: c.wanNo, part: c.part, proc: c.proc,
-        procName: ({ 256: '가공', 257: '열처리', 258: '연삭' })[c.proc] || String(c.proc),
-        prodPlanNo: bp.prodPlanNo, itemNo: bp.itemNo, vendorName: bp.vendorName,
-        pendingQty: Number(bp.pendingQty || 0),
-        activeCount: act ? act.activeCount : 0, lastStart: act ? act.lastStart : null,
-      });
-    }
-  }
-  return rows;
-}
-
 // ── [시작] 모달 (수량+시각) → POST start ─────────────────────
 function StartModal({ target, onClose, onDone }) {
   const [qty, setQty] = useState("");
@@ -151,9 +132,8 @@ function SessionPanel({ target, onClose, onDone }) {
   );
 }
 
-export default function OspWorkLogPage() {
-  const [cells, setCells] = useState([]);
-  const [activeByCell, setActiveByCell] = useState({});
+export default function OspWorkLogPage({ me }) {
+  const [worklistRows, setWorklistRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState(null);
   const [fModel, setFModel] = useState("전체");
@@ -166,18 +146,14 @@ export default function OspWorkLogPage() {
   const load = useCallback(async () => {
     setLoading(true); setErr(null);
     try {
-      const [mx, ac] = await Promise.all([
-        fetch("/api/process-inventory/matrix?companySeq=1&factUnit=0&includeFossil=0").then(r => r.json()),
-        fetch("/api/osp-work-log/active?companySeq=1").then(r => r.json()).catch(() => ({ ok: false })),
-      ]);
-      if (!mx.ok) throw new Error(mx.error || "matrix 오류");
-      setCells(mx.data.cells || []);
-      setActiveByCell(ac.ok ? (ac.data.byCell || {}) : {});
+      const r = await fetch("/api/osp-work-log/worklist?companySeq=1").then(x => x.json());
+      if (!r.ok) throw new Error(r.error || "작업목록 오류");
+      setWorklistRows(r.data.rows || []);
     } catch (e) { setErr(e.message); } finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const worklist = useMemo(() => buildWorklist(cells, activeByCell), [cells, activeByCell]);
+  const worklist = worklistRows;
 
   const rows = useMemo(() => worklist
     .filter(r => (fModel === "전체" || r.model === fModel))
@@ -205,6 +181,10 @@ export default function OspWorkLogPage() {
             <button onClick={load} disabled={loading} className={`${styles.btn} ${styles.btnPrimary}`}>
               {loading ? "조회중..." : "새로고침"}
             </button>
+            <span className={styles.filterLabel}>
+              로그인: {me.scoped ? me.custName : '전체(내부)'}{me.userName ? ` · ${me.userName}` : ''}
+            </span>
+            <button className={styles.btn} onClick={async () => { await fetch('/api/erp/auth/logout', { method: 'POST' }); window.location.href = '/erp/login?returnTo=/osp-work-log'; }}>로그아웃</button>
             <div className={styles.badge}>KSYSTEM</div>
           </div>
         </div>
@@ -232,13 +212,15 @@ export default function OspWorkLogPage() {
             {PROCS.map(p => <option key={p.v} value={p.v}>{p.n}</option>)}
           </select>
         </div>
-        <div className={styles.filterGroup}>
-          <span className={styles.filterLabel}>외주처</span>
-          <select className={styles.select} value={fCust} onChange={e => setFCust(e.target.value)}>
-            <option value="전체">전체 ({custs.length})</option>
-            {custs.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
+        {!me.scoped && (
+          <div className={styles.filterGroup}>
+            <span className={styles.filterLabel}>외주처</span>
+            <select className={styles.select} value={fCust} onChange={e => setFCust(e.target.value)}>
+              <option value="전체">전체 ({custs.length})</option>
+              {custs.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+        )}
         <div className={styles.filterGroup}>
           <span className={styles.filterLabel}>표시 {rows.length}건 / 전체 {worklist.length}건</span>
         </div>
@@ -308,4 +290,25 @@ export default function OspWorkLogPage() {
       {sessTarget && <SessionPanel target={sessTarget} onClose={() => setSessTarget(null)} onDone={load} />}
     </div>
   );
+}
+
+export async function getServerSideProps({ req }) {
+  const { requireSession } = await import('../../lib/erp/reqSession.mjs');
+  const { resolveScope } = await import('../../lib/erp/ospScope.mjs');
+  const sess = requireSession(req);
+  const scope = resolveScope(sess);
+  if (!scope.authed) {
+    return { redirect: { destination: '/erp/login?returnTo=/osp-work-log', permanent: false } };
+  }
+  let custName = '전체';
+  if (scope.scoped) {
+    const { getPool } = await import('../../lib/db.mjs');
+    const pool = await getPool();
+    const r = await pool.request()
+      .input('co', Number(sess.companySeq || 1))
+      .input('c', Number(scope.custSeq))
+      .query('SELECT TOP 1 CustName FROM _TDACust WHERE CompanySeq=@co AND CustSeq=@c');
+    custName = (r.recordset[0] && r.recordset[0].CustName) || String(scope.custSeq);
+  }
+  return { props: { me: { userName: sess.userName || '', scoped: scope.scoped, custSeq: scope.custSeq, custName } } };
 }
