@@ -1,4 +1,4 @@
-import { authenticate } from '../../../../lib/erp/auth.mjs';
+import { authenticate, sessionPayloadFromUser } from '../../../../lib/erp/auth.mjs';
 import { loadPolicy } from '../../../../lib/erp/policy.mjs';
 import { signSession, buildSetCookie } from '../../../../lib/erp/session.mjs';
 import { loginLimiter, sameOrigin } from '../../../../lib/erp/guard.mjs';
@@ -34,10 +34,7 @@ export default async function handler(req, res) {
     try { await recordLoginSuccess(result.user); }
     catch (e) { console.error('recordLoginSuccess error:', e.message); }
     const exp = Date.now() + 8 * 60 * 60 * 1000;
-    const token = signSession({
-      userSeq: result.user.userSeq, empSeq: result.user.empSeq,
-      companySeq: result.user.companySeq, userName: result.user.userName, exp,
-    });
+    const token = signSession(sessionPayloadFromUser(result.user, exp));
     res.setHeader('Set-Cookie', buildSetCookie(token));
     res.status(200).json({ user: result.user });
   } catch (e) {
