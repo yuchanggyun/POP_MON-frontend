@@ -172,6 +172,112 @@ describe('ProcTypeService', () => {
     expect(Number(itemRows[0].ProcTypeSeq)).toBe(77); // 시드 부모키 주입
   });
 
+  it('마스터 D: saveMaster 계단삭제 후 saveSub reconcile(센티넬 Serl=0)로 Sub 고아 정리', async () => {
+    const order: string[] = [];
+    const ewc = jest.fn().mockImplementation((_reg, chain: string) => {
+      order.push(chain);
+      return Promise.resolve({ ok: true, rows: [] });
+    });
+    const svc = make({ POP_META_PROCTYPE_WRITE_ENABLED: 'true' }, ewc);
+    const res = await svc.save({
+      master: [
+        { WorkingTag: 'D', ProcTypeSeq: 287, ProcTypeName: 'g', Remark: '' },
+      ],
+      detail: [],
+      selectedProcTypeSeq: 287,
+    });
+    // 마스터 Save는 master+Item만 계단삭제(Sub 미정리) → 후행 saveSub가 전역 고아삭제 트리거
+    expect(order).toEqual(['saveMaster', 'saveSub']);
+    const subRows = ewc.mock.calls.find((c) => c[1] === 'saveSub')![2] as Array<
+      Record<string, unknown>
+    >;
+    expect(subRows).toHaveLength(1); // 센티넬 1행(빈 페이로드는 실행기가 SubSave 스킵)
+    expect(Number(subRows[0].Serl)).toBe(0); // Serl=0 → orphan-delete만, INSERT/UPDATE 미발생
+    expect(res.ok).toBe(true);
+  });
+
+  it('detail A+D 혼재: saveSub 페이로드에서 D행 제외(재삽입 방지)', async () => {
+    const ewc = jest.fn().mockImplementation((_reg, chain: string) => {
+      if (chain === 'saveMaster')
+        return Promise.resolve({
+          ok: true,
+          rows: [{ WorkingTag: 'A', ProcTypeSeq: 900, Status: 0 }],
+        });
+      if (chain === 'saveItem')
+        // ItemSave는 A·D행 모두 echo(SELECT * FROM #temp)
+        return Promise.resolve({
+          ok: true,
+          rows: [
+            {
+              WorkingTag: 'A',
+              ProcTypeSeq: 900,
+              Serl: 1,
+              BizUnit: 3,
+              WC: 0,
+              TimeUnit: 6050,
+              StdWorkTime: 1,
+            },
+            {
+              WorkingTag: 'D',
+              ProcTypeSeq: 900,
+              Serl: 2,
+              BizUnit: 3,
+              WC: 0,
+              TimeUnit: 6050,
+              StdWorkTime: 1,
+            },
+          ],
+        });
+      return Promise.resolve({ ok: true, rows: [] });
+    });
+    const svc = make({ POP_META_PROCTYPE_WRITE_ENABLED: 'true' }, ewc);
+    await svc.save({
+      master: [
+        { WorkingTag: 'A', ProcTypeSeq: 0, ProcTypeName: 'n', Remark: '' },
+      ],
+      detail: [detailA],
+      selectedProcTypeSeq: 0,
+    });
+    const subRows = ewc.mock.calls.find((c) => c[1] === 'saveSub')![2] as Array<
+      Record<string, unknown>
+    >;
+    expect(subRows).toHaveLength(1); // D행 제외 → A행만
+    expect(Number(subRows[0].Serl)).toBe(1);
+    expect(subRows.some((r) => String(r.WorkingTag) === 'D')).toBe(false);
+  });
+
+  it('detail 전량 D: saveSub 센티넬(Serl=0)로 호출되어 전역 고아삭제만 트리거', async () => {
+    const ewc = jest.fn().mockImplementation((_reg, chain: string) => {
+      if (chain === 'saveItem')
+        return Promise.resolve({
+          ok: true,
+          rows: [
+            {
+              WorkingTag: 'D',
+              ProcTypeSeq: 77,
+              Serl: 5,
+              BizUnit: 3,
+              WC: 0,
+              TimeUnit: 6050,
+              StdWorkTime: 1,
+            },
+          ],
+        });
+      return Promise.resolve({ ok: true, rows: [] });
+    });
+    const svc = make({ POP_META_PROCTYPE_WRITE_ENABLED: 'true' }, ewc);
+    await svc.save({
+      master: [],
+      detail: [{ WorkingTag: 'D', Serl: 5, ProcNo: 2 }],
+      selectedProcTypeSeq: 77,
+    });
+    const subCall = ewc.mock.calls.find((c) => c[1] === 'saveSub');
+    expect(subCall).toBeDefined();
+    const subRows = subCall![2] as Array<Record<string, unknown>>;
+    expect(subRows).toHaveLength(1);
+    expect(Number(subRows[0].Serl)).toBe(0); // 센티넬 — D행(Serl=5)이 아니라 무해 센티넬
+  });
+
   it('lookups: 5리스트 Promise.all 반환', async () => {
     const svc = make({});
     const lk = await svc.lookups();

@@ -119,8 +119,10 @@ export class ProcTypeService {
         );
     }
 
-    // 2) 마스터 D: 마스터 Save가 Item을 ProcTypeSeq JOIN으로 계단삭제(recon §7-6).
-    //    Sub 고아는 SubSave 전역 고아삭제가 후속 저장에서 정리(스펙 §4.4). saveMaster 체인만 실행.
+    // 2) 마스터 D: 마스터 Save가 master+Item만 ProcTypeSeq JOIN 계단삭제(recon §7-6).
+    //    ⚠ 마스터 Save SP는 Sub를 손대지 않음(Task 7 실증) → 삭제된 Item의 Sub가 고아로 남음.
+    //    따라서 saveMaster 직후 saveSub reconcile을 강제 호출 → SubSave_POP 전역 고아삭제로 같은
+    //    사이클 내에 정리(빈 페이로드는 실행기가 SubSave를 스킵하므로 Serl=0 센티넬로 강제).
     if (hasMasterDelete) {
       const masterResult = await this.executor.execWriteChain(
         PROC_TYPE_REGISTRY,
@@ -128,7 +130,13 @@ export class ProcTypeService {
         master as unknown as Record<string, unknown>[],
         userSeq,
       );
-      return { ok: masterResult.ok, results: { saveMaster: masterResult } };
+      if (!masterResult.ok)
+        return { ok: false, results: { saveMaster: masterResult } };
+      const subResult = await this.reconcileSub([], userSeq);
+      return {
+        ok: masterResult.ok && subResult.ok,
+        results: { saveMaster: masterResult, saveSub: subResult },
+      };
     }
 
     // 3) 부모 미확정 + 디테일 존재: 마스터만 실행 후 디테일 거부(기존 동작 보존)
@@ -154,11 +162,11 @@ export class ProcTypeService {
       };
     }
 
-    // 4) A/U 흐름: 3-체인 선언형 파이프라인.
-    //    - 마스터 A: 파이프라인이 채번 ProcTypeSeq를 export → Item·Sub에 int 주입
+    // 4) A/U 흐름: 선언형 파이프라인(saveMaster→saveItem) + 서비스 saveSub reconcile.
+    //    - 마스터 A: 파이프라인이 채번 ProcTypeSeq를 export → Item에 int 주입
     //    - selectedProcTypeSeq>0(기존 부모, 마스터 미변경/U): keyBag에 부모키 시드
-    //    - Serl 피드포워드: saveSub source={fromChainOutput:'saveItem'} — ItemSave 출력행(채번 Serl echo)
-    //      을 자원 6컬럼으로 투영(실측 ItemCheck SP L434-440: SET Serl=@Serl+DataSeq → SELECT * FROM #temp)
+    //    - Serl 피드포워드: saveItem 출력행이 채번 Serl을 행별 echo(ItemCheck SP L434-440: SET Serl=@Serl+DataSeq
+    //      → SELECT * FROM #temp)한다. 서비스가 그 출력행에서 자원 6컬럼을 투영하되 D행은 제외(재삽입 방지).
     const seedKeyBag: Record<
       string,
       { scalar?: Record<string, unknown>; rows?: Record<string, unknown>[] }
@@ -176,14 +184,60 @@ export class ProcTypeService {
       userSeq,
       seedKeyBag,
     );
+
+    // saveItem이 돌았으면(디테일 존재) Sub를 reconcile. D행 제외 투영으로 재삽입 방지 +
+    // 전량-D면 빈 투영 → 센티넬이 전역 고아삭제만 트리거.
+    let subResult: WriteChainResult | null = null;
+    if (pipe.ok && detail.length > 0 && pipe.results.saveItem) {
+      const itemOut = pipe.results.saveItem.rows ?? [];
+      const subPayload = itemOut
+        .filter((r) => str(r.WorkingTag) !== 'D')
+        .map((r) => this.projectResource(r));
+      subResult = await this.reconcileSub(subPayload, userSeq);
+    }
+
     return {
-      ok: pipe.ok,
+      ok: pipe.ok && (subResult ? subResult.ok : true),
       results: {
         saveMaster: pipe.results.saveMaster ?? null,
         saveItem: pipe.results.saveItem ?? null,
-        saveSub: pipe.results.saveSub ?? null,
+        saveSub: subResult,
       },
     };
+  }
+
+  /** saveItem 출력행 → Sub 자원 6컬럼 투영(Serl 포함). WorkingTag는 SubSave가 미사용. */
+  private projectResource(r: Record<string, unknown>): Record<string, unknown> {
+    const cols = [
+      'ProcTypeSeq',
+      'Serl',
+      'BizUnit',
+      'WC',
+      'TimeUnit',
+      'StdWorkTime',
+    ];
+    const out: Record<string, unknown> = {};
+    for (const c of cols) if (c in r) out[c] = r[c];
+    return out;
+  }
+
+  /**
+   * saveSub 체인 실행. SubSave_POP 상단 전역 고아삭제(L36-38: Item에 없는 Sub DELETE)는
+   * temp 내용과 무관하게 실행되나, 실행기의 K-WF 후속생략(직전출력 0행이면 SubSave 스킵)
+   * 때문에 빈 페이로드로는 SubSave가 안 돈다 → Serl=0 센티넬 1행으로 강제.
+   * 센티넬은 UPDATE/INSERT 양쪽 `ISNULL(Serl,0)>0` 가드에 걸려 부작용 0(순수 고아삭제 트리거).
+   */
+  private async reconcileSub(
+    rows: Record<string, unknown>[],
+    userSeq: number,
+  ): Promise<WriteChainResult> {
+    const input = rows.length > 0 ? rows : [{ WorkingTag: 'U', Serl: 0 }];
+    return this.executor.execWriteChain(
+      PROC_TYPE_REGISTRY,
+      'saveSub',
+      input,
+      userSeq,
+    );
   }
 
   private parentUndeterminedItem(): WriteChainResult {

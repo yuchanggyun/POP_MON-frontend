@@ -45,10 +45,14 @@ export const PROC_TYPE_REGISTRY: MetaCrudRegistry = {
     saveItem: 'DataBlock2',
     saveSub: 'DataBlock2',
   },
-  // 선언형 ORDERED 3-체인 + 2단계 키스레딩(스펙 §4.1·§4.2).
+  // 선언형 ORDERED 파이프라인 = saveMaster → saveItem (스펙 §4.1). ProcTypeSeq 키스레딩만 선언형.
   //  saveMaster: 채번 ProcTypeSeq(WorkingTag='A') scalar export.
-  //  saveItem:   ProcTypeSeq(int) 주입 + 출력행(채번 Serl echo — ItemCheck SP L434-440 실측) 캡처.
-  //  saveSub:    saveItem 출력행을 자원 6컬럼으로 투영(Serl 이미 실림 = 피드포워드).
+  //  saveItem:   ProcTypeSeq(int) 주입. 출력행(채번 Serl echo — ItemCheck SP L434-440 실측)은 pipe.results로 회수.
+  // ⚠ saveSub는 파이프라인에 넣지 않는다(Task 7 게이트 수정). 이유 2가지:
+  //   ① fromChainOutput은 saveItem 출력의 D행까지 실어 → SubSave_POP INSERT(L51-55, Item 미검사)가
+  //      전역 고아삭제로 지운 Sub를 즉시 재삽입 → detail-D 잔여 고아.
+  //   ② source 0행이면 파이프라인이 체인을 스킵 → 마스터-D/전량-D 시 SubSave 전역 고아삭제가 안 돎.
+  //   → saveSub는 서비스가 (D행 제외 투영 + 빈 경우 Serl=0 센티넬)로 직접 reconcile 호출(proc-type.service.ts).
   chainPipeline: [
     {
       key: 'saveMaster',
@@ -61,22 +65,6 @@ export const PROC_TYPE_REGISTRY: MetaCrudRegistry = {
       source: 'detail',
       dataBlock: 'DataBlock2',
       injectKeys: [{ field: 'ProcTypeSeq', from: 'saveMaster', type: 'int' }],
-      exportRows: true,
-    },
-    {
-      key: 'saveSub',
-      source: {
-        fromChainOutput: 'saveItem',
-        project: [
-          'ProcTypeSeq',
-          'Serl',
-          'BizUnit',
-          'WC',
-          'TimeUnit',
-          'StdWorkTime',
-        ],
-      },
-      dataBlock: 'DataBlock2',
     },
   ],
   writeGateEnvKey: 'POP_META_PROCTYPE_WRITE_ENABLED',
