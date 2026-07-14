@@ -202,7 +202,7 @@ export default function Client() {
   };
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-4 p-6">
+    <main className="mx-auto flex max-w-[1600px] flex-col gap-4 p-6">
       <h1 className="text-lg font-semibold">{screen.caption.replace("_evdm", "")}</h1>
       <SearchBar
         controls={screen.searchControls}
@@ -212,7 +212,8 @@ export default function Client() {
         onSubmit={queryMaster}
       />
 
-      <section className="flex flex-col gap-2">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <section className="flex min-w-0 flex-col gap-2 lg:w-2/5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium text-gray-700">공정명 (마스터)</h2>
           <CrudToolbar
@@ -238,7 +239,7 @@ export default function Client() {
         />
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section className="flex min-w-0 flex-col gap-2 lg:w-3/5">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-medium text-gray-700">
             공정별 생산로케이션 (디테일)
@@ -286,6 +287,7 @@ export default function Client() {
           comboItems={comboItems}
         />
       </section>
+      </div>
 
       <MessageDialog
         state={message ? { title: DIALOG_TITLE, message } : null}
