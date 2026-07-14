@@ -1,4 +1,4 @@
-// app/(protected)/monit/hed/HedAt4kDashboardClient.tsx
+// app/(protected)/monit/hed/HedAt4kDashboardClient.tsx — AT사업부 3840×2160 네이티브
 "use client";
 
 import { useState } from "react";

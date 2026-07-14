@@ -1,3 +1,4 @@
+// app/(protected)/monit/hed/_components/fourk/Leadtime4kTable.tsx
 import type { LeadtimeWorstRow } from "../../_lib/types";
 import { fmt1 } from "../../_lib/utils";
 

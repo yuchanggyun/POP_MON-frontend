@@ -1,3 +1,4 @@
+// app/(protected)/monit/hed/_components/fourk/ErrorType4kTable.tsx
 import type { ProcErrorTypeRow } from "../../_lib/types";
 import { fmtInt } from "../../_lib/utils";
 

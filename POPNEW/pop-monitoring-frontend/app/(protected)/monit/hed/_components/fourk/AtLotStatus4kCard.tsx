@@ -1,3 +1,4 @@
+// app/(protected)/monit/hed/_components/fourk/AtLotStatus4kCard.tsx
 // 로트 현황 3분해 카드 4K판 (Kpi4kCard 프레임과 동일 스타일)
 interface Props {
   done: number | null | undefined;

@@ -1,4 +1,4 @@
-// app/(protected)/monit/hed/Hed4kDashboardClient.tsx
+// app/(protected)/monit/hed/Hed4kDashboardClient.tsx — 3840×2160 네이티브 (B안 가로 재구성)
 "use client";
 
 import { useState } from "react";

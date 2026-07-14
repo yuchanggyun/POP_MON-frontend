@@ -1,3 +1,4 @@
+// app/(protected)/monit/hed/_components/fourk/Trend4kChart.tsx
 // 4K 대형 추이 차트 — 월별 수치 라벨 상시 표시 + Y축 눈금 수치
 import type { TrendPoint } from "../../_lib/types";
 

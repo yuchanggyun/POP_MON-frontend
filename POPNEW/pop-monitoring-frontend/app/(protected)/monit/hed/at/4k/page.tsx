@@ -1,4 +1,4 @@
-// app/(protected)/monit/hed/at/4k/page.tsx
+// app/(protected)/monit/hed/at/4k/page.tsx — 4K(3840×2160) 네이티브 사이니지
 import HedAt4kDashboardClient from "../../HedAt4kDashboardClient";
 
 export const metadata = {

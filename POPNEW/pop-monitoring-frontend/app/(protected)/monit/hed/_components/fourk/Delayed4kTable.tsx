@@ -1,3 +1,4 @@
+// app/(protected)/monit/hed/_components/fourk/Delayed4kTable.tsx
 import type { AtDelayedLotRow } from "../../_lib/atTypes";
 import { fmtInt } from "../../_lib/utils";
 

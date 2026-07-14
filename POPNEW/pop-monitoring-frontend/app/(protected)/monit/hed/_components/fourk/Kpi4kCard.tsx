@@ -1,3 +1,4 @@
+// app/(protected)/monit/hed/_components/fourk/Kpi4kCard.tsx
 // 4K 네이티브 KPI 카드 — 1920 KpiCard와 동일 인터페이스, 스케일만 4K
 interface Props {
   title: string;
