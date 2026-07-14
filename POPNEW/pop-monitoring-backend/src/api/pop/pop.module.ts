@@ -4,6 +4,7 @@ import { PopInRateModule } from './in-rate/in-rate.module';
 import { BaseLocationModule } from './base-location/base-location.module';
 import { LocationProcTypeModule } from './location-proc-type/location-proc-type.module';
 import { BaseProcessModule } from './base-process/base-process.module';
+import { ProcTypeModule } from './proc-type/proc-type.module';
 import { ProcErrorModule } from './proc-error/proc-error.module';
 import { SpeedModule } from './speed/speed.module';
 import { LeadTimeModule } from './lead-time/lead-time.module';
@@ -16,6 +17,7 @@ import { UnitProgressModule } from './unit-progress/unit-progress.module';
     BaseLocationModule,
     LocationProcTypeModule,
     BaseProcessModule,
+    ProcTypeModule,
     ProcErrorModule,
     SpeedModule,
     LeadTimeModule,
