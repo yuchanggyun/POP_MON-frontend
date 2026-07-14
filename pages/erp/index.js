@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import s from './Erp.module.css';
 import { resolvePgmRoute } from '../../lib/erp/pgmRegistry.mjs';
+import { requireSession, requireSessionOrRedirect } from '../../lib/erp/reqSession.mjs';
 
 function Node({ node, onOpen, depth }) {
   const [open, setOpen] = useState(depth < 1);
@@ -69,10 +70,10 @@ export default function ErpShell() {
 
 // SSR 가드(스펙 §7): 무세션→로그인, 벤더(1002)→/osp-work-log(내부 ERP 셸 비노출).
 // 클라이언트 useEffect 가드는 방어심화로 유지.
-export async function getServerSideProps({ req }) {
-  const { requireSession } = await import('../../lib/erp/reqSession.mjs');
+export function getServerSideProps({ req }) {
+  const guard = requireSessionOrRedirect(req);
+  if (guard.redirect) return guard;
   const sess = requireSession(req);
-  if (!sess) return { redirect: { destination: '/erp/login', permanent: false } };
   if (Number(sess.userType) === 1002) return { redirect: { destination: '/osp-work-log', permanent: false } };
   return { props: {} };
 }
