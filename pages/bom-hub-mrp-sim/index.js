@@ -43,7 +43,7 @@ export default function BomHubMrpSimPage() {
       .then((r) => r.json())
       .then((j) => { if (seq !== reqSeq.current) return; if (j.ok) setOrders(j.data.rows); else setError((e) => ({ ...e, orders: j.error })); })
       .catch(() => { if (seq === reqSeq.current) setError((e) => ({ ...e, orders: '호기 목록 조회 실패' })); })
-      .finally(() => { if (seq === reqSeq.current) setLoading((l) => ({ ...l, orders: false })); });
+      .finally(() => { if (seq === reqSeq.current) setLoading((l) => ({ ...l, orders: false, sim: false })); });
   }, []);
 
   const onBiz = (v) => { setBizUnit(v); setSpecSeq(0); loadCodes(v); setOrders(null); setChecked(new Set()); setSimRows(null); setError({ orders: null, sim: null }); setSnap(null); setSaveInfo(null); setHist({ open: false, items: null, loading: false, error: null }); };
