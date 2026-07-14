@@ -46,6 +46,7 @@ export class HedWipRepository {
           FROM   EVDM_TPDPOPDailyProdPlan pp
           WHERE  pp.CompanySeq = w.CompanySeq AND pp.ProdPlanSeq = w.ProdPlanSeq
             AND  pp.PoPProcSeq = w.PoPProcSeq AND pp.ProcSeq = w.ProcSeq
+          ORDER BY pp.PoPProcSerl              -- 동률 방어(worker-status 관용구) — TOP 1 결정성 보장
         ) x
         WHERE  w.CompanySeq = @CompanySeq AND w.FactUnit = @FactUnit
           AND  (ISDATE(NULLIF(w.WorkingENDDate, '')) = 1 OR ISDATE(NULLIF(w.WorkingSTDate, '')) = 1)
