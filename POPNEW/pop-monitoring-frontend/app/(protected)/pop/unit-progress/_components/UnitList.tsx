@@ -40,6 +40,9 @@ export default function UnitList({ units, selected, loading, onSelect }: Props) 
             >
               <div className="flex items-baseline justify-between">
                 <span className="text-[12.5px] font-extrabold text-[#26324a]">
+                  <span className="mr-1.5 text-[10px] font-bold text-[#b7c0cd]">
+                    {String(u.qno).padStart(2, "0")}
+                  </span>
                   {u.modelName || `기종 ${u.modelSeq}`} #{u.serialNo}
                 </span>
                 <span className="text-[12px] font-extrabold" style={{ color: barColor(u.progressPct) }}>
