@@ -73,6 +73,15 @@ export default function UnitProgressClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [factUnit]);
 
+  // 사업부 변경 시 기종 콤보 재조회 (스펙 §4 — 사업부 필터 반영)
+  useEffect(() => {
+    if (factUnit <= 0) return;
+    setModelSeq(0);
+    fetchFilters(factUnit, apiBase)
+      .then((f) => setFilters((prev) => ({ ...prev, models: f.models })))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, [factUnit, apiBase]);
+
   const select = useCallback(
     async (prodPlanSeq: number) => {
       setSelected(prodPlanSeq);
