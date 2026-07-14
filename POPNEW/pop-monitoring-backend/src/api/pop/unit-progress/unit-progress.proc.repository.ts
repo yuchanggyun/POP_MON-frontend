@@ -102,6 +102,7 @@ export class UnitProgressProcRepository extends UnitProgressRepository {
    * 호기별 완료/전체 공정 집계.
    * IN-리스트는 SP1 결과의 ProdPlanSeq(정수)만 — Number.isInteger 가드 후 인라인
    * (기존 deptList 관례. 임의 사용자 입력 아님)
+   * EXISTS-in-SUM은 SQL Server 불가(2026-07-14 실DB 실측) → DISTINCT 파생 LEFT JOIN
    */
   async fetchProgress(prodPlanSeqs: number[]): Promise<RawProgressRow[]> {
     const seqs = prodPlanSeqs.filter((n) => Number.isInteger(n) && n > 0);
@@ -113,18 +114,23 @@ export class UnitProgressProcRepository extends UnitProgressRepository {
       .query(`
         SELECT P.ProdPlanSeq,
                COUNT(*) AS total,
-               SUM(CASE WHEN EXISTS (
-                     SELECT 1 FROM EVDM_TPDPOPDailyWork W WITH(NOLOCK)
-                     WHERE W.CompanySeq = P.CompanySeq
-                       AND W.ProdPlanSeq = P.ProdPlanSeq
-                       AND W.PoPProcSeq = P.PoPProcSeq
-                       AND W.ProcTypeSeq = P.ProcTypeSeq
-                       AND W.ProcSeq = P.ProcSeq
-                       AND ${DONE_COND}
-                   ) THEN 1 ELSE 0 END) AS done
-        FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
-        WHERE P.CompanySeq = @CompanySeq
-          AND P.ProdPlanSeq IN (${list})
+               SUM(CASE WHEN dw.ProdPlanSeq IS NOT NULL THEN 1 ELSE 0 END) AS done
+        FROM (
+          SELECT DISTINCT ProdPlanSeq, PoPProcSeq, ProcTypeSeq, ProcSeq
+          FROM EVDM_TPDPOPDailyProdPlan WITH(NOLOCK)
+          WHERE CompanySeq = @CompanySeq
+            AND ProdPlanSeq IN (${list})
+        ) P
+        LEFT JOIN (
+          SELECT DISTINCT W.ProdPlanSeq, W.PoPProcSeq, W.ProcTypeSeq, W.ProcSeq
+          FROM EVDM_TPDPOPDailyWork W WITH(NOLOCK)
+          WHERE W.CompanySeq = @CompanySeq
+            AND ${DONE_COND}
+        ) dw
+          ON dw.ProdPlanSeq = P.ProdPlanSeq
+         AND dw.PoPProcSeq = P.PoPProcSeq
+         AND dw.ProcTypeSeq = P.ProcTypeSeq
+         AND dw.ProcSeq = P.ProcSeq
         GROUP BY P.ProdPlanSeq
       `);
     return (result.recordset ?? []) as RawProgressRow[];
