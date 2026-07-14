@@ -62,6 +62,25 @@ export const procTypeBehaviors = {
   },
 };
 
+/** 표시 시점 코드헬프 이름 해석(스펙 §5 — 필수). 디테일 SubQuery(evdm_SPDPOPProcTypeSubQuery)는
+ *  BizUnitName/SMToProcMovTypeName/TimeUnitName을 반환하지 않고 seq 코드(BizUnit/SMToProcMovQty/TimeUnit)만
+ *  주므로, lookups로 이름을 채워 '표시 시점부터' 콤보 이름이 보이게 한다(더블클릭 편집 전에도).
+ *  ProcName/WCName은 쿼리가 이름을 조인 반환하므로 손대지 않는다. 불변: 새 행 객체 생성.
+ *  seq 코드는 그대로 보존 → 편집 시 seqField 왕복 정상. lk 미로드(빈 리스트)면 ''로 남고 lk 도착 후 재해석. */
+export function enrichDetailNames(
+  rows: Record<string, unknown>[],
+  lk: Lookups,
+): Record<string, unknown>[] {
+  const nameOf = (list: LookupRow[], code: unknown): string =>
+    list.find((it) => String(it.seq) === String(code ?? ""))?.name ?? "";
+  return rows.map((r) => ({
+    ...r,
+    BizUnitName: nameOf(lk.factUnits, r.BizUnit),
+    SMToProcMovTypeName: nameOf(lk.movTypes, r.SMToProcMovQty),
+    TimeUnitName: nameOf(lk.timeUnits, r.TimeUnit),
+  }));
+}
+
 /** mtd12(ChkProc Lua) 이식: IsLastProc는 ProcType당 단일선택.
  *  한 행을 '1'로 켜면 다른 전 행의 IsLastProc를 '0'으로 내려야 한다.
  *  updateCell은 단일행만 갱신하므로, Client가 이 목록의 각 key에 대해 IsLastProc='0'을 개별 적용한다

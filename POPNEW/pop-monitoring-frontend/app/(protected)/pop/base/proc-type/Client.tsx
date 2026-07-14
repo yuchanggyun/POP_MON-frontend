@@ -13,6 +13,7 @@ import {
   procTypeBehaviors as behaviors,
   DETAIL_CODEHELP,
   DETAIL_COMBO_KEY,
+  enrichDetailNames,
   lastProcKeysToClear,
   Lookups,
 } from "./behaviors";
@@ -118,6 +119,8 @@ export default function Client() {
     timeUnits: [],
   });
   const [selectedProcTypeSeq, setSelectedProcTypeSeq] = useState<number>(0);
+  // 드릴로 로드한 디테일 원본(SP 반환 그대로) — lookups 로드 순서와 무관하게 이름을 재해석하기 위한 원천.
+  const [rawDetail, setRawDetail] = useState<Record<string, unknown>[]>([]);
   const [masterSel, setMasterSel] = useState<string | null>(null);
   const [detailSel, setDetailSel] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -145,6 +148,14 @@ export default function Client() {
       .catch((e: Error) => setMessage(`콤보 로드 실패: ${e.message}`));
   }, []);
 
+  // 표시 시점 이름 해석(스펙 §5): 원본 디테일 + 현재 lookups로 3 이름 컬럼을 채워 그리드에 로드.
+  // rawDetail(드릴) 또는 lk(콤보 늦게 도착) 변경 시 재해석 → 로드 순서에 견고. seq 코드는 보존되어 편집 왕복 정상.
+  useEffect(() => {
+    detail.load(enrichDetailNames(rawDetail, lk));
+    // detail.load는 useCrudGrid가 매 렌더 새로 만드는 함수라 deps에 넣으면 루프 → 의도적 제외.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawDetail, lk]);
+
   const queryMaster = async () => {
     setLoading(true);
     try {
@@ -153,7 +164,7 @@ export default function Client() {
         anyRow,
       );
       master.load(data as unknown as Record<string, unknown>[]);
-      detail.load([]);
+      setRawDetail([]); // 디테일 비움(effect가 load([]))
       setSelectedProcTypeSeq(0);
       setMasterSel(null);
       setDetailSel(null);
@@ -172,7 +183,7 @@ export default function Client() {
         `/api/pop/base/proc-type/detail?procTypeSeq=${procTypeSeq}`,
         anyRow,
       );
-      detail.load(data as unknown as Record<string, unknown>[]);
+      setRawDetail(data as unknown as Record<string, unknown>[]); // effect가 이름 해석 후 detail.load
     } catch (e) {
       setMessage(`디테일 조회 실패: ${(e as Error).message}`);
     }
