@@ -25,7 +25,8 @@ export function buildEnvelope(fields: Record<string, unknown>): string {
 
 /** SP1 evdm_SPDPOPModelSerialMonthlyQuery 결과 행 (사용 컬럼만) */
 export interface RawUnitRow {
-  QNo: number;
+  /** ROW_NUMBER() bigint — mssql 드라이버가 문자열 반환(2026-07-14 라이브 실측) */
+  QNo: number | string;
   ModelSeq: number;
   ModelName: string | null;
   SerialNo: string;
@@ -209,7 +210,7 @@ export function assembleUnits(
       const done = p?.done ?? 0;
       const total = p?.total ?? 0;
       return {
-        qno: r.QNo,
+        qno: Number(r.QNo),
         prodPlanSeq: r.ProdPlanSeq,
         prodPlanNo: (r.ProdPlanNo ?? '').trim(),
         modelSeq: r.ModelSeq,

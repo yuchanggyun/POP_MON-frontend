@@ -141,6 +141,29 @@ describe('assembleUnits', () => {
     );
     expect(units.map((u) => u.qno)).toEqual([1, 2, 3]);
   });
+
+  it('QNo 문자열 입력(드라이버 반환) → Number 강제 변환 + 정렬 정상 (2026-07-14)', () => {
+    const units = assembleUnits(
+      [
+        {
+          QNo: '7' as unknown as number, ModelSeq: 1, ModelName: 'M1', SerialNo: 'S7',
+          ProdPlanNo: 'PP-7', ProdPlanSeq: 907,
+          ProdPlanSrtDate: '20260601', ProdPlanEndDate: '20260830',
+          RecentWorkingDate: null,
+        },
+        {
+          QNo: '3' as unknown as number, ModelSeq: 1, ModelName: 'M3', SerialNo: 'S3',
+          ProdPlanNo: 'PP-3', ProdPlanSeq: 903,
+          ProdPlanSrtDate: '20260601', ProdPlanEndDate: '20260830',
+          RecentWorkingDate: null,
+        },
+      ],
+      [],
+    );
+    expect(units[0].qno).toBe(3);
+    expect(units[1].qno).toBe(7);
+    expect(typeof units[0].qno).toBe('number');
+  });
 });
 
 describe('assembleDetail', () => {
