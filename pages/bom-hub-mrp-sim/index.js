@@ -94,6 +94,8 @@ export default function BomHubMrpSimPage() {
   }, [hist.open, loadHistList]);
 
   // 스냅샷 로드 — 결과 그리드에 과거 실행 결과 표시. 호기 선택(checked)은 불변. reqSeq 공용 가드.
+  // loadSnap이 결과 패널의 최신-승자가 되면 진행중이던 runSim의 finally는 가드에 막혀 loading.sim을 못 내리므로
+  // 여기서 명시적으로 종료 — 스냅샷 rows 스피너 가림/실행버튼 고착 방지.
   const loadSnap = useCallback((id) => {
     const seq = ++reqSeq.current;
     setError((e) => ({ ...e, sim: null }));
@@ -110,7 +112,8 @@ export default function BomHubMrpSimPage() {
           setHist((h) => ({ ...h, error: j.code === 'NOT_FOUND' ? '삭제되었거나 존재하지 않는 이력입니다' : (j.error || '이력 조회 실패') }));
         }
       })
-      .catch(() => { if (seq === reqSeq.current) setHist((h) => ({ ...h, error: '이력 조회 실패' })); });
+      .catch(() => { if (seq === reqSeq.current) setHist((h) => ({ ...h, error: '이력 조회 실패' })); })
+      .finally(() => { if (seq === reqSeq.current) setLoading((l) => ({ ...l, sim: false })); });
   }, []);
 
   const delSnap = useCallback((id) => {
@@ -118,12 +121,16 @@ export default function BomHubMrpSimPage() {
     fetch(`/api/bom-hub-mrp-sim/history/${id}`, { method: 'DELETE' })
       .then((r) => r.json())
       .then((j) => {
-        if (j.ok) { setSnap((s) => (s && s.SimLogSeq === id ? null : s)); loadHistList(); }
+        if (j.ok) {
+          // 로드된 스냅샷을 삭제한 경우 배지+rows 함께 정리 — 삭제된 결과가 배지 없이 잔존하지 않도록
+          if (snap && snap.SimLogSeq === id) { setSnap(null); setSimRows(null); }
+          loadHistList();
+        }
         else if (j.gated) setHist((h) => ({ ...h, error: '쓰기 비활성(게이트 OFF)' }));
         else setHist((h) => ({ ...h, error: j.error || '삭제 실패' }));
       })
       .catch(() => setHist((h) => ({ ...h, error: '삭제 실패' })));
-  }, [loadHistList]);
+  }, [loadHistList, snap]);
 
   const archive = useCallback(() => {
     if (!saveInfo) return;
