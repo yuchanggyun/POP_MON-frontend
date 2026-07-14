@@ -60,6 +60,45 @@ export type WaitingView = {
 const DIVISION_ORDER: readonly Division[] = ["fab", "asm", "unknown"];
 
 /**
+ * 부문 행 내부 칸(span) 분배 — 위치별 대기 건수 비례, 최소 1칸,
+ * 합계 = totalCols (largest remainder). 상/하단 부문 행이 같은 칸 그리드를
+ * 공유하도록 하는 레이아웃 개편(2026-07-14)의 단일 출처.
+ * - 섹션 수 ≥ totalCols: 전부 1칸 (합계 = 섹션 수 — 그리드가 칸 수를 따라감)
+ * - 전부 0건: 균등 분배 (빈 화면 안정)
+ */
+export function computeColumnSpans(
+  counts: number[],
+  totalCols: number,
+): number[] {
+  const n = counts.length;
+  if (n === 0) return [];
+  if (n >= totalCols) return counts.map(() => 1);
+
+  const total = counts.reduce((s, c) => s + c, 0);
+  // 비례 기준 (전부 0건이면 균등) — 최소 1칸 보장을 위해 (totalCols - n)칸을
+  // 비례 분배하고 기본 1칸씩 더한다
+  const weights = total > 0 ? counts : counts.map(() => 1);
+  const weightSum = total > 0 ? total : n;
+  const extra = totalCols - n;
+
+  const raw = weights.map((w) => (w / weightSum) * extra);
+  const spans = raw.map((r) => Math.floor(r));
+  let remain = extra - spans.reduce((s, v) => s + v, 0);
+
+  // 소수 나머지 큰 순서로 잔여 칸 배분 (동률은 앞 섹션 우선 — 안정 정렬)
+  const order = raw
+    .map((r, i) => ({ i, frac: r - Math.floor(r) }))
+    .sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (const { i } of order) {
+    if (remain <= 0) break;
+    spans[i] += 1;
+    remain -= 1;
+  }
+
+  return spans.map((s) => s + 1);
+}
+
+/**
  * 부문 필터 적용 뷰: division → 위치 섹션(카드는 서버 정렬 순서 유지).
  * - fab/asm 그룹은 필터에 맞으면 위치가 빈 카드여도 컬럼을 보여준다(빈 상태 표기).
  * - unknown 그룹은 카드가 있을 때만 노출.

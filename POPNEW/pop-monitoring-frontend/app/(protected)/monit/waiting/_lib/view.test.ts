@@ -2,7 +2,7 @@
 // 뷰 파생 순수함수 검증 (node:test — 프론트 패키지에 jest 없음).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { badgeTier, buildView } from "./view.ts";
+import { badgeTier, buildView, computeColumnSpans } from "./view.ts";
 import type { WaitingCardData, WaitingData } from "./types.ts";
 
 test("badgeTier: 5/10/30 이상(≥) 경계", () => {
@@ -61,4 +61,25 @@ test("buildView: unknown 위치에 카드가 있으면 '기타' 그룹으로 노
   d.cards.push(card({ prodPlanSeq: 4, procLocSeq: 30 }));
   const view = buildView(d, "all");
   assert.deepEqual(view.groups.map((g) => g.key), ["fab", "asm", "unknown"]);
+});
+
+test("computeColumnSpans: 건수 비례 분배, 합=totalCols, 최소 1칸 (조립 119:49 → 5:2)", () => {
+  assert.deepEqual(computeColumnSpans([119, 49], 7), [5, 2]);
+});
+
+test("computeColumnSpans: 섹션 수 == 칸 수면 전부 1칸 (기타 7위치)", () => {
+  assert.deepEqual(computeColumnSpans([153, 337, 1, 0, 0, 0, 0], 7), [1, 1, 1, 1, 1, 1, 1]);
+});
+
+test("computeColumnSpans: 전부 0건이면 균등 분배 (빈 화면 안정)", () => {
+  assert.deepEqual(computeColumnSpans([0, 0], 7), [4, 3]);
+});
+
+test("computeColumnSpans: 단일 섹션은 전체 칸", () => {
+  assert.deepEqual(computeColumnSpans([10], 7), [7]);
+});
+
+test("computeColumnSpans: 섹션이 칸보다 많으면 전부 1칸 (합=섹션 수)", () => {
+  const spans = computeColumnSpans([5, 5, 5, 5, 5, 5, 5, 5], 7);
+  assert.deepEqual(spans, [1, 1, 1, 1, 1, 1, 1, 1]);
 });

@@ -6,7 +6,7 @@ import TopBar from "../cp/_components/TopBar";
 import type { GridStats } from "../cp/_lib/types";
 import { fetchWaiting } from "./_lib/waitingApi";
 import { BU_OPTIONS, type DivisionFilter, type WaitingData } from "./_lib/types";
-import { buildView } from "./_lib/view";
+import { buildView, computeColumnSpans } from "./_lib/view";
 import FilterBar from "./_components/FilterBar";
 import LocationColumn from "./_components/LocationColumn";
 import FossilSummaryBar from "./_components/FossilSummaryBar";
@@ -100,28 +100,48 @@ export default function MonitWaitingClient() {
 
         {view && (
           <>
-            {view.groups.map((group) => (
-              <section key={group.key} className="flex min-h-0 flex-col gap-2">
-                <h2 className="flex items-center gap-2 text-[14px] font-extrabold text-slate-700">
-                  <span
-                    className="h-4 w-1.5 rounded-full"
-                    style={{ background: GROUP_ACCENTS[group.key] }}
-                    aria-hidden="true"
-                  />
-                  {group.label}
-                </h2>
-                <div className="flex min-h-0 gap-3 overflow-x-auto pb-1">
-                  {group.sections.map((section) => (
-                    <LocationColumn
-                      key={section.procLocSeq}
-                      title={section.procLocName}
-                      cards={section.cards}
-                      accent={GROUP_ACCENTS[group.key]}
+            {/* 레이아웃 개편 2026-07-14: 부문 행은 flex-1 균등 높이(조립·기타
+                위아래 같은 높이), 행 내부는 공용 칸 그리드(기본 7칸) — 위치별
+                span은 대기 건수 비례(computeColumnSpans)로 나눠 상단 조립도
+                하단과 같은 칸 폭을 공유하고 카드가 다열로 흐른다 */}
+            {view.groups.map((group) => {
+              const spans = computeColumnSpans(
+                group.sections.map((s) => s.cards.length),
+                7,
+              );
+              const gridCols = spans.reduce((s, n) => s + n, 0);
+              return (
+                <section
+                  key={group.key}
+                  className="flex min-h-0 flex-1 basis-0 flex-col gap-2"
+                >
+                  <h2 className="flex shrink-0 items-center gap-2 text-[14px] font-extrabold text-slate-700">
+                    <span
+                      className="h-4 w-1.5 rounded-full"
+                      style={{ background: GROUP_ACCENTS[group.key] }}
+                      aria-hidden="true"
                     />
-                  ))}
-                </div>
-              </section>
-            ))}
+                    {group.label}
+                  </h2>
+                  <div
+                    className="grid min-h-0 flex-1 gap-3"
+                    style={{
+                      gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    {group.sections.map((section, i) => (
+                      <LocationColumn
+                        key={section.procLocSeq}
+                        title={section.procLocName}
+                        cards={section.cards}
+                        accent={GROUP_ACCENTS[group.key]}
+                        span={spans[i]}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
 
             {view.groups.length === 0 && (
               <div className="px-5 py-10 text-center text-[15px] font-semibold text-slate-400">
@@ -130,7 +150,7 @@ export default function MonitWaitingClient() {
             )}
 
             {view.unmatched.length > 0 && (
-              <section className="flex min-h-0 flex-col gap-2">
+              <section className="flex max-h-[220px] min-h-0 shrink-0 flex-col gap-2">
                 <h2 className="text-[14px] font-extrabold text-slate-500">
                   위치 미지정 (보존 {view.unmatched.length}건)
                 </h2>
