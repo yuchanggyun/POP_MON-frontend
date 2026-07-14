@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { CARD_CLS, CARD_HD_CLS, CARD_TITLE_CLS, fmtAt, fmtMin, STATUS_META } from "../_lib/ui";
 import type { WorkDetail } from "../_lib/api";
 
@@ -7,14 +8,18 @@ const TH_CLS =
 const TD_CLS = "whitespace-nowrap border-b border-[#f0f3f7] px-2.5 py-1.5 text-[11.5px] text-[#44546b]";
 
 export default function WorkDetailTable({ rows }: { rows: WorkDetail[] }) {
+  // 초기 접힘 — 헤더(제목·건수)만 표시, 클릭 시 펼침 (LocationSection과 동일 관례)
+  const [open, setOpen] = useState(false);
   return (
     <div className={CARD_CLS}>
-      <div className={CARD_HD_CLS}>
+      <button onClick={() => setOpen((v) => !v)} className={`${CARD_HD_CLS} w-full text-left`}>
         <span className={CARD_TITLE_CLS}>작업 상세 내역</span>
         <span className="ml-auto rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-bold text-[#2456c7]">
           {rows.length}
         </span>
-      </div>
+        <span className="text-[11px] text-[#98a3b3]">{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
@@ -63,6 +68,7 @@ export default function WorkDetailTable({ rows }: { rows: WorkDetail[] }) {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 }

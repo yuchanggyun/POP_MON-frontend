@@ -5,7 +5,8 @@ import type { LocationGroup } from "../_lib/api";
 import ProcCard from "./ProcCard";
 
 export default function LocationSection({ location }: { location: LocationGroup }) {
-  const [open, setOpen] = useState(true);
+  // 초기 접힘 — 호기 선택 직후엔 헤더(로케이션명·상태·N/M)만 보이고 클릭 시 펼침
+  const [open, setOpen] = useState(false);
   const meta = STATUS_META[location.status];
   return (
     <div className={CARD_CLS}>
