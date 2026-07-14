@@ -38,27 +38,29 @@ pl AS (
          MIN(CASE WHEN ISDATE(NULLIF(SrtDate, '')) = 1 THEN CONVERT(date, SrtDate, 112) END) AS pStart,
          MAX(CASE WHEN ISDATE(NULLIF(EndDate, '')) = 1 THEN CONVERT(date, EndDate, 112) END) AS pEnd
   FROM EVDM_TPDPOPDailyProdPlan WHERE CompanySeq = 1 GROUP BY ProdPlanSeq
-),
-base AS (
-  SELECT c.ProdPlanSeq,
-         RTRIM(ISNULL(p.SerialNo, '')) AS SerialNo,
-         ISNULL(p.ModelSeq, 0) AS ModelSeq,
-         RTRIM(ISNULL(mn.MinorName, '')) AS ModelName,
-         CONVERT(NCHAR(8), s.stDate, 112) AS StartDate,
-         c.cd AS CompleteDate,
-         DATEDIFF(DAY, s.stDate, CONVERT(date, c.cd, 112)) AS ActualDays,
-         CASE WHEN p.pStart IS NOT NULL AND p.pEnd IS NOT NULL AND p.pEnd >= p.pStart
-              THEN DATEDIFF(DAY, p.pStart, p.pEnd) END AS PlannedDays
-  FROM comp c
-  JOIN fu f ON f.ProdPlanSeq = c.ProdPlanSeq AND f.fu = @FactUnit
-  JOIN st s ON s.ProdPlanSeq = c.ProdPlanSeq AND s.stDate IS NOT NULL
-  LEFT JOIN pl p ON p.ProdPlanSeq = c.ProdPlanSeq
-  LEFT JOIN (SELECT MinorSeq, MAX(MinorName) AS MinorName
-               FROM _TDAUMinor GROUP BY MinorSeq) mn ON mn.MinorSeq = p.ModelSeq
-  WHERE c.cd >= @FromYmd
 )
-SELECT * FROM base WHERE ActualDays >= 0 ORDER BY CompleteDate DESC, ProdPlanSeq DESC;
-SELECT COUNT(*) AS excludedNegative FROM base WHERE ActualDays < 0;
+-- CTE는 단일 문장 스코프 — 두 결과셋(본문+음수 카운트)이 공유하도록 temp로 실체화
+-- (READ-ONLY 원칙에서 temp 테이블은 허용 — in-rate 배치 선례)
+SELECT c.ProdPlanSeq,
+       RTRIM(ISNULL(p.SerialNo, '')) AS SerialNo,
+       ISNULL(p.ModelSeq, 0) AS ModelSeq,
+       RTRIM(ISNULL(mn.MinorName, '')) AS ModelName,
+       CONVERT(NCHAR(8), s.stDate, 112) AS StartDate,
+       c.cd AS CompleteDate,
+       DATEDIFF(DAY, s.stDate, CONVERT(date, c.cd, 112)) AS ActualDays,
+       CASE WHEN p.pStart IS NOT NULL AND p.pEnd IS NOT NULL AND p.pEnd >= p.pStart
+            THEN DATEDIFF(DAY, p.pStart, p.pEnd) END AS PlannedDays
+INTO #base
+FROM comp c
+JOIN fu f ON f.ProdPlanSeq = c.ProdPlanSeq AND f.fu = @FactUnit
+JOIN st s ON s.ProdPlanSeq = c.ProdPlanSeq AND s.stDate IS NOT NULL
+LEFT JOIN pl p ON p.ProdPlanSeq = c.ProdPlanSeq
+LEFT JOIN (SELECT MinorSeq, MAX(MinorName) AS MinorName
+             FROM _TDAUMinor GROUP BY MinorSeq) mn ON mn.MinorSeq = p.ModelSeq
+WHERE c.cd >= @FromYmd;
+
+SELECT * FROM #base WHERE ActualDays >= 0 ORDER BY CompleteDate DESC, ProdPlanSeq DESC;
+SELECT COUNT(*) AS excludedNegative FROM #base WHERE ActualDays < 0;
 `;
 
 @Injectable()
