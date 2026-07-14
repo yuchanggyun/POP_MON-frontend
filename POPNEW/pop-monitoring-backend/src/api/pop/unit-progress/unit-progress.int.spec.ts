@@ -75,6 +75,11 @@ describe('unit-progress (int, 실DB)', () => {
       const d = assembleDetail(input, new Date());
       expect(d.summary.totalProcs).toBe(input.planRows.length);
       expect(d.locations.length).toBeGreaterThan(0);
+      // 교차 단언: 리스트 집계(fetchProgress)와 상세 조립(assembleDetail)의 done/total 의미 동치 (최종리뷰 I1)
+      const [progress] = await repo.fetchProgress([t.ProdPlanSeq]);
+      expect(progress).toBeDefined();
+      expect(progress.total).toBe(d.summary.totalProcs);
+      expect(progress.done).toBe(d.summary.doneProcs);
       const statuses = d.locations.flatMap((l) => l.procs.map((p) => p.status));
       const stdKnown = d.locations.flatMap((l) => l.procs).filter((p) => p.stdMin != null).length;
       // eslint-disable-next-line no-console
