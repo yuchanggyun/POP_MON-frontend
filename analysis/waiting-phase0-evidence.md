@@ -114,3 +114,21 @@ DB: `.env`(MSSQL_HOST/PORT/DB/USER/PASSWORD) — 읽기 전용(EXEC 조회 SP + 
   columns= FactUnit,ProdPlanSeq,ProdPlanNo,ModelSeq,ModelName,SerialNo,PoPProcSeq,ProcTypeProcNo,ProcTypeSeq,ProcTypeName,ProcSeq,ProcLocSeq,ProcName,WorkSeq,WorkStatus,WorkStatusName,ProcErrorYN,WorkingSTDate,WorkingENDDate,StartDate,TotalWorkingHour,PlannedQty,ActualQty,CompletedQty
 [lastActivity] distinct plans=456
 ```
+
+---
+
+## 운영 요구사항 (Task 4 실측, 2026-07-14)
+
+**`MSSQL_POOL_MAX=30` 필수** (백엔드 `.env`, 기존 기본 10에서 상향).
+
+- 근거: `AtMonitoringService.buildProcStatus()`가 사업부의 전 위치에 대해 `Promise.all`로 플랜 SP를 동시 호출하는데, FE(FactUnit=3)는 위치 30개라 풀 10 기본값에서는 20개 요청이 연결 대기열에 걸려 tarn 풀 획득 타임아웃(기본 `acquireTimeoutMillis` 30000ms) 발생 — int 스모크 2/2 재현 실패.
+- 실측 검증: `MSSQL_POOL_MAX=30` 반영 후 `npm run test:int -- monitor-waiting` → **FactUnit 2/3/4 전원 PASS (3/3)**. 코드 무변경(풀 증설만)으로 해소 확인.
+- **라이브 :3003 반영은 백엔드 재기동 시점에 적용된다** (`.env`는 프로세스 기동 시 로드).
+
+FactUnit별 스모크 규모 (findWaiting 응답, 2026-07-14 실측):
+
+| FactUnit | locations | cards |
+|---|---|---|
+| 2 (CP) | 15 | 890 |
+| 3 (FE) | 30 | 3,230 |
+| 4 (AT) | 9 | 660 |
