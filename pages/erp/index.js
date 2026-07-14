@@ -28,7 +28,10 @@ export default function ErpShell() {
 
   useEffect(() => {
     fetch('/api/erp/auth/session').then((r) => { if (!r.ok) throw 0; return r.json(); })
-      .then((d) => setMe(d.user)).catch(() => router.replace('/erp/login'));
+      .then((d) => {
+        if (Number(d.user && d.user.userType) === 1002) { router.replace('/osp-work-log'); return; }
+        setMe(d.user);
+      }).catch(() => router.replace('/erp/login'));
     fetch('/api/erp/menu').then((r) => r.json()).then((d) => setTree(d.tree || [])).catch(() => {});
   }, []);
 

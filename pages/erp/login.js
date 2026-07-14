@@ -57,7 +57,11 @@ export default function ErpLogin() {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ companySeq, userId, password }),
       });
-      if (r.ok) router.push('/erp');
+      if (r.ok) {
+        const rt = router.query.returnTo;
+        const dest = (typeof rt === 'string' && rt.startsWith('/') && !rt.startsWith('//')) ? rt : '/erp';
+        router.push(dest);
+      }
       else { const d = await r.json(); setErr(d.error || '로그인 실패'); }
     } catch { setErr('네트워크 오류'); } finally { setBusy(false); }
   };
