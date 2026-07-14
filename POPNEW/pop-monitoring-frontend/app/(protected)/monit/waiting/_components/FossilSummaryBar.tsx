@@ -46,6 +46,7 @@ export default function FossilSummaryBar({
     const next = !open;
     setOpen(next);
     if (next && rows === null) {
+      setError(null); // 재시도 시 이전 실패 문구 잔존 방지
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const res = await fetch(

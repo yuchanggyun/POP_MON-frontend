@@ -46,6 +46,9 @@ export default function MonitWaitingClient() {
   const [lastUpdated, setLastUpdated] = useState<string>("-");
 
   const search = async (target: number = factUnit) => {
+    // 동시 조회 가드 — FU3 ~26초 응답 중 TopBar 새로고침 등으로 재조회하면
+    // 늦게 도착한 이전 요청이 화면을 덮는 last-write-wins 경쟁 차단
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
@@ -145,8 +148,16 @@ export default function MonitWaitingClient() {
               </section>
             )}
 
+            {/* key=조회된 factUnit — 사업부 전환 시 리마운트로 내부
+                rows/open/error 초기화(이전 사업부 fossil 목록 잔존 방지).
+                prop도 select 상태(factUnit)가 아닌 조회된 data 기준으로
+                전달해 요약/목록 사업부 불일치를 차단 */}
             {data && (
-              <FossilSummaryBar carryover={data.carryover} factUnit={factUnit} />
+              <FossilSummaryBar
+                key={data.factUnit}
+                carryover={data.carryover}
+                factUnit={data.factUnit}
+              />
             )}
           </>
         )}
