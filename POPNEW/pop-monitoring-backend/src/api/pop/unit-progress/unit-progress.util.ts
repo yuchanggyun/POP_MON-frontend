@@ -195,30 +195,35 @@ export interface UnitListItem {
   progressPct: number;
 }
 
+/**
+ * SP recordset은 QNo 순서 비보장(2026-07-14 실측) — 웹이 정렬 보장.
+ */
 export function assembleUnits(
   sp1Rows: RawUnitRow[],
   progressRows: RawProgressRow[],
 ): UnitListItem[] {
   const prog = new Map(progressRows.map((p) => [p.ProdPlanSeq, p]));
-  return sp1Rows.map((r) => {
-    const p = prog.get(r.ProdPlanSeq);
-    const done = p?.done ?? 0;
-    const total = p?.total ?? 0;
-    return {
-      qno: r.QNo,
-      prodPlanSeq: r.ProdPlanSeq,
-      prodPlanNo: (r.ProdPlanNo ?? '').trim(),
-      modelSeq: r.ModelSeq,
-      modelName: (r.ModelName ?? '').trim(),
-      serialNo: (r.SerialNo ?? '').trim(),
-      planSrtDate: (r.ProdPlanSrtDate ?? '').trim(),
-      planEndDate: (r.ProdPlanEndDate ?? '').trim(),
-      recentWorkingDate: (r.RecentWorkingDate ?? '').trim(),
-      doneProcs: done,
-      totalProcs: total,
-      progressPct: progressPct(done, total),
-    };
-  });
+  return sp1Rows
+    .map((r) => {
+      const p = prog.get(r.ProdPlanSeq);
+      const done = p?.done ?? 0;
+      const total = p?.total ?? 0;
+      return {
+        qno: r.QNo,
+        prodPlanSeq: r.ProdPlanSeq,
+        prodPlanNo: (r.ProdPlanNo ?? '').trim(),
+        modelSeq: r.ModelSeq,
+        modelName: (r.ModelName ?? '').trim(),
+        serialNo: (r.SerialNo ?? '').trim(),
+        planSrtDate: (r.ProdPlanSrtDate ?? '').trim(),
+        planEndDate: (r.ProdPlanEndDate ?? '').trim(),
+        recentWorkingDate: (r.RecentWorkingDate ?? '').trim(),
+        doneProcs: done,
+        totalProcs: total,
+        progressPct: progressPct(done, total),
+      };
+    })
+    .sort((a, b) => a.qno - b.qno);
 }
 
 export interface ProcCardItem {

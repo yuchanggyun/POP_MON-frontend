@@ -46,13 +46,13 @@ describe('unit-progress (int, 실DB)', () => {
       if (rows.length > 0) break;
     }
     expect(rows.length).toBeGreaterThan(0);
-    // QNo 오름차순(원본 ROW_NUMBER 정렬) 그대로인지
-    const qnos = rows.map((r) => r.QNo);
-    expect(qnos).toEqual([...qnos].sort((a, b) => a - b));
     // 진행률 병합: SP1 행 수 보존
     const progress = await repo.fetchProgress(rows.map((r) => r.ProdPlanSeq));
     const units = assembleUnits(rows, progress);
     expect(units).toHaveLength(rows.length);
+    // SP1 recordset은 QNo 순서 비보장(2026-07-14 실측) — 웹 조립(assembleUnits) 결과가 QNo 오름차순 보장
+    const qnos = units.map((u) => u.qno);
+    expect(qnos).toEqual([...qnos].sort((a, b) => a - b));
     expect(units.every((u) => u.totalProcs >= u.doneProcs)).toBe(true);
     // eslint-disable-next-line no-console
     console.log(`[파리티] month=${month} units=${units.length} 진행률예시=`, units.slice(0, 3));

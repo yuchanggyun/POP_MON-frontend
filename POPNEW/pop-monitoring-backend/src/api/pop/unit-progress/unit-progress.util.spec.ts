@@ -127,6 +127,20 @@ describe('assembleUnits', () => {
       )[0],
     ).toMatchObject({ doneProcs: 0, totalProcs: 0, progressPct: 0 });
   });
+
+  it('SP recordset의 QNo 비정렬 입력(3,1,2) → 반환은 QNo 오름차순(1,2,3) (실DB 게이트 실측)', () => {
+    const row = (qno: number, prodPlanSeq: number) => ({
+      QNo: qno, ModelSeq: 1, ModelName: 'M', SerialNo: `S${qno}`,
+      ProdPlanNo: `PP-${qno}`, ProdPlanSeq: prodPlanSeq,
+      ProdPlanSrtDate: '20260601', ProdPlanEndDate: '20260830',
+      RecentWorkingDate: null,
+    });
+    const units = assembleUnits(
+      [row(3, 903), row(1, 901), row(2, 902)],
+      [],
+    );
+    expect(units.map((u) => u.qno)).toEqual([1, 2, 3]);
+  });
 });
 
 describe('assembleDetail', () => {
