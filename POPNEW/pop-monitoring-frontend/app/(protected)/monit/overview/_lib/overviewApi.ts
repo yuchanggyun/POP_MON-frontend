@@ -24,6 +24,22 @@ async function getData<T>(
 }
 
 /* ---- 공정이상 요약 (pop/proc-error) — 사용 필드만 loose 검증 ---- */
+const procErrorRowSchema = z
+  .object({
+    procStopSeq: num,
+    stopDate: z.string().nullable(),
+    agingDays: num.nullable(),
+    isClosed: z.boolean(),
+    stopTypeName: z.string(),
+    stopRemark: z.string(),
+    factUnitName: z.string(),
+    modelName: z.string(),
+    serialNo: z.string(),
+    depts: z.array(z.unknown()),
+  })
+  .loose();
+export type ProcErrorRow = z.infer<typeof procErrorRowSchema>;
+
 const procErrorSchema = z
   .object({
     summary: z.object({
@@ -40,6 +56,7 @@ const procErrorSchema = z
       z.object({ deptSeq: num, deptName: z.string(), openCnt: num }).loose(),
     ),
     aging: z.array(z.object({ bucket: z.string(), cnt: num })),
+    rows: z.array(procErrorRowSchema),
   })
   .loose();
 export type ProcErrorSummary = z.infer<typeof procErrorSchema>;
@@ -115,6 +132,62 @@ export const fetchWeeklyTrend = (
     apiBase,
   );
 
+/* ---- 호기(생산계획 로트) 진행 (pop/unit-progress) ---- */
+const unitSchema = z
+  .object({
+    prodPlanSeq: num,
+    prodPlanNo: z.string(),
+    modelName: z.string(),
+    serialNo: z.string(),
+    planEndDate: z.string().nullable().optional(),
+    recentWorkingDate: z.string().nullable().optional(),
+    doneProcs: num,
+    totalProcs: num,
+    progressPct: num,
+  })
+  .loose();
+export type UnitRow = z.infer<typeof unitSchema>;
+
+const unitsResponseSchema = z
+  .object({ total: num, units: z.array(unitSchema) })
+  .loose();
+
+export const fetchUnits = async (
+  factUnit: number,
+  apiBase: string | null,
+): Promise<UnitRow[]> =>
+  (
+    await getData(
+      `/api/pop/unit-progress/units?factUnit=${factUnit}`,
+      unitsResponseSchema,
+      apiBase,
+    )
+  ).units;
+
+/* ---- 완성 실적 (pop/lead-time, ChkInfo 완성확인 — 현재 CP만 안정 적재) ---- */
+const leadTimeSchema = z
+  .object({
+    completedUnits: num,
+    units: z.array(
+      z
+        .object({
+          completeDate: z.string(),
+          modelName: z.string(),
+          serialNo: z.string(),
+          actualDays: num,
+        })
+        .loose(),
+    ),
+  })
+  .loose();
+export type LeadTimeSummary = z.infer<typeof leadTimeSchema>;
+
+export const fetchLeadTime = (
+  factUnit: number,
+  apiBase: string | null,
+): Promise<LeadTimeSummary> =>
+  getData(`/api/pop/lead-time?factUnit=${factUnit}`, leadTimeSchema, apiBase);
+
 /* ---- 파생 순수함수 ---- */
 
 export const FACT_UNITS = [
@@ -122,6 +195,81 @@ export const FACT_UNITS = [
   { value: 3, label: "특장" },
   { value: 4, label: "AT" },
 ] as const;
+
+const parseYmd = (ymd: string): Date | null => {
+  if (!/^\d{8}$/.test(ymd)) return null;
+  return new Date(
+    Number(ymd.slice(0, 4)),
+    Number(ymd.slice(4, 6)) - 1,
+    Number(ymd.slice(6, 8)),
+  );
+};
+
+export function todayYmd(): string {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function ymdOffset(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function daysBetween(fromYmd: string, toYmd: string): number {
+  const from = parseYmd(fromYmd);
+  const to = parseYmd(toYmd);
+  if (!from || !to) return 0;
+  return Math.round((to.getTime() - from.getTime()) / 86_400_000);
+}
+
+export type OverdueUnit = UnitRow & { line: string; overdueDays: number };
+
+export type UnitDigest = {
+  factUnit: number;
+  label: string;
+  totalUnits: number;
+  /** 납기초과 = 진행률<100 & MPS 계획종료일(EndDate) < 오늘 — 초과일 내림차순·진행률 오름차순 */
+  overdue: OverdueUnit[];
+  /** 임박 = 오늘 ≤ 계획종료 ≤ +7일 & 미완 */
+  dueSoon: UnitRow[];
+  /** 최근 7일 내 작업활동 호기 */
+  active7: number;
+};
+
+export function digestUnits(
+  factUnit: number,
+  label: string,
+  units: UnitRow[],
+  today: string,
+): UnitDigest {
+  const weekAhead = ymdOffset(7);
+  const weekAgo = ymdOffset(-7);
+  const incomplete = units.filter((u) => u.progressPct < 100);
+  const overdue = incomplete
+    .filter((u) => (u.planEndDate ?? "") !== "" && u.planEndDate! < today)
+    .map((u) => ({ ...u, line: label, overdueDays: daysBetween(u.planEndDate!, today) }))
+    .sort((a, b) => b.overdueDays - a.overdueDays || a.progressPct - b.progressPct);
+  const dueSoon = incomplete.filter(
+    (u) =>
+      (u.planEndDate ?? "") !== "" &&
+      u.planEndDate! >= today &&
+      u.planEndDate! <= weekAhead,
+  );
+  const active7 = units.filter(
+    (u) => (u.recentWorkingDate ?? "") >= weekAgo,
+  ).length;
+  return { factUnit, label, totalUnits: units.length, overdue, dueSoon, active7 };
+}
+
+/** 최근 N일 완성 호기 수 (lead-time units의 completeDate 필터) */
+export function completedSince(
+  leadTime: LeadTimeSummary | undefined,
+  fromYmd: string,
+): number {
+  if (!leadTime) return 0;
+  return leadTime.units.filter((u) => u.completeDate >= fromYmd).length;
+}
 
 /** 구버전 speed 심각도 규칙과 동일 */
 export const isCriticalBottleneck = (b: BottleneckRow): boolean =>
