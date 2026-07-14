@@ -131,6 +131,48 @@ describe('BaseProcessService', () => {
     ).toBe('55');
   });
 
+  it('save: 마스터 U(rename) + 디테일 + selectedProcSeq>0 → saveMaster(U) 실행 후 selectedProcSeq를 디테일에 주입(시드 부모키가 채번없음에 덮이지 않음)', async () => {
+    const order: string[] = [];
+    const ewc = jest.fn().mockImplementation((_reg, chain: string) => {
+      order.push(chain);
+      // U 마스터는 채번(A행) 없이 에코만 — export 스칼라 없음 → 시드 부모키 유지되어야 함
+      return Promise.resolve({ ok: true, rows: [{ WorkingTag: 'U', ProcSeq: 55 }] });
+    });
+    const svc = make(
+      { POP_META_BASEPROC_WRITE_ENABLED: 'true' },
+      jest.fn(),
+      ewc,
+    );
+    await svc.save({
+      master: [
+        {
+          WorkingTag: 'U',
+          ProcSeq: 55,
+          ProcName: '이름변경',
+          Remark: '',
+          FileSeq: 0,
+        },
+      ],
+      detail: [
+        {
+          WorkingTag: 'A',
+          ProcLocSeq: 1,
+          ProcTypeSeq: 1,
+          LocSeq: 0,
+          IsDefault: '0',
+          ProcLocName: 'x',
+          ProcTypeName: 'y',
+        },
+      ],
+      selectedProcSeq: 55,
+    });
+    expect(order).toEqual(['saveMaster', 'saveDetail']); // 마스터 U 먼저, 디테일 나중
+    const detailCall = ewc.mock.calls.find((c) => c[1] === 'saveDetail');
+    expect(
+      String((detailCall![2] as Array<Record<string, unknown>>)[0].ProcSeq),
+    ).toBe('55'); // 채번 없음 → 시드 selectedProcSeq 유지
+  });
+
   it('save: 신규 마스터 A + 디테일 + selectedProcSeq>0 → BadRequest, 실행기 미호출(오귀속 차단)', async () => {
     const ewc = jest.fn();
     const svc = make({ POP_META_BASEPROC_WRITE_ENABLED: 'true' }, jest.fn(), ewc);

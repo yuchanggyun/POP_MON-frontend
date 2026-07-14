@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MetaCrudExecutor } from '../meta-crud/meta-crud.executor';
+import { runPipeline } from '../meta-crud/meta-crud.pipeline';
 import { BASE_PROCESS_REGISTRY } from './base-process.registry';
 import { BaseProcessRepository, LookupRow } from './base-process.repository';
 import {
@@ -95,51 +96,55 @@ export class BaseProcessService {
       return this.saveWithMasterDelete(master, detail, selectedProcSeq, userSeq);
     }
 
-    // 2) 기본 흐름: 마스터 먼저(A 채번 필요) → 부모키 주입 → 디테일
-    let parentProcSeq = selectedProcSeq;
-    let masterResult: { ok: boolean; rows: Record<string, unknown>[] } | null =
-      null;
-    if (master.length > 0) {
-      masterResult = await this.executor.execWriteChain(
-        BASE_PROCESS_REGISTRY,
-        'saveMaster',
-        master as unknown as Record<string, unknown>[],
-        userSeq,
-      );
-      if (!masterResult.ok)
-        return { ok: false, master: masterResult, detail: null };
-      // A행이면 응답에서 채번 ProcSeq 추출 (Save가 반영한 값)
-      const savedA = masterResult.rows.find(
-        (r) => String(r.WorkingTag) === 'A' && Number(r.ProcSeq) > 0,
-      );
-      if (savedA) parentProcSeq = Number(savedA.ProcSeq);
-    }
+    // 2) 기본 흐름(비-D): A/U happy-path의 부모키 스레딩을 선언형 chainPipeline로 재표현.
+    //    - 마스터 A: 파이프라인이 채번 ProcSeq(WorkingTag='A')를 export → 디테일에 주입
+    //    - selectedProcSeq>0(기존 부모, 마스터 미변경/U): keyBag에 부모키 시드
+    //    (D-path·모호부모 가드는 위에서 처리 — 여기 미도달)
+    const willMintFromMaster = master.some((r) => r.WorkingTag === 'A');
+    const parentDeterminable = selectedProcSeq > 0 || willMintFromMaster;
 
-    // 디테일: 부모키(ProcSeq 문자열) 주입 후 저장
-    if (detail.length > 0) {
-      if (!(parentProcSeq > 0))
-        return {
-          ok: false,
-          master: masterResult,
-          detail: this.parentUndeterminedDetail(),
-        };
-      const detailWithParent = detail.map((d) => ({
-        ...d,
-        ProcSeq: String(parentProcSeq),
-      }));
-      const detailResult = await this.executor.execWriteChain(
-        BASE_PROCESS_REGISTRY,
-        'saveDetail',
-        detailWithParent as unknown as Record<string, unknown>[],
-        userSeq,
-      );
+    // 부모 미확정 + 디테일 존재: 기존 동작 보존(마스터만 실행 후 디테일 거부)
+    if (detail.length > 0 && !parentDeterminable) {
+      let masterResult: { ok: boolean; rows: Record<string, unknown>[] } | null =
+        null;
+      if (master.length > 0) {
+        masterResult = await this.executor.execWriteChain(
+          BASE_PROCESS_REGISTRY,
+          'saveMaster',
+          master as unknown as Record<string, unknown>[],
+          userSeq,
+        );
+        if (!masterResult.ok)
+          return { ok: false, master: masterResult, detail: null };
+      }
       return {
-        ok: masterResult ? masterResult.ok && detailResult.ok : detailResult.ok,
+        ok: false,
         master: masterResult,
-        detail: detailResult,
+        detail: this.parentUndeterminedDetail(),
       };
     }
-    return { ok: masterResult?.ok ?? true, master: masterResult, detail: null };
+
+    // A/U 키스레딩: selectedProcSeq>0면 부모키 시드, 마스터 A면 파이프라인이 채번 export.
+    const seedKeyBag: Record<
+      string,
+      { scalar?: Record<string, unknown>; rows?: Record<string, unknown>[] }
+    > =
+      selectedProcSeq > 0
+        ? { saveMaster: { scalar: { ProcSeq: selectedProcSeq } } }
+        : {};
+    const pipe = await runPipeline(
+      this.executor,
+      BASE_PROCESS_REGISTRY,
+      {
+        master: master as unknown as Record<string, unknown>[],
+        detail: detail as unknown as Record<string, unknown>[],
+      },
+      userSeq,
+      seedKeyBag,
+    );
+    const masterResult = pipe.results.saveMaster ?? null;
+    const detailResult = pipe.results.saveDetail ?? null;
+    return { ok: pipe.ok, master: masterResult, detail: detailResult };
   }
 
   // 마스터 D 흐름: 디테일 먼저 저장 → 남은 디테일 고아 가드 → 마스터 삭제.

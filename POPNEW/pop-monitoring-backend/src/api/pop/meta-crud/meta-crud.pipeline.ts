@@ -73,9 +73,11 @@ export async function runPipeline(
   reg: MetaCrudRegistry,
   payloads: { master?: Row[]; detail?: Row[] },
   userSeq: number,
+  seedKeyBag: KeyBag = {},
 ): Promise<PipelineResult> {
   const pipeline = reg.chainPipeline ?? [];
-  const keyBag: KeyBag = {};
+  // 부모키 사전 시드(화면3 selectedProcSeq 등): 채번 export 없이 기존 부모를 전방 스레드.
+  const keyBag: KeyBag = { ...seedKeyBag };
   const results: Record<string, WriteChainResult> = {};
 
   for (const chain of pipeline) {
@@ -95,12 +97,12 @@ export async function runPipeline(
     // 5. 실패 즉시 중단 (지금까지 결과 + 실패 체인 반환)
     if (!res.ok) return { ok: false, results };
 
-    // 4. export
+    // 4. export (채번 없음(U-마스터 등) 시 시드된 부모키를 덮어쓰지 않는다 — 화면3 parity)
     if (chain.exportKey) {
-      keyBag[chain.key] = {
-        ...keyBag[chain.key],
-        scalar: extractScalar(res.rows, chain.exportKey.field),
-      };
+      const scalar = extractScalar(res.rows, chain.exportKey.field);
+      if (Object.keys(scalar).length > 0) {
+        keyBag[chain.key] = { ...keyBag[chain.key], scalar };
+      }
     }
     if (chain.exportRows) {
       keyBag[chain.key] = { ...keyBag[chain.key], rows: res.rows };

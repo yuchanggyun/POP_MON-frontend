@@ -20,5 +20,22 @@ export const BASE_PROCESS_REGISTRY: MetaCrudRegistry = {
     ],
   },
   chainDataBlocks: { saveMaster: 'DataBlock1', saveDetail: 'DataBlock2' },
+  // A/U happy-path 키스레딩의 선언형 재표현(스펙 §4.1). 실행 원자·봉투블록은 chains/chainDataBlocks 그대로.
+  // saveMaster: 채번 ProcSeq(WorkingTag='A')를 scalar export → saveDetail: 부모키 ProcSeq(문자열) 주입.
+  // ※ D-path(saveWithMasterDelete)·모호부모 가드는 서비스 정책으로 잔존(파이프라인 미포함).
+  chainPipeline: [
+    {
+      key: 'saveMaster',
+      source: 'master',
+      dataBlock: 'DataBlock1',
+      exportKey: { field: 'ProcSeq', scope: 'scalar' },
+    },
+    {
+      key: 'saveDetail',
+      source: 'detail',
+      dataBlock: 'DataBlock2',
+      injectKeys: [{ field: 'ProcSeq', from: 'saveMaster', type: 'string' }],
+    },
+  ],
   writeGateEnvKey: 'POP_META_BASEPROC_WRITE_ENABLED',
 };
