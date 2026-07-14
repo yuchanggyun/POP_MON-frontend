@@ -45,10 +45,15 @@ export default function LocationColumn({
           </div>
         ) : (
           cards.map((card, idx) => (
-            <WaitingQueryCard
+            // 네이티브 렌더 가상화 — 화면 밖 카드의 렌더/레이아웃을 브라우저가
+            // 건너뜀(의존성·JS 윈도잉 0). contain-intrinsic-size는 미렌더 카드의
+            // 자리 높이 추정(auto=최초 렌더 후 실측 기억). FU3 3,230카드 대응.
+            <div
               key={`${card.prodPlanSeq}:${card.procLocSeq}:${card.procName}:${card.procSeq ?? `i${idx}`}`}
-              card={card}
-            />
+              className="[content-visibility:auto] [contain-intrinsic-size:auto_100px]"
+            >
+              <WaitingQueryCard card={card} />
+            </div>
           ))
         )}
       </div>
