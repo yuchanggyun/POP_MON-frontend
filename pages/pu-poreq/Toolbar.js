@@ -1,22 +1,38 @@
-// 상단 툴바 — 화면명 + 모드 배지(점프 수신 N건 / 단독 조회) + 저장(disabled, Task 12) + buyreq 복귀 + 게이트 배지.
-// 저장은 이 태스크에서 렌더만 하고 비활성(읽기 배선). 게이트 배지는 status API(index.js 1회 fetch) 결과를 표시.
+// 상단 툴바 — 화면명 + 모드 배지 + (점프 모드) 담당자 UserSeq 입력 + 저장(생성) + buyreq 복귀 + 게이트 배지.
+// 저장은 writeEnabled+userSeq>0+점프행>0일 때만 활성(게이트 OFF면 disabled). 게이트 배지는 status API 결과.
 import styles from './PuPoReq.module.css';
 
-export default function Toolbar({ mode, jumpCount = 0, writeEnabled, loading }) {
+export default function Toolbar({
+  mode, jumpCount = 0, writeEnabled, loading,
+  userSeq = 0, onUserSeq, busy = false, rowCount = 0, onCreate,
+}) {
   const modeLabel = mode === 'jump' ? `점프 수신 ${jumpCount.toLocaleString()}건` : '단독 조회';
+  const userOk = Number.isInteger(userSeq) && userSeq > 0;
+  const saveDisabled = !writeEnabled || busy || !userOk || rowCount === 0; // 게이트 OFF면 항상 disabled
 
   return (
     <div className={styles.toolbar}>
       <span className={styles.title}>구매요청</span>
       <span className={styles.modeBadge}>
-        {modeLabel}{loading ? ' · 조회 중…' : ''}
+        {modeLabel}{loading ? ' · 조회 중…' : ''}{busy ? ' · 처리 중…' : ''}
       </span>
 
       <span className={styles.toolbarSpacer} />
 
-      {/* 저장 — Task 12에서 활성. 지금은 렌더만 하고 비활성(읽기 전용). */}
-      <button type="button" className={styles.toolbarBtn} disabled title="Task 12에서 활성">
-        저장
+      {mode === 'jump' && (
+        <span className={styles.userField} title="쓰기 실행 담당자(UserSeq) — 양의 정수">
+          담당자
+          <input type="number" min="1" step="1" value={userSeq || ''} placeholder="UserSeq"
+                 disabled={!writeEnabled}
+                 onChange={(e) => onUserSeq(e.target.value === '' ? 0 : Math.floor(Number(e.target.value)) || 0)} />
+        </span>
+      )}
+
+      {/* 저장(생성) — 게이트 OFF/미로그/처리중/행0이면 disabled. onCreate가 확인 다이얼로그+POST 실행. */}
+      <button type="button" className={`${styles.toolbarBtn} ${styles.toolbarBtnPrimary}`}
+              onClick={onCreate} disabled={saveDisabled}
+              title={writeEnabled ? '점프 라인으로 구매요청 생성' : '쓰기 게이트 OFF — 조회 전용'}>
+        저장{rowCount ? ` (${rowCount})` : ''}
       </button>
 
       <a className={styles.backLink} href="/bom-hub-buyreq">← buyreq로 돌아가기</a>

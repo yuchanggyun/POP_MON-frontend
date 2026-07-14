@@ -1,7 +1,7 @@
 // 단독 단건 조회 — 요청번호(POReqSeq) 입력 → GET /doc?poReqSeq= → 헤더(DOC_HEADER_COLS 정의 리스트)
 // + 라인(DOC_ITEM_COLS 테이블). probe §3 실측: 1125엔 목록검색 SP가 없어 POReqSeq 단건 상세로딩만 가능.
 // 미존재 seq는 API가 200 + {header:null, items:[]} → "해당 구매요청 없음" 표시(조회 자체는 성공).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import styles from './PuPoReq.module.css';
 import { DOC_HEADER_COLS, DOC_ITEM_COLS } from '../../lib/puPoReqCodes.mjs';
 
@@ -10,7 +10,9 @@ function fmtVal(v) {
   return String(v);
 }
 
-export default function DocPanel() {
+// autoSeq: 생성 성공 후 index.js가 넘기는 자동 조회 seq(양의 정수). 변경 시 해당 문서를 자동 로드
+// (생성→GET /doc 라이브 검증 겸함). 사용자 수동 조회와 동일 경로(runQuery)를 재사용한다.
+export default function DocPanel({ autoSeq = null }) {
   const [poReqSeq, setPoReqSeq] = useState('');
   const [doc, setDoc] = useState(null);        // {header, items} | null(미조회)
   const [loading, setLoading] = useState(false);
@@ -20,18 +22,27 @@ export default function DocPanel() {
   const seqNum = Math.floor(Number(poReqSeq));
   const canQuery = Number.isInteger(seqNum) && seqNum > 0 && !loading;
 
-  const onQuery = () => {
-    if (!canQuery) return;
+  // 공통 조회 — 수동(onQuery)/자동(autoSeq effect) 공유. seq는 양의 정수 가정(호출부 검증).
+  const runQuery = (seq) => {
     setLoading(true); setError(null);
-    fetch(`/api/pu-poreq/doc?poReqSeq=${seqNum}`)
+    fetch(`/api/pu-poreq/doc?poReqSeq=${seq}`)
       .then((r) => r.json())
       .then((j) => {
-        if (j.ok) { setDoc(j.data); setQueriedSeq(seqNum); }
+        if (j.ok) { setDoc(j.data); setQueriedSeq(seq); }
         else { setError(j.error); setDoc(null); }
       })
       .catch(() => { setError('구매요청 조회 실패'); setDoc(null); })
       .finally(() => setLoading(false));
   };
+
+  // 자동 조회 — autoSeq(생성된 POReqSeq)가 들어오면 입력칸 채우고 즉시 조회.
+  useEffect(() => {
+    if (!(Number.isInteger(autoSeq) && autoSeq > 0)) return;
+    setPoReqSeq(String(autoSeq));
+    runQuery(autoSeq);
+  }, [autoSeq]);
+
+  const onQuery = () => { if (canQuery) runQuery(seqNum); };
 
   const onKeyDown = (e) => { if (e.key === 'Enter') onQuery(); };
 
