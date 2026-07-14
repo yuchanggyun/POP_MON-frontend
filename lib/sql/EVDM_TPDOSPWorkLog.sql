@@ -15,6 +15,7 @@ BEGIN
     Note         nvarchar(200)  NULL,
     RegUser      nvarchar(30)   NULL,
     RegDate      datetime       NOT NULL CONSTRAINT DF_OSPWorkLog_RegDate DEFAULT (GETDATE()),
+    CustSeq      int            NULL,              -- 외주업체 격리 기준(_TDACust.CustSeq)
     CONSTRAINT PK_EVDM_TPDOSPWorkLog PRIMARY KEY CLUSTERED (LogSeq)
   );
   CREATE INDEX IX_OSPWorkLog_Active ON dbo.EVDM_TPDOSPWorkLog (CompanySeq, WanNo, ProcSeq, EndTime);
