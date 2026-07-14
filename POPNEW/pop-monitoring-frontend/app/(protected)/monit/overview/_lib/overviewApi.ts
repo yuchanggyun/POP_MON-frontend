@@ -32,6 +32,7 @@ const procErrorRowSchema = z
     isClosed: z.boolean(),
     stopTypeName: z.string(),
     stopRemark: z.string(),
+    factUnit: num,
     factUnitName: z.string(),
     modelName: z.string(),
     serialNo: z.string(),
