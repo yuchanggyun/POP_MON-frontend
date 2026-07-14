@@ -7,6 +7,7 @@ import { BaseProcessModule } from './base-process/base-process.module';
 import { ProcErrorModule } from './proc-error/proc-error.module';
 import { SpeedModule } from './speed/speed.module';
 import { LeadTimeModule } from './lead-time/lead-time.module';
+import { UnitProgressModule } from './unit-progress/unit-progress.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { LeadTimeModule } from './lead-time/lead-time.module';
     ProcErrorModule,
     SpeedModule,
     LeadTimeModule,
+    UnitProgressModule,
   ],
 })
 export class PopModule {}
