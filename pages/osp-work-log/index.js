@@ -1,6 +1,6 @@
-// 외주공정 작업 시작/종료 로그 — 등록 화면.
-// 작업목록은 새 SQL 없이 기존 matrix API의 cells[].byPlan + /api/osp-work-log/active 를
-// 클라이언트에서 병합해 구성한다(buildWorklist). 시작/종료/삭제는 게이트(OFF 시 안내)로 보호됨.
+// 외주공정 작업 시작/종료 로그 — 등록 화면 (KSYSTEM 로그인 필수, 업체별 격리).
+// 작업목록은 서버 /api/osp-work-log/worklist(세션 필수·custSeq 스코핑·금액 미반환)에서 받는다.
+// 벤더 세션은 자기 업체 행만. me prop은 getServerSideProps(SSR 가드)가 공급. 쓰기는 게이트+소유권으로 보호됨.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./OspWorkLog.module.css";
 
