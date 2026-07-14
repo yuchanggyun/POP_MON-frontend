@@ -66,3 +66,13 @@ export default function ErpShell() {
     </div>
   );
 }
+
+// SSR 가드(스펙 §7): 무세션→로그인, 벤더(1002)→/osp-work-log(내부 ERP 셸 비노출).
+// 클라이언트 useEffect 가드는 방어심화로 유지.
+export async function getServerSideProps({ req }) {
+  const { requireSession } = await import('../../lib/erp/reqSession.mjs');
+  const sess = requireSession(req);
+  if (!sess) return { redirect: { destination: '/erp/login', permanent: false } };
+  if (Number(sess.userType) === 1002) return { redirect: { destination: '/osp-work-log', permanent: false } };
+  return { props: {} };
+}
