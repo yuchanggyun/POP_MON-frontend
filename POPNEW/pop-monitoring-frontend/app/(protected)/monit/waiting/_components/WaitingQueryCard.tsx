@@ -2,12 +2,7 @@
 
 import type { WaitingCardData } from "../_lib/types";
 import { badgeTier } from "../_lib/view";
-
-/** yyyymmdd → "YY-MM-DD" (형식 불일치 시 원문) */
-const formatYmd = (value: string | null): string =>
-  value && /^\d{8}$/.test(value)
-    ? `${value.slice(2, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`
-    : (value ?? "-");
+import { formatYmd } from "../_lib/format";
 
 export default function WaitingQueryCard({ card }: { card: WaitingCardData }) {
   const tier = badgeTier(card.waitingDays);

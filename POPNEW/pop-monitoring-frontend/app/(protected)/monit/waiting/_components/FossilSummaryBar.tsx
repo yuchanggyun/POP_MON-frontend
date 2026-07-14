@@ -4,6 +4,8 @@
 import { useState } from "react";
 import { z } from "zod";
 import type { WaitingCarryover } from "../_lib/types";
+import { formatYmd } from "../_lib/format";
+import { apiBase } from "../_lib/waitingApi";
 
 const fossilPlanSchema = z.object({
   prodPlanSeq: z.number(),
@@ -22,11 +24,6 @@ const fossilResponseSchema = z.object({
   data: z.array(fossilPlanSchema).nullable(),
 });
 type FossilPlan = z.infer<typeof fossilPlanSchema>;
-
-const formatYmd = (value: string | null): string =>
-  value && /^\d{8}$/.test(value)
-    ? `${value.slice(2, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`
-    : (value ?? "-");
 
 /** 이월 제외분 요약 + 토글 목록 — 60일 무활동 컷으로 카드에서 빠진 플랜의 존재 표기 */
 export default function FossilSummaryBar({
@@ -48,9 +45,8 @@ export default function FossilSummaryBar({
     if (next && rows === null) {
       setError(null); // 재시도 시 이전 실패 문구 잔존 방지
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         const res = await fetch(
-          `${apiUrl}/api/at/assembly/carryover-fossil?factUnit=${factUnit}`,
+          `${apiBase()}/api/at/assembly/carryover-fossil?factUnit=${factUnit}`,
           { cache: "no-store" },
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);

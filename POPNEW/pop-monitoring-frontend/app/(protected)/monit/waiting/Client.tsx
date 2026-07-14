@@ -96,11 +96,7 @@ export default function MonitWaitingClient() {
           </div>
         )}
 
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-semibold text-red-700">
-            조회 실패: {error}
-          </div>
-        )}
+        {/* 에러 배너는 TopBar의 error prop이 전담 (중복 표시 방지) */}
 
         {view && (
           <>
