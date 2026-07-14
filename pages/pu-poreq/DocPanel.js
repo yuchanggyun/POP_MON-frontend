@@ -36,10 +36,13 @@ export default function DocPanel({ autoSeq = null }) {
   };
 
   // 자동 조회 — autoSeq(생성된 POReqSeq)가 들어오면 입력칸 채우고 즉시 조회.
+  // Number() 강제: 실행기가 문자열 seq를 넘기면 Number.isInteger(string)이 항상 false라
+  // 가드가 조용히 no-op되어 자동조회가 스킵된다(Task 12 리뷰 Minor) — seqNum과 동일 패턴.
   useEffect(() => {
-    if (!(Number.isInteger(autoSeq) && autoSeq > 0)) return;
-    setPoReqSeq(String(autoSeq));
-    runQuery(autoSeq);
+    const seq = Math.floor(Number(autoSeq));
+    if (!(Number.isInteger(seq) && seq > 0)) return;
+    setPoReqSeq(String(seq));
+    runQuery(seq);
   }, [autoSeq]);
 
   const onQuery = () => { if (canQuery) runQuery(seqNum); };
