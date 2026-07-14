@@ -25,10 +25,12 @@ export default function WipClient() {
     () =>
       (data?.locations ?? [])
         .filter((l) => group === "all" || l.group === group)
-        .map((l) => ({
-          ...l,
-          units: l.units.filter((u) => showFossil || !u.fossil),
-        })),
+        .map((l) => {
+          // 화석은 컬럼 말미 배치 (스펙 §4 — live 먼저, 각 그룹 내 staleDays DESC 유지)
+          const live = l.units.filter((u) => !u.fossil);
+          const fossils = showFossil ? l.units.filter((u) => u.fossil) : [];
+          return { ...l, units: [...live, ...fossils] };
+        }),
     [data, group, showFossil],
   );
 
