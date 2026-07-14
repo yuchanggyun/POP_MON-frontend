@@ -21,3 +21,13 @@
 .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #c6d4ee; border-top-color: #4a6fb5; border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .note { color: #a06000; font-size: 11px; }
+.histBtn { margin-left: auto; padding: 4px 12px; border: 1px solid #c6ccd6; border-radius: 3px; background: #fff; cursor: pointer; font-size: 12px; }
+.histBtn[data-on='1'] { background: #eef2f8; border-color: #4a6fb5; color: #2f4f9e; font-weight: 700; }
+.badgeTemp { background: #fdf3dc; color: #a06000; border: 1px solid #ecd9a6; border-radius: 3px; padding: 1px 8px; font-size: 11px; }
+.badgeKeep { background: #e6f3e6; color: #1e7a1e; border: 1px solid #bfe0bf; border-radius: 3px; padding: 1px 8px; font-size: 11px; }
+.badgeSnap { background: #e8eef8; color: #2f4f9e; border: 1px solid #c6d4ee; border-radius: 3px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+.memoInput { border: 1px solid #c6ccd6; border-radius: 3px; padding: 2px 6px; font-size: 11px; width: 180px; }
+.smallBtn { padding: 2px 10px; border: 1px solid #c6ccd6; border-radius: 3px; background: #fff; cursor: pointer; font-size: 11px; }
+.smallBtn:hover { background: #f0f3f8; }
+.histRow { cursor: pointer; }
+.histRow:hover td { background: #f4f7fc; }
