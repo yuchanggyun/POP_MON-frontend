@@ -2,7 +2,7 @@
 // /bom-hub의 BomGrid.js를 이식하되, buyreq 컬럼 정의(BOM_GRID_COLS)는 kind/flag 대신 align='right'만 가진다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './BomHubBuyReq.module.css';
-import { BOM_GRID_COLS, rowColor, normalizeFlag } from '../../lib/bomHubBuyReqCodes.mjs';
+import { BOM_GRID_COLS, rowColor, normalizeFlag, selEligible } from '../../lib/bomHubBuyReqCodes.mjs';
 
 // procSave(§4.1 evdm_SPDPBOMProcSave) 편집 대상 필드 — write.ts ACTION_SPECS.procSave와 정렬.
 // 게이트 ON + 해당 컬럼이 표시 중일 때만 편집 셀로 렌더(비표시 컬럼은 편집 불가).
@@ -32,7 +32,10 @@ export function fmtNum(v) {
 const initialWidths = () => Object.fromEntries(BOM_GRID_COLS.map((c) => [c.key, c.width ?? DEFAULT_COL_WIDTH]));
 const COL_BY_KEY = Object.fromEntries(BOM_GRID_COLS.map((c) => [c.key, c]));
 
-export default function BomGrid({ rows, loading, error, visibleCols, writeEnabled = false, bomEdits, onBomEdit }) {
+export default function BomGrid({
+  rows, loading, error, visibleCols, writeEnabled = false, bomEdits, onBomEdit,
+  selKeys, onToggleSel,
+}) {
   const [widths, setWidths] = useState(initialWidths);
   const tableRef = useRef(null);
   const dragCleanupRef = useRef(null);
@@ -127,10 +130,12 @@ export default function BomGrid({ rows, loading, error, visibleCols, writeEnable
       </div>
       <table ref={tableRef} className={styles.grid} style={{ tableLayout: 'fixed' }}>
         <colgroup>
+          <col style={{ width: 40 }} />
           {cols.map((c) => <col key={c.key} style={{ width: widths[c.key] ?? DEFAULT_COL_WIDTH }} />)}
         </colgroup>
         <thead>
           <tr>
+            <th className={styles.checkCol}>Sel</th>
             {cols.map((c, i) => (
               <th key={c.key} className={styles.thResizable}>
                 <span className={styles.thLabel}>{c.label}</span>
@@ -142,8 +147,16 @@ export default function BomGrid({ rows, loading, error, visibleCols, writeEnable
         <tbody>
           {rows.map((r, i) => {
             const bg = rowColor(r);
+            const key = bomKey(r);
+            const eligible = selEligible(r);
+            const checked = !!selKeys?.has(key);
             return (
               <tr key={`${r.Chknum}-${r.ItemNo}-${i}`} style={{ background: bg ?? undefined }}>
+                <td className={styles.checkCol}>
+                  <input type="checkbox" checked={checked} disabled={!eligible}
+                         title={eligible ? '구매요청 점프 대상으로 선택' : '품의점프 비자격'}
+                         onChange={() => { if (eligible) onToggleSel?.(key, r); }} />
+                </td>
                 {cols.map((col) => {
                   const edit = editableCell(r, col);
                   if (edit) return edit;

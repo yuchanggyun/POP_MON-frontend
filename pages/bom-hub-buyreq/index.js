@@ -3,6 +3,7 @@
 // 쓰기(Task 10)·점프(후속)는 이 태스크에서 비활성. 데이터는 오직 fetch(API 라우트)로만 유입 — 서버 전용 bomHubBuyReq.mjs를 직접 import 금지.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import styles from './BomHubBuyReq.module.css';
 import FilterPanel from './FilterPanel';
 import ProductGrid from './ProductGrid';
@@ -30,6 +31,9 @@ function normalizeWriteRow(row, flagKeys) {
 const PROC_FLAG_KEYS = ['POYn', 'PDYn', 'MatYn', 'ConsignedMatYN', 'IsStop']; // write.ts procSave flag 필드
 const ORDER_FLAG_KEYS = ['MRPYN']; // write.ts orderInfoSave flag 필드
 
+const JUMP_POREQ_STORAGE_KEY = 'bomhub.buyreq.jump.poreq'; // Task 8 소비 계약 — sessionStorage 키
+const bomKey = (r) => `${r.BomOrderSeq}:${r.BomOrderSerl}`; // BomGrid.js의 동일 관례 재사용(Sel 선택 키)
+
 export default function BomHubBuyReqPage() {
   const [specs, setSpecs] = useState([]);
   const [bizUnit, setBizUnit] = useState(DEFAULTS.bizUnit); // 0 = 전체 (콤보에서 사업부문 선택)
@@ -48,8 +52,10 @@ export default function BomHubBuyReqPage() {
   const [busy, setBusy] = useState(false);                 // 쓰기 진행 중 중복 방지
   const [bomEdits, setBomEdits] = useState(() => new Map());   // procSave 편집 — 키 'BomOrderSeq:BomOrderSerl'
   const [orderEdits, setOrderEdits] = useState(() => new Map()); // orderInfoSave(U) 편집 — 키 OrderInfoSeq
+  const [selKeys, setSelKeys] = useState(() => new Set());     // 구매요청 점프 선택 — 키 'BomOrderSeq:BomOrderSerl' (bomEdits와 동일 리셋 규율)
   const isFirstColsMount = useRef(true); // 마운트 직후 저장 effect가 복원 전 기본값으로 덮어쓰는 것 방지
   const bomReqSeq = useRef(0); // 집계 요청 시퀀스 토큰 — 늦게 도착한 이전 응답이 최신 상태를 덮어쓰는 레이스 방지
+  const router = useRouter();
 
   // 표시 컬럼 복원 (localStorage — BOM_GRID_COLS에 없는 저장 키는 index.js가 아니라 ColumnPicker/BomGrid가 방어)
   useEffect(() => {
@@ -78,6 +84,7 @@ export default function BomHubBuyReqPage() {
     setLoading(false);
     setBomEdits(new Map());
     setOrderEdits(new Map());
+    setSelKeys(new Set());
   };
 
   // 필터 변경 리셋 — 표시된 집계는 이전 필터값으로 계산되어 stale이므로 무효화+클리어. 단 제품 선택은 유지(사용자가 새 필터로 재조회).
@@ -89,6 +96,7 @@ export default function BomHubBuyReqPage() {
     setError(null);
     setLoading(false);
     setBomEdits(new Map());
+    setSelKeys(new Set());
   };
 
   useEffect(() => {
@@ -119,6 +127,7 @@ export default function BomHubBuyReqPage() {
     const seq = ++bomReqSeq.current;
     setLoading(true); setError(null);
     setBomEdits(new Map()); // 새 BOM 조회 → 이전 편집 폐기(stale 방지)
+    setSelKeys(new Set());  // 새 BOM 조회 → 이전 Sel 선택도 stale(행 자체가 교체됨)
     fetch('/api/bom-hub-buyreq/bom', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -172,6 +181,33 @@ export default function BomHubBuyReqPage() {
   const onOrderEdit = useCallback((orderInfoSeq, patch) => {
     setOrderEdits((m) => { const n = new Map(m); n.set(orderInfoSeq, { ...n.get(orderInfoSeq), ...patch }); return n; });
   }, []);
+
+  // Sel(품의점프) 선택 토글 — 불변 Set 갱신. BomGrid가 selEligible 자격 검증 후에만 호출.
+  const onToggleSel = useCallback((key) => {
+    setSelKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
+  }, []);
+
+  // 구매요청 점프 — 읽기전용 화면 이동(쓰기 게이트 무관). 선택 키를 현재 bomRows와 매칭해
+  // (재조회로 사라진 키는 제외) sessionStorage에 넘기고 /pu-poreq로 이동(Task 8이 소비).
+  const onJumpPoReq = () => {
+    if (selKeys.size === 0) return;
+    if (!window.confirm(`구매요청 점프 (${selKeys.size}건)`)) return;
+    const keys = (bomRows ?? [])
+      .filter((r) => selKeys.has(bomKey(r)))
+      .map((r) => ({ bomOrderSeq: r.BomOrderSeq, bomOrderSerl: r.BomOrderSerl }));
+    if (keys.length === 0) return; // 선택 후 재조회로 행이 모두 사라진 경우 — 안전하게 중단
+    try {
+      sessionStorage.setItem(JUMP_POREQ_STORAGE_KEY, JSON.stringify({ keys, savedAt: Date.now() }));
+    } catch {
+      alert('세션 저장소 접근 실패로 구매요청 점프를 진행할 수 없습니다.');
+      return;
+    }
+    router.push('/pu-poreq?from=bomhub-buyreq');
+  };
 
   const reloadOrderInfo = () => { if (selectedSpec) loadOrders(selectedSpec, inOutCheckYN); };
 
@@ -256,7 +292,8 @@ export default function BomHubBuyReqPage() {
             loading={loading}
             writeEnabled={writeEnabled} userSeq={userSeq} onUserSeq={setUserSeq}
             actions={writeActions} dirty={{ bom: bomEdits.size, order: orderEdits.size }}
-            mrpCount={selectedIds.size} busy={busy} />
+            mrpCount={selectedIds.size} busy={busy}
+            selCount={selKeys.size} onJumpPoReq={onJumpPoReq} />
           {meta && bomRows && !loading && !error && (
             <div className={styles.metaLine}>
               총 {meta.rowCount.toLocaleString()}행 · 조회 {Math.round(meta.elapsedMs / 100) / 10}s · 선택 호기 {selectedIds.size}
@@ -264,7 +301,8 @@ export default function BomHubBuyReqPage() {
             </div>
           )}
           <BomGrid rows={bomRows} loading={loading} error={error} visibleCols={visibleCols}
-            writeEnabled={writeEnabled} bomEdits={bomEdits} onBomEdit={onBomEdit} />
+            writeEnabled={writeEnabled} bomEdits={bomEdits} onBomEdit={onBomEdit}
+            selKeys={selKeys} onToggleSel={onToggleSel} />
         </div>
 
         <ColumnPicker visibleCols={visibleCols} onChange={setVisibleCols} />
