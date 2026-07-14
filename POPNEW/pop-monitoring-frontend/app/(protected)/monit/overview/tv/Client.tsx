@@ -1,7 +1,7 @@
 // app/(protected)/monit/overview/tv/Client.tsx
 // 종합 대시보드 2 v3 — 현장 TV: 사업부별 풀스크린 로테이션 (사용자 피드백 2026-07-14).
 // 슬라이드 1장 = 한 라인의 핵심 지표만 크게: 진행/주간활동/납기초과/30일완성 타일
-// + 납기초과 호기 명단 + 미결 공정이상 + 느린 공정 Top3. 12초 자동 순환, 60초 데이터 갱신.
+// + 납기초과 호기 명단 + 미결 공정이상 + 느린 공정 Top3. 20초 자동 순환, 60초 데이터 갱신.
 // 데이터·판정은 종합 1(/monit/overview)과 동일 원천 (검증원장 2026-07-14-monit-overview-v2).
 
 "use client";
@@ -24,7 +24,7 @@ import {
 } from "../_lib/overviewApi";
 
 const REFRESH_MS = 60_000;
-const ROTATE_MS = 12_000;
+const ROTATE_MS = 20_000;
 /** 완성확인(ChkInfo) 적재 라인 — 미적재 라인은 완성 타일에 '집계 없음' 표기 */
 const COMPLETION_TRACKED = new Set([2]);
 
@@ -128,7 +128,7 @@ export default function OverviewTvClient() {
           ))}
         </span>
         <span className="ml-auto flex items-baseline gap-4">
-          <span className="text-[15px] text-[#5f7396]">12초 순환 · 납기 = MPS 계획종료일</span>
+          <span className="text-[15px] text-[#5f7396]">20초 순환 · 납기 = MPS 계획종료일</span>
           <span className="text-[26px] font-bold tabular-nums text-[#8fa3c2]">
             {new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
           </span>
