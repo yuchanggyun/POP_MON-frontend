@@ -6,10 +6,19 @@ const ROW_CLS = "flex justify-between gap-2 text-[10.5px] text-[#5b6577]";
 
 export default function ProcCard({ proc }: { proc: ProcCardT }) {
   const meta = STATUS_META[proc.status];
+  // 제목 = 세부공정(procName). 공정흐름유형(procTypeName)이 다르면 위에 맥락으로 표기.
+  const title = proc.procName || proc.procTypeName;
+  const showFlow =
+    proc.procTypeName && proc.procTypeName !== proc.procName;
   return (
     <div className="w-[210px] shrink-0 rounded-lg border border-[#e9edf3] bg-white p-2.5 shadow-[0_1px_4px_rgba(20,40,80,0.05)]">
+      {showFlow && (
+        <div className="truncate text-center text-[9.5px] font-bold text-[#9aa6b8]">
+          {proc.procTypeName}
+        </div>
+      )}
       <div className="mb-1.5 truncate text-center text-[11px] font-extrabold text-[#2456c7]">
-        {proc.procTypeName}
+        {title}
       </div>
       <div className="space-y-0.5">
         <div className={ROW_CLS}>
