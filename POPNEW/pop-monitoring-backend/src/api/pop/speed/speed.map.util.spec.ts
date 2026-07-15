@@ -1,5 +1,6 @@
 import {
   mapBottleneckRow,
+  mapCompletedLotRow,
   mapCycleTimeRow,
   mapDistributionRow,
   mapWaitingDetailRow,
@@ -182,6 +183,40 @@ describe('speed.map.util', () => {
       expect(mapDistributionRow({ bucket: null, count: null })).toEqual({
         bucket: '',
         count: 0,
+      });
+    });
+  });
+
+  describe('mapCompletedLotRow', () => {
+    it('정상행: 완성 로트 매핑 + 트림', () => {
+      expect(
+        mapCompletedLotRow({
+          ProdPlanSeq: 565735,
+          ModelName: ' CP56CXN ',
+          SerialNo: ' 1151 ',
+          CompleteDate: '20260710',
+        }),
+      ).toEqual({
+        prodPlanSeq: 565735,
+        modelName: 'CP56CXN',
+        serialNo: '1151',
+        completeDate: '20260710',
+      });
+    });
+
+    it('널행 안전화', () => {
+      expect(
+        mapCompletedLotRow({
+          ProdPlanSeq: null,
+          ModelName: null,
+          SerialNo: null,
+          CompleteDate: null,
+        }),
+      ).toEqual({
+        prodPlanSeq: 0,
+        modelName: '',
+        serialNo: '',
+        completeDate: '',
       });
     });
   });

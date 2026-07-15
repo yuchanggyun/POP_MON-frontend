@@ -165,29 +165,35 @@ export const fetchUnits = async (
     )
   ).units;
 
-/* ---- 완성 실적 (pop/lead-time, ChkInfo 완성확인 — 현재 CP만 안정 적재) ---- */
-const leadTimeSchema = z
+/* ---- 완성 실적 (pop/speed/completed-lots, DailyWork 전공정완료 기반) ----
+ * 완성확인(ChkInfo)이 CP 전용 관행이라 AT/특장은 이 지표로 완성을 표현한다.
+ * (조사: docs/superpowers/specs/2026-07-15-pop-data-reliability-investigation.md §B) */
+const completedLotsSchema = z
   .object({
-    completedUnits: num,
-    units: z.array(
+    total: num,
+    lots: z.array(
       z
         .object({
-          completeDate: z.string(),
+          prodPlanSeq: num,
           modelName: z.string(),
           serialNo: z.string(),
-          actualDays: num,
+          completeDate: z.string(),
         })
         .loose(),
     ),
   })
   .loose();
-export type LeadTimeSummary = z.infer<typeof leadTimeSchema>;
+export type CompletedLots = z.infer<typeof completedLotsSchema>;
 
-export const fetchLeadTime = (
+export const fetchCompletedLots = (
   factUnit: number,
   apiBase: string | null,
-): Promise<LeadTimeSummary> =>
-  getData(`/api/pop/lead-time?factUnit=${factUnit}`, leadTimeSchema, apiBase);
+): Promise<CompletedLots> =>
+  getData(
+    `/api/pop/speed/completed-lots?factUnit=${factUnit}&days=30`,
+    completedLotsSchema,
+    apiBase,
+  );
 
 /* ---- 파생 순수함수 ---- */
 
@@ -263,14 +269,8 @@ export function digestUnits(
   return { factUnit, label, totalUnits: units.length, overdue, dueSoon, active7 };
 }
 
-/** 최근 N일 완성 호기 수 (lead-time units의 completeDate 필터) */
-export function completedSince(
-  leadTime: LeadTimeSummary | undefined,
-  fromYmd: string,
-): number {
-  if (!leadTime) return 0;
-  return leadTime.units.filter((u) => u.completeDate >= fromYmd).length;
-}
+/** 완성확인(ChkInfo) 미운영 라인 — completed-lots(전공정완료)가 유일 완성지표 */
+export const COMPLETION_VIA_PROCESS = new Set([3, 4]);
 
 /** 구버전 speed 심각도 규칙과 동일 */
 export const isCriticalBottleneck = (b: BottleneckRow): boolean =>

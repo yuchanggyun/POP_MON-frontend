@@ -12,18 +12,16 @@ import { useSearchParams } from "next/navigation";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   FACT_UNITS,
-  completedSince,
   digestBottlenecks,
   digestUnits,
   fetchBottlenecks,
-  fetchLeadTime,
+  fetchCompletedLots,
   fetchProcErrorSummary,
   fetchUnits,
   fetchWeeklyTrend,
   isCriticalBottleneck,
   todayYmd,
   weeklyTotals,
-  ymdOffset,
   type OverdueUnit,
 } from "./_lib/overviewApi";
 
@@ -137,10 +135,10 @@ export default function OverviewClient() {
       refetchOnWindowFocus: false,
     })),
   });
-  const leadTimeQs = useQueries({
+  const completedQs = useQueries({
     queries: FACT_UNITS.map((f) => ({
-      queryKey: ["ovLeadTime", f.value, apiBase],
-      queryFn: () => fetchLeadTime(f.value, apiBase),
+      queryKey: ["ovCompleted", f.value, apiBase],
+      queryFn: () => fetchCompletedLots(f.value, apiBase),
       staleTime: 300_000,
       refetchOnWindowFocus: false,
     })),
@@ -167,10 +165,7 @@ export default function OverviewClient() {
   const bnDigests = FACT_UNITS.map((f, i) =>
     digestBottlenecks(f.value, f.label, bottleneckQs[i].data ?? []),
   );
-  const from30 = ymdOffset(-30);
-  const completed30 = FACT_UNITS.map((_, i) =>
-    completedSince(leadTimeQs[i].data, from30),
-  );
+  const completed30 = FACT_UNITS.map((_, i) => completedQs[i].data?.total ?? 0);
 
   const overdueAll = unitDigests
     .flatMap((d) => d.overdue)
@@ -230,9 +225,9 @@ export default function OverviewClient() {
           label="30일 완성"
           unit="호기"
           value={String(completed30.reduce((a, b) => a + b, 0))}
-          sub={`CPT ${completed30[0]} · 특장 ${completed30[1]} · AT ${completed30[2]} — 완성확인 기준(특장·AT 미적재)`}
+          sub={`CPT ${completed30[0]} · 특장 ${completed30[1]} · AT ${completed30[2]} — 전공정완료 기준`}
           tone="green"
-          href="/pop/lead-time"
+          href="/pop/speed"
         />
       </div>
 
@@ -426,8 +421,8 @@ export default function OverviewClient() {
       {/* 정의 각주 */}
       <footer className="shrink-0 rounded-xl border border-[#e9edf3] bg-white px-4 py-2 text-[10.5px] leading-relaxed text-[#8a99ab]">
         <b>정의</b> — 호기: 생산계획(로트) 단위 · 작업: 공정 작업지시 행 · 납기초과: 진행률&lt;100%이고 MPS
-        계획종료일(EndDate)이 지난 호기 · 진행률: 완료공정/계획공정 · 완성: 완성확인(ChkInfo) 기준 —
-        현재 CPT만 안정 적재, 특장·AT는 완성체크 미운영으로 0에 가깝게 표시될 수 있음 ·
+        계획종료일(EndDate)이 지난 호기 · 진행률: 완료공정/계획공정 · 완성: 로트의 전 공정이 완료(자동종료+작업완료)된
+        호기 — 라인 공통 지표(완성확인 ChkInfo는 CP 전용이라 미사용). 특장 0은 현장 작업완료 처리 미정착 탓 ·
         종료 작업: WorkStatus 자동종료+작업완료 (EndYN 미사용 — 2026-07-14 판정 표준)
       </footer>
     </div>

@@ -6,6 +6,8 @@ import { SpeedRepository } from './speed.repository';
 import {
   BottleneckDbRow,
   BottleneckRow,
+  CompletedLotDbRow,
+  CompletedLotRow,
   CycleTimeDbRow,
   CycleTimeRow,
   DistributionDbRow,
@@ -15,6 +17,7 @@ import {
   WeeklyTrendDbRow,
   WeeklyTrendRow,
   mapBottleneckRow,
+  mapCompletedLotRow,
   mapCycleTimeRow,
   mapDistributionRow,
   mapWaitingDetailRow,
@@ -233,6 +236,42 @@ ORDER BY
     MIN(wd);
 `;
 
+/**
+ * 완성 로트 — DailyWork 전공정완료 기반 (완성확인 미운영 라인 대체지표).
+ * 로트별 전 공정이 자동종료·작업완료면 완성. 마지막 공정완료일이 @Days 이내인 것.
+ * ModelSeq/SerialNo는 로트당 대표 1행(OUTER APPLY) → _TDAUMinor 실기종명.
+ * (조사: docs/superpowers/specs/2026-07-15-pop-data-reliability-investigation.md §B)
+ */
+const COMPLETED_LOTS_SQL = `
+SET NOCOUNT ON;
+DECLARE @From NCHAR(8) = CONVERT(NCHAR(8), DATEADD(DAY, -@Days, GETDATE()), 112);
+
+SELECT TOP 500
+    T.ProdPlanSeq,
+    RTRIM(ISNULL(MN.MinorName, '')) AS ModelName,
+    RTRIM(ISNULL(POP.SerialNo, '')) AS SerialNo,
+    T.CompleteDate
+FROM (
+    SELECT W.ProdPlanSeq,
+        COUNT(*) AS totalProcs,
+        SUM(CASE WHEN W.WorkStatus IN (2000278003, 2000278004) THEN 1 ELSE 0 END) AS doneProcs,
+        MAX(CASE WHEN W.WorkStatus IN (2000278003, 2000278004) THEN W.WorkingENDDate ELSE '' END) AS CompleteDate
+    FROM EVDM_TPDPOPDailyWork W WITH(NOLOCK)
+    WHERE W.CompanySeq = 1 AND W.FactUnit = @FactUnit
+    GROUP BY W.ProdPlanSeq
+) T
+OUTER APPLY (
+    SELECT TOP 1 P.ModelSeq, P.SerialNo
+    FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
+    WHERE P.CompanySeq = 1 AND P.ProdPlanSeq = T.ProdPlanSeq
+) POP
+LEFT JOIN _TDAUMinor MN WITH(NOLOCK)
+    ON MN.CompanySeq = 1 AND MN.MinorSeq = POP.ModelSeq
+WHERE T.totalProcs > 0 AND T.doneProcs = T.totalProcs
+  AND T.CompleteDate >= @From
+ORDER BY T.CompleteDate DESC;
+`;
+
 @Injectable()
 export class SpeedDirectRepository extends SpeedRepository {
   constructor(
@@ -324,5 +363,17 @@ export class SpeedDirectRepository extends SpeedRepository {
       waitingList: waitingRows.map(mapWaitingDetailRow),
       distribution: distRows.map(mapDistributionRow),
     };
+  }
+
+  async findCompletedLots(
+    factUnit: number,
+    days: number,
+  ): Promise<CompletedLotRow[]> {
+    const rows = await this.query<CompletedLotDbRow>(
+      COMPLETED_LOTS_SQL,
+      { FactUnit: factUnit, Days: days },
+      'completed_lots',
+    );
+    return rows.map(mapCompletedLotRow);
   }
 }

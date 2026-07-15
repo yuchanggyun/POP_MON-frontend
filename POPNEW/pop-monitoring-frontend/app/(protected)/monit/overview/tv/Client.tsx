@@ -11,22 +11,18 @@ import { useSearchParams } from "next/navigation";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   FACT_UNITS,
-  completedSince,
   digestBottlenecks,
   digestUnits,
   fetchBottlenecks,
-  fetchLeadTime,
+  fetchCompletedLots,
   fetchProcErrorSummary,
   fetchUnits,
   isCriticalBottleneck,
   todayYmd,
-  ymdOffset,
 } from "../_lib/overviewApi";
 
 const REFRESH_MS = 60_000;
 const ROTATE_MS = 20_000;
-/** 완성확인(ChkInfo) 적재 라인 — 미적재 라인은 완성 타일에 '집계 없음' 표기 */
-const COMPLETION_TRACKED = new Set([2]);
 
 const PANEL = "rounded-2xl border border-[#2a3a52] bg-[#152238]";
 const LABEL = "text-[19px] font-bold text-[#8fa3c2]";
@@ -80,10 +76,10 @@ export default function OverviewTvClient() {
       refetchInterval: REFRESH_MS,
     })),
   });
-  const leadTimeQs = useQueries({
+  const completedQs = useQueries({
     queries: FACT_UNITS.map((f) => ({
-      queryKey: ["tvLeadTime", f.value, apiBase],
-      queryFn: () => fetchLeadTime(f.value, apiBase),
+      queryKey: ["tvCompleted", f.value, apiBase],
+      queryFn: () => fetchCompletedLots(f.value, apiBase),
       refetchInterval: 5 * REFRESH_MS,
     })),
   });
@@ -97,8 +93,7 @@ export default function OverviewTvClient() {
 
   const line = FACT_UNITS[slide];
   const digest = digestUnits(line.value, line.label, unitQs[slide].data ?? [], today);
-  const completed30 = completedSince(leadTimeQs[slide].data, ymdOffset(-30));
-  const completionTracked = COMPLETION_TRACKED.has(line.value);
+  const completed30 = completedQs[slide].data?.total ?? 0;
   const bn = digestBottlenecks(line.value, line.label, bottleneckQs[slide].data ?? []);
   const lineErrors = (procErrorQ.data?.rows ?? []).filter(
     (r) => !r.isClosed && r.factUnit === line.value,
@@ -157,9 +152,13 @@ export default function OverviewTvClient() {
         />
         <Tile
           label="30일 완성 호기"
-          value={completionTracked ? String(completed30) : "—"}
-          color={completionTracked ? "text-[#3ddc84]" : "text-[#5f7396]"}
-          sub={completionTracked ? "완성확인 기준" : "완성확인 미운영 라인 (집계 없음)"}
+          value={String(completed30)}
+          color={completed30 > 0 ? "text-[#3ddc84]" : "text-[#5f7396]"}
+          sub={
+            line.value === 3
+              ? "전공정완료 기준 · 작업완료 처리 미정착"
+              : "전공정완료 기준 (라인 공통)"
+          }
         />
       </div>
 

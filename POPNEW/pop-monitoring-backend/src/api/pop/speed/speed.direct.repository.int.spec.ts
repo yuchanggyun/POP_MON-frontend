@@ -104,4 +104,17 @@ describe('speed.direct.repository (int)', () => {
       expect(d.count).toBeGreaterThan(0);
     }
   });
+
+  it('findCompletedLots(AT, 30d): 완성확인 미운영 라인도 전공정완료로 완성 포착(>0), 최근순·기종명 해석', async () => {
+    const lots = await repo.findCompletedLots(4, 30);
+    // 프로브 앵커: AT 30일 전공정완료 21대 (당일 변동 허용)
+    expect(lots.length).toBeGreaterThan(0);
+    for (let i = 1; i < lots.length; i++) {
+      expect(lots[i].completeDate <= lots[i - 1].completeDate).toBe(true);
+    }
+    for (const l of lots) {
+      expect(l.completeDate).toMatch(/^\d{8}$/);
+      expect(l.prodPlanSeq).toBeGreaterThan(0);
+    }
+  });
 });

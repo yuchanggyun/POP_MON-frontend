@@ -8,6 +8,7 @@ import {
 import { SpeedRepository } from './speed.repository';
 import {
   BottleneckRow,
+  CompletedLotRow,
   CycleTimeRow,
   DistributionRow,
   WaitingDetailRow,
@@ -79,5 +80,17 @@ export class SpeedService {
     return this.cached(`detail:${factUnit}:${query.procTypeSeq}`, () =>
       this.repository.findProcessDetail(factUnit, query.procTypeSeq),
     );
+  }
+
+  /** 완성 로트 (전공정완료 기반) + 카운트 — 완성확인 미운영 라인 대체지표 */
+  async fetchCompletedLots(
+    query: SpeedRangeQueryDto,
+  ): Promise<{ total: number; lots: CompletedLotRow[] }> {
+    const factUnit = query.factUnit ?? DEFAULT_FACT_UNIT;
+    const days = query.days ?? DEFAULT_DAYS;
+    const lots = await this.cached(`completed:${factUnit}:${days}`, () =>
+      this.repository.findCompletedLots(factUnit, days),
+    );
+    return { total: lots.length, lots };
   }
 }

@@ -1,5 +1,6 @@
 import {
   BottleneckRow,
+  CompletedLotRow,
   CycleTimeRow,
   DistributionRow,
   WaitingDetailRow,
@@ -30,4 +31,13 @@ export abstract class SpeedRepository {
     waitingList: WaitingDetailRow[];
     distribution: DistributionRow[];
   }>;
+
+  /**
+   * 완성 로트 — DailyWork 전공정완료 기반 (완성확인 미운영 라인 대체지표).
+   * 최근 days일 내 마지막 공정완료된 전량완료 로트. 목록은 최근순.
+   */
+  abstract findCompletedLots(
+    factUnit: number,
+    days: number,
+  ): Promise<CompletedLotRow[]>;
 }

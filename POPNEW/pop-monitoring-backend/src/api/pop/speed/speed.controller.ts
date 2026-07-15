@@ -45,4 +45,11 @@ export class SpeedController {
   fetchProcessDetail(@Query() query: SpeedProcessDetailQueryDto) {
     return this.service.fetchProcessDetail(query);
   }
+
+  /** 완성 로트 (전공정완료 기반, 완성확인 미운영 라인 대체지표) */
+  @Get('/completed-lots')
+  @ApiOperation({ summary: '완성 로트 (전공정완료 기반)' })
+  fetchCompletedLots(@Query() query: SpeedRangeQueryDto) {
+    return this.service.fetchCompletedLots(query);
+  }
 }

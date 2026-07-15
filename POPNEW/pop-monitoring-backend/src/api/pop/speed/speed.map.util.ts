@@ -108,6 +108,26 @@ export interface DistributionRow {
   count: number;
 }
 
+/**
+ * 완성 로트 (DailyWork 전공정완료 기반).
+ * 완성확인(ChkInfo)이 CP 전용 관행이라 AT/특장은 이 지표로 완성을 표현한다
+ * (조사: docs/superpowers/specs/2026-07-15-pop-data-reliability-investigation.md §B).
+ */
+export interface CompletedLotDbRow {
+  ProdPlanSeq: number | null;
+  ModelName: string | null;
+  SerialNo: string | null;
+  /** 마지막 공정완료일 yyyymmdd */
+  CompleteDate: string | null;
+}
+
+export interface CompletedLotRow {
+  prodPlanSeq: number;
+  modelName: string;
+  serialNo: string;
+  completeDate: string;
+}
+
 /* ---------- 매퍼 ---------- */
 
 export const mapCycleTimeRow = (r: CycleTimeDbRow): CycleTimeRow => ({
@@ -151,4 +171,11 @@ export const mapWaitingDetailRow = (
 export const mapDistributionRow = (r: DistributionDbRow): DistributionRow => ({
   bucket: toStr(r.bucket),
   count: toNum(r.count),
+});
+
+export const mapCompletedLotRow = (r: CompletedLotDbRow): CompletedLotRow => ({
+  prodPlanSeq: toNum(r.ProdPlanSeq),
+  modelName: toStr(r.ModelName),
+  serialNo: toStr(r.SerialNo),
+  completeDate: toStr(r.CompleteDate),
 });
