@@ -1,0 +1,17 @@
+.page { padding: 16px; font-size: 13px; }
+.h1 { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+.sub { color: #666; margin: 0 0 12px; font-size: 12px; }
+.filters { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.grid { width: 100%; border-collapse: collapse; }
+.grid th, .grid td { border: 1px solid #e3e3e3; padding: 4px 8px; text-align: left; }
+.grid th { background: #f6f7f9; font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.rowBlocked { background: #fbfbfb; color: #888; }
+.loading, .empty, .error { padding: 24px; text-align: center; color: #666; }
+.error { color: #b3261e; }
+
+/* 배지 — 기존 선례(BomHubMrpSim.module.css)와 동일 규약: 배경/글자/테두리 3색, radius 3px, 11px */
+.badgeOk { background:#e6f3e6; color:#1e7a1e; border:1px solid #bfe0bf; border-radius:3px; padding:1px 8px; font-size:11px; }
+.badgeShort { background:#fdecea; color:#b3261e; border:1px solid #f2c2bc; border-radius:3px; padding:1px 8px; font-size:11px; font-weight:700; }
+.badgeNotStockManaged { background:#e8eef8; color:#2f4f9e; border:1px solid #c6d4ee; border-radius:3px; padding:1px 8px; font-size:11px; }
+.badgeNoWarehouse { background:#fdf3dc; color:#a06000; border:1px solid #ecd9a6; border-radius:3px; padding:1px 8px; font-size:11px; }
