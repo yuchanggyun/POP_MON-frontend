@@ -23,7 +23,7 @@ const BU_OPTIONS: Array<{ key: BuKey; label: string }> = [
 ];
 
 const selectCls =
-  "rounded border border-slate-600 bg-slate-800 px-3 py-1.5 text-sm text-slate-100";
+  "rounded border border-line bg-white px-3 py-1.5 text-sm text-ink shadow-sm";
 
 export default function FilterBar({
   bu, group, hasJegwan, showFossil, fossilCount, loading,
@@ -31,7 +31,7 @@ export default function FilterBar({
 }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <label className="flex items-center gap-2 text-sm text-slate-300">
+      <label className="flex items-center gap-2 text-sm text-ink-muted">
         사업부 :
         <select value={bu} onChange={(e) => onBu(e.target.value as BuKey)} className={selectCls}>
           {BU_OPTIONS.map((o) => (
@@ -40,7 +40,7 @@ export default function FilterBar({
         </select>
       </label>
       {hasJegwan && (
-        <label className="flex items-center gap-2 text-sm text-slate-300">
+        <label className="flex items-center gap-2 text-sm text-ink-muted">
           제관/조립 :
           <select
             value={group}
@@ -53,7 +53,7 @@ export default function FilterBar({
           </select>
         </label>
       )}
-      <label className="flex items-center gap-2 text-sm text-slate-300">
+      <label className="flex items-center gap-2 text-sm text-ink-muted">
         <input
           type="checkbox"
           checked={showFossil}
@@ -65,7 +65,7 @@ export default function FilterBar({
       <button
         onClick={onRefresh}
         disabled={loading}
-        className="ml-auto rounded bg-blue-600 px-5 py-1.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+        className="ml-auto rounded bg-brand px-5 py-1.5 text-sm font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
       >
         {loading ? "조회 중…" : "조회"}
       </button>

@@ -6,15 +6,15 @@ export interface Badge {
 
 export const badgeOf = (staleDays: number): Badge => {
   if (staleDays >= 30)
-    return { label: "30일 이상 정체", cls: "border-rose-500/50 bg-rose-500/15 text-rose-300" };
+    return { label: "30일 이상 정체", cls: "border-rose-200 bg-rose-50 text-rose-700" };
   if (staleDays >= 10)
-    return { label: "10일 이상 정체", cls: "border-amber-500/50 bg-amber-500/15 text-amber-300" };
+    return { label: "10일 이상 정체", cls: "border-amber-200 bg-amber-50 text-amber-700" };
   if (staleDays >= 5)
-    return { label: "5일 이상 정체", cls: "border-sky-500/50 bg-sky-500/15 text-sky-300" };
-  return { label: "5일 이내 대기", cls: "border-slate-500/50 bg-slate-500/15 text-slate-300" };
+    return { label: "5일 이상 정체", cls: "border-sky-200 bg-sky-50 text-sky-700" };
+  return { label: "5일 이내 대기", cls: "border-slate-200 bg-slate-100 text-slate-600" };
 };
 
 export const FOSSIL_BADGE: Badge = {
   label: "60일+ 무활동",
-  cls: "border-violet-500/50 bg-violet-500/15 text-violet-300",
+  cls: "border-violet-200 bg-violet-50 text-violet-700",
 };

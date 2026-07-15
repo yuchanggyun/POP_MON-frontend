@@ -12,12 +12,12 @@ export default function ProcColumn({ name, units, unitLabel }: Props) {
   return (
     <div className="flex w-44 shrink-0 flex-col gap-2">
       <div
-        className="rounded-lg border border-teal-500/30 bg-teal-500/10 px-2 py-2 text-center text-xs font-bold text-teal-200"
+        className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-2 text-center text-xs font-bold text-teal-700"
         title={name}
       >
         <span className="line-clamp-2">{name}</span>
       </div>
-      <div className="rounded bg-[#0a1322] py-1.5 text-center text-lg font-extrabold text-emerald-400">
+      <div className="rounded border border-line bg-surface-2 py-1.5 text-center text-lg font-extrabold text-emerald-600">
         {units.length > 0 ? `${units.length} ${unitLabel}` : "-"}
       </div>
       <div className="flex flex-col gap-2">

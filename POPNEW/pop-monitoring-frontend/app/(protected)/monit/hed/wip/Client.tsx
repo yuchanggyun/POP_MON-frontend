@@ -60,12 +60,12 @@ export default function WipClient() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0d1a2e] px-6 py-6 text-slate-100">
+    <div className="min-h-screen bg-page px-6 py-6 text-ink">
       <div className="mx-auto flex max-w-[1900px] flex-col gap-5">
         <header className="flex items-center justify-between">
           <h1 className="text-xl font-bold">❖ 공정별 재공품 현황</h1>
           {data && (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-ink-muted">
               재공 {data.summary.liveUnits}
               {bu === "at" ? "로트" : "대"} · 갱신{" "}
               {new Date(data.generatedAt).toLocaleTimeString("ko-KR")}
@@ -86,12 +86,12 @@ export default function WipClient() {
           onRefresh={() => void refetch()}
         />
         {error && (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
           </div>
         )}
         {data && !loading && totalVisibleUnits === 0 ? (
-          <div className="rounded-lg border border-slate-600/40 bg-slate-800/40 px-4 py-8 text-center text-sm text-slate-400">
+          <div className="rounded-lg border border-line bg-surface px-4 py-8 text-center text-sm text-ink-muted">
             표시할 재공품이 없습니다
             {!showFossil && groupFossilCount > 0
               ? ` (60일+ 무활동 ${groupFossilCount}건은 토글로 표시)`
