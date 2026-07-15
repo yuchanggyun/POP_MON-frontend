@@ -74,4 +74,11 @@ describe('hed wip repository (int)', () => {
     const seqs = r.units.map((u) => u.prodPlanSeq);
     expect(new Set(seqs).size).toBe(seqs.length);
   });
+
+  // AT는 유일한 팬아웃 가능 조인(LEFT JOIN _TPDMPSDailyProdPlan → 로트번호)이 실질 의미를 갖는 사업부
+  it('중복 없음(AT): MPS 조인 팬아웃 시 로트 카드 복제 안 됨', async () => {
+    const r = await repo.fetchWip(5, 4);
+    const seqs = r.units.map((u) => u.prodPlanSeq);
+    expect(new Set(seqs).size).toBe(seqs.length);
+  });
 });

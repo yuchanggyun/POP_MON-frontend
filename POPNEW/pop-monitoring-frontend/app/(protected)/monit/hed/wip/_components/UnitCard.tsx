@@ -4,7 +4,9 @@ import { badgeOf, FOSSIL_BADGE } from "../_lib/badge";
 
 export default function UnitCard({ unit }: { unit: WipUnit }) {
   const badge = unit.fossil ? FOSSIL_BADGE : badgeOf(unit.staleDays);
-  const title = unit.model ? `${unit.model} / #${unit.serialNo}` : `#${unit.serialNo}`;
+  // 호기/로트번호 빈값(MPS 행 부재 등) 시 prodPlanSeq로 폴백 — "EHB30 / #" 방지
+  const idNo = unit.serialNo || String(unit.prodPlanSeq);
+  const title = unit.model ? `${unit.model} / #${idNo}` : `#${idNo}`;
   return (
     <div className="rounded-lg border border-slate-600/40 bg-slate-800/60 px-3 py-2 text-center shadow">
       <div className="truncate text-xs font-semibold text-slate-100" title={title}>

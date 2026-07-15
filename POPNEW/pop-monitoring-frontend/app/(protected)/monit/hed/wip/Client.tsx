@@ -21,17 +21,37 @@ export default function WipClient() {
     [data],
   );
 
+  // 현재 그룹 필터 반영 위치들 (화석 토글 전) — 카운트·가시성 계산의 공통 기준
+  const groupLocations = useMemo(
+    () =>
+      (data?.locations ?? []).filter((l) => group === "all" || l.group === group),
+    [data, group],
+  );
+
+  // 화석 토글 라벨 수치 = 현재 그룹 내 화석 카드 수 (전역 summary 아님)
+  const groupFossilCount = useMemo(
+    () =>
+      groupLocations.reduce(
+        (sum, l) => sum + l.units.filter((u) => u.fossil).length,
+        0,
+      ),
+    [groupLocations],
+  );
+
   const visible = useMemo(
     () =>
-      (data?.locations ?? [])
-        .filter((l) => group === "all" || l.group === group)
-        .map((l) => {
-          // 화석은 컬럼 말미 배치 (스펙 §4 — live 먼저, 각 그룹 내 staleDays DESC 유지)
-          const live = l.units.filter((u) => !u.fossil);
-          const fossils = showFossil ? l.units.filter((u) => u.fossil) : [];
-          return { ...l, units: [...live, ...fossils] };
-        }),
-    [data, group, showFossil],
+      groupLocations.map((l) => {
+        // 화석은 컬럼 말미 배치 (스펙 §4 — live 먼저, 각 그룹 내 staleDays DESC 유지)
+        const live = l.units.filter((u) => !u.fossil);
+        const fossils = showFossil ? l.units.filter((u) => u.fossil) : [];
+        return { ...l, units: [...live, ...fossils] };
+      }),
+    [groupLocations, showFossil],
+  );
+
+  const totalVisibleUnits = useMemo(
+    () => visible.reduce((sum, l) => sum + l.units.length, 0),
+    [visible],
   );
 
   const changeBu = (next: BuKey) => {
@@ -58,7 +78,7 @@ export default function WipClient() {
           group={group}
           hasJegwan={hasJegwan}
           showFossil={showFossil}
-          fossilCount={data?.summary.fossilUnits ?? 0}
+          fossilCount={groupFossilCount}
           loading={loading}
           onBu={changeBu}
           onGroup={setGroup}
@@ -70,18 +90,28 @@ export default function WipClient() {
             {error}
           </div>
         )}
-        <div className="overflow-x-auto pb-4">
-          <div className="flex gap-3">
-            {visible.map((l) => (
-              <ProcColumn
-                key={l.procLocSeq}
-                name={stripBuPrefix(l.procLocName)}
-                units={l.units}
-                unitLabel={bu === "at" ? "로트" : "대"}
-              />
-            ))}
+        {data && !loading && totalVisibleUnits === 0 ? (
+          <div className="rounded-lg border border-slate-600/40 bg-slate-800/40 px-4 py-8 text-center text-sm text-slate-400">
+            표시할 재공품이 없습니다
+            {!showFossil && groupFossilCount > 0
+              ? ` (60일+ 무활동 ${groupFossilCount}건은 토글로 표시)`
+              : ""}
+            .
           </div>
-        </div>
+        ) : (
+          <div className="overflow-x-auto pb-4">
+            <div className="flex gap-3">
+              {visible.map((l) => (
+                <ProcColumn
+                  key={l.procLocSeq}
+                  name={stripBuPrefix(l.procLocName)}
+                  units={l.units}
+                  unitLabel={bu === "at" ? "로트" : "대"}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

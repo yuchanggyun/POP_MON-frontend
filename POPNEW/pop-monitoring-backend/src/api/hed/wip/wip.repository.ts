@@ -52,6 +52,7 @@ export class HedWipRepository {
           AND  (ISDATE(NULLIF(w.WorkingENDDate, '')) = 1 OR ISDATE(NULLIF(w.WorkingSTDate, '')) = 1)
       ),
       ranked AS (
+        -- actDate 문자열 정렬은 'YYYYMMDD' 고정폭 전제(스펙 §2-9 실측). 혼합 형식 유입 시 랭킹 왜곡 가능
         SELECT a.ProdPlanSeq, a.actDate, a.ProcLocSeq, a.ModelSeq, a.SerialNo,
                ROW_NUMBER() OVER (PARTITION BY a.ProdPlanSeq
                  ORDER BY a.actDate DESC, a.WorkSeq DESC) AS rnAll,
