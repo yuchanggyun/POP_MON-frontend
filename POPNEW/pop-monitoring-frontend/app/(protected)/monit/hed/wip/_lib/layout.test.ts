@@ -39,6 +39,25 @@ test("슬롯 배치: procLocSeq로 수용, 통합칸은 복수 위치를 합침"
   assert.equal(b.others.length, 0);
 });
 
+test("통합칸 정렬: 여러 위치를 합쳐도 staleDays DESC (단순 이어붙이기 아님)", () => {
+  // 위치별로는 각각 DESC지만 서로 교차 — CP '기타공정'(5개 위치 통합)의 실제 조건
+  const b = buildBoard(LAYOUT, data([
+    { procLocSeq: 20, procLocName: "FE_B", group: "assembly", units: [unit(1, 9), unit(2, 3)] },
+    { procLocSeq: 21, procLocName: "FE_C", group: "assembly", units: [unit(3, 7), unit(4, 5)] },
+  ]), false);
+  // 이어붙이면 [9,3,7,5] — 병합되면 [9,7,5,3]
+  assert.deepEqual(b.slots[1].units.map((u) => u.staleDays), [9, 7, 5, 3]);
+});
+
+test("통합칸 화석: live·fossil 각 그룹 내에서도 staleDays DESC", () => {
+  const b = buildBoard(LAYOUT, data([
+    { procLocSeq: 20, procLocName: "FE_B", group: "assembly", units: [unit(1, 200, true), unit(2, 3)] },
+    { procLocSeq: 21, procLocName: "FE_C", group: "assembly", units: [unit(3, 300, true), unit(4, 8)] },
+  ]), true);
+  // live(8, 3) 먼저 각각 DESC, 이어서 fossil(300, 200) DESC
+  assert.deepEqual(b.slots[1].units.map((u) => u.staleDays), [8, 3, 300, 200]);
+});
+
 test("빈 슬롯 유지: 재공 0이어도 슬롯은 남는다(레이아웃 형태 보존)", () => {
   const b = buildBoard(LAYOUT, data([]), false);
   assert.equal(b.slots.length, 3);
@@ -71,12 +90,14 @@ test("화석: 토글 OFF면 숨김, ON이면 칸 말미(live 먼저)", () => {
   assert.equal(on.shownUnits, 2);
 });
 
-test("화석은 기타밴드에도 동일 규칙 적용", () => {
+test("화석은 기타밴드에도 동일 규칙 적용 + fossilCount는 맵 밖 화석도 포함(사업부 전체)", () => {
   const locs: WipData["locations"] = [
     { procLocSeq: 77, procLocName: "FE_제관", group: "jegwan", units: [unit(5, 90, true), unit(6, 2)] },
   ];
   const off = buildBoard(LAYOUT, data(locs), false);
   assert.deepEqual(off.others[0].units.map((u) => u.prodPlanSeq), [6]);
+  // 토글 라벨 수치는 맵 밖 위치의 화석도 세어야 한다
+  assert.equal(off.fossilCount, 1);
   const on = buildBoard(LAYOUT, data(locs), true);
   assert.deepEqual(on.others[0].units.map((u) => u.prodPlanSeq), [6, 5]);
 });

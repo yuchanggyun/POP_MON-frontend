@@ -14,10 +14,16 @@ export type BoardView = {
   fossilCount: number;
 };
 
-/** live 먼저 · fossil 말미 (각 그룹 내 API 순서 = staleDays DESC 보존) */
+/**
+ * live 먼저 · fossil 말미. 각 그룹은 staleDays DESC.
+ * 통합칸(CP '기타공정' = 5개 위치)은 위치별 DESC 목록을 합치므로 이어붙이기만으론
+ * 전역 DESC가 깨진다 → 재정렬 필수(스펙 §6 "정체일수 내림차순").
+ * filter()가 새 배열을 주므로 sort()는 입력을 변형하지 않는다. 동점은 안정 정렬로 API 순서 유지.
+ */
 const order = (units: WipUnit[], showFossil: boolean): WipUnit[] => {
-  const live = units.filter((u) => !u.fossil);
-  const fossils = showFossil ? units.filter((u) => u.fossil) : [];
+  const byStaleDesc = (a: WipUnit, b: WipUnit) => b.staleDays - a.staleDays;
+  const live = units.filter((u) => !u.fossil).sort(byStaleDesc);
+  const fossils = showFossil ? units.filter((u) => u.fossil).sort(byStaleDesc) : [];
   return [...live, ...fossils];
 };
 
