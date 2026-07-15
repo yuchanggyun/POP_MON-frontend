@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./OspWorkLog.module.css";
 
 const PROCS = [{ v: 256, n: "가공" }, { v: 257, n: "열처리" }, { v: 258, n: "연삭" }];
+const PAUSE_REASONS = ["점심", "휴식", "타작업", "퇴근", "기타"];
+const fmtMin = (m) => (m == null ? "-" : m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`);
 const nowLocalInput = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 // DB StartTime/EndTime(ISO 문자열 또는 Date) → datetime-local 입력값("YYYY-MM-DDTHH:mm") 변환.
 const toLocalInput = (v) => {
@@ -60,10 +62,12 @@ function StartModal({ target, onClose, onDone }) {
 // ── 세션 이력 패널 ([종료]/[편집]/삭제) ──────────────────────────
 function SessionPanel({ target, onClose, onDone }) {
   const [rows, setRows] = useState([]); const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(null); // 편집중인 LogSeq, 없으면 null
-  const [eQty, setEQty] = useState("");
-  const [eStart, setEStart] = useState("");
-  const [eEnd, setEEnd] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [eQty, setEQty] = useState(""); const [eStart, setEStart] = useState(""); const [eEnd, setEEnd] = useState("");
+  const [ending, setEnding] = useState(null);
+  const [endTime, setEndTime] = useState("");
+  const [pausing, setPausing] = useState(null);
+  const [reason, setReason] = useState("점심");
   const reload = useCallback(async () => {
     const r = await fetch(`/api/osp-work-log/sessions?companySeq=1&planNo=${encodeURIComponent(target.prodPlanNo)}&proc=${target.proc}`).then(x => x.json());
     setRows(r.ok ? r.data.rows : []);
@@ -76,56 +80,68 @@ function SessionPanel({ target, onClose, onDone }) {
       const r = await fetch(`/api/osp-work-log/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(x => x.json());
       if (r.ok) { await reload(); onDone(); } else alert(r.gated ? "쓰기 비활성(게이트 OFF)" : (r.error || "실패"));
       return r;
-    } catch (e) {
-      alert("요청 실패: " + (e && e.message ? e.message : "네트워크 오류"));
-      return { ok: false };
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { alert("요청 실패: " + (e && e.message ? e.message : "네트워크 오류")); return { ok: false }; }
+    finally { setBusy(false); }
   };
-  const dur = (s, e) => (s && e ? Math.round((new Date(e) - new Date(s)) / 60000) + "분" : "-");
-  const startEdit = (s) => {
-    setEditing(s.LogSeq);
-    setEQty(String(s.Qty));
-    setEStart(toLocalInput(s.StartTime));
-    setEEnd(toLocalInput(s.EndTime));
-  };
-  const cancelEdit = () => setEditing(null);
-  const saveEdit = async (s) => {
-    const r = await post("update", { logSeq: s.LogSeq, qty: Number(eQty), startTime: eStart, endTime: eEnd || null });
-    if (r && r.ok) setEditing(null);
-  };
+  const stateLabel = { active: "진행중", paused: "일시중단", done: "완료" };
+  const startEdit = (s) => { setEditing(s.LogSeq); setEQty(String(s.Qty)); setEStart(toLocalInput(s.StartTime)); setEEnd(toLocalInput(s.EndTime)); };
+  const saveEdit = async (s) => { const r = await post("update", { logSeq: s.LogSeq, qty: Number(eQty), startTime: eStart, endTime: eEnd || null }); if (r && r.ok) setEditing(null); };
+  const openEnd = (s) => { setEnding(s.LogSeq); setEndTime(nowLocalInput()); };
+  const doEnd = async (s) => { const r = await post("end", { logSeq: s.LogSeq, endTime }); if (r && r.ok) setEnding(null); };
+  const openPause = (s) => { setPausing(s.LogSeq); setReason("점심"); };
+  const doPause = async (s) => { const r = await post("pause", { logSeq: s.LogSeq, reason }); if (r && r.ok) setPausing(null); };
   return (
     <div className={styles.overlay} onMouseDown={onClose}>
       <div className={styles.panel} onMouseDown={e => e.stopPropagation()}>
         <h3>세션 이력 — {target.procName} · {target.prodPlanNo}</h3>
-        <table className={styles.sessTable}><thead><tr><th>수량</th><th>시작</th><th>종료</th><th>소요</th><th>상태</th><th></th></tr></thead>
+        <table className={styles.sessTable}>
+          <thead><tr><th>수량</th><th>시작</th><th>종료</th><th>실작업</th><th>상태</th><th></th></tr></thead>
           <tbody>{rows.map(s => (
             editing === s.LogSeq ? (
               <tr key={s.LogSeq}>
                 <td><input type="number" min="1" className={styles.editInput} value={eQty} onChange={e => setEQty(e.target.value)} /></td>
                 <td><input type="datetime-local" className={styles.editInput} value={eStart} onChange={e => setEStart(e.target.value)} /></td>
                 <td><input type="datetime-local" className={styles.editInput} value={eEnd} onChange={e => setEEnd(e.target.value)} /></td>
-                <td>-</td>
-                <td>-</td>
+                <td>-</td><td>-</td>
                 <td>
                   <button disabled={busy || !(Number(eQty) > 0) || !eStart} onClick={() => saveEdit(s)}>저장</button>
-                  <button disabled={busy} onClick={cancelEdit}>취소</button>
+                  <button disabled={busy} onClick={() => setEditing(null)}>취소</button>
                 </td>
               </tr>
             ) : (
               <tr key={s.LogSeq}>
-                <td>{s.Qty}</td><td>{s.StartTime}</td><td>{s.EndTime || "-"}</td><td>{dur(s.StartTime, s.EndTime)}</td>
-                <td>{s.EndTime ? "완료" : "진행중"}</td>
+                <td>{s.Qty}</td><td>{s.StartTime}</td><td>{s.EndTime || "-"}</td>
+                <td>{fmtMin(s.actualWorkMinutes)}</td>
+                <td>{stateLabel[s.state] || s.state}{s.pauses && s.pauses.length ? ` (중단 ${s.pauses.length})` : ""}</td>
                 <td>
-                  {!s.EndTime && <button disabled={busy} onClick={() => post("end", { logSeq: s.LogSeq, endTime: nowLocalInput() })}>종료</button>}
+                  {s.state === "active" && <button disabled={busy} onClick={() => openPause(s)}>일시중단</button>}
+                  {s.state === "paused" && <button disabled={busy} onClick={() => post("resume", { logSeq: s.LogSeq })}>재개</button>}
+                  {s.state !== "done" && <button disabled={busy} onClick={() => openEnd(s)}>종료</button>}
                   <button disabled={busy} onClick={() => startEdit(s)}>편집</button>
                   <button disabled={busy} onClick={() => post("delete", { logSeq: s.LogSeq })}>삭제</button>
                 </td>
               </tr>
             )
-          ))}
-          </tbody></table>
+          ))}</tbody>
+        </table>
+        {ending != null && (
+          <div className={styles.inlineForm}>
+            <span>종료시각</span>
+            <input type="datetime-local" value={endTime} onChange={e => setEndTime(e.target.value)} />
+            <button disabled={busy || !endTime} onClick={() => doEnd(rows.find(x => x.LogSeq === ending))}>종료 확정</button>
+            <button disabled={busy} onClick={() => setEnding(null)}>취소</button>
+          </div>
+        )}
+        {pausing != null && (
+          <div className={styles.inlineForm}>
+            <span>중단 사유</span>
+            <select value={reason} onChange={e => setReason(e.target.value)}>
+              {PAUSE_REASONS.map(r => <option key={r} value={r}>{r}</option>)}
+            </select>
+            <button disabled={busy} onClick={() => doPause(rows.find(x => x.LogSeq === pausing))}>중단</button>
+            <button disabled={busy} onClick={() => setPausing(null)}>취소</button>
+          </div>
+        )}
         <button onClick={onClose}>닫기</button>
       </div>
     </div>
@@ -258,6 +274,7 @@ export default function OspWorkLogPage({ me }) {
                     <th>생산계획번호</th>
                     <th>진행대기</th>
                     <th>진행중</th>
+                    <th>완료</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -271,10 +288,15 @@ export default function OspWorkLogPage({ me }) {
                       <td>{r.prodPlanNo}</td>
                       <td className={styles.numCell}>{r.pendingQty.toLocaleString("ko-KR")}</td>
                       <td className={styles.numCell}>
-                        {r.activeCount > 0 ? <span className={styles.activeBadge}>{r.activeCount}</span> : "-"}
+                        {r.activeCount > 0 ? <span className={styles.activeBadge}>{r.activeCount} ({r.activeQty})</span> : "-"}
+                      </td>
+                      <td className={styles.numCell}>
+                        {r.doneCount > 0 ? <span className={styles.doneBadge}>{r.doneCount} ({r.doneQty})</span> : "-"}
                       </td>
                       <td className={styles.actionCell}>
-                        <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`} onClick={() => setStartTarget(r)}>시작</button>
+                        {r.locked
+                          ? <span className={styles.lockBadge}>🔒 생산실적 완료</span>
+                          : <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`} onClick={() => setStartTarget(r)}>시작</button>}
                         <button className={`${styles.btn} ${styles.btnSmall} ${styles.btnSecondary}`} onClick={() => setSessTarget(r)}>종료/이력</button>
                       </td>
                     </tr>
