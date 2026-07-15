@@ -68,6 +68,12 @@ const ITEM_FIELDS: FieldSpec[] = [
   { key: 'SourceType', type: 'int', required: false }, // 점프원천 연결(SourceDailySave 소비)
   { key: 'SourceSeq', type: 'int', required: false },
   { key: 'SourceSerl', type: 'int', required: false },
+  // 진행연결(_TCOMSourceDaily) From 키 — Task 16 STEP 0=CASE 2(.226 실측): evdm 점프출력엔
+  //   SourceType/SourceSeq/SourceSerl 부재, BomOrderSeq/BomOrderSerl(원천 BOM 오더 키)만 존재.
+  //   execPoReqCreateChain의 buildSourceDailyRows가 이를 FromSeq/FromSerl로 사용(ord8 링크행).
+  //   ItemSave(ord7) OPENXML WITH엔 없는 필드라 라인블록에 실려도 무해(inert). optional.
+  { key: 'BomOrderSeq', type: 'int', required: false },
+  { key: 'BomOrderSerl', type: 'int', required: false },
 ];
 
 // buyreq write.ts와 동일한 좁힘 규칙 — int≥0 / num≥0(gt0면 >0) / flag→'1'|'0' / str(max).
