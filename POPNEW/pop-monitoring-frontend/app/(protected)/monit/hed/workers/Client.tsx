@@ -37,7 +37,12 @@ export default function WorkerStatusClient() {
             </button>
           ))}
         </nav>
-        {tab === "work" ? <WorkTab /> : <GapTab />}
+        <div className={tab === "work" ? undefined : "hidden"}>
+          <WorkTab />
+        </div>
+        <div className={tab === "gap" ? undefined : "hidden"}>
+          <GapTab />
+        </div>
       </div>
     </div>
   );
