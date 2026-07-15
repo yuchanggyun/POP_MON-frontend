@@ -99,7 +99,7 @@ export class HedTimeGapService {
       stdMinutes: STD_MINUTES,
       summary: {
         rosterCount: raw.roster.length,
-        activeCount: activeSet.size,
+        activeCount: rows.filter((r) => r.active).length,
         dormantCount: rows.filter((r) => !r.active).length,
         missingCount,
         shortCount,

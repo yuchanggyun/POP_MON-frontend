@@ -95,4 +95,18 @@ describe('HedTimeGapService', () => {
     expect(d.rows).toHaveLength(5); // 은폐 없음
     expect(d.summary.missingCount).toBe(1); // 2번(활성·실적없음)
   });
+
+  it('activeCount는 로스터 기준 — 로스터 밖 활성자(퇴사자 등)를 세지 않음', async () => {
+    const repo = stubRepo({
+      roster: [emp(1, '가'), emp(2, '나')],
+      actual: [{ empSeq: 1, minutes: 510 }],
+      // 99번: 최근 30일 실적은 있으나 조회일 로스터엔 없음(퇴사 등)
+      active: [{ empSeq: 1 }, { empSeq: 99 }],
+    });
+    const d = await new HedTimeGapService(repo).getTimeGap('fe', '20260714');
+
+    expect(d.summary.activeCount).toBe(1); // 로스터 내 활성자만
+    expect(d.summary.activeCount + d.summary.dormantCount).toBe(d.summary.rosterCount);
+    expect(d.rows.find((r) => r.empSeq === 99)).toBeUndefined(); // 로스터 밖은 행에도 없음
+  });
 });
