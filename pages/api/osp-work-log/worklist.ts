@@ -22,7 +22,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const pool = await getPool();
     const data = await queryMatrix(pool, { companySeq, factUnit: 0, includeFossil: false });
     const stats = await getWorklistStats(companySeq, scope.scoped ? scope.custSeq : null);
-    const completed = await getCompletedPlanProcs(pool, companySeq);
+    // 스펙 §7: 완료조회(대형 SFC 쿼리) 실패 시 잠금 없이 진행(오탐/장애 잠금이 현장을 막는 게 더 큰 리스크).
+    let completed: Set<string>;
+    try { completed = await getCompletedPlanProcs(pool, companySeq); }
+    catch (ce: any) { console.warn('완료조회 실패 — 잠금 없이 진행:', ce?.message); completed = new Set(); }
     const rows = flattenWorklist(data.cells || [], statsToMap(stats), scope, completed);
     res.status(200).json({ ok: true, data: { rows } });
   } catch (e: any) {

@@ -26,7 +26,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const custSeq = deriveCustSeq(data.cells || [], { wanNo: body.wanNo, proc: body.proc, prodPlanNo: body.planNo });
     if (custSeq == null) { res.status(400).json({ ok: false, error: '대상 작업을 찾을 수 없습니다' }); return; }
     if (scope.scoped && Number(custSeq) !== Number(scope.custSeq)) { res.status(403).json({ ok: false, error: '권한이 없습니다(타 업체)' }); return; }
-    const completed = await getCompletedPlanProcs(pool, companySeq);
+    // 스펙 §7: 완료조회 실패 시 잠금 없이 진행(시작을 막지 않음).
+    let completed: Set<string> = new Set();
+    try { completed = await getCompletedPlanProcs(pool, companySeq); }
+    catch (ce: any) { console.warn('완료조회 실패 — 시작 잠금 미적용:', ce?.message); }
     if (completed.has(`${body.planNo}|${Number(body.proc)}`)) {
       res.status(409).json({ ok: false, error: '외주 생산실적 완료 — 신규 시작 불가' }); return;
     }
