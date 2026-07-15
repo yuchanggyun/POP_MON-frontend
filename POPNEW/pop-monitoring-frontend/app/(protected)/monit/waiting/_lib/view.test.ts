@@ -5,15 +5,28 @@ import assert from "node:assert/strict";
 import { badgeTier, buildView, computeColumnSpans } from "./view.ts";
 import type { WaitingCardData, WaitingData } from "./types.ts";
 
-test("badgeTier: 5/10/30 이상(≥) 경계", () => {
+test("badgeTier: 5/10/30 이상(≥) 경계 + 축약 라벨", () => {
   assert.equal(badgeTier(0).label, "5일 이내 대기");
   assert.equal(badgeTier(4).label, "5일 이내 대기");
-  assert.equal(badgeTier(5).label, "5일 이상 정체");
-  assert.equal(badgeTier(9).label, "5일 이상 정체");
-  assert.equal(badgeTier(10).label, "10일 이상 정체");
-  assert.equal(badgeTier(29).label, "10일 이상 정체");
-  assert.equal(badgeTier(30).label, "30일 이상 정체");
+  assert.equal(badgeTier(5).label, "5일↑ 정체");
+  assert.equal(badgeTier(9).label, "5일↑ 정체");
+  assert.equal(badgeTier(10).label, "10일↑ 정체");
+  assert.equal(badgeTier(29).label, "10일↑ 정체");
+  assert.equal(badgeTier(30).label, "30일↑ 정체");
   assert.equal(badgeTier(null).label, "기준일 없음");
+});
+
+test("badgeTier: 정체색 토큰 (좌측 바 barClass / 숫자·문구 textClass)", () => {
+  assert.equal(badgeTier(30).barClass, "bg-red-500");
+  assert.equal(badgeTier(30).textClass, "text-red-700");
+  assert.equal(badgeTier(10).barClass, "bg-amber-500");
+  assert.equal(badgeTier(10).textClass, "text-amber-700");
+  assert.equal(badgeTier(5).barClass, "bg-sky-400");
+  assert.equal(badgeTier(5).textClass, "text-sky-700");
+  assert.equal(badgeTier(4).barClass, "bg-slate-300");
+  assert.equal(badgeTier(4).textClass, "text-slate-600");
+  assert.equal(badgeTier(null).barClass, "bg-slate-200");
+  assert.equal(badgeTier(null).textClass, "text-slate-400");
 });
 
 const card = (over: Partial<WaitingCardData>): WaitingCardData => ({

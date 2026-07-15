@@ -12,24 +12,23 @@ import type {
 export type BadgeTier = {
   key: "wait" | "stall5" | "stall10" | "stall30" | "none";
   label: string;
-  className: string;
+  /** 좌측 정체색 액센트 바 (bg-*) */
+  barClass: string;
+  /** 대기일수 숫자·정체 문구 색 (text-*) */
+  textClass: string;
 };
 
-/** 정체 뱃지 4단계 (목업 확정 — 이상(≥) 경계 5/10/30) */
+/** 정체 단계 5구간 (이상(≥) 경계 5/10/30) — 카드 A안 헤드라인형 색 체계 */
 export const badgeTier = (days: number | null): BadgeTier => {
   if (days == null)
-    return {
-      key: "none",
-      label: "기준일 없음",
-      className: "border border-slate-300 bg-white text-slate-500",
-    };
+    return { key: "none", label: "기준일 없음", barClass: "bg-slate-200", textClass: "text-slate-400" };
   if (days >= 30)
-    return { key: "stall30", label: "30일 이상 정체", className: "bg-red-100 text-red-700" };
+    return { key: "stall30", label: "30일↑ 정체", barClass: "bg-red-500", textClass: "text-red-700" };
   if (days >= 10)
-    return { key: "stall10", label: "10일 이상 정체", className: "bg-amber-100 text-amber-700" };
+    return { key: "stall10", label: "10일↑ 정체", barClass: "bg-amber-500", textClass: "text-amber-700" };
   if (days >= 5)
-    return { key: "stall5", label: "5일 이상 정체", className: "bg-sky-100 text-sky-700" };
-  return { key: "wait", label: "5일 이내 대기", className: "bg-slate-100 text-slate-600" };
+    return { key: "stall5", label: "5일↑ 정체", barClass: "bg-sky-400", textClass: "text-sky-700" };
+  return { key: "wait", label: "5일 이내 대기", barClass: "bg-slate-300", textClass: "text-slate-600" };
 };
 
 export const DIVISION_LABELS: Record<Division, string> = {
