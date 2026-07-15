@@ -81,13 +81,21 @@ export default function AtPlansClient() {
     useAtMonitQuery("plans");
 
   const view = useMemo(() => buildPlansView(procStatus), [procStatus]);
-  // 납기리스크 필터 (null=전체) — 정렬은 기존 상태 우선 유지 (TV 뷰 안정성)
+  // 납기리스크 필터 (null=전체). 전체는 상태 우선 정렬 유지(TV 뷰 안정성),
+  // 리스크 필터 시에는 v2 우선순위 점수(로트수량·경과 가중) 내림차순으로 조치순 정렬.
   const [riskFilter, setRiskFilter] = useState<AtDeliveryRiskLevel | null>(
     null,
   );
-  const visibleCards = riskFilter
-    ? view.cards.filter((card) => card.deliveryRisk?.level === riskFilter)
-    : view.cards;
+  const visibleCards = useMemo(() => {
+    if (!riskFilter) return view.cards;
+    return view.cards
+      .filter((card) => card.deliveryRisk?.level === riskFilter)
+      .sort(
+        (a, b) =>
+          (b.deliveryRisk?.priorityScore ?? 0) -
+          (a.deliveryRisk?.priorityScore ?? 0),
+      );
+  }, [view.cards, riskFilter]);
   const riskCounts = view.riskCounts;
   const showSkeleton = loading && view.cards.length === 0;
   const columns = splitColumns(visibleCards);

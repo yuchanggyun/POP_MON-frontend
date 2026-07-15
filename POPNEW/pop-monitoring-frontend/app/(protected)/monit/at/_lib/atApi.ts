@@ -31,6 +31,11 @@ const deliveryRiskSchema = z.object({
   elapsedDays: z.number(),
   doneSteps: z.number(),
   totalSteps: z.number(),
+  // v2 (구백엔드 호환 위해 optional)
+  lotQty: z.number().optional(),
+  stdExpectedDays: z.number().nullable().optional(),
+  stdRatio: z.number().nullable().optional(),
+  priorityScore: z.number().optional(),
 });
 
 const planRowSchema = z.object({

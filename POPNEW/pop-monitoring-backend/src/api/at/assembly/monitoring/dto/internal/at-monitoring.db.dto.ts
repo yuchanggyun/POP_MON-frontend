@@ -89,6 +89,16 @@ export type AtPlanActivityDbDto = {
 };
 
 /**
+ * 공정별 표준공수(분) — EVDM_TPDPOPProcTypeItem StdWorkTime×TimeUnit 환산 합.
+ * 납기 리스크 v2 표준 대비 배수 원천 (2026-07-15).
+ */
+export type AtStdWorkMinutesDbDto = {
+  ProcTypeSeq: number;
+  ProcSeq: number;
+  StdMinutes: number | null;
+};
+
+/**
  * evdm_SPDPOPDailyWorkProcQuery_AT raw row (실측 2026-07-06).
  * PlannedQty=B.ProdQty(계획수량), CompletedQty=SUM(Worker.ActualQty)(완성수량),
  * ActualQty는 SP에서 0 하드코딩 — 실적수량은 플랜 레벨 ActualQty를 사용할 것.

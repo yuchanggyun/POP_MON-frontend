@@ -21,6 +21,11 @@ export type AtPlanDeliveryRisk = {
   elapsedDays: number;
   doneSteps: number;
   totalSteps: number;
+  /** v2: 로트수량 · 표준공수 기대일 · 표준 대비 배수 · 우선순위 점수 (구백엔드는 미포함) */
+  lotQty?: number;
+  stdExpectedDays?: number | null;
+  stdRatio?: number | null;
+  priorityScore?: number;
 };
 
 export type AtDeliverySummary = {

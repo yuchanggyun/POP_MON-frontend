@@ -23,6 +23,32 @@ export class AtPlanDeliveryRiskDto {
 
   @ApiProperty({ type: Number, description: '전체 공정 스텝 수' })
   totalSteps!: number;
+
+  @ApiProperty({
+    type: Number,
+    description: 'v2 로트수량(계획 대수) — 우선순위 가중',
+  })
+  lotQty!: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'v2 표준공수 기반 기대 소요일(표준합×0.70/8h) — 미등록 null',
+  })
+  stdExpectedDays!: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'v2 표준 대비 배수(경과일/기대일) — 기대일 없으면 null',
+  })
+  stdRatio!: number | null;
+
+  @ApiProperty({
+    type: Number,
+    description: 'v2 조치 우선순위 점수(레벨 우선 + 경과 + 로트수량 가중)',
+  })
+  priorityScore!: number;
 }
 
 export class AtDeliveryBaselineDto {

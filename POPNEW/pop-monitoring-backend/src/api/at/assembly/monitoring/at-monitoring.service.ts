@@ -96,14 +96,16 @@ const mapProcRow = (row: AtProcRowDbDto): AtProcRowResponseDto => ({
   modelSeq: toNumber(row.ModelSeq),
   modelName: toTrimmed(row.ModelName),
   serialNo: toTrimmed(row.SerialNo),
-  procTypeProcNo: row.ProcTypeProcNo == null ? null : toTrimmed(row.ProcTypeProcNo),
+  procTypeProcNo:
+    row.ProcTypeProcNo == null ? null : toTrimmed(row.ProcTypeProcNo),
   procTypeSeq: row.ProcTypeSeq == null ? null : toNumber(row.ProcTypeSeq),
   procTypeName: toTrimmed(row.ProcTypeName),
   procSeq: row.ProcSeq == null ? null : toNumber(row.ProcSeq),
   procName: toTrimmed(row.ProcName),
   workStatusName: toTrimmed(row.WorkStatusName) || '미진행',
   procError: toTrimmed(row.ProcErrorYN) !== '',
-  workingStDate: row.WorkingSTDate == null ? null : toTrimmed(row.WorkingSTDate),
+  workingStDate:
+    row.WorkingSTDate == null ? null : toTrimmed(row.WorkingSTDate),
   workingEndDate:
     row.WorkingENDDate == null ? null : toTrimmed(row.WorkingENDDate),
   startDate: row.StartDate == null ? null : toTrimmed(row.StartDate),
@@ -150,7 +152,10 @@ const daysBetweenYmd = (fromYmd: string, to: Date): number => {
   const from = parseYmd(fromYmd);
   if (!from) return 0;
   const today = new Date(to.getFullYear(), to.getMonth(), to.getDate());
-  return Math.max(0, Math.round((today.getTime() - from.getTime()) / 86_400_000));
+  return Math.max(
+    0,
+    Math.round((today.getTime() - from.getTime()) / 86_400_000),
+  );
 };
 
 @Injectable()
@@ -271,14 +276,26 @@ export class AtMonitoringService {
       new Date(now.getTime() - (FRESH_WINDOW_DAYS - 1) * 86_400_000),
     );
 
-    const [locationRows, activityRows] = await Promise.all([
+    const [locationRows, activityRows, stdMinRows] = await Promise.all([
       this.repository.findLocations(factUnit),
       this.repository.findLastActivityByPlan(factUnit),
+      this.repository.findStdWorkMinutes(),
     ]);
     const locations: AtLocationResponseDto[] = locationRows.map((row) => ({
       procLocSeq: toNumber(row.ProcLocSeq),
       procLocName: toTrimmed(row.ProcLocName),
     }));
+    // v2 표준 대비 배수 원천: (procTypeSeq:procSeq) → 표준공수(분)
+    const stdMinutesByProc = new Map<string, number>();
+    for (const row of stdMinRows) {
+      const min = toNumber(row.StdMinutes);
+      if (min > 0) {
+        stdMinutesByProc.set(
+          `${toNumber(row.ProcTypeSeq)}:${toNumber(row.ProcSeq)}`,
+          min,
+        );
+      }
+    }
     const lastActivityByPlanSeq = new Map<number, string>();
     for (const row of activityRows) {
       const ymd = toTrimmed(row.LastActivityDate);
@@ -362,8 +379,13 @@ export class AtMonitoringService {
     );
     const procs = procRows.map(mapProcRow);
 
-    // 납기 지연 리스크 (규칙 v1) — plans[]/procs[] 재사용, 추가 DB 호출 없음
-    const riskByPlan = buildDeliveryRiskByPlan(activePlans, procs, windowEnd);
+    // 납기 지연 리스크 (규칙 v1 판정 + v2 표현: 로트수량 가중·표준 대비 배수)
+    const riskByPlan = buildDeliveryRiskByPlan(activePlans, procs, windowEnd, {
+      lotQtyByPlanSeq: new Map(
+        activePlans.map((p) => [p.prodPlanSeq, p.plannedQty]),
+      ),
+      stdMinutesByProc,
+    });
     const plansWithRisk = activePlans.map((plan) => ({
       ...plan,
       deliveryRisk: riskByPlan.get(

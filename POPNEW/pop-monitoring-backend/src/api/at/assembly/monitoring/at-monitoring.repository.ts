@@ -4,6 +4,7 @@ import {
   AtPlanActivityDbDto,
   AtPlanRowDbDto,
   AtProcRowDbDto,
+  AtStdWorkMinutesDbDto,
   AtWorkTimeDbDto,
 } from './dto/internal/at-monitoring.db.dto';
 
@@ -60,4 +61,10 @@ export abstract class AtMonitoringRepository {
   abstract findLastActivityByPlan(
     factUnit: number,
   ): Promise<AtPlanActivityDbDto[]>;
+
+  /**
+   * 공정별 표준공수(분) — EVDM_TPDPOPProcTypeItem.StdWorkTime × TimeUnit 환산.
+   * 납기 리스크 v2 '표준 대비 배수' 산출 원천 (2026-07-15). 마스터라 라인 무관 전량.
+   */
+  abstract findStdWorkMinutes(): Promise<AtStdWorkMinutesDbDto[]>;
 }

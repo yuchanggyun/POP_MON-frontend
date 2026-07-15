@@ -60,19 +60,51 @@ const RISK_BADGE: Record<string, { cls: string; label: string }> = {
   },
 };
 
+/** 표준 대비 배수 표기 — 극단값(10배+)은 '×10+'로 상한 (표준공수 극소 로트 폭주 방지) */
+function fmtStdRatio(ratio: number): string {
+  if (ratio >= 10) return "표준 ×10+";
+  return `표준 ×${ratio.toFixed(1)}`;
+}
+
 function DeliveryRiskBadge({ card }: { card: AtPlanCard }) {
   const risk = card.deliveryRisk;
   if (!risk?.level || !(risk.level in RISK_BADGE)) return null;
   const style = RISK_BADGE[risk.level];
+  const ratio = risk.stdRatio;
   return (
-    <span
-      data-testid="plan-risk-badge"
-      data-risk-level={risk.level}
-      title={`계획일 기준 ${risk.elapsedDays}일 경과 · 완료공정 ${risk.doneSteps}/${risk.totalSteps} (기준선 18일)`}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[13px] leading-none font-bold ${style.cls}`}
-    >
-      {style.label}
-      <span className="tabular-nums">{risk.elapsedDays}일</span>
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <span
+        data-testid="plan-risk-badge"
+        data-risk-level={risk.level}
+        title={
+          `계획일 기준 ${risk.elapsedDays}일 경과 · 완료공정 ${risk.doneSteps}/${risk.totalSteps} (기준선 18일)` +
+          (risk.stdExpectedDays != null
+            ? ` · 표준 기대 ${risk.stdExpectedDays.toFixed(1)}일`
+            : "") +
+          (risk.lotQty ? ` · 로트 ${risk.lotQty}대` : "")
+        }
+        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[13px] leading-none font-bold ${style.cls}`}
+      >
+        {style.label}
+        <span className="tabular-nums">{risk.elapsedDays}일</span>
+      </span>
+      {ratio != null && ratio >= 1.5 && (
+        <span
+          data-testid="plan-std-ratio"
+          className="inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-slate-500"
+          title="계획일 경과 대비 표준공수 기대 소요일 배수"
+        >
+          {fmtStdRatio(ratio)}
+        </span>
+      )}
+      {risk.lotQty != null && risk.lotQty > 1 && (
+        <span
+          className="inline-flex items-center rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-blue-600"
+          title="로트 계획 대수"
+        >
+          {risk.lotQty}대
+        </span>
+      )}
     </span>
   );
 }

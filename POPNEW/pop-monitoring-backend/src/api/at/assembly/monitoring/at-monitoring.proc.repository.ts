@@ -9,6 +9,7 @@ import {
   AtPlanActivityDbDto,
   AtPlanRowDbDto,
   AtProcRowDbDto,
+  AtStdWorkMinutesDbDto,
   AtWorkTimeDbDto,
 } from './dto/internal/at-monitoring.db.dto';
 
@@ -380,5 +381,26 @@ export class AtMonitoringProcRepository extends AtMonitoringRepository {
     );
 
     return rows;
+  }
+
+  /**
+   * 공정별 표준공수(분) — EVDM_TPDPOPProcTypeItem.StdWorkTime × TimeUnit 환산 합.
+   * TimeUnit(_TDASMinor 6050): 001 초 / 002 분 / 003 시 / 004 일(8h). 읽기 전용.
+   * 마스터라 라인 무관 전량 조회 (납기 리스크 v2 표준 대비 배수 원천).
+   */
+  async findStdWorkMinutes(): Promise<AtStdWorkMinutesDbDto[]> {
+    const result = await this.mssql.request().query(
+      `SELECT ProcTypeSeq, ProcSeq,
+              CAST(SUM(StdWorkTime * CASE TimeUnit
+                       WHEN 6050001 THEN 1.0/60
+                       WHEN 6050002 THEN 1
+                       WHEN 6050003 THEN 60
+                       WHEN 6050004 THEN 480
+                       ELSE 1 END) AS FLOAT) AS StdMinutes
+         FROM EVDM_TPDPOPProcTypeItem WITH(NOLOCK)
+        WHERE CompanySeq = 1 AND StdWorkTime > 0
+        GROUP BY ProcTypeSeq, ProcSeq`,
+    );
+    return (result.recordset ?? []) as AtStdWorkMinutesDbDto[];
   }
 }

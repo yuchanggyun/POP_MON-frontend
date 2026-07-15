@@ -1,9 +1,13 @@
 import {
   DELIVERY_THRESHOLD_DAYS,
+  STD_ACTUAL_RATIO,
   buildDeliveryRiskByPlan,
   computeDeliveryRisk,
   deliveryPlanKey,
+  deliveryPriorityScore,
   elapsedDaysFromPlanNo,
+  stdExpectedDaysFromMinutes,
+  stdRatioOf,
   summarizeDeliveryRisk,
 } from './at-monitoring.risk.util';
 
@@ -171,5 +175,147 @@ describe('at-monitoring.risk.util', () => {
 
   it('임계 상수는 실측 P90=18일', () => {
     expect(DELIVERY_THRESHOLD_DAYS).toBe(18);
+  });
+
+  // ===== v2 (A안): 판정 유지 + 표현 고도화 (2026-07-15) =====
+
+  describe('stdExpectedDaysFromMinutes — 표준공수(분)→기대 소요일', () => {
+    it('배수(0.70) 적용 후 8h/일 환산', () => {
+      // 960분=2일치 표준공수 × 0.70 = 1.4일
+      expect(stdExpectedDaysFromMinutes(960)).toBeCloseTo(1.4);
+      expect(STD_ACTUAL_RATIO).toBe(0.7);
+    });
+    it('0/음수/미등록은 null', () => {
+      expect(stdExpectedDaysFromMinutes(0)).toBeNull();
+      expect(stdExpectedDaysFromMinutes(null)).toBeNull();
+    });
+  });
+
+  describe('stdRatioOf — 경과일 / 표준 기대일 (표준 대비 배수)', () => {
+    it('배수 소수1자리', () => {
+      expect(stdRatioOf(18, 6)).toBe(3); // 표준 6일 기대인데 18일 경과 = 3배
+      expect(stdRatioOf(7, 2)).toBe(3.5);
+    });
+    it('기대일 없거나 0이면 null', () => {
+      expect(stdRatioOf(18, null)).toBeNull();
+      expect(stdRatioOf(18, 0)).toBeNull();
+    });
+  });
+
+  describe('deliveryPriorityScore — 레벨 우선 + 경과 + 로트수량 가중', () => {
+    it('위험>주의>정상 레벨 우선 (같은 조건이면 레벨이 지배)', () => {
+      expect(deliveryPriorityScore('risk', 5, 1)).toBeGreaterThan(
+        deliveryPriorityScore('warn', 5, 100),
+      );
+      expect(deliveryPriorityScore('warn', 5, 1)).toBeGreaterThan(
+        deliveryPriorityScore('ok', 5, 100),
+      );
+    });
+    it('같은 레벨: 경과일 김 + 로트수량 큰 것이 상위', () => {
+      // 같은 위험 레벨, 경과 동일 → 로트수량 큰 쪽이 높음
+      expect(deliveryPriorityScore('risk', 30, 20)).toBeGreaterThan(
+        deliveryPriorityScore('risk', 30, 1),
+      );
+      // 로트수량 동일 → 경과 긴 쪽이 높음
+      expect(deliveryPriorityScore('risk', 60, 5)).toBeGreaterThan(
+        deliveryPriorityScore('risk', 30, 5),
+      );
+    });
+    it('로트수량은 캡(100)으로 극단 로트 폭주 방지', () => {
+      expect(deliveryPriorityScore('risk', 10, 350)).toBe(
+        deliveryPriorityScore('risk', 10, 100),
+      );
+    });
+    it('제외(null 레벨)는 0', () => {
+      expect(deliveryPriorityScore(null, 100, 100)).toBe(0);
+    });
+  });
+
+  describe('computeDeliveryRisk v2 필드 (판정 불변 + lotQty/stdRatio/priorityScore)', () => {
+    it('lotQty·표준기대일 주입 시 stdRatio·priorityScore 산출, level은 v1과 동일', () => {
+      const r = computeDeliveryRisk({
+        prodPlanNo: 'AT202606080010', // 35d
+        workStatusName: '부분진행',
+        doneSteps: 0,
+        totalSteps: 3,
+        todayYmd: TODAY,
+        lotQty: 10,
+        stdExpectedMinutes: 6 * 480, // 6일치 표준공수
+      });
+      expect(r.level).toBe('risk'); // 판정 불변
+      expect(r.lotQty).toBe(10);
+      expect(r.stdExpectedDays).toBeCloseTo(6 * 0.7); // 4.2일
+      expect(r.stdRatio).toBe(stdRatioOf(35, 6 * 0.7));
+      expect(r.priorityScore).toBe(deliveryPriorityScore('risk', 35, 10));
+    });
+    it('표준공수 미등록: stdRatio null, priorityScore는 여전히 산출', () => {
+      const r = computeDeliveryRisk({
+        prodPlanNo: 'AT202606080010',
+        workStatusName: '부분진행',
+        doneSteps: 0,
+        totalSteps: 3,
+        todayYmd: TODAY,
+        lotQty: 5,
+        stdExpectedMinutes: 0,
+      });
+      expect(r.stdRatio).toBeNull();
+      expect(r.priorityScore).toBeGreaterThan(0);
+    });
+    it('옵션 미주입(v1 호출)은 lotQty 0·stdRatio null·priorityScore 산출 (하위호환)', () => {
+      const r = risk({ prodPlanNo: 'AT202606080010' });
+      expect(r.lotQty).toBe(0);
+      expect(r.stdRatio).toBeNull();
+      expect(r.priorityScore).toBe(deliveryPriorityScore('risk', 35, 0));
+    });
+  });
+
+  describe('buildDeliveryRiskByPlan v2 — 로트수량·공정 표준공수 주입', () => {
+    const plans = [
+      {
+        prodPlanSeq: 1,
+        procLocSeq: 36,
+        prodPlanNo: 'AT202606080001', // 35d
+        workStatusName: '미진행',
+        plannedQty: 12,
+      },
+    ];
+    const procs = [
+      {
+        prodPlanSeq: 1,
+        procLocSeq: 36,
+        workStatusName: '미진행',
+        procTypeSeq: 10,
+        procSeq: 100,
+      },
+      {
+        prodPlanSeq: 1,
+        procLocSeq: 36,
+        workStatusName: '미진행',
+        procTypeSeq: 10,
+        procSeq: 101,
+      },
+    ];
+    // (procTypeSeq, procSeq) → 표준공수(분)
+    const stdMinByProc = new Map<string, number>([
+      ['10:100', 480],
+      ['10:101', 480],
+    ]);
+
+    it('로트 표준공수 합 = 스텝별 합, lotQty=plannedQty 반영', () => {
+      const byPlan = buildDeliveryRiskByPlan(plans, procs, TODAY, {
+        lotQtyByPlanSeq: new Map([[1, 12]]),
+        stdMinutesByProc: stdMinByProc,
+      });
+      const r = byPlan.get(deliveryPlanKey(1, 36))!;
+      expect(r.lotQty).toBe(12);
+      // 표준공수 합 960분 → 기대 960/480*0.7=1.4일, 35일 경과 → 25배
+      expect(r.stdExpectedDays).toBeCloseTo(1.4);
+      expect(r.stdRatio).toBe(stdRatioOf(r.elapsedDays, 1.4));
+    });
+
+    it('옵션 없이 호출 시 v1 동작 (lotQty 0)', () => {
+      const byPlan = buildDeliveryRiskByPlan(plans, procs, TODAY);
+      expect(byPlan.get(deliveryPlanKey(1, 36))!.lotQty).toBe(0);
+    });
   });
 });
