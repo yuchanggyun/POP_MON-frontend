@@ -24,6 +24,7 @@ export default function BomHubMrpSimPage() {
   const [hist, setHist] = useState({ open: false, items: null, loading: false, error: null });
   const [snap, setSnap] = useState(null);
   const [saveInfo, setSaveInfo] = useState(null);
+  const [resultMode, setResultMode] = useState(null); // 현재 표시 중인 결과가 산출된 모드(1|2) — calcMode 토글(다음 실행 의도)과 별개
   const reqSeq = useRef(0); // 결과 패널 쓰기(loadOrders/runSim/loadSnap) 공용 가드 — 최신 액션 승
   const histSeq = useRef(0); // 이력 목록 조회 전용 가드 — orders/sim 가드와 독립(교차 무효화 방지)
 
@@ -38,7 +39,7 @@ export default function BomHubMrpSimPage() {
 
   const loadOrders = useCallback((bu, sp) => {
     const seq = ++reqSeq.current;
-    setOrders(null); setChecked(new Set()); setSimRows(null); setError({ orders: null, sim: null });
+    setOrders(null); setChecked(new Set()); setSimRows(null); setResultMode(null); setError({ orders: null, sim: null });
     setLoading((l) => ({ ...l, orders: true }));
     fetch(`/api/bom-hub-mrp-sim/orders?bizUnit=${bu}&specSeq=${sp}`)
       .then((r) => r.json())
@@ -47,8 +48,8 @@ export default function BomHubMrpSimPage() {
       .finally(() => { if (seq === reqSeq.current) setLoading((l) => ({ ...l, orders: false, sim: false })); });
   }, []);
 
-  const onBiz = (v) => { setBizUnit(v); setSpecSeq(0); loadCodes(v); setOrders(null); setChecked(new Set()); setSimRows(null); setError({ orders: null, sim: null }); setSnap(null); setSaveInfo(null); setHist({ open: false, items: null, loading: false, error: null }); };
-  const onSpec = (v) => { setSpecSeq(v); setSnap(null); setSaveInfo(null); setHist({ open: false, items: null, loading: false, error: null }); if (v) loadOrders(bizUnit, v); };
+  const onBiz = (v) => { setBizUnit(v); setSpecSeq(0); loadCodes(v); setOrders(null); setChecked(new Set()); setSimRows(null); setError({ orders: null, sim: null }); setSnap(null); setSaveInfo(null); setResultMode(null); setHist({ open: false, items: null, loading: false, error: null }); };
+  const onSpec = (v) => { setSpecSeq(v); setSnap(null); setSaveInfo(null); setResultMode(null); setHist({ open: false, items: null, loading: false, error: null }); if (v) loadOrders(bizUnit, v); };
 
   const runSim = useCallback(() => {
     if (checked.size === 0 || !orders) return;
@@ -67,6 +68,7 @@ export default function BomHubMrpSimPage() {
         if (j.ok) {
           setSimRows(j.data.rows);
           setSnap(null);
+          setResultMode(j.meta?.calcMode === 2 ? 2 : 1);
           setSaveInfo(j.meta?.simLogSeq ? { simLogSeq: j.meta.simLogSeq, archived: '0', memo: '' } : null);
         } else setError((e) => ({ ...e, sim: j.error }));
       })
@@ -107,6 +109,7 @@ export default function BomHubMrpSimPage() {
         if (j.ok) {
           setSimRows(j.data.rows);
           setSnap(j.data.header);
+          setResultMode(j.data.header?.CalcMode === '2' ? 2 : 1);
           setSaveInfo(null);
           setHist((h) => ({ ...h, open: false }));
         } else {
@@ -124,7 +127,7 @@ export default function BomHubMrpSimPage() {
       .then((j) => {
         if (j.ok) {
           // 로드된 스냅샷을 삭제한 경우 배지+rows 함께 정리 — 삭제된 결과가 배지 없이 잔존하지 않도록
-          if (snap && snap.SimLogSeq === id) { setSnap(null); setSimRows(null); }
+          if (snap && snap.SimLogSeq === id) { setSnap(null); setSimRows(null); setResultMode(null); }
           loadHistList();
         }
         else if (j.gated) setHist((h) => ({ ...h, error: '쓰기 비활성(게이트 OFF)' }));
@@ -190,6 +193,7 @@ export default function BomHubMrpSimPage() {
           <div className={styles.pane}>
             <div className={styles.paneTitle}>
               <span>MRP 시뮬레이션 결과{simRows ? ` (${simRows.length} 자재)` : ''}</span>
+              {resultMode ? <span className={styles.badgeMode}>{resultMode === 2 ? '진행반영 기준' : '총소요 기준'} 결과</span> : null}
               {snap && <span className={styles.badgeSnap}>📌 스냅샷 (실행: {fmtDt(snap.RunDate)}, 호기 {snap.OrderCount}개)</span>}
               {saveInfo && (saveInfo.archived === '1'
                 ? <span className={styles.badgeKeep}>보관됨</span>
