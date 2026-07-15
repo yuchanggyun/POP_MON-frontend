@@ -34,9 +34,19 @@ const ITEM_FIELDS: FieldSpec[] = [
   { key: 'ItemSeq', type: 'int', required: true },
   { key: 'UnitSeq', type: 'int', required: true },
   { key: 'Qty', type: 'num', required: true, gt0: true },
+  // [E2] MakerSeq: NOT NULL이지만 **센티널(0) 컬럼**(.206 878,876/878,957 = 99.99%) → optional 유지.
+  //   미공급 시 execPoReqCreateChain의 applyItemSentinelDefaults가 서버기본값 0을 채운다(§11.1).
   { key: 'MakerSeq', type: 'int', required: false },
-  { key: 'DelvDate', type: 'str', required: false, max: 20 },
-  { key: 'SMInOutType', type: 'int', required: false },
+  // [E2] DelvDate/SMInOutType: NOT NULL이며 **센티널이 없는 업무값** → 필수(400). 지어내기 금지.
+  //   · DelvDate = 실납기요청일(.206 분포가 실제 날짜로 산개 — 기본값 개념 없음). JUMP_GRID_COLS에서
+  //     editable:true라 점프 그리드에서 입력 가능.
+  //   · SMInOutType = 조달구분(8008001 내수 / 8008004 직수입 / 8007001 내자 / 8007002 외자 / Local).
+  //     ⚠ **헤더 SMInOutType 상속 금지**(.206 실측): 헤더는 73,474/73,475(99.999%)가 0 = 사실상 미사용
+  //     컬럼이라 라인 도메인(8008xxx/8007xxx)과 다르다. 상속하면 라인에 0(무의미, 실데이터 0.15%)을
+  //     조용히 쓰게 된다. SP `_SPUORDPOReqItemSave`의 헤더상속 블록(`SET SMInOutType=B.SMInOutType
+  //     … WHERE SMInOutType=0`)도 **주석처리된 死코드**라 데스크톱조차 상속하지 않는다(§11.1).
+  { key: 'DelvDate', type: 'str', required: true, max: 20 },
+  { key: 'SMInOutType', type: 'int', required: true },
   { key: 'Remark', type: 'str', required: false, max: 500 },
   { key: 'STDUnitSeq', type: 'int', required: false }, // [D1] .226 라이브 실측: OPENXML 요소=대문자 STD* (probe §2.4 소문자는 _SCOMLog 인자 표기 — XML 스키마 아님)
   { key: 'STDUnitQty', type: 'num', required: false }, // [D1] 동일 근거
@@ -104,9 +114,13 @@ function rebuild(
 ): { out: Record<string, unknown>; error: string } {
   const out: Record<string, unknown> = {};
   for (const f of fields) {
-    const v = coerce(f, src[f.key], f.required);
+    const raw = src[f.key];
+    const v = coerce(f, raw, f.required);
     if (v === null && f.required) {
-      return { out, error: `${label}.${f.key} 값 오류` };
+      // 미공급/빈값과 형식오류를 구분해 안내 — [E2] 업무값 필수(DelvDate/SMInOutType)의 400 사유가
+      // "값 오류"로 뭉뚱그려지면 호출자가 원인을 못 찾는다.
+      const missing = raw === null || raw === undefined || raw === '';
+      return { out, error: `${label}.${f.key} ${missing ? '필수' : '값 오류'}` };
     }
     if (v !== null) out[f.key] = v;
   }
