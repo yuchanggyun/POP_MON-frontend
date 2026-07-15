@@ -13,7 +13,8 @@ const ORDERS_MAX = 100;
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'POST only', code: 'METHOD' });
-  const { bizUnit, orders } = req.body ?? {};
+  const { bizUnit, orders, calcMode } = req.body ?? {};
+  const mode = Number(calcMode) === 2 ? 2 : 1;
   const biz = Number(bizUnit);
   if (!Number.isInteger(biz) || biz <= 0) return res.status(400).json({ ok: false, error: 'bizUnit 필수', code: 'BAD_PARAM' });
   if (!Array.isArray(orders) || orders.length === 0 || orders.length > ORDERS_MAX) {
@@ -40,7 +41,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const t0 = Date.now();
     const deduped = dedupeSimOrders(clean);
     const pool = await getPool();
-    const rows = await querySimulate(pool, biz, deduped);
+    const rows = await querySimulate(pool, biz, deduped, mode);
     // 이력 자동저장(게이트 OFF 시 무동작) — 실패해도 시뮬 응답은 정상(로그만).
     let simLogSeq: number | null = null;
     try {
@@ -51,6 +52,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           bizUnit: biz, specSeq: deduped[0]?.specSeq ?? 0, specName,
           orders: deduped, // clean 재구성 단계에서 표시 필드를 흡수해 두었으므로 dedupe 결과가 곧 표시용 요약
           rows,
+          calcMode: mode,
         });
         if (saved.ok) {
           simLogSeq = saved.simLogSeq;
@@ -60,7 +62,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     } catch (e) {
       console.error('[bom-hub-mrp-sim/simulate] 이력 저장 실패(시뮬 응답은 정상)', e);
     }
-    return res.status(200).json({ ok: true, data: { rows }, meta: { elapsedMs: Date.now() - t0, rowCount: rows.length, orderCount: deduped.length, simLogSeq } });
+    return res.status(200).json({ ok: true, data: { rows }, meta: { elapsedMs: Date.now() - t0, rowCount: rows.length, orderCount: deduped.length, simLogSeq, calcMode: mode } });
   } catch (e: any) {
     console.error('[bom-hub-mrp-sim/simulate]', e);
     return res.status(500).json({ ok: false, error: '시뮬 조회 실패', code: 'DB_ERROR' });
