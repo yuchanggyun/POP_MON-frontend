@@ -499,16 +499,37 @@ function buildSummary(
   };
 }
 
+/** 표시 제외 공정 키워드 (비생산/비가동 공정) — 2026-07-15 사용자 요청 */
+export const EXCLUDED_PROC_KEYWORDS = ['비가동'] as const;
+
+/** 공정흐름유형/세부공정/로케이션명 중 어느 하나라도 제외 키워드를 포함하면 true */
+export function isExcludedProc(
+  procTypeName: string | null | undefined,
+  procName: string | null | undefined,
+  procLocName: string | null | undefined,
+): boolean {
+  const names = [procTypeName ?? '', procName ?? '', procLocName ?? ''];
+  return EXCLUDED_PROC_KEYWORDS.some((kw) => names.some((n) => n.includes(kw)));
+}
+
 export function assembleDetail(input: DetailInput, today: Date): UnitDetail {
-  const openErr = new Set(input.openErrorWorkSeqs);
-  const minByWorkSeq = new Map(input.workerAggs.map((a) => [a.WorkSeq, a.workMin]));
-  const cards = buildCards(input, openErr, minByWorkSeq);
+  // 제외 공정('비가동' 등)을 계획·실적 양쪽에서 먼저 걸러 카드/요약/작업상세 전부 일관 제외
+  const planRows = input.planRows.filter(
+    (p) => !isExcludedProc(p.ProcTypeName, p.ProcName, p.ProcLocName),
+  );
+  const keptKeys = new Set(planRows.map(planKey));
+  const workRows = input.workRows.filter((w) => keptKeys.has(planKey(w)));
+  const filtered: DetailInput = { ...input, planRows, workRows };
+
+  const openErr = new Set(filtered.openErrorWorkSeqs);
+  const minByWorkSeq = new Map(filtered.workerAggs.map((a) => [a.WorkSeq, a.workMin]));
+  const cards = buildCards(filtered, openErr, minByWorkSeq);
   const locations = buildLocationGroups(cards);
-  const summary = buildSummary(cards, input.planRows, input.mps, today);
+  const summary = buildSummary(cards, filtered.planRows, filtered.mps, today);
 
   /* ----- 작업 상세 (실적행 플랫) ----- */
-  const planByKey = new Map(input.planRows.map((p) => [planKey(p), p]));
-  const workDetails: WorkDetailItem[] = input.workRows.map((w) => {
+  const planByKey = new Map(filtered.planRows.map((p) => [planKey(p), p]));
+  const workDetails: WorkDetailItem[] = filtered.workRows.map((w) => {
     const p = planByKey.get(planKey(w));
     return {
       workSeq: w.WorkSeq,

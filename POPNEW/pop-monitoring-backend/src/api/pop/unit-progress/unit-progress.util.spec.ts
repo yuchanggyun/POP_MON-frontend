@@ -9,6 +9,7 @@ import {
   buildEnvelope,
   monthRange,
   dedupeAndRenumber,
+  isExcludedProc,
   type RawUnitRow,
   type RawWorkRow,
   type DetailInput,
@@ -291,5 +292,41 @@ describe('assembleDetail', () => {
       status: 'done',
       workMin: 150, // 100 + 50
     });
+  });
+
+  it("'비가동' 공정은 카드·로케이션·작업상세·요약에서 모두 제외", () => {
+    const idleProc = {
+      PoPProcSeq: 30, ProcTypeSeq: 300, ProcSeq: 12, ProcLocSeq: 3,
+      ProcLocName: 'CP_BP_비가동', ProcTypeName: 'CP_BP_비가동', ProcName: 'CP_BP_비가동',
+      ProcNo: '4', ToProcNo: '4', SrtDate: '', SrtTime: '', EndDate: '20260830', EndTime: '',
+      ModelSeq: 55, ModelName: 'EAP2000', SerialNo: '003', StdWorkMin: 480,
+    };
+    const d = assembleDetail(
+      {
+        ...base,
+        planRows: [...base.planRows, idleProc],
+        workRows: [
+          ...base.workRows,
+          work({ WorkSeq: 9, PoPProcSeq: 30, ProcTypeSeq: 300, ProcSeq: 12, EndYN: '1' }),
+        ],
+        workerAggs: [...base.workerAggs, { WorkSeq: 9, workMin: 999 }],
+      },
+      new Date(2026, 6, 10),
+    );
+    // 로케이션·요약·작업상세 어디에도 '비가동' 없음, 카운트는 제외 후 기준
+    expect(d.locations.map((l) => l.procLocName)).toEqual(['제관', '메인 조립']);
+    expect(d.summary.totalProcs).toBe(3); // 비가동 1건 제외
+    expect(d.workDetails.some((w) => w.procName.includes('비가동'))).toBe(false);
+    expect(d.summary.workTotalMin).toBe(600); // 비가동 999분 미포함
+  });
+});
+
+describe('isExcludedProc', () => {
+  it("공정흐름유형/세부공정/로케이션명 어디든 '비가동' 포함 시 제외", () => {
+    expect(isExcludedProc('CP_BP_비가동', 'CP_BP_비가동', 'CP_BP_비가동')).toBe(true);
+    expect(isExcludedProc('메인조립', '유압시스템조립', '비가동구역')).toBe(true);
+    expect(isExcludedProc('', '설비 비가동 대기', '')).toBe(true);
+    expect(isExcludedProc('메인조립', '유압시스템조립', 'CP_BP_메인조립')).toBe(false);
+    expect(isExcludedProc(null, null, null)).toBe(false);
   });
 });

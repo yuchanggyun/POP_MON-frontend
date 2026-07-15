@@ -5,7 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import { MssqlService } from '../../../infra/mssql/mssql.service';
 import { UnitProgressProcRepository } from './unit-progress.proc.repository';
-import { assembleDetail, assembleUnits } from './unit-progress.util';
+import { assembleDetail, assembleUnits, isExcludedProc } from './unit-progress.util';
 
 jest.setTimeout(120000);
 
@@ -75,13 +75,29 @@ describe('unit-progress (int, 실DB)', () => {
       const input = await repo.fetchDetail(t.ProdPlanSeq);
       expect(input.planRows.length).toBeGreaterThan(0);
       const d = assembleDetail(input, new Date());
-      expect(d.summary.totalProcs).toBe(input.planRows.length);
-      expect(d.locations.length).toBeGreaterThan(0);
+      // totalProcs = 계획행 중 '비가동' 제외분
+      const kept = input.planRows.filter(
+        (p) => !isExcludedProc(p.ProcTypeName, p.ProcName, p.ProcLocName),
+      );
+      expect(d.summary.totalProcs).toBe(kept.length);
+      if (kept.length > 0) expect(d.locations.length).toBeGreaterThan(0);
+      // 어디에도 '비가동' 없음
+      const anyExcluded = d.locations
+        .flatMap((l) => [l.procLocName, ...l.procs.map((p) => p.procName)])
+        .concat(d.workDetails.map((w) => w.procName))
+        .some((n) => n.includes('비가동'));
+      expect(anyExcluded).toBe(false);
       // 교차 단언: 리스트 집계(fetchProgress)와 상세 조립(assembleDetail)의 done/total 의미 동치 (최종리뷰 I1)
+      // 둘 다 '비가동' 제외. 모든 공정이 제외된 호기는 progress 행 없음 ↔ totalProcs 0
       const [progress] = await repo.fetchProgress([t.ProdPlanSeq]);
-      expect(progress).toBeDefined();
-      expect(progress.total).toBe(d.summary.totalProcs);
-      expect(progress.done).toBe(d.summary.doneProcs);
+      if (kept.length === 0) {
+        expect(progress).toBeUndefined();
+        expect(d.summary.totalProcs).toBe(0);
+      } else {
+        expect(progress).toBeDefined();
+        expect(progress.total).toBe(d.summary.totalProcs);
+        expect(progress.done).toBe(d.summary.doneProcs);
+      }
       const statuses = d.locations.flatMap((l) => l.procs.map((p) => p.status));
       const stdKnown = d.locations.flatMap((l) => l.procs).filter((p) => p.stdMin != null).length;
 
@@ -95,6 +111,12 @@ describe('unit-progress (int, 실DB)', () => {
           .query(`
             SELECT CAST(ROUND(SUM(SI.StdWorkMin), 0) AS INT) AS total
             FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
+            LEFT JOIN EVDM_TPDPOPProcType PT WITH(NOLOCK)
+              ON PT.CompanySeq = P.CompanySeq AND PT.ProcTypeSeq = P.ProcTypeSeq
+            LEFT JOIN EVDM_TPDPOPBaseProcess BP WITH(NOLOCK)
+              ON BP.CompanySeq = P.CompanySeq AND BP.ProcSeq = P.ProcSeq
+            LEFT JOIN EVDM_TPDPOPLocation L WITH(NOLOCK)
+              ON L.CompanySeq = P.CompanySeq AND L.ProcLocSeq = P.ProcLocSeq
             JOIN (
               SELECT ProcTypeSeq, ProcSeq,
                      SUM(StdWorkTime * CASE TimeUnit
@@ -105,6 +127,10 @@ describe('unit-progress (int, 실DB)', () => {
               GROUP BY ProcTypeSeq, ProcSeq
             ) SI ON SI.ProcTypeSeq = P.ProcTypeSeq AND SI.ProcSeq = P.ProcSeq
             WHERE P.CompanySeq = @CompanySeq AND P.ProdPlanSeq = @ProdPlanSeq
+              -- 상세와 동일하게 '비가동' 제외
+              AND ISNULL(PT.ProcTypeName, '') NOT LIKE N'%비가동%'
+              AND ISNULL(BP.ProcName, '') NOT LIKE N'%비가동%'
+              AND ISNULL(L.ProcLocName, '') NOT LIKE N'%비가동%'
           `)
       ).recordset?.[0]?.total as number | null;
       if (stdKnown > 0) {

@@ -128,6 +128,7 @@ export class UnitProgressProcRepository extends UnitProgressRepository {
     const result = await this.mssql
       .request()
       .input('CompanySeq', sql.Int, COMPANY_SEQ)
+      .input('ExcludeLike', sql.NVarChar(50), '%비가동%')
       .query(`
         SELECT P.ProdPlanSeq,
                COUNT(*) AS total,
@@ -136,10 +137,20 @@ export class UnitProgressProcRepository extends UnitProgressRepository {
                          AND er.ProdPlanSeq IS NULL
                     THEN 1 ELSE 0 END) AS done
         FROM (
-          SELECT DISTINCT ProdPlanSeq, PoPProcSeq, ProcTypeSeq, ProcSeq
-          FROM EVDM_TPDPOPDailyProdPlan WITH(NOLOCK)
-          WHERE CompanySeq = @CompanySeq
-            AND ProdPlanSeq IN (${list})
+          -- 표시 제외 공정('비가동' 등)은 진행률 집계에서도 제외 (상세 assembleDetail과 일치)
+          SELECT DISTINCT P.ProdPlanSeq, P.PoPProcSeq, P.ProcTypeSeq, P.ProcSeq
+          FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
+          LEFT JOIN EVDM_TPDPOPProcType PT WITH(NOLOCK)
+            ON PT.CompanySeq = P.CompanySeq AND PT.ProcTypeSeq = P.ProcTypeSeq
+          LEFT JOIN EVDM_TPDPOPBaseProcess BP WITH(NOLOCK)
+            ON BP.CompanySeq = P.CompanySeq AND BP.ProcSeq = P.ProcSeq
+          LEFT JOIN EVDM_TPDPOPLocation L WITH(NOLOCK)
+            ON L.CompanySeq = P.CompanySeq AND L.ProcLocSeq = P.ProcLocSeq
+          WHERE P.CompanySeq = @CompanySeq
+            AND P.ProdPlanSeq IN (${list})
+            AND ISNULL(PT.ProcTypeName, '') NOT LIKE @ExcludeLike
+            AND ISNULL(BP.ProcName, '') NOT LIKE @ExcludeLike
+            AND ISNULL(L.ProcLocName, '') NOT LIKE @ExcludeLike
         ) P
         LEFT JOIN (
           SELECT DISTINCT W.ProdPlanSeq, W.PoPProcSeq, W.ProcTypeSeq, W.ProcSeq
