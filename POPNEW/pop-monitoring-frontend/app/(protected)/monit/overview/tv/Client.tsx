@@ -24,8 +24,8 @@ import {
 const REFRESH_MS = 60_000;
 const ROTATE_MS = 20_000;
 
-const PANEL = "rounded-2xl border border-[#2a3a52] bg-[#152238]";
-const LABEL = "text-[19px] font-bold text-[#8fa3c2]";
+const PANEL = "rounded-2xl border border-line bg-surface";
+const LABEL = "text-[19px] font-bold text-ink-muted";
 
 const fmtMd = (v: string | null | undefined): string =>
   v && /^\d{8}$/.test(v) ? `${v.slice(4, 6)}/${v.slice(6, 8)}` : "-";
@@ -45,7 +45,7 @@ function Tile({
     <div className={`${PANEL} flex flex-col justify-between px-6 py-4`}>
       <span className={LABEL}>{label}</span>
       <span className={`text-[64px] leading-none font-black tabular-nums ${color}`}>{value}</span>
-      <span className="text-[14px] text-[#5f7396]">{sub}</span>
+      <span className="text-[14px] text-ink-faint">{sub}</span>
     </div>
   );
 }
@@ -104,18 +104,18 @@ export default function OverviewTvClient() {
   );
 
   return (
-    <div className="flex h-screen flex-col gap-4 bg-[#0c1524] p-5 text-white">
+    <div className="flex h-screen flex-col gap-4 bg-page p-5 text-ink">
       {/* 헤더: 라인명 거대 + 로테이션 인디케이터 */}
       <header className="flex shrink-0 items-center gap-5">
-        <h1 className="text-[52px] leading-none font-black tracking-tight text-[#4f8ef7]">
-          {line.label} <span className="text-[30px] font-bold text-[#8fa3c2]">라인 현황</span>
+        <h1 className="text-[52px] leading-none font-black tracking-tight text-brand">
+          {line.label} <span className="text-[30px] font-bold text-ink-muted">라인 현황</span>
         </h1>
         <span className="flex items-center gap-2">
           {FACT_UNITS.map((f, i) => (
             <span
               key={f.value}
               className={`rounded-full px-3 py-1 text-[15px] font-bold transition ${
-                i === slide ? "bg-[#4f8ef7] text-white" : "bg-[#1e2f4a] text-[#5f7396]"
+                i === slide ? "bg-brand text-white" : "bg-surface-2 text-ink-faint"
               }`}
             >
               {f.label}
@@ -123,8 +123,8 @@ export default function OverviewTvClient() {
           ))}
         </span>
         <span className="ml-auto flex items-baseline gap-4">
-          <span className="text-[15px] text-[#5f7396]">20초 순환 · 납기 = MPS 계획종료일</span>
-          <span className="text-[26px] font-bold tabular-nums text-[#8fa3c2]">
+          <span className="text-[15px] text-ink-faint">20초 순환 · 납기 = MPS 계획종료일</span>
+          <span className="text-[26px] font-bold tabular-nums text-ink-muted">
             {new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
           </span>
         </span>
@@ -135,25 +135,25 @@ export default function OverviewTvClient() {
         <Tile
           label="진행 호기"
           value={String(digest.totalUnits)}
-          color="text-white"
+          color="text-ink"
           sub="생산계획(로트) 단위"
         />
         <Tile
           label="주간 활동 호기"
           value={String(digest.active7)}
-          color="text-[#3ddc84]"
+          color="text-emerald-600"
           sub="최근 7일 작업활동 있음"
         />
         <Tile
           label="납기초과 호기"
           value={String(digest.overdue.length)}
-          color={digest.overdue.length ? "text-[#ff6b5e]" : "text-[#3ddc84]"}
+          color={digest.overdue.length ? "text-red-600" : "text-emerald-600"}
           sub={`계획종료일 경과 · 임박 ${digest.dueSoon.length}대`}
         />
         <Tile
           label="30일 완성 호기"
           value={String(completed30)}
-          color={completed30 > 0 ? "text-[#3ddc84]" : "text-[#5f7396]"}
+          color={completed30 > 0 ? "text-emerald-600" : "text-ink-faint"}
           sub={
             line.value === 3
               ? "전공정완료 기준 · 작업완료 처리 미정착"
@@ -174,33 +174,33 @@ export default function OverviewTvClient() {
                     ? `${u.modelName} #${u.serialNo}`
                     : u.modelName || u.prodPlanNo}
                 </span>
-                <span className="shrink-0 text-[18px] text-[#5f7396]">
+                <span className="shrink-0 text-[18px] text-ink-faint">
                   종료 {fmtMd(u.planEndDate)} · 활동 {fmtMd(u.recentWorkingDate)}
                 </span>
-                <span className="w-[100px] shrink-0 text-right text-[28px] font-black text-[#ff6b5e] tabular-nums">
+                <span className="w-[100px] shrink-0 text-right text-[28px] font-black text-red-600 tabular-nums">
                   D+{u.overdueDays}
                 </span>
                 <span className="flex w-[150px] shrink-0 items-center gap-2">
-                  <span className="h-[10px] flex-1 overflow-hidden rounded-full bg-[#1e2f4a]">
+                  <span className="h-[10px] flex-1 overflow-hidden rounded-full bg-surface-2">
                     <span
                       className="block h-full rounded-full"
                       style={{
                         width: `${Math.max(u.progressPct, 2)}%`,
-                        background: u.progressPct < 50 ? "#ff6b5e" : "#ffb020",
+                        background: u.progressPct < 50 ? "#dc2626" : "#d97706",
                       }}
                     />
                   </span>
-                  <span className="w-[54px] text-right text-[20px] font-bold text-[#ffb020] tabular-nums">
+                  <span className="w-[54px] text-right text-[20px] font-bold text-amber-600 tabular-nums">
                     {u.progressPct}%
                   </span>
                 </span>
               </div>
             ))}
             {digest.overdue.length === 0 && (
-              <span className="text-[30px] font-bold text-[#3ddc84]">납기초과 호기 없음 ✓</span>
+              <span className="text-[30px] font-bold text-emerald-600">납기초과 호기 없음 ✓</span>
             )}
             {digest.overdue.length > 6 && (
-              <span className="text-[15px] text-[#5f7396]">외 {digest.overdue.length - 6}대</span>
+              <span className="text-[15px] text-ink-faint">외 {digest.overdue.length - 6}대</span>
             )}
           </div>
         </div>
@@ -212,30 +212,30 @@ export default function OverviewTvClient() {
               미결 공정이상{" "}
               <span
                 className={`ml-1 text-[34px] font-black tabular-nums ${
-                  lineErrors.length ? "text-[#ff6b5e]" : "text-[#3ddc84]"
+                  lineErrors.length ? "text-red-600" : "text-emerald-600"
                 }`}
               >
                 {procErrorQ.isSuccess ? lineErrors.length : "-"}
               </span>
-              <span className="ml-1 text-[15px] font-normal text-[#5f7396]">건</span>
+              <span className="ml-1 text-[15px] font-normal text-ink-faint">건</span>
             </span>
             <div className="flex flex-1 flex-col justify-center gap-1.5">
               {lineErrors.slice(0, 3).map((r) => (
                 <div key={r.procStopSeq} className="flex items-baseline gap-3">
-                  <span className="w-[76px] shrink-0 text-[20px] font-black text-[#ff6b5e] tabular-nums">
+                  <span className="w-[76px] shrink-0 text-[20px] font-black text-red-600 tabular-nums">
                     {r.agingDays != null ? `${r.agingDays}일` : "-"}
                   </span>
-                  <span className="shrink-0 text-[17px] font-bold text-[#8fa3c2]">{r.stopTypeName}</span>
-                  <span className="min-w-0 flex-1 truncate text-[17px] text-[#c7d4e8]">
+                  <span className="shrink-0 text-[17px] font-bold text-ink-muted">{r.stopTypeName}</span>
+                  <span className="min-w-0 flex-1 truncate text-[17px] text-ink">
                     {r.modelName ? `${r.modelName}${r.serialNo ? ` #${r.serialNo}` : ""}` : r.stopRemark || "-"}
                   </span>
                 </div>
               ))}
               {procErrorQ.isSuccess && lineErrors.length === 0 && (
-                <span className="text-[20px] text-[#3ddc84]">미결 이상 없음 ✓</span>
+                <span className="text-[20px] text-emerald-600">미결 이상 없음 ✓</span>
               )}
               {lineErrors.length > 3 && (
-                <span className="text-[14px] text-[#5f7396]">외 {lineErrors.length - 3}건 (경과일 순)</span>
+                <span className="text-[14px] text-ink-faint">외 {lineErrors.length - 3}건 (경과일 순)</span>
               )}
             </div>
           </div>
@@ -243,7 +243,7 @@ export default function OverviewTvClient() {
           {/* 느린 공정 Top3 (해당 라인) */}
           <div className={`${PANEL} flex flex-1 flex-col px-6 py-4`}>
             <span className={LABEL}>
-              느린 공정 Top3 <span className="text-[14px] font-normal text-[#5f7396]">작업 평균 소요일 · 30일</span>
+              느린 공정 Top3 <span className="text-[14px] font-normal text-ink-faint">작업 평균 소요일 · 30일</span>
             </span>
             <div className="flex flex-1 flex-col justify-center gap-2">
               {bn.top.map((b) => (
@@ -251,31 +251,31 @@ export default function OverviewTvClient() {
                   <span className="min-w-0 flex-1 truncate text-[19px] font-bold">{b.procTypeName}</span>
                   <span
                     className={`shrink-0 text-[24px] font-black tabular-nums ${
-                      isCriticalBottleneck(b) ? "text-[#ff6b5e]" : "text-[#8fa3c2]"
+                      isCriticalBottleneck(b) ? "text-red-600" : "text-ink-muted"
                     }`}
                   >
                     {b.avgWorkingDays.toFixed(1)}일
                   </span>
                 </div>
               ))}
-              {bn.top.length === 0 && <span className="text-[17px] text-[#5f7396]">데이터 없음</span>}
+              {bn.top.length === 0 && <span className="text-[17px] text-ink-faint">데이터 없음</span>}
             </div>
           </div>
         </div>
       </div>
 
       {/* 푸터: 타 라인 납기초과 요약 (다음 슬라이드 예고) */}
-      <footer className="flex shrink-0 items-center gap-6 rounded-2xl border border-[#2a3a52] bg-[#101b2e] px-6 py-3">
+      <footer className="flex shrink-0 items-center gap-6 rounded-2xl border border-line bg-surface-2 px-6 py-3">
         {allDigests.map((d, i) => (
           <span key={d.factUnit} className={`flex items-baseline gap-2 text-[18px] ${i === slide ? "opacity-40" : ""}`}>
-            <b className="text-[#8fa3c2]">{d.label}</b>
-            <span className={`font-black tabular-nums ${d.overdue.length ? "text-[#ff6b5e]" : "text-[#3ddc84]"}`}>
+            <b className="text-ink-muted">{d.label}</b>
+            <span className={`font-black tabular-nums ${d.overdue.length ? "text-red-600" : "text-emerald-600"}`}>
               납기초과 {d.overdue.length}
             </span>
-            <span className="text-[#5f7396]">/ 진행 {d.totalUnits}</span>
+            <span className="text-ink-faint">/ 진행 {d.totalUnits}</span>
           </span>
         ))}
-        <span className="ml-auto text-[14px] text-[#5f7396]">
+        <span className="ml-auto text-[14px] text-ink-faint">
           호기 = 생산계획(로트) · 진행률 = 완료공정/계획공정 · 데이터 60초 갱신
         </span>
       </footer>

@@ -18,8 +18,8 @@ export default function Kpi4kCard({
   note,
 }: Props) {
   return (
-    <div className="flex flex-col items-center justify-center gap-5 rounded-2xl border border-slate-700/60 bg-[#152238] px-8 py-12 shadow-[0_4px_20px_rgba(0,0,0,0.35)]">
-      <div className="text-[30px] font-bold text-slate-100">{title}</div>
+    <div className="flex flex-col items-center justify-center gap-5 rounded-2xl border border-line bg-surface px-8 py-12 shadow-sm">
+      <div className="text-[30px] font-bold text-ink">{title}</div>
       <div className="flex items-baseline gap-3 whitespace-nowrap font-[Bahnschrift,'Segoe_UI',sans-serif] tabular-nums">
         <span
           className="text-[88px] font-bold leading-none"
@@ -28,11 +28,11 @@ export default function Kpi4kCard({
           {value}
         </span>
         {unit && (
-          <span className="text-[32px] font-bold text-slate-300">{unit}</span>
+          <span className="text-[32px] font-bold text-ink-muted">{unit}</span>
         )}
         {extra && (
           <>
-            <span className="mx-1 text-[48px] font-bold text-slate-400">
+            <span className="mx-1 text-[48px] font-bold text-ink-faint">
               /
             </span>
             <span
@@ -42,14 +42,14 @@ export default function Kpi4kCard({
               {extra.value}
             </span>
             {extra.unit && (
-              <span className="text-[32px] font-bold text-slate-300">
+              <span className="text-[32px] font-bold text-ink-muted">
                 {extra.unit}
               </span>
             )}
           </>
         )}
       </div>
-      {note && <div className="text-[22px] text-slate-500">{note}</div>}
+      {note && <div className="text-[22px] text-ink-faint">{note}</div>}
     </div>
   );
 }

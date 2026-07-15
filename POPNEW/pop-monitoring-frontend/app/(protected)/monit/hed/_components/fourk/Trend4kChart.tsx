@@ -12,8 +12,8 @@ interface Props {
 const W = 2280;
 const H = 1310;
 const PAD = { l: 120, r: 70, t: 110, b: 100 };
-const CUR = "#22c55e"; // 올해(초록)
-const PREV = "#f97316"; // 전년(주황)
+const CUR = "#16a34a"; // 올해(초록) — 라이트 대비용 -600
+const PREV = "#ea580c"; // 전년(주황) — 라이트 대비용 -600
 
 export default function Trend4kChart({ data, year, metricLabel, title }: Props) {
   const innerW = W - PAD.l - PAD.r;
@@ -34,18 +34,18 @@ export default function Trend4kChart({ data, year, metricLabel, title }: Props) 
   }));
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-slate-700/60 bg-[#111c30] p-8">
+    <div className="flex h-full flex-col rounded-2xl border border-line bg-surface p-8">
       <div className="mb-2 flex items-center justify-between px-2">
-        <span className="text-[26px] font-semibold text-slate-400">
+        <span className="text-[26px] font-semibold text-ink-muted">
           {metricLabel}
         </span>
-        <span className="text-[34px] font-bold text-slate-100">{title}</span>
+        <span className="text-[34px] font-bold text-ink">{title}</span>
         <div className="flex items-center gap-8 text-[24px] font-semibold">
-          <span className="flex items-center gap-3 text-slate-300">
+          <span className="flex items-center gap-3 text-ink-muted">
             <span className="h-[6px] w-12 rounded" style={{ background: PREV }} />
             전년도({year - 1}년)
           </span>
-          <span className="flex items-center gap-3 text-slate-300">
+          <span className="flex items-center gap-3 text-ink-muted">
             <span className="h-[6px] w-12 rounded" style={{ background: CUR }} />
             올해({year}년)
           </span>
@@ -64,7 +64,7 @@ export default function Trend4kChart({ data, year, metricLabel, title }: Props) 
               x2={W - PAD.r}
               y1={t.ty}
               y2={t.ty}
-              stroke="#24334f"
+              stroke="#e2e8f0"
               strokeWidth="2"
             />
             <text
@@ -83,7 +83,7 @@ export default function Trend4kChart({ data, year, metricLabel, title }: Props) 
           x2={W - PAD.r}
           y1={PAD.t + innerH}
           y2={PAD.t + innerH}
-          stroke="#3b4a68"
+          stroke="#cbd5e1"
           strokeWidth="3"
         />
         <path d={path((d) => d.previous)} fill="none" stroke={PREV} strokeWidth="5" />
@@ -108,7 +108,7 @@ export default function Trend4kChart({ data, year, metricLabel, title }: Props) 
               cy={y(d.current)}
               r="10"
               fill={CUR}
-              stroke="#0b1526"
+              stroke="#ffffff"
               strokeWidth="3"
             />
             {d.current > 0 && (
@@ -133,7 +133,7 @@ export default function Trend4kChart({ data, year, metricLabel, title }: Props) 
             textAnchor="middle"
             fontSize="28"
             fontWeight="600"
-            fill="#94a3b8"
+            fill="#475569"
           >
             {d.month}월
           </text>

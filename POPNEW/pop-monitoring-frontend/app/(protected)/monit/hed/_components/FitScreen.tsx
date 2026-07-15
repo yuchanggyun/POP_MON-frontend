@@ -46,7 +46,7 @@ export default function FitScreen({ children, baseWidth = 1920 }: Props) {
   }, [baseWidth]);
 
   return (
-    <div className="h-screen overflow-hidden bg-[#0b1526]">
+    <div className="h-screen overflow-hidden bg-page">
       <div
         ref={contentRef}
         className="origin-top-left"

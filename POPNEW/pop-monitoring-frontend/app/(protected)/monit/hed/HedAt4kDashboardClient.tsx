@@ -38,7 +38,7 @@ export default function HedAt4kDashboardClient() {
 
   return (
     <FitScreen baseWidth={3840}>
-      <div className="bg-[#0b1526] pb-12 text-slate-100">
+      <div className="bg-page pb-12 text-ink">
         {/* 상단 티일 밴드 — 4K 스케일 */}
         <div className="flex items-center justify-between bg-[#0e4a43] px-12 py-5 shadow-md">
           <span className="text-[38px] font-bold italic tracking-wide text-amber-300">
@@ -80,17 +80,17 @@ export default function HedAt4kDashboardClient() {
         </div>
 
         <div className="mx-auto px-12">
-          <h1 className="border-b border-slate-600/70 py-8 text-center text-[56px] font-extrabold tracking-tight">
+          <h1 className="border-b border-line-strong py-8 text-center text-[56px] font-extrabold tracking-tight">
             HED 생산현황 종합 모니터링 – AT사업부
           </h1>
 
           {error && (
-            <div className="mt-6 rounded-xl border border-red-800 bg-red-950/50 px-6 py-3 text-[26px] font-semibold text-red-300">
+            <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-6 py-3 text-[26px] font-semibold text-red-700">
               {error} — 자동 재시도 중
             </div>
           )}
           {!loading && kpi && kpi.lotsDone === 0 && (
-            <div className="mt-6 rounded-xl border border-amber-800 bg-amber-950/40 px-6 py-3 text-[26px] font-semibold text-amber-300">
+            <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-6 py-3 text-[26px] font-semibold text-amber-700">
               {year}년 완료 로트(계획수량 충족)가 없어 생산수량·리드타임
               지표가 비어 있습니다
             </div>
@@ -102,21 +102,21 @@ export default function HedAt4kDashboardClient() {
               title="년간 계획수량 (개)"
               value={fmtInt(kpi?.planQty)}
               unit="개"
-              accent="#f9e04b"
+              accent="#ca8a04"
               note="MPS 계획수량(ProdQty) 합"
             />
             <Kpi4kCard
               title="년간 생산수량 / 달성률(%)"
               value={fmtInt(kpi?.doneQty)}
               unit="개"
-              accent="#4ade80"
+              accent="#059669"
               extra={
                 kpi?.achieveRate == null
                   ? null
                   : {
                       value: String(Math.round(kpi.achieveRate)),
                       unit: "%",
-                      accent: "#fbbf24",
+                      accent: "#d97706",
                     }
               }
               note="완료 로트 완성수량(병목공정 기준)"
@@ -130,20 +130,20 @@ export default function HedAt4kDashboardClient() {
               title="평균 로트 리드타임"
               value={fmt1(kpi?.avgLotLeadDays)}
               unit="일"
-              accent="#38bdf8"
+              accent="#0284c7"
               note="완료 로트 실적 시작~종료"
             />
             <Kpi4kCard
               title="공정이상 발생건수 (건)"
               value={fmtInt(kpi?.procErrorCount)}
               unit="건"
-              accent="#e879f9"
+              accent="#c026d3"
             />
             <Kpi4kCard
               title="누적 투입 공수 (Man-Day)"
               value={fmtInt(kpi?.cumulativeManDays)}
               unit="M/D"
-              accent="#fb923c"
+              accent="#ea580c"
             />
           </div>
 
@@ -156,7 +156,7 @@ export default function HedAt4kDashboardClient() {
                 metricLabel="생산수량(개)"
                 title="전년 대비 월별 생산수량 추이"
               />
-              <div className="mt-2 text-right text-[22px] text-slate-500">
+              <div className="mt-2 text-right text-[22px] text-ink-faint">
                 ※ 2025년 실적은 POP 가동(2025-07) 이후분 · 완성수량은 로트
                 완료 시 마지막 실적월에 귀속
               </div>

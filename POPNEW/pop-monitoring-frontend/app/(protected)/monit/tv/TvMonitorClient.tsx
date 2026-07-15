@@ -49,7 +49,7 @@ export default function TvMonitorClient() {
   }, []);
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-slate-900">
+    <div className="relative h-dvh w-full overflow-hidden bg-page">
       {/* 상단 프로그레스 바 */}
       <div className="absolute top-0 left-0 z-10 h-1 w-full bg-white/20">
         <div
