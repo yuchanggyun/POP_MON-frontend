@@ -5,8 +5,11 @@ import type { LocationGroup } from "../_lib/api";
 import ProcCard from "./ProcCard";
 
 export default function LocationSection({ location }: { location: LocationGroup }) {
-  // 초기 접힘 — 호기 선택 직후엔 헤더(로케이션명·상태·N/M)만 보이고 클릭 시 펼침
-  const [open, setOpen] = useState(false);
+  // 초기 상태: 주의가 필요한 로케이션(작업중·공정이상)만 자동 펼침, 완료·미진행은 접힘.
+  // 호기 재선택 시 상세가 재마운트되므로 매 선택마다 상태 기준으로 재평가된다.
+  const [open, setOpen] = useState(
+    location.status === "working" || location.status === "error",
+  );
   const meta = STATUS_META[location.status];
   return (
     <div className={CARD_CLS}>
