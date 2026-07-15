@@ -467,3 +467,4 @@
 .doneBadge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #e8f5e9; color: #2e7d32; font-weight: 600; }
 .lockBadge { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #eceff1; color: #546e7a; font-size: 12px; }
 .inlineForm { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px; background: #fafafa; border-radius: 6px; }
+.pausedBadge { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #fff3e0; color: #e65100; font-weight: 600; }

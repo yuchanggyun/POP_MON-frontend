@@ -12,7 +12,7 @@ import { flattenWorklist, statsToMap } from '../../../lib/ospWorklist.mjs';
 // @ts-ignore
 import { getWorklistStats } from '../../../lib/ospWorkLog.mjs';
 // @ts-ignore
-import { getCompletedPlanProcs } from '../../../lib/ospCompletion.mjs';
+import { getCompletedPlanProcs, getWorkOrderNos } from '../../../lib/ospCompletion.mjs';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const scope = resolveScope(requireSession(req));
@@ -26,7 +26,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     let completed: Set<string>;
     try { completed = await getCompletedPlanProcs(pool, companySeq); }
     catch (ce: any) { console.warn('완료조회 실패 — 잠금 없이 진행:', ce?.message); completed = new Set(); }
-    const rows = flattenWorklist(data.cells || [], statsToMap(stats), scope, completed);
+    let woByKey: Record<string, string> = {};
+    try { woByKey = await getWorkOrderNos(pool, companySeq); }
+    catch (we: any) { console.warn('작업지시조회 실패 — 미표기:', we?.message); }
+    const rows = flattenWorklist(data.cells || [], statsToMap(stats), scope, completed, woByKey);
     res.status(200).json({ ok: true, data: { rows } });
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e?.message || 'error' });

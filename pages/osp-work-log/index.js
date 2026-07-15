@@ -272,8 +272,10 @@ export default function OspWorkLogPage({ me }) {
                     <th>부품</th>
                     <th>공정</th>
                     <th>생산계획번호</th>
+                    <th>작업지시</th>
                     <th>진행대기</th>
                     <th>진행중</th>
+                    <th>일시중단</th>
                     <th>완료</th>
                     <th></th>
                   </tr>
@@ -286,9 +288,13 @@ export default function OspWorkLogPage({ me }) {
                       <td>{r.part}</td>
                       <td>{r.procName}</td>
                       <td>{r.prodPlanNo}</td>
+                      <td>{r.workOrderNo || "-"}</td>
                       <td className={styles.numCell}>{r.pendingQty.toLocaleString("ko-KR")}</td>
                       <td className={styles.numCell}>
                         {r.activeCount > 0 ? <span className={styles.activeBadge}>{r.activeCount} ({r.activeQty})</span> : "-"}
+                      </td>
+                      <td className={styles.numCell}>
+                        {r.pausedCount > 0 ? <span className={styles.pausedBadge}>{r.pausedCount} ({r.pausedQty})</span> : "-"}
                       </td>
                       <td className={styles.numCell}>
                         {r.doneCount > 0 ? <span className={styles.doneBadge}>{r.doneCount} ({r.doneQty})</span> : "-"}
