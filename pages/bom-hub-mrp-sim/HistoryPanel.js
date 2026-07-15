@@ -17,7 +17,8 @@ export default function HistoryPanel({ items, loading, error, onLoad, onDelete }
       <tbody>
         {items.map((h) => (
           <tr key={h.SimLogSeq} className={styles.histRow} onClick={() => onLoad(h.SimLogSeq)}>
-            <td>{h.SimLogSeq}</td><td>{fmtDt(h.RunDate)}</td><td>{h.SpecName ?? h.SpecSeq}</td>
+            <td>{h.SimLogSeq}</td><td>{fmtDt(h.RunDate)}</td>
+            <td>{h.SpecName ?? h.SpecSeq}{h.CalcMode ? <span className={styles.badgeMode}>{h.CalcMode === '2' ? '진행반영' : '총소요'}</span> : null}</td>
             <td className={styles.num}>{h.OrderCount}</td>
             <td className={styles.num}>{h.MaterialCount}</td>
             <td className={styles.num}>{h.PoNeedCount}</td>

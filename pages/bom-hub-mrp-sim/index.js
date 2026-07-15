@@ -13,6 +13,7 @@ export default function BomHubMrpSimPage() {
   const [combos, setCombos] = useState({ bizUnits: [], specs: [] });
   const [bizUnit, setBizUnit] = useState(DEFAULTS.bizUnit);
   const [specSeq, setSpecSeq] = useState(DEFAULTS.specSeq);
+  const [calcMode, setCalcMode] = useState(1); // 1=총소요 기준, 2=진행반영 기준
   const [orders, setOrders] = useState(null);
   const [checked, setChecked] = useState(new Set()); // OrderInfoSeq
   const [simRows, setSimRows] = useState(null);
@@ -58,7 +59,7 @@ export default function BomHubMrpSimPage() {
     setSimRows(null); setError((e) => ({ ...e, sim: null })); setLoading((l) => ({ ...l, sim: true }));
     fetch('/api/bom-hub-mrp-sim/simulate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bizUnit, specName, orders: sel }),
+      body: JSON.stringify({ bizUnit, specName, orders: sel, calcMode }),
     })
       .then((r) => r.json())
       .then((j) => {
@@ -71,7 +72,7 @@ export default function BomHubMrpSimPage() {
       })
       .catch(() => { if (seq === reqSeq.current) setError((e) => ({ ...e, sim: '시뮬레이션 실패' })); })
       .finally(() => { if (seq === reqSeq.current) setLoading((l) => ({ ...l, sim: false })); });
-  }, [checked, orders, bizUnit, specSeq, combos]);
+  }, [checked, orders, bizUnit, specSeq, combos, calcMode]);
 
   // 이력 목록 조회(전체 이력 — bizUnit/specSeq 필터 미적용) — histSeq 독립 가드
   const loadHistList = useCallback(() => {
@@ -162,12 +163,17 @@ export default function BomHubMrpSimPage() {
             <option value={0}>— 선택 —</option>
             {combos.specs.map((s) => <option key={s.SpecSeq} value={s.SpecSeq}>{s.SpecName}</option>)}
           </select>
+          <span className={styles.modeToggle}>
+            <button data-on={calcMode === 1 ? '1' : '0'} onClick={() => { setCalcMode(1); }}>총소요 기준</button>
+            <button data-on={calcMode === 2 ? '1' : '0'} onClick={() => { setCalcMode(2); }}>진행반영 기준</button>
+          </span>
+          <span className={styles.stockNote}>※ 여러 호기는 함께 선택해야 공유 재고가 정확히 반영됩니다(개별 반복 시 재고 중복 계상)</span>
           <span className={styles.note}>※ 출고예정 미반영(계획단계 시뮬) — 발주권고량은 현재고+입고예정 기준</span>
           <button className={styles.histBtn} data-on={hist.open ? '1' : '0'} onClick={toggleHist}>이력</button>
         </div>
         <div className={styles.panes}>
           <div className={styles.pane}>
-            <div className={styles.paneTitle}>{hist.open ? '시뮬 이력' : `호기 목록${orders ? ` (${orders.length})` : ''} — 다중 선택`}</div>
+            <div className={styles.paneTitle}>{hist.open ? '시뮬 이력' : `호기 목록${orders ? ` (${orders.length})` : ''} — 다중 선택 (전체선택 시 사양구조 전체)`}</div>
             <div className={styles.paneBody}>
               {hist.open
                 ? <HistoryPanel items={hist.items} loading={hist.loading} error={hist.error} onLoad={loadSnap} onDelete={delSnap} />
