@@ -1,0 +1,75 @@
+// ② 호기 상세 — 회의록 §1-2 개발 미확정件 표에 대응. 구분(하부/유압/전장)별 관리그룹.
+import { useState, useEffect, useMemo } from 'react';
+import { classifyPrepState, buildManageGroupName, pendingReasonFromItemNo, PREP_STATE } from '../../lib/specPrepCodes.mjs';
+import s from './BomHubPrep.module.css';
+
+export default function UnitDetail({ bizUnit, specSeq, unit, onBack }) {
+  const [rows, setRows] = useState([]);
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const [kind, setKind] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setError('');
+    fetch(`/api/bom-hub-prep/unit-detail?bizUnit=${bizUnit}&specSeq=${specSeq}&orderInfoSeq=${unit.OrderInfoSeq}`)
+      .then((r) => r.json())
+      .then((j) => { if (j.ok) setRows(j.data.rows || []); else setError(j.error); })
+      .catch(() => setError('호기 상세 조회 실패'));
+  }, [bizUnit, specSeq, unit.OrderInfoSeq]);
+
+  const kinds = useMemo(
+    () => [...new Set(rows.map((r) => r.GroupKindName).filter(Boolean))], [rows]);
+
+  const view = useMemo(() => rows.filter((r) => {
+    if (kind && r.GroupKindName !== kind) return false;
+    if (pendingOnly && classifyPrepState(r) !== PREP_STATE.PU_PENDING) return false;
+    return true;
+  }), [rows, kind, pendingOnly]);
+
+  return (
+    <section>
+      <div className={s.toolbar}>
+        <button className={s.back} onClick={onBack}>← 호기 목록</button>
+        <strong className={s.serial}>{unit.ModelName} {unit.SerialNo}</strong>
+        <span className={s.area}>{unit.SalesArea}</span>
+        <select className={s.select} value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="">구분 전체</option>
+          {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
+        </select>
+        <label className={s.check}>
+          <input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} />
+          구매 미조치만
+        </label>
+        <span className={s.count}>{view.length}행</span>
+      </div>
+      {error && <p className={s.error}>{error}</p>}
+      <table className={s.table}>
+        <thead>
+          <tr><th>구분</th><th>관리그룹</th><th>설명</th><th>사양품번</th><th>사유</th><th>상태</th><th>최근 변경</th></tr>
+        </thead>
+        <tbody>
+          {view.map((r) => {
+            const st = classifyPrepState(r);
+            // ⚠️ 품번 칸에는 실존 품번만. ItemNo의 비-품번 텍스트는 '사유'로 (spec §2.5)
+            const reason = pendingReasonFromItemNo(r);
+            return (
+              <tr key={r.SpecSerl}>
+                <td>{r.GroupKindName}</td>
+                <td>{buildManageGroupName(r.ControlNo, r.ManageCodeName)}</td>
+                <td>{r.SpecDetailNameK || r.SpecDetailName}</td>
+                <td>{Number(r.IsRealItem) === 1 ? r.ItemNo : ''}</td>
+                <td className={s.reason} title={reason}>{reason}</td>
+                <td>
+                  {st === PREP_STATE.DONE && <span className={s.badgeOk}>완료</span>}
+                  {st === PREP_STATE.PU_PENDING && <span className={s.badgePending}>구매 미조치</span>}
+                  {st === PREP_STATE.NO_ITEM && <span className={s.badgeNone}>사양품번 미제공</span>}
+                </td>
+                <td>{r.LastDateTime ? String(r.LastDateTime).slice(0, 10) : ''}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
