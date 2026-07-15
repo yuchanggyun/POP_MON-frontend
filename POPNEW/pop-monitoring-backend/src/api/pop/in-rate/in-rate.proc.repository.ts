@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
 import { PinoLogger } from 'nestjs-pino';
-import {
-  PopInRateFindParams,
-  PopInRateRepository,
-} from './in-rate.repository';
+import { PopInRateFindParams, PopInRateRepository } from './in-rate.repository';
 import {
   PopInRateFactUnitDbDto,
   PopInRateFiltersDbDto,

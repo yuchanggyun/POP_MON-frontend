@@ -40,7 +40,9 @@ export class PopInRateController {
    * asOf 지정 시 해당 기준일 시점의 납품/입고/불출로 컷오프 (문서 일자 <= asOf).
    */
   @Get('quantities')
-  @ApiOperation({ summary: 'POP 소요자재 납품/입고/생산불출 수량 (캐시·기준일)' })
+  @ApiOperation({
+    summary: 'POP 소요자재 납품/입고/생산불출 수량 (캐시·기준일)',
+  })
   @ApiOkStandard(PopInRateQuantitiesResponseDto, {
     description: 'status=computing 이면 10초 후 재요청',
   })

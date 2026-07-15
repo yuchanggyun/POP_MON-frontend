@@ -1,7 +1,9 @@
 // app/(protected)/pop/in-rate/delays/Client.tsx
 // POP 자재 입고/불출 지연현황 — in-rate 계산(RS2)의 자재단위 지연 리스트 뷰 (조회 전용)
 // 지연 = 공정흐름 계획시작일 도래 & (입고<소요 = 미입고 | 입고충족·불출<소요 = 미불출)
-// (계획종료+30일 fossil 컷, 백엔드 판정 — 카테고리는 매퍼 분류 2026-07-13)
+// (계획종료+30일 fossil 컷, 백엔드 판정 — 카테고리 4종 회사 룰 2026-07-15:
+//  미입고는 발주분만, 발주 전은 구매예정일 경과 시 '미입고 예상'. 조사원장
+//  docs/superpowers/specs/2026-07-15-in-rate-delays-logic-review.md)
 // 디자인: in-rate "관제실 라이트" 팔레트 계승
 
 "use client";
@@ -11,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   delayShortOf,
+  isExpectedShortage,
   fetchInRateDelays,
   fetchInRateFilters,
   type InRateDelayRow,
@@ -35,15 +38,32 @@ function delayTone(days: number): { bg: string; fg: string } {
   return { bg: "#eef4ff", fg: "#1e5fb4" };
 }
 
-type DelayCategory = "" | "unreceived" | "unissued";
+/**
+ * 카테고리 — 회사 룰 4종 (2026-07-15 확정):
+ * 미입고는 발주 나간 것만, 발주 전은 구매예정일(=공정시작일−리드타임) 경과 시 '미입고 예상'.
+ * (조사원장 docs/superpowers/specs/2026-07-15-in-rate-delays-logic-review.md)
+ */
+type DelayCategory = "" | "unreceived" | "req_pending" | "po_pending" | "unissued";
 
 const CATEGORY_LABEL: Record<string, string> = {
   unreceived: "미입고",
+  req_pending: "예상: 요청 미실시",
+  po_pending: "예상: 발주 미실시",
   unissued: "미불출",
+};
+
+/** 조치 주체 — 필터 칩 툴팁 */
+const CATEGORY_OWNER: Record<string, string> = {
+  unreceived: "발주분 미입고 — 구매(납품 독촉)",
+  req_pending: "구매예정일 경과·요청 없음 — 설계/자재(즉시 구매요청)",
+  po_pending: "구매요청 완료·발주 없음 — 구매(발주 처리)",
+  unissued: "입고 완료·불출 안 됨 — 창고/현장",
 };
 
 const CATEGORY_TONE: Record<string, { bg: string; fg: string }> = {
   unreceived: { bg: "#fde8e8", fg: "#b42318" },
+  req_pending: { bg: "#f3e8fd", fg: "#6b21a8" },
+  po_pending: { bg: "#e8f0fd", fg: "#1e40af" },
   unissued: { bg: "#fef3e2", fg: "#b54708" },
 };
 
@@ -119,14 +139,14 @@ export default function DelaysClient() {
     const serials = new Set(rows.map((r) => `${r.modelSeq}|${r.serialNo}`));
     const maxDelay = rows.reduce((m, r) => Math.max(m, r.delayDays), 0);
     const shortSum = rows.reduce((s, r) => s + delayShortOf(r), 0);
-    const unreceived = rows.reduce(
-      (n, r) => n + (r.category === "unreceived" ? 1 : 0),
-      0,
-    );
+    const byCat = (c: string) =>
+      rows.reduce((n, r) => n + (r.category === c ? 1 : 0), 0);
     return {
       count: rows.length,
-      unreceived,
-      unissued: rows.length - unreceived,
+      unreceived: byCat("unreceived"),
+      reqPending: byCat("req_pending"),
+      poPending: byCat("po_pending"),
+      unissued: byCat("unissued"),
       serials: serials.size,
       maxDelay,
       shortSum,
@@ -145,7 +165,8 @@ export default function DelaysClient() {
             자재 입고/불출 지연현황
           </h1>
           <span className="text-[12px] text-slate-300">
-            공정 계획시작 도래 &amp; (입고&lt;소요 = 미입고 · 입고충족&amp;불출&lt;소요 = 미불출, 계획종료+30일 이내)
+            미입고=발주분만(발주&gt;0 &amp; 입고&lt;소요) · 미입고 예상=발주 전 &amp; 구매예정일(공정시작−리드타임) 경과 ·
+            미불출=입고충족 &amp; 불출&lt;소요 (계획종료+30일 이내)
           </span>
           <a
             href="/pop/in-rate"
@@ -193,7 +214,9 @@ export default function DelaysClient() {
             onChange={(e) => setCategory(e.target.value as DelayCategory)}
           >
             <option value="">전체</option>
-            <option value="unreceived">미입고</option>
+            <option value="unreceived">미입고 (발주분)</option>
+            <option value="req_pending">예상: 요청 미실시</option>
+            <option value="po_pending">예상: 발주 미실시</option>
             <option value="unissued">미불출</option>
           </select>
         </label>
@@ -251,8 +274,13 @@ export default function DelaysClient() {
           </b>{" "}
           건{" "}
           <span className="text-[11.5px] text-[#5b6b7c]">
-            (미입고 {stats.unreceived.toLocaleString()} · 미불출{" "}
-            {stats.unissued.toLocaleString()})
+            (미입고 {stats.unreceived.toLocaleString()} · 예상{" "}
+            {(stats.reqPending + stats.poPending).toLocaleString()}
+            <span className="text-[10.5px]">
+              [요청 {stats.reqPending.toLocaleString()}·발주{" "}
+              {stats.poPending.toLocaleString()}]
+            </span>{" "}
+            · 미불출 {stats.unissued.toLocaleString()})
           </span>
         </span>
         <span>
@@ -305,6 +333,7 @@ export default function DelaysClient() {
                 <th className={HEADER_TH}>계획기간</th>
                 <th className={HEADER_TH}>경과</th>
                 <th className={HEADER_TH}>구분</th>
+                <th className={HEADER_TH}>구매예정일</th>
                 <th className={HEADER_TH}>품번</th>
                 <th className={HEADER_TH}>품명</th>
                 <th className={HEADER_TH}>소요</th>
@@ -357,9 +386,24 @@ export default function DelaysClient() {
                           background: CATEGORY_TONE[r.category].bg,
                           color: CATEGORY_TONE[r.category].fg,
                         }}
+                        title={CATEGORY_OWNER[r.category]}
                       >
                         {CATEGORY_LABEL[r.category]}
                       </span>
+                    </td>
+                    {/* 구매예정일 = 공정시작일 − 리드타임. 미입고 예상은 이 날짜 경과가 판정 근거 */}
+                    <td
+                      className={`${CELL_TD} whitespace-nowrap text-center`}
+                      style={{ fontFamily: NUM_FONT }}
+                      title="구매예정일자 = 공정계획시작일 − 리드타임(특장 21일/그외 5일 + 도장조정)"
+                    >
+                      {r.requestDate ? fmtYmd(r.requestDate) : "–"}
+                      {isExpectedShortage(r.category) &&
+                        (r.reqOverdueDays ?? 0) > 0 && (
+                          <span className="ml-1 rounded-full bg-[#f3e8fd] px-1.5 py-[1px] text-[10.5px] font-black text-[#6b21a8]">
+                            +{r.reqOverdueDays}d
+                          </span>
+                        )}
                     </td>
                     <td className={CELL_TD} style={{ fontFamily: NUM_FONT }}>
                       {r.itemNo}

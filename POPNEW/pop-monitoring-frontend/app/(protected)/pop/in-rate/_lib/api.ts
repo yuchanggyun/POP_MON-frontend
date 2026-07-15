@@ -96,16 +96,26 @@ const delayRowSchema = z.object({
   delvQty: z.number(),
   delvInQty: z.number(),
   outQty: z.number(),
+  // 회사 룰 4종 (2026-07-15): 발주 단계 승계 — 구백엔드 호환 위해 optional
+  poReqQty: z.number().optional(),
+  poQty: z.number().optional(),
   shortQty: z.number(),
   shortOutQty: z.number(),
-  category: z.enum(["unreceived", "unissued"]),
+  category: z.enum(["unreceived", "req_pending", "po_pending", "unissued"]),
+  requestDate: z.string().optional(),
+  reqOverdueDays: z.number().optional(),
   flowSrt: z.string(),
   flowEnd: z.string(),
   delayDays: z.number(),
 });
 export type InRateDelayRow = z.infer<typeof delayRowSchema>;
+export type DelayCategoryKey = InRateDelayRow["category"];
 
-/** 카테고리별 부족수량 — 미입고는 입고부족, 미불출은 불출부족 */
+/** 미입고 예상 2종 — 아직 발주 전, 구매예정일 경과 */
+export const isExpectedShortage = (c: DelayCategoryKey): boolean =>
+  c === "req_pending" || c === "po_pending";
+
+/** 카테고리별 부족수량 — 미불출은 불출부족, 나머지(미입고·예상)는 입고부족 */
 export const delayShortOf = (r: InRateDelayRow): number =>
   r.category === "unissued" ? r.shortOutQty : r.shortQty;
 

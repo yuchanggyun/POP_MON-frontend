@@ -38,12 +38,15 @@ CREATE TABLE #TMPPBOM (
     SerialNo NVARCHAR(200), Qty DECIMAL(19,5), BomQty DECIMAL(19,5), OrderQty DECIMAL(19,5),
     BomOrderSeq INT, BomOrderSerl INT, ItemSeq INT, IsStop NCHAR(2), POYN NCHAR(2),
     POReqQty DECIMAL(19,5), ApproReqQty DECIMAL(19,5), POQty DECIMAL(19,5),
-    DelvQty DECIMAL(19,5), DelvInQty DECIMAL(19,5), ProdPlanSeq INT, ProdPlanNo NVARCHAR(100));
+    DelvQty DECIMAL(19,5), DelvInQty DECIMAL(19,5), ProdPlanSeq INT, ProdPlanNo NVARCHAR(100),
+    -- 구매예정일자 = 공정계획시작일 − 리드타임 (evdm_SPDPBOMALLQuery 산출값 원본 승계)
+    RequestDate NVARCHAR(20));
 
 INSERT INTO #TMPPBOM
 SELECT A.OrderInfoSeq, A.BizUnit, A.SpecSeq, G.SpecSerl, AA.ModelSeq, AA.SerialNo,
        PBOM.Qty*A.Qty, PBOM.BomQty*A.Qty, PBOM.OrderQty, PBOM.BomOrderSeq, PBOM.BomOrderSerl,
-       F.ItemSeq, PBOM.IsStop, PBOM.POYN, 0,0,0,0,0, AA.ProdPlanSeq, AA.ProdPlanNo
+       F.ItemSeq, PBOM.IsStop, PBOM.POYN, 0,0,0,0,0, AA.ProdPlanSeq, AA.ProdPlanNo,
+       PBOM.RequestDate
 FROM Evdm_TPDSpecOrderInfoItem A
 JOIN Evdm_TPDSpecOrderInfo AA ON A.CompanySeq=AA.CompanySeq AND A.BizUnit=AA.BizUnit AND A.SpecSeq=AA.SpecSeq AND A.OrderInfoSeq=AA.OrderInfoSeq
 JOIN Evdm_TPDSpecD G ON A.CompanySeq=G.CompanySeq AND A.SpecSeq=G.SpecSeq AND A.SpecSerl=G.SpecSerl
@@ -83,7 +86,10 @@ GROUP BY A.OrderInfoSeq, A.ModelSeq, A.SerialNo, A.ProdPlanSeq, A.BomOrderSeq, A
          B.POPProcTypeSeq, C.ProcTypeName;
 
 SELECT P.ModelSeq, P.SerialNo, T.ProcTypeName, P.ItemSeq,
-       SUM(P.OrderQty) AS NeedQty, SUM(P.DelvQty) AS DelvQty, SUM(P.DelvInQty) AS DelvInQty
+       SUM(P.OrderQty) AS NeedQty, SUM(P.DelvQty) AS DelvQty, SUM(P.DelvInQty) AS DelvInQty,
+       -- 회사 룰(2026-07-15): 발주 단계 승계 — 미입고는 발주분만, 미발주는 구매예정일로 예상 판정
+       SUM(ISNULL(P.POReqQty,0)) AS POReqQty, SUM(ISNULL(P.POQty,0)) AS POQty,
+       MIN(NULLIF(P.RequestDate,'')) AS RequestDate
 INTO #FlowItem
 FROM #TMPPBOM P
 JOIN #POPProcTypeSeq_Result T
@@ -140,12 +146,17 @@ CREATE TABLE #TMPPBOM (
     OrderInfoSeq INT, BizUnit INT, SpecSeq INT, SpecSerl INT, ModelSeq INT,
     SerialNo NVARCHAR(200), Qty DECIMAL(19,5), BomQty DECIMAL(19,5), OrderQty DECIMAL(19,5),
     BomOrderSeq INT, BomOrderSerl INT, ItemSeq INT, IsStop NCHAR(2), POYN NCHAR(2),
-    DelvQty DECIMAL(19,5), DelvInQty DECIMAL(19,5), ProdPlanSeq INT, ProdPlanNo NVARCHAR(100));
+    DelvQty DECIMAL(19,5), DelvInQty DECIMAL(19,5), ProdPlanSeq INT, ProdPlanNo NVARCHAR(100),
+    -- 회사 룰 4종 판정용 (2026-07-15). ⚠as-of 경로는 추적 SP를 쓰지 않고 문서일자 컷오프로
+    -- 납품/입고만 재현하므로, POReqQty/POQty는 **현재값**을 승계한다(시점 컷오프 미적용).
+    -- RequestDate는 계획 기반 마스터값이라 시점 무관. as-of 발주 추적은 향후 IDOrder 기반 확장 대상.
+    POReqQty DECIMAL(19,5), POQty DECIMAL(19,5), RequestDate NVARCHAR(20));
 
 INSERT INTO #TMPPBOM
 SELECT A.OrderInfoSeq, A.BizUnit, A.SpecSeq, G.SpecSerl, AA.ModelSeq, AA.SerialNo,
        PBOM.Qty*A.Qty, PBOM.BomQty*A.Qty, PBOM.OrderQty, PBOM.BomOrderSeq, PBOM.BomOrderSerl,
-       F.ItemSeq, PBOM.IsStop, PBOM.POYN, 0, 0, AA.ProdPlanSeq, AA.ProdPlanNo
+       F.ItemSeq, PBOM.IsStop, PBOM.POYN, 0, 0, AA.ProdPlanSeq, AA.ProdPlanNo,
+       ISNULL(PBOM.POReqQty,0), ISNULL(PBOM.POQty,0), PBOM.RequestDate
 FROM Evdm_TPDSpecOrderInfoItem A
 JOIN Evdm_TPDSpecOrderInfo AA ON A.CompanySeq=AA.CompanySeq AND A.BizUnit=AA.BizUnit AND A.SpecSeq=AA.SpecSeq AND A.OrderInfoSeq=AA.OrderInfoSeq
 JOIN Evdm_TPDSpecD G ON A.CompanySeq=G.CompanySeq AND A.SpecSeq=G.SpecSeq AND A.SpecSerl=G.SpecSerl
@@ -287,7 +298,10 @@ GROUP BY A.OrderInfoSeq, A.ModelSeq, A.SerialNo, A.ProdPlanSeq, A.BomOrderSeq, A
          B.POPProcTypeSeq, C.ProcTypeName;
 
 SELECT P.ModelSeq, P.SerialNo, T.ProcTypeName, P.ItemSeq,
-       SUM(P.OrderQty) AS NeedQty, SUM(P.DelvQty) AS DelvQty, SUM(P.DelvInQty) AS DelvInQty
+       SUM(P.OrderQty) AS NeedQty, SUM(P.DelvQty) AS DelvQty, SUM(P.DelvInQty) AS DelvInQty,
+       -- 회사 룰(2026-07-15): 발주 단계 승계 — 미입고는 발주분만, 미발주는 구매예정일로 예상 판정
+       SUM(ISNULL(P.POReqQty,0)) AS POReqQty, SUM(ISNULL(P.POQty,0)) AS POQty,
+       MIN(NULLIF(P.RequestDate,'')) AS RequestDate
 INTO #FlowItem
 FROM #TMPPBOM P
 JOIN #POPProcTypeSeq_Result T
@@ -334,10 +348,17 @@ GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName;
  * RS2: 자재 단위 입고/불출 지연 (QTY_SQL / QTY_SQL_ASOF 뒤에 이어붙이는 공용 블록.
  * 선행 블록이 @refDate NCHAR(8) 를 선언해야 한다).
  *
- * 지연 정의 (2026-07-13 실DB 실측으로 확정, 당일 재실측으로 미불출 추가):
- * - 자재가 귀속된 공정흐름의 POP 계획 시작일(FlowSrt)이 기준일 이전인데
- *   ① 입고(DelvInQty) < 소요(NeedQty) — 미입고(구매/납품 문제), 또는
- *   ② 입고 충족 & 불출(OutQty) < 소요 — 미불출(창고/현장 불출 문제).
+ * 지연 정의 — **회사 룰 4종** (2026-07-15 사용자 확정. 조사원장
+ * docs/superpowers/specs/2026-07-15-in-rate-delays-logic-review.md):
+ * - ① 미입고(unreceived): **발주(POQty>0) 나간 것만** & 입고<소요 & 공정 계획시작 도래.
+ *      발주도 안 나간 건은 미입고에서 제외한다(구 로직은 발주 무관 판정 = 결함).
+ * - ② 미입고 예상(req_pending/po_pending): 발주 0 & **구매예정일자(RequestDate) 경과**.
+ *      RequestDate = 공정계획시작일 − 리드타임(특장 21일/그외 5일 + 도장조정)이라
+ *      **공정 시작 전에도 잡혀야 하므로 FlowSrt 도래 조건을 적용하지 않는다**(예방 목적).
+ *      구매요청 유무로 조치 주체 구분(요청0=설계/자재, 요청O·발주0=구매).
+ * - ③ 미불출(unissued): 입고 충족 & 불출(OutQty) < 소요 & 공정 계획시작 도래.
+ *      기준일은 공정 계획시작일 — 구매예정일자와 무관(불출은 창고→현장 행위).
+ * - 제외: 발주 0 & 구매예정일 미도래 = 아직 때가 아님(정상). 목록에 넣지 않는다.
  *   카테고리 분류는 매퍼(mapDelayRow)가 수행한다.
  * - 계획 종료 후 30일 지난 공정은 제외 (fossil 컷 — 취소/설계변경 잔재.
  *   무컷 시 86,194행, 컷 적용 시 1,585행/36호기로 조치 가능 물량).
@@ -364,6 +385,11 @@ SELECT F.ModelSeq, MAX(ISNULL(RTRIM(MN.MinorName),'')) AS ModelName,
        MAX(RTRIM(I.ItemNo)) AS ItemNo, MAX(RTRIM(I.ItemName)) AS ItemName,
        SUM(F.NeedQty) AS NeedQty, SUM(F.DelvQty) AS DelvQty, SUM(F.DelvInQty) AS DelvInQty,
        ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) AS OutQty,
+       SUM(ISNULL(F.POReqQty,0)) AS POReqQty, SUM(ISNULL(F.POQty,0)) AS POQty,
+       MIN(F.RequestDate) AS RequestDate,
+       CASE WHEN MIN(F.RequestDate) IS NULL THEN 0
+            ELSE DATEDIFF(DAY, CONVERT(DATE, MIN(F.RequestDate)), CONVERT(DATE, @refDate))
+       END AS ReqOverdueDays,
        D.FlowSrt, D.FlowEnd,
        DATEDIFF(DAY, CONVERT(DATE, D.FlowSrt), CONVERT(DATE, @refDate)) AS DelayDays
 FROM #FlowItem F
@@ -372,11 +398,18 @@ LEFT JOIN #OutSerialItem O ON O.ModelSeq=F.ModelSeq AND O.SerialNo=F.SerialNo AN
 LEFT JOIN _TDAItem I ON I.CompanySeq=1 AND I.ItemSeq=F.ItemSeq
 LEFT JOIN _TDAUMinor MN ON MN.CompanySeq=1 AND MN.MinorSeq=F.ModelSeq
 JOIN #FlowDates D ON D.ModelSeq=F.ModelSeq AND D.SerialNo=F.SerialNo AND D.ProcTypeName=F.ProcTypeName
-WHERE D.FlowSrt <= @refDate
-  AND D.FlowEnd >= @fossilCut
+WHERE D.FlowEnd >= @fossilCut
 GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName, F.ItemSeq, D.FlowSrt, D.FlowEnd
-HAVING SUM(F.DelvInQty) < SUM(F.NeedQty)
-    OR ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) < SUM(F.NeedQty);
+HAVING
+     -- ① 미입고: 발주분만 & 입고 부족 & 공정 시작 도래
+     (SUM(ISNULL(F.POQty,0)) > 0 AND SUM(F.DelvInQty) < SUM(F.NeedQty) AND D.FlowSrt <= @refDate)
+     -- ② 미입고 예상: 발주 0 & 구매예정일 경과 (공정 시작 전에도 포착 — 예방)
+  OR (SUM(ISNULL(F.POQty,0)) = 0 AND MIN(F.RequestDate) IS NOT NULL
+      AND MIN(F.RequestDate) < @refDate)
+     -- ③ 미불출: 입고 충족 & 불출 부족 & 공정 시작 도래
+  OR (SUM(F.DelvInQty) >= SUM(F.NeedQty)
+      AND ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) < SUM(F.NeedQty)
+      AND D.FlowSrt <= @refDate);
 `;
 
 /** 현재 시점 경로: 기준일 = 오늘 (DB 서버 시간) */

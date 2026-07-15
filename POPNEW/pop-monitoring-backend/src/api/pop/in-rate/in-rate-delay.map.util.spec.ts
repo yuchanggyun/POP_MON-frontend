@@ -16,6 +16,11 @@ describe('in-rate-delay.map.util', () => {
     FlowSrt: '20260612',
     FlowEnd: '20260626',
     DelayDays: 31,
+    // 2026-07-15 발주 단계 승계 (회사 룰: 미입고는 발주분만)
+    POReqQty: 4,
+    POQty: 4,
+    RequestDate: '20260522',
+    ReqOverdueDays: 0,
   };
 
   it('트림·반올림·부족수량(소요-입고)을 산출한다', () => {
@@ -48,14 +53,48 @@ describe('in-rate-delay.map.util', () => {
     expect(row.shortQty).toBe(0);
   });
 
-  describe('카테고리 분류 (2026-07-13 미불출 지연 추가)', () => {
-    it('입고 < 소요 → unreceived (미입고)', () => {
-      const row = mapDelayRow(dbRow); // DelvInQty 0 < NeedQty 4
+  describe('카테고리 분류 (2026-07-15 회사 룰: 발주 단계 반영 4종)', () => {
+    it('발주O & 입고 < 소요 → unreceived (진짜 미입고 — 납품 독촉)', () => {
+      const row = mapDelayRow(dbRow); // POQty 4 > 0, DelvInQty 0 < NeedQty 4
       expect(row.category).toBe('unreceived');
       expect(row.shortOutQty).toBe(4); // 불출 0 — 참고용 병행 산출
     });
 
-    it('입고 충족 & 불출 < 소요 → unissued (미불출), shortOutQty = 소요-불출', () => {
+    it('발주0 & 요청0 & 구매예정일 경과 → req_pending (미입고 예상 — 요청 미실시)', () => {
+      const row = mapDelayRow({
+        ...dbRow,
+        POQty: 0,
+        POReqQty: 0,
+        ReqOverdueDays: 12,
+      });
+      expect(row.category).toBe('req_pending');
+      expect(row.reqOverdueDays).toBe(12);
+    });
+
+    it('발주0 & 요청O & 구매예정일 경과 → po_pending (미입고 예상 — 발주 미실시)', () => {
+      const row = mapDelayRow({
+        ...dbRow,
+        POQty: 0,
+        POReqQty: 4,
+        ReqOverdueDays: 3,
+      });
+      expect(row.category).toBe('po_pending');
+      expect(row.reqOverdueDays).toBe(3);
+    });
+
+    it('발주0 이어도 구매예정일 미도래(경과<=0)면 미입고 예상 아님 — 발주분 판정으로 안 넘어감', () => {
+      // 회사 룰: 예정일 미래 & 발주없음 = 정상(SQL에서 제외). 매퍼는 방어적으로 unreceived 금지
+      const row = mapDelayRow({
+        ...dbRow,
+        POQty: 0,
+        POReqQty: 0,
+        ReqOverdueDays: 0,
+        RequestDate: '20261028',
+      });
+      expect(row.category).not.toBe('unreceived');
+    });
+
+    it('입고 충족 & 불출 < 소요 → unissued (미불출) — 기준일=공정 계획시작일(구매예정일 무관)', () => {
       const row = mapDelayRow({ ...dbRow, DelvInQty: 4, OutQty: 1 });
       expect(row.category).toBe('unissued');
       expect(row.shortQty).toBe(0);

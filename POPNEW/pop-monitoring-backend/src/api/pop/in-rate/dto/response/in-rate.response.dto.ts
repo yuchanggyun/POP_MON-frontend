@@ -25,7 +25,10 @@ export class PopInRateRowDto {
   })
   inRate1: string | null;
 
-  @ApiPropertyOptional({ type: String, description: "공정1 입고수량 ('44/317')" })
+  @ApiPropertyOptional({
+    type: String,
+    description: "공정1 입고수량 ('44/317')",
+  })
   inQty1: string | null;
 
   @ApiPropertyOptional({ type: String })
