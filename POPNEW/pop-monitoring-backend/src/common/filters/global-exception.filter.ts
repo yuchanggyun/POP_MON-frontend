@@ -54,12 +54,20 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    // 5xx(서버 오류)는 내부 상세(DB 오류문·연결정보 등)를 클라이언트에 노출하지 않도록
+    // 일반 메시지로 마스킹한다. 원문은 위 logData/err 로그에만 보존(운영 디버깅).
+    // 4xx는 의도된 클라이언트용 검증 메시지이므로 그대로 유지한다.
+    const clientMessage =
+      status >= Number(HttpStatus.INTERNAL_SERVER_ERROR)
+        ? 'Internal server error'
+        : message;
+
     // 에러 응답에 meta 포함
     const body: ErrorResponse = {
       success: false,
       error: {
         code,
-        message,
+        message: clientMessage,
       },
       meta: {
         requestId,
