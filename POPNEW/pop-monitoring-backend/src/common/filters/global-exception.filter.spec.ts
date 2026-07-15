@@ -57,6 +57,15 @@ describe('GlobalExceptionFilter — 5xx 정보 노출 차단', () => {
     // 서버 로그에는 원문 보존(운영 디버깅용)
     const logged = JSON.stringify((logger.error as jest.Mock).mock.calls);
     expect(logged).toContain(secret);
+    // meta는 마스킹과 무관하게 그대로 유지
+    expect(body.meta).toEqual(
+      expect.objectContaining({
+        requestId: 'req-1',
+        method: 'GET',
+        statusCode: 500,
+        path: '/api/hed/wip?bu=fe',
+      }),
+    );
   });
 
   it('5xx HttpException(InternalServerError)도 클라이언트 message 마스킹', () => {
@@ -71,6 +80,7 @@ describe('GlobalExceptionFilter — 5xx 정보 노출 차단', () => {
     expect(res.status).toHaveBeenCalledWith(500);
     const body = res.json.mock.calls[0][0];
     expect(body.error.message).toBe('Internal server error');
+    expect(body.error.code).toBe('INTERNAL_SERVER_ERROR');
     expect(JSON.stringify(body)).not.toContain('leaky detail xyz');
   });
 
