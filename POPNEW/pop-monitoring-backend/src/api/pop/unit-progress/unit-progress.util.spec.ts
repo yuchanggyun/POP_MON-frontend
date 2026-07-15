@@ -42,20 +42,20 @@ describe('monthRange', () => {
 });
 
 describe('dedupeAndRenumber', () => {
-  it('ProdPlanSeq 중복 제거(최근작업일 최대 유지) + SP 정렬로 QNo 재부여', () => {
+  it('ProdPlanSeq 중복 제거(최근작업일 최대 유지) + 기종명→호기→계획번호 정렬로 QNo 재부여', () => {
     const rows = [
-      unit({ ProdPlanSeq: 2, ProdPlanNo: 'CP002', SerialNo: '10', RecentWorkingDate: '20260605' }),
-      unit({ ProdPlanSeq: 1, ProdPlanNo: 'CP001', SerialNo: '2', RecentWorkingDate: '20260610' }),
-      unit({ ProdPlanSeq: 1, ProdPlanNo: 'CP001', SerialNo: '2', RecentWorkingDate: '20260702' }), // 중복(더 최근)
-      unit({ ProdPlanSeq: 3, ProdPlanNo: 'CP001', SerialNo: '9', RecentWorkingDate: '20260601' }),
+      unit({ ProdPlanSeq: 2, ModelName: 'CP61RZ1', SerialNo: '10', ProdPlanNo: 'CP002', RecentWorkingDate: '20260605' }),
+      unit({ ProdPlanSeq: 1, ModelName: 'CP38RZ', SerialNo: '9', ProdPlanNo: 'CP001', RecentWorkingDate: '20260610' }),
+      unit({ ProdPlanSeq: 1, ModelName: 'CP38RZ', SerialNo: '9', ProdPlanNo: 'CP001', RecentWorkingDate: '20260702' }), // 중복(더 최근)
+      unit({ ProdPlanSeq: 3, ModelName: 'CP38RZ', SerialNo: '2', ProdPlanNo: 'CP009', RecentWorkingDate: '20260601' }),
     ];
     const out = dedupeAndRenumber(rows);
     expect(out).toHaveLength(3); // ProdPlanSeq 1 중복 제거
-    // 정렬: ProdPlanNo(CP001<CP002), 같은 CP001 내 숫자시리얼 2<9
-    expect(out.map((r) => r.ProdPlanSeq)).toEqual([1, 3, 2]);
+    // 정렬: 기종명 CP38RZ<CP61RZ1, CP38RZ 내 호기 숫자 2<9
+    expect(out.map((r) => r.ProdPlanSeq)).toEqual([3, 1, 2]);
     expect(out.map((r) => r.QNo)).toEqual([1, 2, 3]);
-    // 중복은 최근작업일 큰 행 유지
-    expect(out[0].RecentWorkingDate).toBe('20260702');
+    // 중복은 최근작업일 큰 행 유지 (seq1 = 정렬 후 index 1)
+    expect(out[1].RecentWorkingDate).toBe('20260702');
   });
 });
 
@@ -163,41 +163,28 @@ describe('assembleUnits', () => {
     ).toMatchObject({ doneProcs: 0, totalProcs: 0, progressPct: 0 });
   });
 
-  it('SP recordset의 QNo 비정렬 입력(3,1,2) → 반환은 QNo 오름차순(1,2,3) (실DB 게이트 실측)', () => {
-    const row = (qno: number, prodPlanSeq: number) => ({
-      QNo: qno, ModelSeq: 1, ModelName: 'M', SerialNo: `S${qno}`,
-      ProdPlanNo: `PP-${qno}`, ProdPlanSeq: prodPlanSeq,
-      ProdPlanSrtDate: '20260601', ProdPlanEndDate: '20260830',
-      RecentWorkingDate: null,
+  it('리스트 정렬: 기종명 → 호기(숫자) → 생산계획번호, NO(qno) 1..N 재부여 (SP QNo 무시)', () => {
+    const r = (o: Partial<RawUnitRow>): RawUnitRow => ({
+      QNo: 99, ModelSeq: 1, ModelName: '', SerialNo: '', ProdPlanNo: '',
+      ProdPlanSeq: 0, ProdPlanSrtDate: '', ProdPlanEndDate: '', RecentWorkingDate: null, ...o,
     });
     const units = assembleUnits(
-      [row(3, 903), row(1, 901), row(2, 902)],
-      [],
-    );
-    expect(units.map((u) => u.qno)).toEqual([1, 2, 3]);
-  });
-
-  it('QNo 문자열 입력(드라이버 반환) → Number 강제 변환 + 정렬 정상 (2026-07-14)', () => {
-    const units = assembleUnits(
       [
-        {
-          QNo: '7' as unknown as number, ModelSeq: 1, ModelName: 'M1', SerialNo: 'S7',
-          ProdPlanNo: 'PP-7', ProdPlanSeq: 907,
-          ProdPlanSrtDate: '20260601', ProdPlanEndDate: '20260830',
-          RecentWorkingDate: null,
-        },
-        {
-          QNo: '3' as unknown as number, ModelSeq: 1, ModelName: 'M3', SerialNo: 'S3',
-          ProdPlanNo: 'PP-3', ProdPlanSeq: 903,
-          ProdPlanSrtDate: '20260601', ProdPlanEndDate: '20260830',
-          RecentWorkingDate: null,
-        },
+        r({ ModelName: 'CP61RZ1', SerialNo: '0068', ProdPlanNo: 'CP900', ProdPlanSeq: 2 }),
+        r({ ModelName: 'CP38RZ', SerialNo: '1041', ProdPlanNo: 'CP700', ProdPlanSeq: 3 }),
+        r({ ModelName: 'CP38RZ', SerialNo: '0068', ProdPlanNo: 'CP800', ProdPlanSeq: 4 }),
+        r({ ModelName: 'CP38RZ', SerialNo: '0068', ProdPlanNo: 'CP100', ProdPlanSeq: 5 }),
       ],
       [],
     );
-    expect(units[0].qno).toBe(3);
-    expect(units[1].qno).toBe(7);
-    expect(typeof units[0].qno).toBe('number');
+    // CP38RZ 먼저(호기 0068 두 건은 계획번호 CP100<CP800 순), 그다음 호기 1041; 마지막 CP61RZ1
+    expect(units.map((u) => [u.modelName, u.serialNo, u.prodPlanNo])).toEqual([
+      ['CP38RZ', '0068', 'CP100'],
+      ['CP38RZ', '0068', 'CP800'],
+      ['CP38RZ', '1041', 'CP700'],
+      ['CP61RZ1', '0068', 'CP900'],
+    ]);
+    expect(units.map((u) => u.qno)).toEqual([1, 2, 3, 4]); // 항상 number 1..N
   });
 });
 

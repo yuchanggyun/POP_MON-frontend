@@ -179,10 +179,27 @@ export interface UnitListItem {
   progressPct: number;
 }
 
-/** 'YYYYMM' 시리얼 → 숫자 정렬키(비정형이면 큰 값). SP 정렬과 동일 규칙 */
+/** 호기(SerialNo) → 숫자 정렬키(비정형이면 큰 값) */
 function serialSortNum(s: string | null | undefined): number {
   const t = (s ?? '').trim();
   return /^\d+$/.test(t) ? Number(t) : 999999;
+}
+
+/**
+ * 호기 리스트 정렬키: 기종명 → 호기(숫자 우선, 비정형은 문자) → 생산계획번호.
+ * (사용자 요청 2026-07-15) dedupe·assembleUnits 공용.
+ */
+function cmpUnitKey(
+  aModel: string, aSerial: string, aPlanNo: string,
+  bModel: string, bSerial: string, bPlanNo: string,
+): number {
+  const mn = aModel.localeCompare(bModel);
+  if (mn) return mn;
+  const sn = serialSortNum(aSerial) - serialSortNum(bSerial);
+  if (sn) return sn;
+  const ss = aSerial.localeCompare(bSerial);
+  if (ss) return ss;
+  return aPlanNo.localeCompare(bPlanNo);
 }
 
 /**
@@ -228,47 +245,50 @@ export function dedupeAndRenumber(rows: RawUnitRow[]): RawUnitRow[] {
     }
   }
   const uniq = [...byPlan.values()];
-  uniq.sort((x, y) => {
-    const pn = (x.ProdPlanNo ?? '').trim().localeCompare((y.ProdPlanNo ?? '').trim());
-    if (pn) return pn;
-    const mn = (x.ModelName ?? '').trim().localeCompare((y.ModelName ?? '').trim());
-    if (mn) return mn;
-    const sn = serialSortNum(x.SerialNo) - serialSortNum(y.SerialNo);
-    if (sn) return sn;
-    return (x.SerialNo ?? '').trim().localeCompare((y.SerialNo ?? '').trim());
-  });
+  uniq.sort((x, y) =>
+    cmpUnitKey(
+      (x.ModelName ?? '').trim(), (x.SerialNo ?? '').trim(), (x.ProdPlanNo ?? '').trim(),
+      (y.ModelName ?? '').trim(), (y.SerialNo ?? '').trim(), (y.ProdPlanNo ?? '').trim(),
+    ),
+  );
   return uniq.map((r, i) => ({ ...r, QNo: i + 1 }));
 }
 
 /**
- * SP recordset은 QNo 순서 비보장(2026-07-14 실측) — 웹이 정렬 보장.
+ * 진행률 병합 + 리스트 정렬(기종명→호기→생산계획번호) + NO 재부여.
+ * SP recordset의 QNo는 순서 비보장이라 무시하고 정렬 결과의 1..N을 qno로 부여한다.
  */
 export function assembleUnits(
   sp1Rows: RawUnitRow[],
   progressRows: RawProgressRow[],
 ): UnitListItem[] {
   const prog = new Map(progressRows.map((p) => [p.ProdPlanSeq, p]));
-  return sp1Rows
-    .map((r) => {
-      const p = prog.get(r.ProdPlanSeq);
-      const done = p?.done ?? 0;
-      const total = p?.total ?? 0;
-      return {
-        qno: Number(r.QNo),
-        prodPlanSeq: r.ProdPlanSeq,
-        prodPlanNo: (r.ProdPlanNo ?? '').trim(),
-        modelSeq: r.ModelSeq,
-        modelName: (r.ModelName ?? '').trim(),
-        serialNo: (r.SerialNo ?? '').trim(),
-        planSrtDate: (r.ProdPlanSrtDate ?? '').trim(),
-        planEndDate: (r.ProdPlanEndDate ?? '').trim(),
-        recentWorkingDate: (r.RecentWorkingDate ?? '').trim(),
-        doneProcs: done,
-        totalProcs: total,
-        progressPct: progressPct(done, total),
-      };
-    })
-    .sort((a, b) => a.qno - b.qno);
+  const items = sp1Rows.map((r) => {
+    const p = prog.get(r.ProdPlanSeq);
+    const done = p?.done ?? 0;
+    const total = p?.total ?? 0;
+    return {
+      qno: 0, // 정렬 후 재부여
+      prodPlanSeq: r.ProdPlanSeq,
+      prodPlanNo: (r.ProdPlanNo ?? '').trim(),
+      modelSeq: r.ModelSeq,
+      modelName: (r.ModelName ?? '').trim(),
+      serialNo: (r.SerialNo ?? '').trim(),
+      planSrtDate: (r.ProdPlanSrtDate ?? '').trim(),
+      planEndDate: (r.ProdPlanEndDate ?? '').trim(),
+      recentWorkingDate: (r.RecentWorkingDate ?? '').trim(),
+      doneProcs: done,
+      totalProcs: total,
+      progressPct: progressPct(done, total),
+    };
+  });
+  items.sort((a, b) =>
+    cmpUnitKey(
+      a.modelName, a.serialNo, a.prodPlanNo,
+      b.modelName, b.serialNo, b.prodPlanNo,
+    ),
+  );
+  return items.map((u, i) => ({ ...u, qno: i + 1 }));
 }
 
 export interface ProcCardItem {
