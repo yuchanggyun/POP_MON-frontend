@@ -8,13 +8,12 @@ export const BU_OPTIONS: ReadonlyArray<{ key: BuKey; label: string }> = [
   { key: "at", label: "AT사업부" },
 ];
 
-// WorkStatus 5종 (실측: 2000278001~005) — 라벨은 서버 디코딩명 사용, 색만 매핑
+// WorkStatus 5종 (실측: 2000278001~005) — 라벨은 서버 디코딩명 사용, 색만 매핑 (라이트)
 export const STATUS_BADGE: Record<number, string> = {
-  2000278001: "border-sky-500/40 bg-sky-500/15 text-sky-300", // 작업시작
-  2000278002: "border-amber-500/40 bg-amber-500/15 text-amber-300", // 작업중단
-  2000278003: "border-slate-500/40 bg-slate-500/15 text-slate-300", // 자동종료
-  2000278004: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300", // 작업완료
-  2000278005: "border-rose-500/40 bg-rose-500/15 text-rose-300", // 비가동
+  2000278001: "border-sky-200 bg-sky-50 text-sky-700", // 작업시작
+  2000278002: "border-amber-200 bg-amber-50 text-amber-700", // 작업중단
+  2000278003: "border-slate-200 bg-slate-100 text-slate-600", // 자동종료
+  2000278004: "border-emerald-200 bg-emerald-50 text-emerald-700", // 작업완료
+  2000278005: "border-rose-200 bg-rose-50 text-rose-700", // 비가동
 };
-export const STATUS_BADGE_DEFAULT =
-  "border-slate-600/40 bg-slate-600/15 text-slate-400";
+export const STATUS_BADGE_DEFAULT = "border-slate-200 bg-slate-50 text-slate-500";

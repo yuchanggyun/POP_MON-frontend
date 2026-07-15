@@ -52,12 +52,12 @@ export default function WorkerStatusClient() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0d1a2e] px-6 py-6 text-slate-100">
+    <div className="min-h-screen bg-page px-6 py-6 text-ink">
       <div className="mx-auto flex max-w-[1800px] flex-col gap-5">
         <header className="flex items-center justify-between">
           <h1 className="text-xl font-bold">인원별 생산현황 조회</h1>
           {data && (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-ink-muted">
               {data.from} ~ {data.to} · {data.rowCount}건
             </span>
           )}
@@ -73,12 +73,12 @@ export default function WorkerStatusClient() {
           onSearch={search}
         />
         {error && (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
           </div>
         )}
         {data?.truncated && (
-          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
             표시 상한({data.rowCount}건)을 초과했습니다. 기간을 좁혀 다시 조회하세요.
           </div>
         )}

@@ -3,7 +3,7 @@ import type { ProcErrorTypeRow } from "../_lib/types";
 import { fmtInt } from "../_lib/utils";
 
 const ratioBadge = (ratio: number | null) => {
-  if (ratio == null) return <span className="text-slate-500">–</span>;
+  if (ratio == null) return <span className="text-ink-faint">–</span>;
   if (ratio >= 30)
     return (
       <span className="inline-block min-w-[52px] rounded bg-red-500 px-2 py-0.5 text-center text-[13px] font-bold text-white">
@@ -17,7 +17,7 @@ const ratioBadge = (ratio: number | null) => {
       </span>
     );
   return (
-    <span className="text-[13px] font-bold text-slate-200">
+    <span className="text-[13px] font-bold text-ink">
       {Math.round(ratio)}%
     </span>
   );
@@ -29,13 +29,13 @@ export default function ErrorTypeTable({
   rows: ProcErrorTypeRow[];
 }) {
   return (
-    <div className="rounded-xl border border-slate-700/60 bg-[#111c30] p-4">
-      <div className="pb-3 text-center text-[15px] font-bold text-slate-100">
+    <div className="rounded-xl border border-line bg-surface p-4 shadow-sm">
+      <div className="pb-3 text-center text-[15px] font-bold text-ink">
         공정별 이상발생 유형 Worst Top 5
       </div>
       <table className="w-full text-center text-[14px] tabular-nums">
         <thead>
-          <tr className="bg-[#1b2a44] text-[13px] font-bold text-slate-300">
+          <tr className="bg-surface-2 text-[13px] font-bold text-ink-muted">
             <th className="rounded-l px-2 py-2">유형</th>
             <th className="px-2 py-2">건수</th>
             <th className="px-2 py-2">손실시간</th>
@@ -45,7 +45,7 @@ export default function ErrorTypeTable({
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={4} className="py-8 text-[13px] text-slate-500">
+              <td colSpan={4} className="py-8 text-[13px] text-ink-faint">
                 당해연도 공정이상이 없습니다
               </td>
             </tr>
@@ -53,17 +53,17 @@ export default function ErrorTypeTable({
           {rows.map((r, i) => (
             <tr
               key={r.stopType}
-              className="border-b border-slate-800/60 text-slate-200"
+              className="border-b border-line text-ink"
             >
-              <td className="py-2.5 font-bold text-slate-100">{r.typeName}</td>
+              <td className="py-2.5 font-bold text-ink">{r.typeName}</td>
               <td className="py-2.5">{fmtInt(r.cnt)}</td>
               <td
                 className={`py-2.5 font-bold ${
                   i === 0
-                    ? "text-red-400"
+                    ? "text-red-600"
                     : i <= 2
-                      ? "text-amber-400"
-                      : "text-slate-200"
+                      ? "text-amber-600"
+                      : "text-ink"
                 }`}
               >
                 {fmtInt(r.lossHours)}h
@@ -73,7 +73,7 @@ export default function ErrorTypeTable({
           ))}
         </tbody>
       </table>
-      <div className="pt-2 text-right text-[11px] text-slate-500">
+      <div className="pt-2 text-right text-[11px] text-ink-faint">
         손실시간: 미종결 이상은 현재 시각까지 누적
       </div>
     </div>

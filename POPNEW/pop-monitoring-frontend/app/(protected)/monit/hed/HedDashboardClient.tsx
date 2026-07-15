@@ -37,7 +37,7 @@ export default function HedDashboardClient({ bu, fit = false }: Props) {
   const content = (
     // fit 모드에선 min-h-screen이 원본 높이 측정을 오염시키므로 제외
     <div
-      className={`${fit ? "" : "min-h-screen "}bg-[#0b1526] pb-10 text-slate-100`}
+      className={`${fit ? "" : "min-h-screen "}bg-page pb-10 text-ink`}
     >
       {/* 상단 티일 밴드 */}
       <div className="flex items-center justify-between bg-[#0e4a43] px-6 py-3 shadow-md">
@@ -80,17 +80,17 @@ export default function HedDashboardClient({ bu, fit = false }: Props) {
       </div>
 
       <div className="mx-auto max-w-[1760px] px-6">
-        <h1 className="border-b border-slate-600/70 py-5 text-center text-[30px] font-extrabold tracking-tight">
+        <h1 className="border-b border-line-strong py-5 text-center text-[30px] font-extrabold tracking-tight">
           HED 생산현황 종합 모니터링 – {cfg.label}
         </h1>
 
         {error && (
-          <div className="mt-4 rounded-lg border border-red-800 bg-red-950/50 px-4 py-2 text-[13px] font-semibold text-red-300">
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-[13px] font-semibold text-red-700">
             {error} — 자동 재시도 중
           </div>
         )}
         {!loading && kpi && kpi.shippedUnits === 0 && (
-          <div className="mt-4 rounded-lg border border-amber-800 bg-amber-950/40 px-4 py-2 text-[13px] font-semibold text-amber-300">
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-[13px] font-semibold text-amber-700">
             {year}년 완성체크(POP 완성 등록) 데이터가 없어 출고·리드타임
             지표가 비어 있습니다
           </div>
@@ -102,20 +102,20 @@ export default function HedDashboardClient({ bu, fit = false }: Props) {
             title="년간 목표 대수 (대)"
             value={fmtInt(kpi?.targetUnits)}
             unit="대"
-            accent="#f9e04b"
+            accent="#ca8a04"
           />
           <KpiCard
             title="년간 출고 대수 / 달성률(%)"
             value={fmtInt(kpi?.shippedUnits)}
             unit="대"
-            accent="#4ade80"
+            accent="#059669"
             extra={
               kpi?.achieveRate == null
                 ? null
                 : {
                     value: String(Math.round(kpi.achieveRate)),
                     unit: "%",
-                    accent: "#fbbf24",
+                    accent: "#d97706",
                   }
             }
           />
@@ -123,26 +123,26 @@ export default function HedDashboardClient({ bu, fit = false }: Props) {
             title="평균 제조 리드타임"
             value={fmt1(kpi?.avgLeadDays)}
             unit="일"
-            accent="#38bdf8"
+            accent="#0284c7"
           />
           <KpiCard
             title="프로세스 효율성"
             value={fmt1(kpi?.completionRate)}
             unit="%"
-            accent="#a3e635"
+            accent="#65a30d"
             note="공정 완료율 기준"
           />
           <KpiCard
             title="공정이상 발생건수 (건)"
             value={fmtInt(kpi?.procErrorCount)}
             unit="건"
-            accent="#e879f9"
+            accent="#c026d3"
           />
           <KpiCard
             title="누적 투입 공수 (Man-Day)"
             value={fmtInt(kpi?.cumulativeManDays)}
             unit="M/D"
-            accent="#fb923c"
+            accent="#ea580c"
           />
         </div>
 

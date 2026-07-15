@@ -20,12 +20,12 @@ const toInputValue = (ymd: string): string =>
 const fromInputValue = (v: string): string => v.replaceAll("-", "");
 
 const inputCls =
-  "h-9 rounded-md border border-slate-600 bg-[#0d1a2e] px-2 text-sm text-slate-100";
+  "h-9 rounded-md border border-line bg-white px-2 text-sm text-ink shadow-sm";
 
 export default function FilterBar({ bu, from, to, loading, onBu, onFrom, onTo, onSearch }: Props) {
   return (
-    <div className="flex flex-wrap items-end gap-4 rounded-xl border border-slate-700/60 bg-[#152238] px-4 py-3">
-      <label className="flex flex-col gap-1 text-xs text-slate-400">
+    <div className="flex flex-wrap items-end gap-4 rounded-xl border border-line bg-surface px-4 py-3 shadow-sm">
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
         사업부
         <select value={bu} onChange={(e) => onBu(e.target.value as BuKey)} className={inputCls}>
           {BU_OPTIONS.map((o) => (
@@ -35,7 +35,7 @@ export default function FilterBar({ bu, from, to, loading, onBu, onFrom, onTo, o
           ))}
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-xs text-slate-400">
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
         생산일자 (시작)
         <input
           type="date"
@@ -44,7 +44,7 @@ export default function FilterBar({ bu, from, to, loading, onBu, onFrom, onTo, o
           className={inputCls}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-slate-400">
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
         생산일자 (종료)
         <input
           type="date"
@@ -57,11 +57,11 @@ export default function FilterBar({ bu, from, to, loading, onBu, onFrom, onTo, o
         type="button"
         onClick={onSearch}
         disabled={loading}
-        className="h-9 rounded-md bg-sky-600 px-6 text-sm font-bold text-white hover:bg-sky-500 disabled:opacity-50"
+        className="h-9 rounded-md bg-brand px-6 text-sm font-bold text-white hover:bg-brand-strong disabled:opacity-50"
       >
         {loading ? "조회 중…" : "조회"}
       </button>
-      <span className="pb-2 text-[11px] text-slate-500">기간 최대 92일</span>
+      <span className="pb-2 text-[11px] text-ink-faint">기간 최대 92일</span>
     </div>
   );
 }

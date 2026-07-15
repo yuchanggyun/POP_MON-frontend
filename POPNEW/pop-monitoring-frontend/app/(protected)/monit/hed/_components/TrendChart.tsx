@@ -11,8 +11,8 @@ interface Props {
 const W = 1080;
 const H = 258;
 const PAD = { l: 46, r: 20, t: 28, b: 32 }; // t: 수량 라벨 헤드룸
-const CUR = "#22c55e"; // 올해(초록) — 목업
-const PREV = "#f97316"; // 전년(주황) — 목업
+const CUR = "#16a34a"; // 올해(초록) — 라이트 대비용 -600
+const PREV = "#ea580c"; // 전년(주황) — 라이트 대비용 -600
 
 export default function TrendChart({
   data,
@@ -34,20 +34,20 @@ export default function TrendChart({
   const gridYs = [0.25, 0.5, 0.75, 1].map((r) => PAD.t + innerH * (1 - r));
 
   return (
-    <div className="rounded-xl border border-slate-700/60 bg-[#111c30] p-4">
+    <div className="rounded-xl border border-line bg-surface p-4 shadow-sm">
       <div className="mb-1 flex items-center justify-between px-2">
-        <span className="text-[13px] font-semibold text-slate-400">
+        <span className="text-[13px] font-semibold text-ink-muted">
           {metricLabel}
         </span>
-        <span className="text-[15px] font-bold text-slate-100">
+        <span className="text-[15px] font-bold text-ink">
           {title}
         </span>
         <div className="flex items-center gap-4 text-[12px] font-semibold">
-          <span className="flex items-center gap-1.5 text-slate-300">
+          <span className="flex items-center gap-1.5 text-ink-muted">
             <span className="h-[3px] w-6 rounded" style={{ background: PREV }} />
             전년도({year - 1}년)
           </span>
-          <span className="flex items-center gap-1.5 text-slate-300">
+          <span className="flex items-center gap-1.5 text-ink-muted">
             <span className="h-[3px] w-6 rounded" style={{ background: CUR }} />
             올해({year}년)
           </span>
@@ -66,7 +66,7 @@ export default function TrendChart({
             x2={W - PAD.r}
             y1={gy}
             y2={gy}
-            stroke="#1e2c46"
+            stroke="#e2e8f0"
             strokeWidth={1}
           />
         ))}
@@ -75,7 +75,7 @@ export default function TrendChart({
           x2={PAD.l}
           y1={PAD.t}
           y2={H - PAD.b}
-          stroke="#38506e"
+          stroke="#cbd5e1"
           strokeWidth={2}
         />
         <line
@@ -83,7 +83,7 @@ export default function TrendChart({
           x2={W - PAD.r}
           y1={H - PAD.b}
           y2={H - PAD.b}
-          stroke="#38506e"
+          stroke="#cbd5e1"
           strokeWidth={2}
         />
         <path d={path((d) => d.previous)} fill="none" stroke={PREV} strokeWidth={2.5} />
@@ -99,7 +99,7 @@ export default function TrendChart({
                 cy={y(d.previous)}
                 r={5.5}
                 fill={PREV}
-                stroke="#0d1626"
+                stroke="#ffffff"
                 strokeWidth={1.5}
               />
               <circle
@@ -107,7 +107,7 @@ export default function TrendChart({
                 cy={y(d.current)}
                 r={5.5}
                 fill={CUR}
-                stroke="#0d1626"
+                stroke="#ffffff"
                 strokeWidth={1.5}
               />
               {d.previous > 0 && (
@@ -117,7 +117,7 @@ export default function TrendChart({
                   textAnchor="middle"
                   fontSize={12}
                   fontWeight={700}
-                  fill="#fdba74"
+                  fill="#c2410c"
                 >
                   {d.previous}
                 </text>
@@ -129,7 +129,7 @@ export default function TrendChart({
                   textAnchor="middle"
                   fontSize={12}
                   fontWeight={700}
-                  fill="#86efac"
+                  fill="#15803d"
                 >
                   {d.current}
                 </text>
@@ -140,7 +140,7 @@ export default function TrendChart({
                 textAnchor="middle"
                 fontSize={13}
                 fontWeight={600}
-                fill="#cbd5e1"
+                fill="#475569"
               >
                 {d.month}월
               </text>
