@@ -24,6 +24,17 @@ export default function ColumnPicker({ visibleCols, onChange }) {
     [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
     onChange(next);
   };
+  // 순서 번호 직접 입력 이동 — 1-based 목표 위치로 컬럼을 옮긴다(범위 밖은 클램프, 동일 위치는 무시).
+  const moveTo = (fromIdx, pos) => {
+    const n = Number(pos);
+    if (!Number.isFinite(n)) return;
+    const to = Math.max(0, Math.min(visibleCols.length - 1, Math.trunc(n) - 1));
+    if (to === fromIdx) return;
+    const next = [...visibleCols];
+    const [item] = next.splice(fromIdx, 1);
+    next.splice(to, 0, item);
+    onChange(next);
+  };
   const remove = (idx) => {
     if (visibleCols.length <= 1) return; // 최소 1개 유지 (빈 그리드 방지)
     onChange(visibleCols.filter((_, i) => i !== idx));
@@ -59,6 +70,13 @@ export default function ColumnPicker({ visibleCols, onChange }) {
               <div key={key} className={styles.colPickerRow}>
                 <button type="button" onClick={() => moveUp(idx)} disabled={idx === 0} title="위로 이동">▲</button>
                 <button type="button" onClick={() => moveDown(idx)} disabled={idx === visibleCols.length - 1} title="아래로 이동">▼</button>
+                <input
+                  type="number" min={1} max={visibleCols.length}
+                  key={`pos-${key}-${idx}`} defaultValue={idx + 1}
+                  style={{ width: 42 }}
+                  title="순서 번호 입력 후 Enter로 이동"
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); moveTo(idx, e.currentTarget.value); } }}
+                />
                 <span className={styles.colPickerRowLabel}>{col.label}</span>
                 <button type="button" onClick={() => remove(idx)} disabled={visibleCols.length <= 1} title="제거">✕</button>
               </div>

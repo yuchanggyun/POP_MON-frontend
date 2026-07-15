@@ -152,7 +152,17 @@ export default function BomHubBuyReqPage() {
   const onBizUnit = (v) => { resetDownstream(); setBizUnit(v); setSelectedSpec(null); setOrders([]); };
   const onSpec = (spec) => { setSelectedSpec(spec); loadOrders(spec, inOutCheckYN); };
   const onInOut = (v) => { setInOutCheckYN(v); if (selectedSpec) loadOrders(selectedSpec, v); };
-  const onFilters = (f) => { setFilters(f); invalidateBom(); }; // 필터 변경 → 표시 집계 무효화(선택은 유지)
+  // 필터 변경 — 이미 집계된 상태면 현재 선택 제품으로 즉시 자동 재집계(구매대상/진행상황/중단제외/누적조회 반영).
+  // 아직 집계 전이면 무효화만(다음 [자재생산BOM조회]에 필터 반영). 재집계는 서버 @POYn/@IsStop/@POStatus로 처리(ERP 동일).
+  const onFilters = (f) => {
+    setFilters(f);
+    const checked = orders.filter((o) => selectedIds.has(o.OrderInfoSeq));
+    if (bomRows && selectedSpec && checked.length > 0) {
+      loadBom(selectedSpec, checked, f);
+    } else {
+      invalidateBom();
+    }
+  };
 
   // 다중선택 토글 (불변 — 매 변경 새 Set)
   const onToggle = useCallback((orderInfoSeq) => {
