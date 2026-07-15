@@ -10,12 +10,14 @@ interface Props {
   factUnit: number;
   modelSeq: number;
   serialNo: string;
-  month: string;
+  monthFrom: string;
+  monthTo: string;
   loading: boolean;
   onFactUnit: (v: number) => void;
   onModelSeq: (v: number) => void;
   onSerialNo: (v: string) => void;
-  onMonth: (v: string) => void;
+  onMonthFrom: (v: string) => void;
+  onMonthTo: (v: string) => void;
   onSearch: () => void;
 }
 
@@ -59,8 +61,19 @@ export default function FilterBar(p: Props) {
       <input
         type="month"
         className={SEL_CLS}
-        value={p.month}
-        onChange={(e) => p.onMonth(e.target.value)}
+        value={p.monthFrom}
+        max={p.monthTo || undefined}
+        aria-label="작업월 From"
+        onChange={(e) => p.onMonthFrom(e.target.value)}
+      />
+      <span className="text-[11.5px] font-bold text-[#8a93a3]">~</span>
+      <input
+        type="month"
+        className={SEL_CLS}
+        value={p.monthTo}
+        min={p.monthFrom || undefined}
+        aria-label="작업월 To"
+        onChange={(e) => p.onMonthTo(e.target.value)}
       />
       <button className={`${BTN_PRI} ml-auto`} disabled={p.loading} onClick={p.onSearch}>
         {p.loading ? "조회 중…" : "조회"}

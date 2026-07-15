@@ -179,6 +179,67 @@ export interface UnitListItem {
   progressPct: number;
 }
 
+/** 'YYYYMM' 시리얼 → 숫자 정렬키(비정형이면 큰 값). SP 정렬과 동일 규칙 */
+function serialSortNum(s: string | null | undefined): number {
+  const t = (s ?? '').trim();
+  return /^\d+$/.test(t) ? Number(t) : 999999;
+}
+
+/**
+ * 작업월 범위 [from, to] 전개 → 'YYYYMM' 배열(포함). 역순이면 스왑, 최대 12개월 캡.
+ * 비정형/빈값이면 빈 배열. (원본 SP는 단일 월만 받으므로 월별 반복 호출용)
+ */
+export function monthRange(from: string, to: string): string[] {
+  const f = (from ?? '').trim();
+  const t = (to ?? '').trim();
+  if (!/^\d{6}$/.test(f) || !/^\d{6}$/.test(t)) return [];
+  const [a, b] = f <= t ? [f, t] : [t, f];
+  const out: string[] = [];
+  let y = Number(a.slice(0, 4));
+  let m = Number(a.slice(4, 6));
+  const ey = Number(b.slice(0, 4));
+  const em = Number(b.slice(4, 6));
+  while ((y < ey || (y === ey && m <= em)) && out.length < 12) {
+    out.push(`${y}${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * 여러 월 SP 결과 병합: ProdPlanSeq로 중복제거(최근작업일 최대 유지) 후
+ * SP와 동일 정렬(ProdPlanNo→ModelName→숫자시리얼→SerialNo)로 QNo 재부여.
+ * (한 호기가 여러 월에 작업실적이 있으면 한 번만 노출)
+ */
+export function dedupeAndRenumber(rows: RawUnitRow[]): RawUnitRow[] {
+  const byPlan = new Map<number, RawUnitRow>();
+  for (const r of rows) {
+    const ex = byPlan.get(r.ProdPlanSeq);
+    if (!ex) {
+      byPlan.set(r.ProdPlanSeq, r);
+      continue;
+    }
+    if ((r.RecentWorkingDate ?? '').trim() > (ex.RecentWorkingDate ?? '').trim()) {
+      byPlan.set(r.ProdPlanSeq, r);
+    }
+  }
+  const uniq = [...byPlan.values()];
+  uniq.sort((x, y) => {
+    const pn = (x.ProdPlanNo ?? '').trim().localeCompare((y.ProdPlanNo ?? '').trim());
+    if (pn) return pn;
+    const mn = (x.ModelName ?? '').trim().localeCompare((y.ModelName ?? '').trim());
+    if (mn) return mn;
+    const sn = serialSortNum(x.SerialNo) - serialSortNum(y.SerialNo);
+    if (sn) return sn;
+    return (x.SerialNo ?? '').trim().localeCompare((y.SerialNo ?? '').trim());
+  });
+  return uniq.map((r, i) => ({ ...r, QNo: i + 1 }));
+}
+
 /**
  * SP recordset은 QNo 순서 비보장(2026-07-14 실측) — 웹이 정렬 보장.
  */

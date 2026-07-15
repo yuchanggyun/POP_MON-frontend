@@ -7,9 +7,57 @@ import {
   assembleUnits,
   assembleDetail,
   buildEnvelope,
+  monthRange,
+  dedupeAndRenumber,
+  type RawUnitRow,
   type RawWorkRow,
   type DetailInput,
 } from './unit-progress.util';
+
+const unit = (o: Partial<RawUnitRow>): RawUnitRow => ({
+  QNo: 1,
+  ModelSeq: 55,
+  ModelName: 'CP38RZ',
+  SerialNo: '1038',
+  ProdPlanNo: 'CP001',
+  ProdPlanSeq: 900,
+  ProdPlanSrtDate: '20260101',
+  ProdPlanEndDate: '20260301',
+  RecentWorkingDate: '20260701',
+  ...o,
+});
+
+describe('monthRange', () => {
+  it('포함 범위 전개 (연도 넘김)', () => {
+    expect(monthRange('202605', '202608')).toEqual(['202605', '202606', '202607', '202608']);
+    expect(monthRange('202511', '202602')).toEqual(['202511', '202512', '202601', '202602']);
+    expect(monthRange('202607', '202607')).toEqual(['202607']);
+  });
+  it('역순이면 스왑, 최대 12개월 캡, 비정형은 빈 배열', () => {
+    expect(monthRange('202608', '202605')).toEqual(['202605', '202606', '202607', '202608']);
+    expect(monthRange('202501', '202612')).toHaveLength(12); // 24개월 요청 → 12 캡
+    expect(monthRange('', '202607')).toEqual([]);
+    expect(monthRange('2026', '202607')).toEqual([]);
+  });
+});
+
+describe('dedupeAndRenumber', () => {
+  it('ProdPlanSeq 중복 제거(최근작업일 최대 유지) + SP 정렬로 QNo 재부여', () => {
+    const rows = [
+      unit({ ProdPlanSeq: 2, ProdPlanNo: 'CP002', SerialNo: '10', RecentWorkingDate: '20260605' }),
+      unit({ ProdPlanSeq: 1, ProdPlanNo: 'CP001', SerialNo: '2', RecentWorkingDate: '20260610' }),
+      unit({ ProdPlanSeq: 1, ProdPlanNo: 'CP001', SerialNo: '2', RecentWorkingDate: '20260702' }), // 중복(더 최근)
+      unit({ ProdPlanSeq: 3, ProdPlanNo: 'CP001', SerialNo: '9', RecentWorkingDate: '20260601' }),
+    ];
+    const out = dedupeAndRenumber(rows);
+    expect(out).toHaveLength(3); // ProdPlanSeq 1 중복 제거
+    // 정렬: ProdPlanNo(CP001<CP002), 같은 CP001 내 숫자시리얼 2<9
+    expect(out.map((r) => r.ProdPlanSeq)).toEqual([1, 3, 2]);
+    expect(out.map((r) => r.QNo)).toEqual([1, 2, 3]);
+    // 중복은 최근작업일 큰 행 유지
+    expect(out[0].RecentWorkingDate).toBe('20260702');
+  });
+});
 
 const work = (o: Partial<RawWorkRow>): RawWorkRow => ({
   WorkSeq: 1,

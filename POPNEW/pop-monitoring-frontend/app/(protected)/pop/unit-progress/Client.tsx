@@ -31,7 +31,8 @@ export default function UnitProgressClient() {
   const [factUnit, setFactUnit] = useState(0);
   const [modelSeq, setModelSeq] = useState(0);
   const [serialNo, setSerialNo] = useState("");
-  const [month, setMonth] = useState(currentMonthInput());
+  const [monthFrom, setMonthFrom] = useState(currentMonthInput());
+  const [monthTo, setMonthTo] = useState(currentMonthInput());
   const [units, setUnits] = useState<UnitItem[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [detail, setDetail] = useState<UnitDetail | null>(null);
@@ -55,7 +56,13 @@ export default function UnitProgressClient() {
     setDetail(null);
     try {
       const rows = await fetchUnits(
-        { factUnit, month: monthToYyyymm(month), modelSeq, serialNo: serialNo.trim() },
+        {
+          factUnit,
+          monthFrom: monthToYyyymm(monthFrom),
+          monthTo: monthToYyyymm(monthTo),
+          modelSeq,
+          serialNo: serialNo.trim(),
+        },
         apiBase,
       );
       setUnits(rows);
@@ -65,7 +72,7 @@ export default function UnitProgressClient() {
     } finally {
       setLoading(false);
     }
-  }, [apiBase, factUnit, month, modelSeq, serialNo]);
+  }, [apiBase, factUnit, monthFrom, monthTo, modelSeq, serialNo]);
 
   // 사업부 결정 후 최초 1회 자동 조회
   useEffect(() => {
@@ -110,12 +117,14 @@ export default function UnitProgressClient() {
           factUnit={factUnit}
           modelSeq={modelSeq}
           serialNo={serialNo}
-          month={month}
+          monthFrom={monthFrom}
+          monthTo={monthTo}
           loading={loading}
           onFactUnit={setFactUnit}
           onModelSeq={setModelSeq}
           onSerialNo={setSerialNo}
-          onMonth={setMonth}
+          onMonthFrom={setMonthFrom}
+          onMonthTo={setMonthTo}
           onSearch={() => void search()}
         />
         {error && (

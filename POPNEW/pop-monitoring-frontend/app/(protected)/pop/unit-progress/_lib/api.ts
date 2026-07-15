@@ -127,11 +127,18 @@ export const fetchFilters = async (
   )) ?? { factUnits: [], models: [] };
 
 export const fetchUnits = async (
-  params: { factUnit: number; month: string; modelSeq?: number; serialNo?: string },
+  params: {
+    factUnit: number;
+    monthFrom: string;
+    monthTo: string;
+    modelSeq?: number;
+    serialNo?: string;
+  },
   apiBase: string | null,
 ): Promise<UnitItem[]> => {
   const qs = new URLSearchParams({ factUnit: String(params.factUnit) });
-  if (params.month) qs.set("month", params.month);
+  if (params.monthFrom) qs.set("monthFrom", params.monthFrom);
+  if (params.monthTo) qs.set("monthTo", params.monthTo);
   if (params.modelSeq) qs.set("modelSeq", String(params.modelSeq));
   if (params.serialNo) qs.set("serialNo", params.serialNo);
   const data = await getData(
