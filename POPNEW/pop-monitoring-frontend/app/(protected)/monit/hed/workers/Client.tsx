@@ -14,6 +14,14 @@ const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
 
 export default function WorkerStatusClient() {
   const [tab, setTab] = useState<TabKey>("work");
+  const [visited, setVisited] = useState<ReadonlySet<TabKey>>(
+    () => new Set<TabKey>(["work"])
+  );
+
+  const openTab = (key: TabKey) => {
+    setTab(key);
+    setVisited((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
+  };
 
   return (
     <div className="min-h-screen bg-page px-6 py-6 text-ink">
@@ -26,7 +34,7 @@ export default function WorkerStatusClient() {
             <button
               key={t.key}
               type="button"
-              onClick={() => setTab(t.key)}
+              onClick={() => openTab(t.key)}
               className={`-mb-px border-b-2 px-4 py-2 text-sm font-bold transition-colors ${
                 tab === t.key
                   ? "border-brand text-brand"
@@ -37,12 +45,16 @@ export default function WorkerStatusClient() {
             </button>
           ))}
         </nav>
-        <div className={tab === "work" ? undefined : "hidden"}>
-          <WorkTab />
-        </div>
-        <div className={tab === "gap" ? undefined : "hidden"}>
-          <GapTab />
-        </div>
+        {visited.has("work") && (
+          <div className={tab === "work" ? undefined : "hidden"}>
+            <WorkTab />
+          </div>
+        )}
+        {visited.has("gap") && (
+          <div className={tab === "gap" ? undefined : "hidden"}>
+            <GapTab />
+          </div>
+        )}
       </div>
     </div>
   );
