@@ -48,8 +48,11 @@ const ITEM_FIELDS: FieldSpec[] = [
   { key: 'DelvDate', type: 'str', required: true, max: 20 },
   { key: 'SMInOutType', type: 'int', required: true },
   { key: 'Remark', type: 'str', required: false, max: 500 },
-  { key: 'STDUnitSeq', type: 'int', required: false }, // [D1] .226 라이브 실측: OPENXML 요소=대문자 STD* (probe §2.4 소문자는 _SCOMLog 인자 표기 — XML 스키마 아님)
-  { key: 'STDUnitQty', type: 'num', required: false }, // [D1] 동일 근거
+  // ★ [E3] 기준단위 케이싱 **비대칭**(`.206` `_TCAServiceDataBlockSQL` 전수감사 실측, §12):
+  //   svc 2222 DataBlock2 = `STDUnitSeq`(대문자 STD) + `StdUnitQty`(소문자 Std). 일괄치환 금지.
+  //   `.226`은 메타데이터가 다르고(`STDUnitQty`) NOT NULL 제약도 없어 이 결함을 구조적으로 못 잡는다.
+  { key: 'STDUnitSeq', type: 'int', required: false },
+  { key: 'StdUnitQty', type: 'num', required: false },
   { key: 'PJTSeq', type: 'int', required: false }, // SP ISNULL 0
   { key: 'WBSSeq', type: 'int', required: false },
   { key: 'CurrSeq', type: 'int', required: false },
