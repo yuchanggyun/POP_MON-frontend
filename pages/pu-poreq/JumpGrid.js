@@ -2,7 +2,12 @@
 // 쓰기 게이트 ON(writeEnabled)일 때만 editable:true 컬럼을 인라인 편집셀로 렌더(buyreq BomGrid editableCell 패턴).
 // 게이트 OFF면 전 컬럼 읽기 전용(편집셀 null). visibleCols는 전체 컬럼 고정 — ColumnPicker는 YAGNI로 미도입.
 import styles from './PuPoReq.module.css';
-import { JUMP_GRID_COLS } from '../../lib/puPoReqCodes.mjs';
+import { JUMP_GRID_COLS, SM_INOUT_TYPE_OPTIONS } from '../../lib/puPoReqCodes.mjs';
+
+// 코드도움(드롭다운) 컬럼 — 데스크톱 1125 시트 CellType=2(코드도움) 재현. key → 옵션목록.
+// probe §13: SMInOutType은 점프 SP 미방출 + NOT NULL·센티널 없음 → UI가 유일한 공급원이라
+// 반드시 화면에 보이는 위젯으로 값을 드러낸다(조용한 기본값 금지).
+const CODE_HELP_OPTIONS = { SMInOutType: SM_INOUT_TYPE_OPTIONS };
 
 // 값 표시 — null/undefined는 빈칸. 표시 목적이라 원값을 문자열화.
 function fmt(v) {
@@ -28,6 +33,20 @@ export default function JumpGrid({ rows, meta, loading, error, writeEnabled = fa
     const edited = itemEdits?.get(rowIdx);
     const dirty = edited && edited[col.key] !== undefined;
     const cur = dirty ? edited[col.key] : (r[col.key] ?? '');
+    const opts = CODE_HELP_OPTIONS[col.key];
+    if (opts) {
+      // 코드도움 셀 — 목록 밖 값(레거시/타화면 유입 코드)이 실려도 조용히 다른 값으로 튀지 않도록
+      // 원값을 보존하는 임시 옵션을 덧붙인다(select value 미매칭 시 브라우저가 첫 옵션으로 표시하는 함정 방지).
+      const inList = opts.some((o) => String(o.value) === String(cur));
+      return (
+        <td key={col.key} className={`${styles.cellEdit} ${dirty ? styles.cellDirty : ''}`}>
+          <select value={String(cur)} onChange={(e) => onEdit(rowIdx, col.key, e.target.value)}>
+            {!inList && <option value={String(cur)}>{cur === '' ? '(미지정)' : `${cur} (목록 외)`}</option>}
+            {opts.map((o) => <option key={o.value} value={String(o.value)}>{o.label} ({o.value})</option>)}
+          </select>
+        </td>
+      );
+    }
     const type = col.align === 'right' ? 'number' : 'text';
     return (
       <td key={col.key} className={`${styles.cellEdit} ${dirty ? styles.cellDirty : ''}`}>

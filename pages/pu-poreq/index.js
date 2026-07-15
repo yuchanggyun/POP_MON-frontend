@@ -13,7 +13,7 @@ import styles from './PuPoReq.module.css';
 import Toolbar from './Toolbar';
 import JumpGrid from './JumpGrid';
 import DocPanel from './DocPanel';
-import { toWriteItem } from '../../lib/puPoReqCodes.mjs';
+import { toWriteItem, seedItemDefaults } from '../../lib/puPoReqCodes.mjs';
 
 // 오늘 YYYYMMDD (요청일자 기본값) — 브라우저 로컬시각 기준(ReqDate는 nchar 8자리 문자열).
 function todayYmd() {
@@ -102,8 +102,12 @@ export default function PuPoReqPage() {
       .then((r) => r.json())
       .then((j) => {
         if (seq !== jumpReqSeq.current) return; // 뒤늦은 이전 응답 폐기
-        setItemEdits(new Map()); // 새 점프 행 → 이전 편집 폐기(stale 방지 — 재점프/모드 전환 리셋 규율)
-        if (j.ok) { setJumpRows(j.data.rows); setJumpMeta(j.meta); } else { setError(j.error); }
+        // 새 점프 행 → 이전 편집 폐기(stale 방지 — 재점프/모드 전환 리셋 규율). 성공 시엔 빈 Map 대신
+        // 라인 조달구분(SMInOutType) 기본값 시드로 교체한다(Task 22): 점프 SP가 이 NOT NULL 값을
+        // 방출하지 않아 UI가 유일 공급원이다. 시드는 JumpGrid 드롭다운에 그대로 보이므로(조용한
+        // 기본값 아님) 사용자가 저장 전 라인별로 확인·변경할 수 있다. 근거 probe §13.
+        if (j.ok) { setItemEdits(seedItemDefaults(j.data.rows)); setJumpRows(j.data.rows); setJumpMeta(j.meta); }
+        else { setItemEdits(new Map()); setError(j.error); }
       })
       .catch(() => { if (seq !== jumpReqSeq.current) return; setError('점프조회 실패'); })
       .finally(() => { if (seq !== jumpReqSeq.current) return; setLoading(false); });
