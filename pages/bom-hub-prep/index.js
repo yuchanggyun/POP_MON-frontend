@@ -24,7 +24,7 @@ export default function BomHubPrepPage() {
       .then((r) => r.json())
       .then((j) => {
         if (seq !== specsReqSeq.current) return; // 뒤늦은 이전 응답 폐기
-        if (j.ok) setSpecs(j.data.rows || []);
+        if (j.ok) setSpecs(j.data.rows || []); else setError(j.error);
       })
       .catch(() => {
         if (seq !== specsReqSeq.current) return;

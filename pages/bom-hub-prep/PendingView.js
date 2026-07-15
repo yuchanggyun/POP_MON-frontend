@@ -1,5 +1,6 @@
 // ③ 미조치 전용 — 본부장 지시(주 1회 공지) 대응. 호기 경계를 넘어 평면 나열 + 페이지네이션.
 import { useState, useEffect, useRef } from 'react';
+import { buildManageGroupName } from '../../lib/specPrepCodes.mjs';
 import s from './BomHubPrep.module.css';
 
 const PAGE_SIZE = 100;
@@ -52,7 +53,7 @@ export default function PendingView({ bizUnit, specSeq }) {
               <td className={s.serial}>{r.SerialNo}</td>
               <td>{r.SalesArea}</td>
               <td>{r.GroupKindName}</td>
-              <td>{r.ControlNo}</td>
+              <td>{buildManageGroupName(r.ControlNo, r.ManageCodeName)}</td>
               <td>{r.SpecDetailNameK}</td>
               <td>{r.ItemNo}</td>
             </tr>
