@@ -54,10 +54,11 @@ export default function BuWipClient({ bu }: { bu: BuKey }) {
             />
             60일+ 무활동 {board.fossilCount}건 표시
           </label>
+          {/* 버튼 색은 테마 토큰 사용 (globals.css --color-brand / --color-brand-strong) — 형제 화면 관용구 */}
           <button
             onClick={() => void refetch()}
             disabled={loading}
-            className="ml-auto rounded bg-blue-600 px-5 py-1.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+            className="ml-auto h-9 rounded-md bg-brand px-6 text-sm font-bold text-white hover:bg-brand-strong disabled:opacity-50"
           >
             {loading ? "조회 중…" : "조회"}
           </button>
