@@ -1,12 +1,14 @@
 import { BadRequestException } from '@nestjs/common';
 import { HedWorkerStatusController } from './worker-status.controller';
 import { HedWorkerStatusService } from './worker-status.service';
+import { HedTimeGapService } from './time-gap.service';
 
 describe('HedWorkerStatusController', () => {
   const svc = {
     getWorkerStatus: jest.fn().mockResolvedValue({ ok: true }),
   } as unknown as HedWorkerStatusService;
-  const ctrl = new HedWorkerStatusController(svc);
+  const gapSvc = { getTimeGap: jest.fn() } as unknown as HedTimeGapService;
+  const ctrl = new HedWorkerStatusController(svc, gapSvc);
 
   beforeEach(() => jest.clearAllMocks());
 
