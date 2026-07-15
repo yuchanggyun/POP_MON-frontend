@@ -1,5 +1,5 @@
 // ① 호기 목록 — 회의록 §1-1 영업 미확정件 표에 대응
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import s from './BomHubPrep.module.css';
 
 export default function UnitList({ bizUnit, specSeq, onSelect }) {
@@ -7,14 +7,25 @@ export default function UnitList({ bizUnit, specSeq, onSelect }) {
   const [openOnly, setOpenOnly] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const unitsReqSeq = useRef(0);
 
   useEffect(() => {
+    const seq = ++unitsReqSeq.current; // 이 요청의 토큰 — 응답 도착 시 최신 요청만 상태 반영 (openOnly 체크박스는 빠른 반복 토글이라 가장 노출됨)
     setLoading(true); setError('');
     fetch(`/api/bom-hub-prep/units?bizUnit=${bizUnit}&specSeq=${specSeq}&openOnly=${openOnly ? 1 : 0}`)
       .then((r) => r.json())
-      .then((j) => { if (j.ok) setRows(j.data.rows || []); else setError(j.error); })
-      .catch(() => setError('호기 목록 조회 실패'))
-      .finally(() => setLoading(false));
+      .then((j) => {
+        if (seq !== unitsReqSeq.current) return; // 뒤늦은 이전 응답 폐기
+        if (j.ok) setRows(j.data.rows || []); else setError(j.error);
+      })
+      .catch(() => {
+        if (seq !== unitsReqSeq.current) return;
+        setError('호기 목록 조회 실패');
+      })
+      .finally(() => {
+        if (seq !== unitsReqSeq.current) return;
+        setLoading(false);
+      });
   }, [bizUnit, specSeq, openOnly]);
 
   return (

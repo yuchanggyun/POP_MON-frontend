@@ -1,6 +1,6 @@
 // BOMHub 투입준비 현황판 (Phase 1 — 조회전용)
 // 설계: docs/superpowers/specs/2026-07-15-bomhub-prep-tracker-design.md
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import UnitList from './UnitList';
 import UnitDetail from './UnitDetail';
 import PendingView from './PendingView';
@@ -16,12 +16,20 @@ export default function BomHubPrepPage() {
   const [tab, setTab] = useState('units'); // 'units' | 'pending'
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [error, setError] = useState('');
+  const specsReqSeq = useRef(0);
 
   useEffect(() => {
+    const seq = ++specsReqSeq.current; // 이 요청의 토큰 — 응답 도착 시 최신 요청만 상태 반영
     fetch('/api/bom-hub/spec-structures')
       .then((r) => r.json())
-      .then((j) => { if (j.ok) setSpecs(j.data.rows || []); })
-      .catch(() => setError('사양구조 목록 조회 실패'));
+      .then((j) => {
+        if (seq !== specsReqSeq.current) return; // 뒤늦은 이전 응답 폐기
+        if (j.ok) setSpecs(j.data.rows || []);
+      })
+      .catch(() => {
+        if (seq !== specsReqSeq.current) return;
+        setError('사양구조 목록 조회 실패');
+      });
   }, []);
 
   const onPickSpec = useCallback((e) => {

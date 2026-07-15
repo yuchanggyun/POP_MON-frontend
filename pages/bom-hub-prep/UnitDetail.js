@@ -1,5 +1,5 @@
 // ② 호기 상세 — 회의록 §1-2 개발 미확정件 표에 대응. 구분(하부/유압/전장)별 관리그룹.
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { classifyPrepState, buildManageGroupName, pendingReasonFromItemNo, PREP_STATE } from '../../lib/specPrepCodes.mjs';
 import s from './BomHubPrep.module.css';
 
@@ -8,13 +8,21 @@ export default function UnitDetail({ bizUnit, specSeq, unit, onBack }) {
   const [pendingOnly, setPendingOnly] = useState(false);
   const [kind, setKind] = useState('');
   const [error, setError] = useState('');
+  const detailReqSeq = useRef(0);
 
   useEffect(() => {
+    const seq = ++detailReqSeq.current; // 이 요청의 토큰 — 응답 도착 시 최신 요청만 상태 반영
     setError('');
     fetch(`/api/bom-hub-prep/unit-detail?bizUnit=${bizUnit}&specSeq=${specSeq}&orderInfoSeq=${unit.OrderInfoSeq}`)
       .then((r) => r.json())
-      .then((j) => { if (j.ok) setRows(j.data.rows || []); else setError(j.error); })
-      .catch(() => setError('호기 상세 조회 실패'));
+      .then((j) => {
+        if (seq !== detailReqSeq.current) return; // 뒤늦은 이전 응답 폐기
+        if (j.ok) setRows(j.data.rows || []); else setError(j.error);
+      })
+      .catch(() => {
+        if (seq !== detailReqSeq.current) return;
+        setError('호기 상세 조회 실패');
+      });
   }, [bizUnit, specSeq, unit.OrderInfoSeq]);
 
   const kinds = useMemo(
