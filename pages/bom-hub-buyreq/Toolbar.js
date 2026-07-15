@@ -1,20 +1,19 @@
-// 상단 툴바 — 조회·자재생산PBOM조회(읽기전용) + 쓰기 3버튼(env 게이트 뒤) + 점프 3버튼(구매요청은 활성, 나머지 후속 비활성).
+// 상단 툴바 — 조회·자재생산PBOM조회(읽기전용) + 쓰기 3버튼(env 게이트 뒤) + 점프 3버튼(구매요청·거래명세서는 활성, 나머지 후속 비활성).
 // 쓰기 게이트 OFF면 쓰기 버튼 전부 비활성 + "조회 전용" 배지. 담당자 UserSeq는 최소 숫자 입력(MRP UserPicker 대체).
-// 구매요청 점프는 쓰기가 아니라 읽기전용 화면 이동이므로 writeEnabled 게이트와 무관 — Sel 선택 건수만으로 활성화.
+// 구매요청/거래명세서 점프는 쓰기가 아니라 읽기전용 화면 이동이므로 writeEnabled 게이트와 무관 — Sel 선택 건수만으로 활성화.
 import styles from './BomHubBuyReq.module.css';
 
 const LATER = '후속 단계에서 활성화'; // 비활성 버튼 공통 툴팁
 
-// 점프(후속) — 구매요청을 제외한 나머지 2종은 이 태스크에서도 렌더만 하고 비활성(Task 6와 동일)
+// 점프(후속) — 구매요청/거래명세서를 제외한 나머지는 렌더만 하고 비활성
 const JUMP_BTNS = [
-  { key: 'invoice', label: '거래명세서', note: '점프 · 후속' },
   { key: 'poUser', label: '구매담당자', note: '점프 · 후속' },
 ];
 
 export default function Toolbar({
   onQuery, canQuery, onAggregate, canAggregate, loading,
   writeEnabled, userSeq, onUserSeq, actions, dirty = {}, mrpCount = 0, busy,
-  selCount = 0, onJumpPoReq,
+  selCount = 0, onJumpPoReq, onJumpInvoice,
 }) {
   const userOk = Number.isInteger(userSeq) && userSeq > 0;
   const wOff = !writeEnabled || busy || !userOk; // 게이트 OFF·미로그·처리중이면 쓰기 전부 잠금
@@ -59,6 +58,11 @@ export default function Toolbar({
               onClick={onJumpPoReq} disabled={selCount === 0 || busy}
               title="Sel 체크 행을 구매요청으로 점프">
         구매요청{selCount ? ` (${selCount})` : ''}
+      </button>
+      <button type="button" className={styles.toolbarBtn}
+              onClick={onJumpInvoice} disabled={selCount === 0 || busy}
+              title="Sel 체크 행을 거래명세서로 점프">
+        거래명세서{selCount ? ` (${selCount})` : ''}
       </button>
       {JUMP_BTNS.map((b) => (
         <button key={b.key} type="button" className={styles.toolbarBtn}

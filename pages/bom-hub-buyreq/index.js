@@ -32,6 +32,7 @@ const PROC_FLAG_KEYS = ['POYn', 'PDYn', 'MatYn', 'ConsignedMatYN', 'IsStop']; //
 const ORDER_FLAG_KEYS = ['MRPYN']; // write.ts orderInfoSave flag 필드
 
 const JUMP_POREQ_STORAGE_KEY = 'bomhub.buyreq.jump.poreq'; // Task 8 소비 계약 — sessionStorage 키
+const JUMP_INVOICE_STORAGE_KEY = 'bomhub.buyreq.jump.invoice'; // 거래명세서 Task 6 소비 계약 — sessionStorage 키
 const bomKey = (r) => `${r.BomOrderSeq}:${r.BomOrderSerl}`; // BomGrid.js의 동일 관례 재사용(Sel 선택 키)
 
 export default function BomHubBuyReqPage() {
@@ -219,7 +220,25 @@ export default function BomHubBuyReqPage() {
     router.push('/pu-poreq?from=bomhub-buyreq');
   };
 
-  const reloadOrderInfo = () => { if (selectedSpec) loadOrders(selectedSpec, inOutCheckYN); };
+  // 거래명세서 점프 — 구매요청 점프와 동일 규율(읽기전용 화면 이동, 쓰기 게이트 무관). 선택 키를
+  // 현재 bomRows와 매칭해(재조회로 사라진 키는 제외) sessionStorage에 넘기고 /sl-invoice로 이동(Task 6이 소비).
+  const onJumpInvoice = () => {
+    if (selKeys.size === 0) return;
+    if (!window.confirm(`거래명세서 점프 (${selKeys.size}건)`)) return;
+    const keys = (bomRows ?? [])
+      .filter((r) => selKeys.has(bomKey(r)))
+      .map((r) => ({ bomOrderSeq: r.BomOrderSeq, bomOrderSerl: r.BomOrderSerl }));
+    if (keys.length === 0) return; // 선택 후 재조회로 행이 모두 사라진 경우 — 안전하게 중단
+    try {
+      sessionStorage.setItem(JUMP_INVOICE_STORAGE_KEY, JSON.stringify({ keys, savedAt: Date.now() }));
+    } catch {
+      alert('세션 저장소 접근 실패로 거래명세서 점프를 진행할 수 없습니다.');
+      return;
+    }
+    router.push('/sl-invoice?from=bomhub-buyreq');
+  };
+
+  const reloadOrderInfo =() => { if (selectedSpec) loadOrders(selectedSpec, inOutCheckYN); };
 
   // 쓰기 공통 실행기 — 성공 시 after() 재조회, 실패 시 SP Result(409 error) 그대로 표시. busy로 중복 차단.
   const doWrite = async (action, rows, after) => {
@@ -303,7 +322,7 @@ export default function BomHubBuyReqPage() {
             writeEnabled={writeEnabled} userSeq={userSeq} onUserSeq={setUserSeq}
             actions={writeActions} dirty={{ bom: bomEdits.size, order: orderEdits.size }}
             mrpCount={selectedIds.size} busy={busy}
-            selCount={selKeys.size} onJumpPoReq={onJumpPoReq} />
+            selCount={selKeys.size} onJumpPoReq={onJumpPoReq} onJumpInvoice={onJumpInvoice} />
           {meta && bomRows && !loading && !error && (
             <div className={styles.metaLine}>
               총 {meta.rowCount.toLocaleString()}행 · 조회 {Math.round(meta.elapsedMs / 100) / 10}s · 선택 호기 {selectedIds.size}
