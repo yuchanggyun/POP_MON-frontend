@@ -62,6 +62,12 @@ export interface RawPlanProcRow {
   ModelSeq: number;
   ModelName: string | null;
   SerialNo: string;
+  /**
+   * 표준시간(분) = EVDM_TPDPOPProcTypeItem.StdWorkTime(ProcTypeSeq+ProcSeq)를
+   * TimeUnit(6050001 초/2 분/3 시/4 일)로 분 환산한 값. 표준 미등록이면 null.
+   * (2026-07-15 정정: 계획 달력간격을 표준시간으로 쓰던 오류를 실제 표준공수로 교체)
+   */
+  StdWorkMin: number | null;
 }
 
 /** 실적행 (EVDM_TPDPOPDailyWork) */
@@ -107,29 +113,6 @@ export function parseHhmmToMin(v: string | null | undefined): number | null {
   const m = /^(\d{2}):(\d{2})$/.exec(s);
   if (!m) return null;
   return Number(m[1]) * 60 + Number(m[2]);
-}
-
-/** 'YYYYMMDD'+'HH:MM' → Date. 비정형 → null */
-function toDate(ymd: string | null | undefined, hm: string | null | undefined): Date | null {
-  const d = (ymd ?? '').trim();
-  const t = (hm ?? '').trim();
-  if (!/^\d{8}$/.test(d) || !/^\d{2}:\d{2}$/.test(t)) return null;
-  return new Date(
-    Number(d.slice(0, 4)), Number(d.slice(4, 6)) - 1, Number(d.slice(6, 8)),
-    Number(t.slice(0, 2)), Number(t.slice(3, 5)),
-  );
-}
-
-/** 표준시간(분) = 계획 Srt~End 간격. 결측·음수 → null (가짜 수치 금지) */
-export function stdMinutes(
-  srtDate: string | null | undefined, srtTime: string | null | undefined,
-  endDate: string | null | undefined, endTime: string | null | undefined,
-): number | null {
-  const s = toDate(srtDate, srtTime);
-  const e = toDate(endDate, endTime);
-  if (!s || !e) return null;
-  const min = Math.round((e.getTime() - s.getTime()) / 60000);
-  return min < 0 ? null : min;
 }
 
 export type ProcStatus = 'error' | 'done' | 'working' | 'idle';
@@ -339,7 +322,7 @@ function buildCards(
       .filter((s): s is string => s != null)
       .sort();
     const workMin = rows.reduce((acc, w) => acc + (minByWorkSeq.get(w.WorkSeq) ?? 0), 0);
-    const std = stdMinutes(p.SrtDate, p.SrtTime, p.EndDate, p.EndTime);
+    const std = p.StdWorkMin; // 실제 표준공수(분) — 미등록이면 null → 표준/달성률 '–'
     return {
       procLocSeq: p.ProcLocSeq ?? 0,
       procLocName: (p.ProcLocName ?? '').trim() || '미지정',

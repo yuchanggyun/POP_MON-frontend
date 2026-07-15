@@ -15,6 +15,7 @@ const stubLogger = (): PinoLogger =>
 describe('unit-progress (int, 실DB)', () => {
   let app: INestApplication | null = null;
   let repo: UnitProgressProcRepository;
+  let mssql: MssqlService;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -28,6 +29,7 @@ describe('unit-progress (int, 실DB)', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     repo = moduleRef.get(UnitProgressProcRepository);
+    mssql = moduleRef.get(MssqlService);
   });
 
   afterAll(async () => {
@@ -82,12 +84,40 @@ describe('unit-progress (int, 실DB)', () => {
       expect(progress.done).toBe(d.summary.doneProcs);
       const statuses = d.locations.flatMap((l) => l.procs.map((p) => p.status));
       const stdKnown = d.locations.flatMap((l) => l.procs).filter((p) => p.stdMin != null).length;
+
+      // 표준시간 출처 교차검증: 요약 표준공수(stdTotalMin)가 EVDM_TPDPOPProcTypeItem
+      // 유래인지 확인 — 계획 달력간격이 아니라 실제 표준공수(StdWorkTime×TimeUnit)에서 나옴.
+      const expected = (
+        await mssql
+          .request()
+          .input('CompanySeq', 1)
+          .input('ProdPlanSeq', t.ProdPlanSeq)
+          .query(`
+            SELECT CAST(ROUND(SUM(SI.StdWorkMin), 0) AS INT) AS total
+            FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
+            JOIN (
+              SELECT ProcTypeSeq, ProcSeq,
+                     SUM(StdWorkTime * CASE TimeUnit
+                          WHEN 6050001 THEN 1.0/60 WHEN 6050002 THEN 1
+                          WHEN 6050003 THEN 60 WHEN 6050004 THEN 480 ELSE 0 END) AS StdWorkMin
+              FROM EVDM_TPDPOPProcTypeItem WITH(NOLOCK)
+              WHERE CompanySeq = @CompanySeq AND StdWorkTime > 0
+              GROUP BY ProcTypeSeq, ProcSeq
+            ) SI ON SI.ProcTypeSeq = P.ProcTypeSeq AND SI.ProcSeq = P.ProcSeq
+            WHERE P.CompanySeq = @CompanySeq AND P.ProdPlanSeq = @ProdPlanSeq
+          `)
+      ).recordset?.[0]?.total as number | null;
+      if (stdKnown > 0) {
+        // 표준 등록분 합계가 요약값과 ±공정수(반올림 누적 허용) 이내로 일치
+        expect(d.summary.stdTotalMin).not.toBeNull();
+        expect(Math.abs((d.summary.stdTotalMin ?? 0) - (expected ?? 0))).toBeLessThanOrEqual(d.summary.totalProcs);
+      }
       // eslint-disable-next-line no-console
       console.log(
         `[실측] ProdPlanSeq=${t.ProdPlanSeq} ${d.summary.modelName}#${d.summary.serialNo}`,
         `공정=${d.summary.totalProcs} 완료=${d.summary.doneProcs} 로케이션=${d.locations.length}`,
         `상태분포=${JSON.stringify(statuses.reduce((a: Record<string, number>, s) => ({ ...a, [s]: (a[s] ?? 0) + 1 }), {}))}`,
-        `표준시간보유=${stdKnown}/${d.summary.totalProcs} risk=${d.summary.risk}`,
+        `표준보유=${stdKnown}/${d.summary.totalProcs} 표준공수=${d.summary.stdTotalMin}분(기대 ${expected}) 투입=${d.summary.workTotalMin}분 risk=${d.summary.risk}`,
       );
     }
   });

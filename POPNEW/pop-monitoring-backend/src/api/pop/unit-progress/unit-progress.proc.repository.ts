@@ -21,6 +21,21 @@ const COMPANY_SEQ = 1;
 /** 작업완료 판정 (스펙 §3.1 — HED 대시보드 실증값) */
 const DONE_COND = `(W.EndYN = '1' OR W.WorkStatus = 2000278004)`;
 
+/**
+ * 표준공수(분) 파생: EVDM_TPDPOPProcTypeItem.StdWorkTime × TimeUnit 환산.
+ * TimeUnit 코드(_TDASMinor MajorSeq 6050): 6050001 초 / 6050002 분 / 6050003 시 / 6050004 일(8h).
+ * (ProcTypeSeq, ProcSeq)당 합산 후 분 단위 정수. 라이브 .206 커버리지 609/611(2026-07-15 실측).
+ */
+const STD_WORK_MIN_CTE = `(
+  SELECT ProcTypeSeq, ProcSeq,
+         CAST(ROUND(SUM(StdWorkTime * CASE TimeUnit
+              WHEN 6050001 THEN 1.0/60 WHEN 6050002 THEN 1
+              WHEN 6050003 THEN 60 WHEN 6050004 THEN 480 ELSE 0 END), 0) AS INT) AS StdWorkMin
+  FROM EVDM_TPDPOPProcTypeItem WITH(NOLOCK)
+  WHERE CompanySeq = ${COMPANY_SEQ} AND StdWorkTime > 0
+  GROUP BY ProcTypeSeq, ProcSeq
+)`;
+
 @Injectable()
 export class UnitProgressProcRepository extends UnitProgressRepository {
   constructor(
@@ -178,7 +193,8 @@ export class UnitProgressProcRepository extends UnitProgressRepository {
                L.ProcLocName, PT.ProcTypeName, BP.ProcName,
                TI.ProcNo, TI.ToProcNo,
                P.SrtDate, P.SrtTime, P.EndDate, P.EndTime,
-               P.ModelSeq, MAX(ISNULL(M.MinorName, '')) AS ModelName, P.SerialNo
+               P.ModelSeq, MAX(ISNULL(M.MinorName, '')) AS ModelName, P.SerialNo,
+               MAX(SI.StdWorkMin) AS StdWorkMin
         FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
         JOIN EVDM_TPDPOPTemplateItem TI WITH(NOLOCK)
           ON TI.CompanySeq = P.CompanySeq AND TI.TemplateSeq = P.TemplateSeq AND TI.ProcNo = P.TemplatProcNo
@@ -190,6 +206,8 @@ export class UnitProgressProcRepository extends UnitProgressRepository {
           ON BP.CompanySeq = P.CompanySeq AND BP.ProcSeq = P.ProcSeq
         LEFT JOIN (SELECT MinorSeq, MAX(MinorName) AS MinorName FROM _TDAUMinor GROUP BY MinorSeq) M
           ON M.MinorSeq = P.ModelSeq
+        LEFT JOIN ${STD_WORK_MIN_CTE} SI
+          ON SI.ProcTypeSeq = P.ProcTypeSeq AND SI.ProcSeq = P.ProcSeq
         WHERE P.CompanySeq = @CompanySeq AND P.ProdPlanSeq = @ProdPlanSeq
         GROUP BY P.PoPProcSeq, P.ProcTypeSeq, P.ProcSeq, P.ProcLocSeq,
                  L.ProcLocName, PT.ProcTypeName, BP.ProcName, TI.ProcNo, TI.ToProcNo,

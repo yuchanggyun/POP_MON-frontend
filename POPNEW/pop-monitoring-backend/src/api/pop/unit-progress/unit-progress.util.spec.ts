@@ -1,6 +1,5 @@
 import {
   parseHhmmToMin,
-  stdMinutes,
   procStatus,
   achievementPct,
   progressPct,
@@ -38,18 +37,6 @@ describe('parseHhmmToMin', () => {
     expect(parseHhmmToMin('8:5')).toBeNull();
     expect(parseHhmmToMin('abc')).toBeNull();
     expect(parseHhmmToMin(null)).toBeNull();
-  });
-});
-
-describe('stdMinutes', () => {
-  it('계획 시각 간격(분) — 일반', () => {
-    expect(stdMinutes('20260701', '08:00', '20260701', '17:00')).toBe(540);
-    expect(stdMinutes('20260701', '08:00', '20260702', '08:00')).toBe(1440);
-  });
-  it('결측/비정형/음수 간격 → null (가짜 수치 금지 — 스펙 §3)', () => {
-    expect(stdMinutes('', '08:00', '20260701', '17:00')).toBeNull();
-    expect(stdMinutes('20260701', '', '20260701', '17:00')).toBeNull();
-    expect(stdMinutes('20260702', '08:00', '20260701', '17:00')).toBeNull();
   });
 });
 
@@ -173,17 +160,17 @@ describe('assembleDetail', () => {
         ProcLocName: '제관', ProcTypeName: '밸브제관', ProcName: '1단 제관',
         ProcNo: '1', ToProcNo: '1', SrtDate: '20260701', SrtTime: '08:00',
         EndDate: '20260701', EndTime: '17:00', ModelSeq: 55,
-        ModelName: 'EAP2000', SerialNo: '003' },
+        ModelName: 'EAP2000', SerialNo: '003', StdWorkMin: 540 },
       { PoPProcSeq: 11, ProcTypeSeq: 101, ProcSeq: 6, ProcLocSeq: 1,
         ProcLocName: '제관', ProcTypeName: '실린더제관', ProcName: '2단 제관',
         ProcNo: '2', ToProcNo: '2', SrtDate: '20260702', SrtTime: '08:00',
         EndDate: '20260702', EndTime: '17:00', ModelSeq: 55,
-        ModelName: 'EAP2000', SerialNo: '003' },
+        ModelName: 'EAP2000', SerialNo: '003', StdWorkMin: 540 },
       { PoPProcSeq: 20, ProcTypeSeq: 200, ProcSeq: 9, ProcLocSeq: 2,
         ProcLocName: '메인 조립', ProcTypeName: '메인조립', ProcName: '조립',
         ProcNo: '3', ToProcNo: '3', SrtDate: '', SrtTime: '',
         EndDate: '', EndTime: '', ModelSeq: 55,
-        ModelName: 'EAP2000', SerialNo: '003' },
+        ModelName: 'EAP2000', SerialNo: '003', StdWorkMin: null },
     ],
     workRows: [
       work({ WorkSeq: 1, PoPProcSeq: 10, ProcTypeSeq: 100, ProcSeq: 5,
