@@ -26,6 +26,19 @@ export abstract class AtMonitoringRepository {
     endDate: string,
   ): Promise<AtPlanRowDbDto[]>;
 
+  /**
+   * 배치판 생산계획 조회 — 전 로케이션을 1왕복으로 (로케이션 순서/정렬 보존).
+   * per-location 반복(evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery) union과 등가
+   * (숫자 multiset 실증 2026-07-15, FU2/3/4). 원본 SP의 카테시안 결함을 등가
+   * 스칼라 가드로 대체해 21s→1.1s (상세는 구현부 SQL 주석).
+   */
+  abstract findPlansBatch(
+    factUnit: number,
+    startDate: string,
+    endDate: string,
+    procLocSeqs: readonly number[],
+  ): Promise<AtPlanRowDbDto[]>;
+
   /** 플랜×로케이션 공정별 수량/상태 (evdm_SPDPOPDailyWorkProcQuery_AT) */
   abstract findProcRows(
     factUnit: number,

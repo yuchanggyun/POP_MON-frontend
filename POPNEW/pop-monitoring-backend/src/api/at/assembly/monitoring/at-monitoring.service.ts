@@ -304,16 +304,24 @@ export class AtMonitoringService {
       }
     }
 
-    const plansPerLocation = await Promise.all(
-      locations.map(async (location) => {
-        const rows = await this.repository.findPlans(
-          factUnit,
-          location.procLocSeq,
-          windowStart,
-          windowEnd,
-        );
-        return rows.map(mapPlanRow);
-      }),
+    // 배치 계획 조회 (2026-07-15 성능): 기존 로케이션당 SP 1회(FU4 실측 21s —
+    // 원본 SP의 카테시안 결함이 원인, 레포 SQL 주석 참조)를 셋기반 1왕복으로
+    // 대체(FU4 1.1s). 로케이션별 배열 형태·정렬은 그대로 유지해 캡 선정 불변.
+    const planRows = await this.repository.findPlansBatch(
+      factUnit,
+      windowStart,
+      windowEnd,
+      locations.map((location) => location.procLocSeq),
+    );
+    const planRowsByLoc = new Map<number, AtPlanRowResponseDto[]>();
+    for (const row of planRows) {
+      const plan = mapPlanRow(row);
+      const list = planRowsByLoc.get(plan.procLocSeq);
+      if (list) list.push(plan);
+      else planRowsByLoc.set(plan.procLocSeq, [plan]);
+    }
+    const plansPerLocation = locations.map(
+      (location) => planRowsByLoc.get(location.procLocSeq) ?? [],
     );
 
     const todayPrefix = `AT${windowEnd}`;

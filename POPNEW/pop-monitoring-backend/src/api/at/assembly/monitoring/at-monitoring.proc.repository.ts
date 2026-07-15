@@ -21,6 +21,119 @@ const SP_PROC_ROWS = 'evdm_SPDPOPDailyWorkProcQuery_AT';
 const SP_WORK_TIMES = 'evdm_SPDPOPDailyWorkerHistoryQueryBoard';
 
 /**
+ * 배치 생산계획 조회 SQL — evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery 본문을
+ * 셋기반으로 이식(OPENXML/로케이션 단건 제거). per-location 반복 union과 등가
+ * (숫자 multiset 실증 2026-07-15: FU2/3/4 1683/1290/1994행 일치).
+ *
+ * 원본 SP가 21s 걸린 진짜 원인 = SP 자체의 카테시안 결함:
+ *   LEFT OUTER JOIN Evdm_TPDSpecOrderInfo AS BB ON A.CompanySeq = B.CompanySeq
+ *                                              AND A.ProdPlanSeq = B.ProdPlanSeq
+ * 조인 조건이 BB가 아닌 **B**를 참조 → SpecOrderInfo(1,417행) 전량과 교차곱
+ * (#P 15,575행 × 1,417 = 22M 중간행)을 만들고 GROUP BY로 다시 접는다.
+ * 시맨틱상 `WHERE ISNULL(BB.DvDate,'')=''` 는 "빈 DvDate 행이 하나라도 존재하면
+ * 전 행 통과"라는 전역 조건과 동치(실측: 빈값 795행 → 항상 통과)이므로,
+ * 아래 SPEC_ORDER_GUARD 스칼라 검사로 **결과 동일하게** 대체했다(21s→1.1s).
+ * 빈 테이블일 때 LEFT JOIN이 NULL→통과시키는 경우까지 NOT EXISTS로 보존.
+ *
+ * 그 외 단계(#P/#FW/#WK/#PS/#AGG/#WW/#AI)는 SP 로직 그대로를 1패스 셋기반으로
+ * 옮긴 것(원본의 per-row OUTER APPLY → 사전집계 조인, 결과 동일).
+ * FactUnit=4(AT)만 PlannedQty=WW.OrderQty·ActualQty=ActualInfo, 그 외 0 (SP의
+ * IF @FactUnit=4 … ELSE 분기 동일). READ-ONLY.
+ */
+const SPEC_ORDER_GUARD =
+  "(NOT EXISTS (SELECT 1 FROM Evdm_TPDSpecOrderInfo) OR " +
+  "EXISTS (SELECT 1 FROM Evdm_TPDSpecOrderInfo WHERE ISNULL(DvDate,'')=''))";
+
+const PLANS_BATCH_SQL = `
+SET NOCOUNT ON;
+DECLARE @lx XML = @LocsXml;
+SELECT l.value('@v','int') AS ProcLocSeq INTO #L FROM @lx.nodes('/L/R') AS T(l);
+
+SELECT DISTINCT A.CompanySeq, A.PoPProcSeq, A.ProdPlanSeq, A.ModelSeq, A.SerialNo,
+   A.ProcTypeSeq, A.ProcTypeProcNo, A.ProcSeq, D.ProcLocSeq, A.SrtDate, A.TemplateSeq
+INTO #P
+FROM EVDM_TPDPOPDailyProdPlan AS A
+LEFT OUTER JOIN EVDM_TPDPOPTemplate AS T ON A.CompanySeq=T.CompanySeq AND A.TemplateSeq=T.TemplateSeq
+JOIN _TPDMPSDailyProdPlan AS PP ON A.CompanySeq=PP.CompanySeq AND A.ProdPlanSeq=PP.ProdPlanSeq
+LEFT OUTER JOIN Evdm_TPDSpecOrderInfo AS B ON A.CompanySeq=B.CompanySeq AND A.ProdPlanSeq=B.ProdPlanSeq
+LEFT OUTER JOIN EVDM_TPDPOPBaseProcess AS CC ON A.CompanySeq=CC.CompanySeq AND A.ProcSeq=CC.ProcSeq
+LEFT OUTER JOIN EVDM_TPDPOPProcTypeItem AS C ON A.CompanySeq=C.CompanySeq AND A.ProcTypeSeq=C.ProcTypeSeq
+LEFT OUTER JOIN EVDM_TPDPOPLocationProc AS D ON A.CompanySeq=D.CompanySeq AND C.ProcSeq=D.ProcSeq AND A.ProcSeq=D.ProcSeq
+LEFT OUTER JOIN EVDM_TPDPOPLocation AS E ON C.CompanySeq=D.CompanySeq AND D.ProcLocSeq=E.ProcLocSeq
+WHERE A.CompanySeq=@CompanySeq AND PP.FactUnit=@FactUnit
+  AND (B.ProdPlanSeq IS NULL OR ISNULL(B.DvDate,'')='');
+CREATE INDEX ix_P ON #P (ProdPlanSeq, ProcTypeSeq, ProcSeq);
+
+SELECT W.ProdPlanSeq, W.ProcTypeSeq, W.ProcSeq, MIN(W.WorkSeq) AS WorkSeq
+INTO #FW FROM EVDM_TPDPOPDailyWork W
+WHERE W.CompanySeq=@CompanySeq AND EXISTS (SELECT 1 FROM #P p WHERE p.ProdPlanSeq=W.ProdPlanSeq)
+GROUP BY W.ProdPlanSeq, W.ProcTypeSeq, W.ProcSeq;
+
+SELECT WorkSeq, CASE WHEN MAX(CASE WHEN ProcErrorYN='1' THEN 1 ELSE 0 END)=1 THEN 1 ELSE 0 END AS ProcErrorYN,
+   SUM(ISNULL(ActualQty,0)) AS CompletedQty
+INTO #WK FROM EVDM_TPDPOPDailyWorker WHERE CompanySeq=@CompanySeq GROUP BY WorkSeq;
+
+SELECT A.ProdPlanSeq, A.ProcSeq, A.ProcLocSeq,
+   CASE WHEN ISNULL(K.ProcErrorYN,0)=1 THEN N'공정이상'
+        WHEN @FactUnit=4 AND W.WorkStatus=2000278004 AND ISNULL(K.ProcErrorYN,0)=0 THEN
+           CASE WHEN ISNULL(B.ProdQty,0)<=ISNULL(K.CompletedQty,0) THEN N'전체완료' ELSE N'부분진행' END
+        WHEN W.WorkStatus=2000278001 THEN N'작업중' WHEN W.WorkStatus=2000278002 THEN N'중단'
+        WHEN W.WorkStatus=2000278003 THEN N'자동종료' WHEN W.WorkStatus=2000278004 THEN N'완료'
+        ELSE N'미진행' END AS ProcStatus
+INTO #PS FROM #P A
+LEFT JOIN _TPDMPSDailyProdPlan B ON A.CompanySeq=B.CompanySeq AND A.ProdPlanSeq=B.ProdPlanSeq
+LEFT JOIN #FW fw ON fw.ProdPlanSeq=A.ProdPlanSeq AND fw.ProcTypeSeq=A.ProcTypeSeq AND fw.ProcSeq=A.ProcSeq
+LEFT JOIN EVDM_TPDPOPDailyWork W ON W.CompanySeq=@CompanySeq AND W.WorkSeq=fw.WorkSeq
+LEFT JOIN #WK K ON K.WorkSeq=fw.WorkSeq
+WHERE A.CompanySeq=@CompanySeq AND B.FactUnit=@FactUnit;
+
+SELECT ProdPlanSeq, ProcLocSeq,
+   CASE WHEN SUM(CASE WHEN ProcStatus IN (N'공정이상',N'중단') THEN 1 ELSE 0 END)>0 THEN N'공정이상'
+        WHEN SUM(CASE WHEN ProcStatus=N'작업중' THEN 1 ELSE 0 END)>0 THEN N'작업중'
+        WHEN SUM(CASE WHEN ProcStatus=N'미진행' THEN 1 ELSE 0 END)=COUNT(*) THEN N'미진행'
+        WHEN SUM(CASE WHEN ProcStatus IN (N'전체완료',N'완료',N'자동종료') THEN 1 ELSE 0 END)=COUNT(*) THEN N'완료'
+        ELSE N'부분진행' END AS OverallStatus
+INTO #AGG FROM #PS GROUP BY ProdPlanSeq, ProcLocSeq;
+
+SELECT F.ProdPlanNo, MIN(WORK.OrderQty) AS OrderQty INTO #WW
+FROM _TPDMPSDailyProdPlan AS F WITH(NOLOCK)
+JOIN _TPDSFCWorkOrder AS WORK WITH(NOLOCK) ON F.CompanySeq=WORK.CompanySeq AND F.ProdPlanSeq=WORK.ProdPlanSeq
+JOIN _TPDROUItemProcRev AS WT WITH(NOLOCK) ON WORK.CompanySeq=WT.CompanySeq AND WORK.AssyItemSeq=WT.ItemSeq
+WHERE F.CompanySeq=@CompanySeq AND F.FactUnit=@FactUnit GROUP BY F.ProdPlanNo;
+
+SELECT x.ProdPlanSeq, MIN(x.TotalActualQty) AS MinActualQty INTO #AI FROM (
+  SELECT W.ProdPlanSeq, W.ProcSeq, SUM(ISNULL(WR.ActualQty,0)) AS TotalActualQty
+  FROM EVDM_TPDPOPDailyWork W INNER JOIN EVDM_TPDPOPDailyWorker WR ON W.WorkSeq=WR.WorkSeq
+  WHERE W.CompanySeq=@CompanySeq AND EXISTS (SELECT 1 FROM #P p WHERE p.ProdPlanSeq=W.ProdPlanSeq)
+  GROUP BY W.ProdPlanSeq, W.ProcSeq
+  UNION ALL
+  SELECT pp.ProdPlanSeq, pp.ProcSeq, 0
+  FROM (SELECT DISTINCT ProdPlanSeq, ProcSeq FROM #P WHERE CompanySeq=@CompanySeq) pp
+  WHERE NOT EXISTS (SELECT 1 FROM EVDM_TPDPOPDailyWork W
+                    WHERE W.CompanySeq=@CompanySeq AND W.ProdPlanSeq=pp.ProdPlanSeq AND W.ProcSeq=pp.ProcSeq)
+) x GROUP BY x.ProdPlanSeq;
+
+SELECT B.FactUnit, B.ProdPlanSeq, B.ProdPlanNo, A.ModelSeq, C.MinorName AS ModelName, A.SerialNo,
+   A.PoPProcSeq, A.ProcLocSeq, A.TemplateSeq, B.ItemSeq, G.ItemNo, G.ItemName,
+   CASE WHEN @FactUnit=4 THEN ISNULL(WW.OrderQty,0) ELSE 0 END AS PlannedQty,
+   CASE WHEN @FactUnit=4 THEN ISNULL(AI.MinActualQty,0) ELSE 0 END AS ActualQty,
+   WS.OverallStatus AS WorkStatusName
+FROM #P AS A WITH(NOLOCK)
+LEFT OUTER JOIN _TPDMPSDailyProdPlan AS B WITH(NOLOCK) ON A.CompanySeq=B.CompanySeq AND A.ProdPlanSeq=B.ProdPlanSeq
+LEFT OUTER JOIN _TDAUMinor AS C WITH(NOLOCK) ON A.CompanySeq=C.CompanySeq AND A.ModelSeq=C.MinorSeq
+LEFT OUTER JOIN _TDAItem AS G WITH(NOLOCK) ON A.CompanySeq=G.CompanySeq AND B.ItemSeq=G.ItemSeq
+LEFT OUTER JOIN #WW WW ON B.ProdPlanNo=WW.ProdPlanNo
+LEFT OUTER JOIN #AI AI ON B.ProdPlanSeq=AI.ProdPlanSeq
+LEFT OUTER JOIN #AGG WS ON B.ProdPlanSeq=WS.ProdPlanSeq AND A.ProcLocSeq=WS.ProcLocSeq
+WHERE A.CompanySeq=@CompanySeq AND B.FactUnit=@FactUnit AND ${SPEC_ORDER_GUARD}
+  AND B.SrtDate>=@StartDate AND B.SrtDate<=@EndDate
+  AND EXISTS (SELECT 1 FROM #L l WHERE l.ProcLocSeq=A.ProcLocSeq)
+GROUP BY B.FactUnit,B.ProdPlanSeq,B.ProdPlanNo,A.ModelSeq,C.MinorName,A.SerialNo,A.PoPProcSeq,A.ProcLocSeq,
+   B.ItemSeq,G.ItemNo,G.ItemName,WW.OrderQty,AI.MinActualQty,WS.OverallStatus,A.TemplateSeq
+ORDER BY A.ProcLocSeq, B.ProdPlanNo DESC, C.MinorName, A.SerialNo;
+`;
+
+/**
  * 배치 공정행 조회 SQL — evdm_SPDPOPDailyWorkProcQuery_AT 본문을 셋기반으로
  * 이식(OPENXML 단건 파싱 제거). #P(factunit 전량 #temp)를 1회만 빌드하고,
  * (plan,loc) 키 집합 #keys 로 EXISTS 필터해 union을 1왕복에 반환한다.
@@ -272,6 +385,54 @@ export class AtMonitoringProcRepository extends AtMonitoringRepository {
       },
       'at_proc_rows',
     );
+  }
+
+  async findPlansBatch(
+    factUnit: number,
+    startDate: string,
+    endDate: string,
+    procLocSeqs: readonly number[],
+  ): Promise<AtPlanRowDbDto[]> {
+    assertSafeInt('factUnit', factUnit);
+    assertYmd('startDate', startDate);
+    assertYmd('endDate', endDate);
+    if (procLocSeqs.length === 0) return [];
+
+    const nodes = [...new Set(procLocSeqs)].map((seq) => {
+      assertSafeInt('procLocSeq', seq);
+      return `<R v="${seq}"/>`;
+    });
+    const locsXml = `<L>${nodes.join('')}</L>`;
+
+    this.logger.debug(
+      {
+        event: 'db.query.call',
+        operation: 'at_plans_batch',
+        factUnit,
+        locCount: nodes.length,
+      },
+      'batch plans',
+    );
+
+    const request = this.mssql.request();
+    request.input('FactUnit', sql.Int, factUnit);
+    request.input('CompanySeq', sql.Int, 1);
+    request.input('StartDate', sql.NChar(8), startDate);
+    request.input('EndDate', sql.NChar(8), endDate);
+    request.input('LocsXml', sql.NVarChar(sql.MAX), locsXml);
+    const result = await request.query(PLANS_BATCH_SQL);
+    const rows = (result.recordset ?? []) as AtPlanRowDbDto[];
+
+    this.logger.debug(
+      {
+        event: 'db.query.result',
+        operation: 'at_plans_batch',
+        rowCount: rows.length,
+      },
+      'batch plans result',
+    );
+
+    return rows;
   }
 
   async findProcRowsBatch(
