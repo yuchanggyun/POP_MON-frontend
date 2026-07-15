@@ -11,6 +11,8 @@ import { resolveScope } from '../../../lib/erp/ospScope.mjs';
 import { deriveCustSeq } from '../../../lib/ospWorklist.mjs';
 // @ts-ignore
 import { startSession } from '../../../lib/ospWorkLog.mjs';
+// @ts-ignore
+import { getCompletedPlanProcs } from '../../../lib/ospCompletion.mjs';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'POST only' }); return; }
@@ -24,6 +26,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const custSeq = deriveCustSeq(data.cells || [], { wanNo: body.wanNo, proc: body.proc, prodPlanNo: body.planNo });
     if (custSeq == null) { res.status(400).json({ ok: false, error: '대상 작업을 찾을 수 없습니다' }); return; }
     if (scope.scoped && Number(custSeq) !== Number(scope.custSeq)) { res.status(403).json({ ok: false, error: '권한이 없습니다(타 업체)' }); return; }
+    const completed = await getCompletedPlanProcs(pool, companySeq);
+    if (completed.has(`${body.planNo}|${Number(body.proc)}`)) {
+      res.status(409).json({ ok: false, error: '외주 생산실적 완료 — 신규 시작 불가' }); return;
+    }
     const result = await startSession({ ...body, custSeq });
     res.status(200).json(result);
   } catch (e: any) {
