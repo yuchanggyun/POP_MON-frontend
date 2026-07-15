@@ -19,6 +19,90 @@ const SP_PLANS = 'evdm_SPDNewPOPDailyMultiWorkerProdPlanQuery';
 const SP_PROC_ROWS = 'evdm_SPDPOPDailyWorkProcQuery_AT';
 const SP_WORK_TIMES = 'evdm_SPDPOPDailyWorkerHistoryQueryBoard';
 
+/**
+ * 배치 공정행 조회 SQL — evdm_SPDPOPDailyWorkProcQuery_AT 본문을 셋기반으로
+ * 이식(OPENXML 단건 파싱 제거). #P(factunit 전량 #temp)를 1회만 빌드하고,
+ * (plan,loc) 키 집합 #keys 로 EXISTS 필터해 union을 1왕복에 반환한다.
+ * WorkStatusName/집계 CASE·GROUP BY·ORDER BY는 원본 SP와 동일 (등가:
+ * per-plan 반복 결과의 숫자 multiset 일치 실증 2026-07-15). READ-ONLY.
+ * 공정이상 마커는 원본 N'⚠'(U+26A0)와 동일한 NCHAR(9888).
+ */
+const PROC_ROWS_BATCH_SQL = `
+SET NOCOUNT ON;
+DECLARE @x XML = @KeysXml;
+SELECT k.value('@p','int') AS ProdPlanSeq, k.value('@l','int') AS ProcLocSeq
+INTO #keys
+FROM @x.nodes('/K/R') AS T(k);
+
+SELECT DISTINCT A.CompanySeq, A.PoPProcSeq, A.ProdPlanSeq, A.ModelSeq, A.SerialNo,
+       A.ProcTypeSeq, A.ProcTypeProcNo, A.ProcSeq, E.ProcLocSeq, A.SrtDate, A.TemplateSeq
+INTO #P
+FROM EVDM_TPDPOPDailyProdPlan AS A
+LEFT OUTER JOIN EVDM_TPDPOPTemplate AS T ON A.CompanySeq=T.CompanySeq AND A.TemplateSeq=T.TemplateSeq
+JOIN _TPDMPSDailyProdPlan AS PP ON A.CompanySeq=PP.CompanySeq AND A.ProdPlanSeq=PP.ProdPlanSeq
+LEFT OUTER JOIN Evdm_TPDSpecOrderInfo AS B ON A.CompanySeq=B.CompanySeq AND A.ProdPlanSeq=B.ProdPlanSeq
+LEFT OUTER JOIN EVDM_TPDPOPBaseProcess AS CC ON A.CompanySeq=CC.CompanySeq AND A.ProcSeq=CC.ProcSeq
+LEFT OUTER JOIN EVDM_TPDPOPProcTypeItem AS C ON A.CompanySeq=C.CompanySeq AND A.ProcTypeSeq=C.ProcTypeSeq
+LEFT OUTER JOIN EVDM_TPDPOPLocationProc AS D ON A.CompanySeq=D.CompanySeq AND A.ProcSeq=D.ProcSeq
+     AND A.ProcTypeSeq=D.ProcTypeSeq AND D.ProcTypeSeq=A.ProcTypeSeq
+LEFT OUTER JOIN EVDM_TPDPOPLocation AS E ON C.CompanySeq=D.CompanySeq AND D.ProcLocSeq=E.ProcLocSeq
+WHERE A.CompanySeq=@CompanySeq AND PP.FactUnit=@FactUnit
+  AND (B.ProdPlanSeq IS NULL OR ISNULL(B.DvDate,'')='')
+  AND CASE WHEN @FactUnit=3 THEN CASE WHEN A.ProcSeq<>12 THEN 1 ELSE 0 END ELSE 1 END = 1;
+
+SELECT B.FactUnit, B.ProdPlanSeq, B.ProdPlanNo, A.ModelSeq, C.MinorName AS ModelName, A.SerialNo,
+   A.PoPProcSeq, A.ProcTypeProcNo, D.ProcTypeSeq, D.ProcTypeName, E.ProcSeq, A.ProcLocSeq, E.ProcName,
+   G.WorkSeq, G.WorkStatus,
+   CASE WHEN ISNULL(K.ProcErrorYN,0)=1 THEN N'공정이상'
+        WHEN G.WorkStatus=2000278001 THEN N'작업중'
+        WHEN B.FactUnit=4 AND G.WorkStatus=2000278004 AND ISNULL(K.ProcErrorYN,0)=0 THEN
+           CASE WHEN ISNULL(B.ProdQty,0)<=ISNULL(K.CompletedQty,0) THEN N'전체완료' ELSE N'부분진행' END
+        WHEN G.WorkStatus=2000278002 THEN N'중단'
+        WHEN G.WorkStatus=2000278003 THEN N'자동종료'
+        WHEN G.WorkStatus=2000278004 THEN N'완료'
+        WHEN G.WorkStatus IS NULL THEN N'미진행' ELSE N'미진행' END AS WorkStatusName,
+   CASE WHEN ISNULL(K.ProcErrorYN,0)<>0 THEN NCHAR(9888) ELSE '' END ProcErrorYN,
+   K.WorkingSTDate, K.WorkingENDDate, A.SrtDate AS StartDate, K.TotalWorkingHour,
+   B.ProdQty AS PlannedQty, 0 AS ActualQty, K.CompletedQty AS CompletedQty
+FROM #P AS A
+LEFT OUTER JOIN _TPDMPSDailyProdPlan AS B ON A.CompanySeq=B.CompanySeq AND A.ProdPlanSeq=B.ProdPlanSeq
+LEFT OUTER JOIN _TDAUMinor AS C ON A.CompanySeq=C.CompanySeq AND A.ModelSeq=C.MinorSeq
+LEFT OUTER JOIN EVDM_TPDPOPProcType AS D ON A.CompanySeq=D.CompanySeq AND A.ProcTypeSeq=D.ProcTypeSeq
+LEFT OUTER JOIN EVDM_TPDPOPBaseProcess AS E ON A.CompanySeq=E.CompanySeq AND A.ProcSeq=E.ProcSeq
+OUTER APPLY (SELECT TOP 1 WorkSeq, WorkStatus, StopType FROM EVDM_TPDPOPDailyWork
+             WHERE ProdPlanSeq=A.ProdPlanSeq AND ProcTypeSeq=A.ProcTypeSeq AND ProcSeq=A.ProcSeq
+             ORDER BY WorkSeq DESC) AS G
+LEFT OUTER JOIN _TDAUMinor AS H ON H.CompanySeq=@CompanySeq AND G.WorkStatus=H.MinorSeq
+LEFT OUTER JOIN (
+    SELECT W.ProdPlanSeq, W.ProcTypeSeq, W.ProcSeq,
+       MIN(WR.WorkingDate) AS WorkingSTDate, MAX(WR.WorkingDate) AS WorkingENDDate,
+       CAST(SUM(CASE WHEN WR.TotalWorkingHour IS NOT NULL AND CHARINDEX(':',WR.TotalWorkingHour)>0
+             THEN CAST(LEFT(WR.TotalWorkingHour,CHARINDEX(':',WR.TotalWorkingHour)-1) AS INT)*60+
+                  CAST(SUBSTRING(WR.TotalWorkingHour,CHARINDEX(':',WR.TotalWorkingHour)+1,LEN(WR.TotalWorkingHour)) AS INT)
+             ELSE 0 END)/60 AS VARCHAR)+':'+
+       RIGHT('00'+CAST(SUM(CASE WHEN WR.TotalWorkingHour IS NOT NULL AND CHARINDEX(':',WR.TotalWorkingHour)>0
+             THEN CAST(LEFT(WR.TotalWorkingHour,CHARINDEX(':',WR.TotalWorkingHour)-1) AS INT)*60+
+                  CAST(SUBSTRING(WR.TotalWorkingHour,CHARINDEX(':',WR.TotalWorkingHour)+1,LEN(WR.TotalWorkingHour)) AS INT)
+             ELSE 0 END)%60 AS VARCHAR),2) AS TotalWorkingHour,
+       CASE WHEN MAX(CASE WHEN WR.ProcErrorYN='1' THEN 1 ELSE 0 END)=1 THEN 1 ELSE 0 END AS ProcErrorYN,
+       SUM(ISNULL(WR.ActualQty,0)) AS CompletedQty
+    FROM EVDM_TPDPOPDailyWork W
+    INNER JOIN EVDM_TPDPOPDailyWorker WR ON W.CompanySeq=WR.CompanySeq AND W.WorkSeq=WR.WorkSeq
+    WHERE W.CompanySeq=@CompanySeq AND W.ProdPlanSeq IN (SELECT ProdPlanSeq FROM #keys)
+    GROUP BY W.ProdPlanSeq, W.ProcTypeSeq, W.ProcSeq
+) AS K ON A.ProdPlanSeq=K.ProdPlanSeq AND A.ProcTypeSeq=K.ProcTypeSeq AND A.ProcSeq=K.ProcSeq
+WHERE A.CompanySeq=@CompanySeq AND B.FactUnit=@FactUnit
+  AND EXISTS (SELECT 1 FROM #keys k WHERE k.ProdPlanSeq=A.ProdPlanSeq AND k.ProcLocSeq=A.ProcLocSeq)
+GROUP BY B.FactUnit,B.ProdPlanSeq,B.ProdPlanNo,A.ModelSeq,C.MinorName,A.SerialNo,A.PoPProcSeq,
+   D.ProcTypeSeq,A.ProcTypeProcNo,D.ProcTypeName,E.ProcSeq,A.ProcLocSeq,E.ProcName,G.WorkSeq,
+   G.WorkStatus,K.ProcErrorYN,K.WorkingSTDate,K.WorkingENDDate,A.SrtDate,K.TotalWorkingHour,B.ProdQty,K.CompletedQty
+ORDER BY B.ProdPlanSeq, A.ProcLocSeq, CAST(A.ProcTypeProcNo AS INT),
+   CASE WHEN ISNULL(K.ProcErrorYN,0)=1 THEN 0 WHEN G.WorkStatus=2000278001 THEN 1
+        WHEN G.WorkStatus=2000278002 THEN 2 WHEN G.WorkStatus IS NULL THEN 3
+        WHEN G.WorkStatus=2000278004 THEN 4 WHEN G.WorkStatus=2000278003 THEN 5 ELSE 6 END,
+   D.ProcTypeSeq, E.ProcSeq;
+`;
+
 /** 표준 8파라미터 XML DataBlock1 빌더 (숫자/승인된 리터럴만 삽입) */
 const buildXml = (fields: Record<string, number | string>): string =>
   `<ROOT><DataBlock1>` +
@@ -187,6 +271,56 @@ export class AtMonitoringProcRepository extends AtMonitoringRepository {
       },
       'at_proc_rows',
     );
+  }
+
+  async findProcRowsBatch(
+    factUnit: number,
+    keys: ReadonlyArray<{ procLocSeq: number; prodPlanSeq: number }>,
+  ): Promise<AtProcRowDbDto[]> {
+    assertSafeInt('factUnit', factUnit);
+    if (keys.length === 0) return [];
+
+    // 키 dedup + 검증 후 XML 조립 (숫자만 삽입 — 인젝션 여지 없음)
+    const seen = new Set<string>();
+    const nodes: string[] = [];
+    for (const { procLocSeq, prodPlanSeq } of keys) {
+      assertSafeInt('procLocSeq', procLocSeq);
+      assertSafeInt('prodPlanSeq', prodPlanSeq);
+      const sig = `${prodPlanSeq}:${procLocSeq}`;
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      nodes.push(`<R p="${prodPlanSeq}" l="${procLocSeq}"/>`);
+    }
+    const keysXml = `<K>${nodes.join('')}</K>`;
+
+    this.logger.debug(
+      {
+        event: 'db.query.call',
+        operation: 'at_proc_rows_batch',
+        factUnit,
+        keyCount: nodes.length,
+      },
+      'batch proc rows',
+    );
+
+    const request = this.mssql.request();
+    request.input('FactUnit', sql.Int, factUnit);
+    request.input('CompanySeq', sql.Int, 1);
+    request.input('KeysXml', sql.NVarChar(sql.MAX), keysXml);
+    const result = await request.query(PROC_ROWS_BATCH_SQL);
+    const rows = (result.recordset ?? []) as AtProcRowDbDto[];
+
+    this.logger.debug(
+      {
+        event: 'db.query.result',
+        operation: 'at_proc_rows_batch',
+        keyCount: nodes.length,
+        rowCount: rows.length,
+      },
+      'batch proc rows result',
+    );
+
+    return rows;
   }
 
   /**

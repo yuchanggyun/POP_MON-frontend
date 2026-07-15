@@ -23,7 +23,6 @@ import {
   applyPlanCap,
   classifyCarryover,
   matchPlansForProcStatus,
-  partitionPlansByFreshness,
 } from './at-monitoring.selection.util';
 import {
   DELIVERY_BASELINE_DAYS,
@@ -54,17 +53,11 @@ const FRESH_WINDOW_DAYS = 14;
 const CARRYOVER_IDLE_CUTOFF_DAYS = 60;
 /**
  * proc-status 서버 캐시 TTL (ms) — 다중 클라이언트 SP 폭주 방지.
- * 15s = 뷰 로테이션 주기 정렬 (60일 윈도우 전환 시 8s에서 상향).
+ * 30s: 공정행 배치화(2026-07-15)로 리빌드가 1~2s대로 내려가 TTL 내
+ * 완료가 보장되므로 수동 조회 연타/다중 클라이언트가 캐시를 확실히 히트한다
+ * (기존 15s는 FU3/FU4 리빌드가 TTL을 초과해 캐시 무력화됐음).
  */
-const PROC_STATUS_CACHE_TTL_MS = 15_000;
-/**
- * 이월(archive) 플랜 공정상세 캐시 TTL (ms).
- * archive = 살아있는 이월 중 현재 미작업분(미진행/부분진행) — 상세 변화가
- * 드물어 장TTL 재사용으로 운영 DB 부하를 줄인다 (전체 리빌드 12.9s 실측).
- * 재작업 시작(작업중 전환)은 플랜 스윕(매 리빌드)이 감지해 fresh 계층으로
- * 즉시 승격되므로 상세 지연은 대기 상태에만 국한된다.
- */
-const ARCHIVE_PROC_TTL_MS = 600_000;
+const PROC_STATUS_CACHE_TTL_MS = 30_000;
 
 const toYmd = (date: Date): string => {
   const y = String(date.getFullYear()).padStart(4, '0');
@@ -141,11 +134,6 @@ type ProcStatusCacheEntry = {
   promise: Promise<AtProcStatusResponseDto>;
 };
 
-type ArchiveProcCacheEntry = {
-  expiresAt: number;
-  rows: AtProcRowDbDto[];
-};
-
 /** fossil 상태 집계 우선순위 (로케이션별 상이 시 가장 진행된 상태 대표) */
 const FOSSIL_STATUS_PRIORITY = ['작업중', '공정이상', '부분진행', '미진행'];
 
@@ -168,7 +156,6 @@ const daysBetweenYmd = (fromYmd: string, to: Date): number => {
 @Injectable()
 export class AtMonitoringService {
   private readonly procStatusCache = new Map<number, ProcStatusCacheEntry>();
-  private readonly archiveProcCache = new Map<string, ArchiveProcCacheEntry>();
   /** 최근 리빌드의 fossil 목록 (carryover-fossil API 응답 원천) */
   private readonly fossilPlansCache = new Map<
     number,
@@ -362,23 +349,18 @@ export class AtMonitoringService {
       fossilRowCount: fossilRows.length,
     };
 
-    const { fresh, archive } = partitionPlansByFreshness(
-      activePlans,
-      freshStart,
+    // 배치 공정행 조회 (2026-07-15 성능): 기존 per-plan 팬아웃(플랜당 SP 1회,
+    // SP가 매번 factunit 전량 #temp 재빌드 → O(N²), 실측 FU3 59s/FU4 12s)을
+    // 단일 셋기반 배치 1왕복으로 대체(실측 0.7~1.4s, 등가 숫자 multiset 실증).
+    // 이로써 fresh/archive 2계층 캐시가 불필요 — live 전량을 매 리빌드 1회 조회.
+    const procRows = await this.repository.findProcRowsBatch(
+      factUnit,
+      activePlans.map((plan) => ({
+        procLocSeq: plan.procLocSeq,
+        prodPlanSeq: plan.prodPlanSeq,
+      })),
     );
-    this.pruneArchiveProcCache();
-
-    const procRowsNested = await Promise.all([
-      ...fresh.map((plan) =>
-        this.repository.findProcRows(
-          factUnit,
-          plan.procLocSeq,
-          plan.prodPlanSeq,
-        ),
-      ),
-      ...archive.map((plan) => this.findArchiveProcRows(factUnit, plan)),
-    ]);
-    const procs = procRowsNested.flat().map(mapProcRow);
+    const procs = procRows.map(mapProcRow);
 
     // 납기 지연 리스크 (규칙 v1) — plans[]/procs[] 재사용, 추가 DB 호출 없음
     const riskByPlan = buildDeliveryRiskByPlan(activePlans, procs, windowEnd);
@@ -400,8 +382,6 @@ export class AtMonitoringService {
         factUnit,
         locationCount: locations.length,
         activePlanCount: activePlans.length,
-        freshPlanCount: fresh.length,
-        archivePlanCount: archive.length,
         carryoverLivePlanCount: carryover.carryoverLivePlanCount,
         fossilPlanCount: carryover.fossilPlanCount,
         procRowCount: procs.length,
@@ -476,37 +456,5 @@ export class AtMonitoringService {
     });
 
     return plans.sort((a, b) => a.idleDays - b.idleDays);
-  }
-
-  /** 이월 플랜 공정상세 — 장TTL 캐시 히트 시 SP 호출 생략 */
-  private async findArchiveProcRows(
-    factUnit: number,
-    plan: AtPlanRowResponseDto,
-  ): Promise<AtProcRowDbDto[]> {
-    const key = `${factUnit}:${plan.procLocSeq}:${plan.prodPlanSeq}`;
-    const hit = this.archiveProcCache.get(key);
-    if (hit && hit.expiresAt > Date.now()) {
-      return hit.rows;
-    }
-    const rows = await this.repository.findProcRows(
-      factUnit,
-      plan.procLocSeq,
-      plan.prodPlanSeq,
-    );
-    this.archiveProcCache.set(key, {
-      expiresAt: Date.now() + ARCHIVE_PROC_TTL_MS,
-      rows,
-    });
-    return rows;
-  }
-
-  /** 만료된 이월 캐시 정리 (완료 전환 등으로 더는 조회되지 않는 키 회수) */
-  private pruneArchiveProcCache(): void {
-    const cutoff = Date.now();
-    for (const [key, entry] of this.archiveProcCache) {
-      if (entry.expiresAt <= cutoff) {
-        this.archiveProcCache.delete(key);
-      }
-    }
   }
 }

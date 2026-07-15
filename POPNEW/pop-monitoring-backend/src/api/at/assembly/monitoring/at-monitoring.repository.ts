@@ -33,6 +33,18 @@ export abstract class AtMonitoringRepository {
   ): Promise<AtProcRowDbDto[]>;
 
   /**
+   * 배치판 공정행 조회 — (plan,loc) 키 다수를 1왕복으로.
+   * SP는 매 호출마다 factunit 전량 #temp를 재빌드(O(N²))하므로, 동일 로직을
+   * 셋기반으로 이식해 #temp 1회 스캔 + #keys EXISTS 필터로 처리한다.
+   * per-plan 반복(evdm_SPDPOPDailyWorkProcQuery_AT) 결과의 union과 등가
+   * (숫자 multiset 실증 2026-07-15). 키 없으면 빈 배열.
+   */
+  abstract findProcRowsBatch(
+    factUnit: number,
+    keys: ReadonlyArray<{ procLocSeq: number; prodPlanSeq: number }>,
+  ): Promise<AtProcRowDbDto[]>;
+
+  /**
    * 지정일 작업자 세션 시각 목록 (evdm_SPDPOPDailyWorkerHistoryQueryBoard).
    * 개인 작업일지 기반이라 다일 세션도 일자별로 분해되어 반환된다.
    */
