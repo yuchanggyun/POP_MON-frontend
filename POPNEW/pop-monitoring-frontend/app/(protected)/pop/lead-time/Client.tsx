@@ -74,6 +74,10 @@ export default function LeadTimeClient() {
   });
 
   const data = analysisQ.data;
+  const basis = data?.completionBasis ?? "chkinfo";
+  const isGoodIn = basis === "goodin";
+  // 완성일 컬럼 헤더 — goodin이면 '생산입고일'
+  const completeColLabel = isGoodIn ? "생산입고일" : "완성일";
   const units = useMemo(() => data?.units ?? [], [data?.units]);
 
   const overall = useMemo(() => {
@@ -115,7 +119,7 @@ export default function LeadTimeClient() {
             제조리드타임 분석
           </h1>
           <span className="text-[12px] text-slate-300">
-            첫 작업 시작 → 완성확인(완료체크) · 완성일 기준 기간 필터
+            첫 작업 시작 → {isGoodIn ? "생산입고" : "완성확인(완료체크)"} · {completeColLabel} 기준 기간 필터
           </span>
           <a
             href="/pop/speed"
@@ -222,12 +226,39 @@ export default function LeadTimeClient() {
         </span>
       </div>
 
+      {/* 완성 기준 배너 — 사업장별 정의가 다름을 명시 */}
+      {data && (
+        <div className="mx-5 mb-2 rounded-[4px] border border-[#cfe0f2] bg-[#f2f8ff] px-4 py-2 text-[12.5px] text-[#274b73]">
+          {isGoodIn ? (
+            <>
+              이 사업장은 완성확인(완료체크) 미적재로 <b>생산입고일</b>을 완성
+              시점으로 사용합니다. 기준이 달라 <b>사업장 간 직접 비교는 주의</b>가
+              필요합니다.
+            </>
+          ) : (
+            <>
+              이 사업장은 <b>완성확인(완료체크)</b> 데이터를 완성 시점으로
+              사용합니다.
+            </>
+          )}
+        </div>
+      )}
+
       {/* 커버리지 배너 (FE/AT 완성체크 미적재) */}
       {lowCoverage && !analysisQ.isFetching && (
         <div className="mx-5 mb-2 rounded-[4px] border border-[#f0d9a8] bg-[#fdf6e3] px-4 py-2.5 text-[13px] text-[#7a5c1e]">
-          이 사업장은 POP <b>완성확인(완료체크) 데이터가 미적재</b>되어 정밀
-          리드타임 산출 모수가 부족합니다 (기간 내 {data?.completedUnits ?? 0}대).
-          현장에서 완료체크 적재가 시작되면 자동으로 채워집니다.
+          {isGoodIn ? (
+            <>
+              이 사업장은 기간 내 <b>생산입고 기록이 부족</b>합니다 (완성 호기{" "}
+              {data?.completedUnits ?? 0}대). 생산입고가 쌓이면 자동으로 채워집니다.
+            </>
+          ) : (
+            <>
+              이 사업장은 POP <b>완성확인(완료체크) 데이터가 미적재</b>되어 정밀
+              리드타임 산출 모수가 부족합니다 (기간 내 {data?.completedUnits ?? 0}대).
+              현장에서 완료체크 적재가 시작되면 자동으로 채워집니다.
+            </>
+          )}
         </div>
       )}
 
@@ -309,12 +340,12 @@ export default function LeadTimeClient() {
           {/* 월별 추이 */}
           <section>
             <h2 className="mb-1.5 text-[13px] font-black tracking-tight text-[#33445a]">
-              월별 평균 리드타임 추이 (완성월 기준)
+              월별 평균 리드타임 추이 ({isGoodIn ? "입고월" : "완성월"} 기준)
             </h2>
             <table className="w-full border-collapse bg-white">
               <thead>
                 <tr>
-                  <th className={HEADER_TH}>완성월</th>
+                  <th className={HEADER_TH}>{isGoodIn ? "입고월" : "완성월"}</th>
                   <th className={HEADER_TH}>호기</th>
                   <th className={HEADER_TH}>평균(일)</th>
                   <th className={HEADER_TH}></th>
@@ -348,7 +379,7 @@ export default function LeadTimeClient() {
           {/* 완성 호기 리스트 */}
           <section className="xl:col-span-2">
             <h2 className="mb-1.5 text-[13px] font-black tracking-tight text-[#33445a]">
-              완성 호기 ({units.length}대 · 완성일 내림차순)
+              완성 호기 ({units.length}대 · {completeColLabel} 내림차순)
             </h2>
             <div className="max-h-[360px] overflow-y-auto">
               <table className="w-full border-collapse bg-white">
