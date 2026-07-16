@@ -2,7 +2,13 @@
 
 import type { ProcData, ProcStatus, ProcessDef } from "../_lib/types";
 
-type GridCellVariant = "normal" | "compact" | "minimal" | "minimal-compact" | "waiting";
+type GridCellVariant =
+  | "normal"
+  | "compact"
+  | "minimal"
+  | "minimal-stat"
+  | "minimal-compact"
+  | "waiting";
 
 // 섹션 accent(monitoringLayout.ts 고정 팔레트)의 "텍스트 전용" 다크 변형.
 // 틴트/상태 배경/화이트 위에서 WCAG AA(4.5:1)를 만족하도록 사전 계산됨 (worst-case 대비 >= 4.6).
@@ -248,6 +254,52 @@ export default function GridCell({
                 )}
               </div>
             )}
+          </div>
+        );
+      }
+      case "minimal-stat": {
+        // minimal 과 동일한 카드폭 비례(cqi) 모델/시리얼 + 작업인원/작업시간 컴팩트 라인.
+        // 메인 그리드(금일 생산) 전용 — status/waiting 은 기존 minimal 유지.
+        return (
+          <div className="w-full flex flex-col gap-1 min-w-0">
+            {/* 긴 모델명은 폰트를 줄이는 대신 좁은 카드에서 최대 2줄로 줄바꿈(전체 표시) */}
+            <div
+              className="leading-tight font-black text-slate-900 tracking-tight break-all line-clamp-2"
+              style={{ fontSize: "clamp(13px, 17cqi, 23px)" }}
+            >
+              {cell.model}
+            </div>
+            <div
+              className="font-extrabold text-slate-600 tabular-nums truncate"
+              style={{ fontSize: "clamp(11px, 10cqi, 15px)" }}
+            >
+              {cell.serialNo}
+            </div>
+            {/* 좁은 카드에서도 값이 잘리지 않도록 라벨 없이 숫자+단위만 컴팩트 표시(인원 명 · 시간 h) */}
+            <div
+              className="mt-0.5 flex items-center gap-1 min-w-0 whitespace-nowrap font-semibold tabular-nums text-slate-600"
+              style={{ fontSize: "clamp(10px, 8cqi, 13px)" }}
+            >
+              <span>
+                <span
+                  className="font-extrabold"
+                  style={{ color: accentTextColor(proc.accent) }}
+                >
+                  {cell.workerCount}
+                </span>
+                명
+              </span>
+              <span className="text-slate-300">·</span>
+              <span>
+                <span
+                  className="font-extrabold"
+                  style={{ color: accentTextColor(proc.accent) }}
+                >
+                  {cell.inputHours.toFixed(1)}
+                </span>
+                h
+              </span>
+            </div>
           </div>
         );
       }

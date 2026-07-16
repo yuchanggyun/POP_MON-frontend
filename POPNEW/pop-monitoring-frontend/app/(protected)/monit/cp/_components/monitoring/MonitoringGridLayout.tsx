@@ -25,7 +25,13 @@ export default function MonitoringGridLayout({
   headerTint?: string;
   headerAccent?: string;
   filterStatuses?: ProcStatus[];
-  cellVariant?: "normal" | "compact" | "minimal" | "waiting" | "minimal-compact";
+  cellVariant?:
+    | "normal"
+    | "compact"
+    | "minimal"
+    | "minimal-stat"
+    | "waiting"
+    | "minimal-compact";
   overflowBehavior?: "double-rows-minimal-compact";
   leftGridCols?: number;
   gridSplit?: [number, number];

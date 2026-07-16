@@ -61,6 +61,7 @@ export default function DailyGridClient() {
         layout={DAILY_LAYOUT_CONFIG}
         leftGridCols={DAILY_LEFT_GRID_COLS}
         gridSplit={DAILY_GRID_SPLIT}
+        cellVariant="minimal-stat"
         overflowBehavior="double-rows-minimal-compact"
         onCellClick={(cell, section) =>
           setSelected({ cell, accent: section.accent })
