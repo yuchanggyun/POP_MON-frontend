@@ -8,10 +8,12 @@ import LogoutButton from './LogoutButton';
 // 41개 화면은 무변경 — 선택된 path를 동일출처 iframe으로 로드한다.
 export default function Shell({ userName }: { userName: string }) {
   const [selected, setSelected] = useState<MenuLink | null>(null);
+  const [menuOpen, setMenuOpen] = useState(true);
 
   return (
     <div className="flex h-screen bg-zinc-100">
-      {/* 좌측 메뉴 */}
+      {/* 좌측 메뉴 (토글) — 숨겨도 우측 iframe은 유지(리로드 없음) */}
+      {menuOpen && (
       <aside className="flex w-64 shrink-0 flex-col border-r border-zinc-200 bg-white">
         <div className="border-b border-zinc-200 px-4 py-3">
           <div className="text-sm font-bold tracking-tight text-zinc-900">POP NEW APP</div>
@@ -44,11 +46,24 @@ export default function Shell({ userName }: { userName: string }) {
           ))}
         </nav>
       </aside>
+      )}
 
       {/* 우측 프레임 */}
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-4">
           <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              title={menuOpen ? '메뉴 숨기기' : '메뉴 보이기'}
+              aria-label={menuOpen ? '메뉴 숨기기' : '메뉴 보이기'}
+              className="shrink-0 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-600 transition-colors hover:bg-zinc-100"
+            >
+              {menuOpen ? '◀' : '☰'}
+            </button>
+            {!menuOpen && (
+              <span className="shrink-0 text-sm font-bold tracking-tight text-zinc-900">POP NEW APP</span>
+            )}
             {selected ? (
               <>
                 <span className="truncate text-sm font-semibold text-zinc-900">{selected.label}</span>
