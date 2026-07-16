@@ -13,7 +13,7 @@ export default function OtherBand({
 }) {
   if (groups.length === 0) return null;
   return (
-    <section className="rounded-lg border border-line bg-surface p-3">
+    <section className="shrink-0 rounded-lg border border-line bg-surface p-3">
       <h2 className="mb-2 text-xs font-bold text-ink-muted">
         기타 공정 (레이아웃 외 위치 {groups.length}곳)
       </h2>

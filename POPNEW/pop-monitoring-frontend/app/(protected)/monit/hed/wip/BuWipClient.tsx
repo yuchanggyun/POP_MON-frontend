@@ -1,6 +1,7 @@
 // app/(protected)/monit/hed/wip/BuWipClient.tsx — 사업부별 레이아웃 재공품 화면 (공용)
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useWipQuery } from "./_hooks/useWipQuery";
 import type { BuKey } from "./_lib/types";
@@ -18,6 +19,11 @@ const TITLES: Record<BuKey, string> = {
   fe: "FE사업부 공정별 재공품 현황",
   at: "AT사업부 공정별 재공품 현황",
 };
+const BUS: Array<{ key: BuKey; label: string }> = [
+  { key: "fe", label: "FE" },
+  { key: "cp", label: "CP" },
+  { key: "at", label: "AT" },
+];
 
 export default function BuWipClient({ bu }: { bu: BuKey }) {
   const [showFossil, setShowFossil] = useState(false);
@@ -31,8 +37,8 @@ export default function BuWipClient({ bu }: { bu: BuKey }) {
   );
 
   return (
-    <div className="min-h-screen bg-page px-6 py-6 text-ink">
-      <div className="mx-auto flex max-w-[1900px] flex-col gap-4">
+    <div className="flex h-screen flex-col bg-page px-6 py-6 text-ink">
+      <div className="mx-auto flex min-h-0 flex-1 max-w-[1900px] flex-col gap-4">
         <header className="flex items-center justify-between">
           <h1 className="text-xl font-bold">❖ {TITLES[bu]}</h1>
           {data && (
@@ -45,6 +51,21 @@ export default function BuWipClient({ bu }: { bu: BuKey }) {
         </header>
 
         <div className="flex flex-wrap items-center gap-3">
+          <nav className="flex gap-1">
+            {BUS.map((o) => (
+              <Link
+                key={o.key}
+                href={`/monit/hed/wip/${o.key}`}
+                className={`rounded px-3 py-1 text-sm font-semibold ${
+                  o.key === bu
+                    ? "bg-brand text-white"
+                    : "border border-line bg-surface text-ink-muted hover:bg-surface-2"
+                }`}
+              >
+                {o.label}
+              </Link>
+            ))}
+          </nav>
           <label className="flex items-center gap-2 text-sm text-ink-muted">
             <input
               type="checkbox"

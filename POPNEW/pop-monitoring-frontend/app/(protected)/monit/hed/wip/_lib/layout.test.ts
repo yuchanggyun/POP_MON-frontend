@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import { buildBoard } from "./layout.ts";
 import type { WipLayout } from "../_config/types.ts";
 import type { WipData, WipUnit } from "./types.ts";
+import { CP_LAYOUT } from "../_config/cpLayout.ts";
+import { FE_LAYOUT } from "../_config/feLayout.ts";
+import { AT_LAYOUT } from "../_config/atLayout.ts";
 
 const LAYOUT: WipLayout = {
   cols: 4,
@@ -121,3 +124,15 @@ test("data가 null이면 빈 슬롯 보드", () => {
   assert.equal(b.shownUnits, 0);
   assert.equal(b.fossilCount, 0);
 });
+
+// 실 레이아웃 3종의 procLocSeq 중복 배정 가드 — 이전에 커밋되지 않았던 게이트 스크립트의 테스트 가능한 절반.
+for (const [name, L] of [
+  ["CP", CP_LAYOUT],
+  ["FE", FE_LAYOUT],
+  ["AT", AT_LAYOUT],
+] as const) {
+  test(`${name} 레이아웃: procLocSeq 중복 배정 0`, () => {
+    const all = L.slots.flatMap((s) => s.procLocSeqs);
+    assert.equal(all.length, new Set(all).size);
+  });
+}
