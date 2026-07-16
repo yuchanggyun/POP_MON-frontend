@@ -168,6 +168,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!Number.isInteger(uid) || uid <= 0) {
     return res.status(400).json({ ok: false, error: '담당자(userSeq) 필수', code: 'NO_USER' });
   }
+  // §11 ord8 활성게이트 상시 무장 — 헤더 EmpSeq=0이면 창고담당자 통제(_SLGWHStockEmpCheck)가 조용히 OFF.
+  //   실 명세서 6287/0 EmpSeq 존재 → 필수화가 현실 계약(헤더 NOT NULL은 아니나 ord8 활성화에 필수).
+  const empSeq = Number((header as Record<string, unknown>).EmpSeq);
+  if (!Number.isInteger(empSeq) || empSeq <= 0) {
+    return res.status(400).json({ ok: false, error: '담당자(EmpSeq)는 필수입니다', code: 'NO_EMP' });
+  }
   // fresh-out 재구성: 헤더 1(required 0) + 라인 N(required 6, 화이트리스트만·채번/서버키 미포함)
   const h = rebuild(HEADER_FIELDS, header as Record<string, unknown>, 'header');
   if (h.error) return res.status(400).json({ ok: false, error: h.error, code: 'BAD_PARAM' });

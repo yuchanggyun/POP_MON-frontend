@@ -4,11 +4,12 @@ import styles from './SlInvoice.module.css';
 
 export default function Toolbar({
   mode, jumpCount = 0, writeEnabled, loading,
-  userSeq = 0, onUserSeq, busy = false, rowCount = 0, onCreate,
+  userSeq = 0, onUserSeq, busy = false, rowCount = 0, onCreate, headerEmpSeq = 0,
 }) {
   const modeLabel = mode === 'jump' ? `점프 수신 ${jumpCount.toLocaleString()}건` : '단독 조회';
   const userOk = Number.isInteger(userSeq) && userSeq > 0;
-  const saveDisabled = !writeEnabled || busy || !userOk || rowCount === 0; // 게이트 OFF면 항상 disabled
+  const empOk = Number.isInteger(headerEmpSeq) && headerEmpSeq > 0; // ord8 활성게이트 무장 — EmpSeq=0이면 창고담당자 통제 OFF
+  const saveDisabled = !writeEnabled || busy || !userOk || rowCount === 0 || !empOk; // 게이트 OFF면 항상 disabled
 
   return (
     <div className={styles.toolbar}>

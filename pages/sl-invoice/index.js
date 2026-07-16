@@ -161,6 +161,7 @@ export default function SlInvoicePage() {
     if (!(bizUnit > 0)) { alert('사업장(BizUnit)을 입력하세요.'); return; }
     if (!(currSeq > 0)) { alert('통화(CurrSeq)를 입력하세요. (최저단가 통제의 JOIN 키)'); return; }
     if (!(custSeq > 0)) { alert('거래처(CustSeq)를 입력하세요.'); return; }
+    if (!(empSeq > 0)) { alert('담당자를 선택하세요'); return; } // ord8 창고담당자 통제 활성게이트 무장 — EmpSeq=0이면 통제 조용히 OFF
 
     // 헤더/라인 전송 shape — 화이트리스트 coerce는 write API가 재수행(fresh-out). 여기선 정수화만.
     const headerBody = { BizUnit: bizUnit, InvoiceDate: invoiceDate, CurrSeq: currSeq, CustSeq: custSeq };
@@ -221,7 +222,8 @@ export default function SlInvoicePage() {
         <Toolbar
           mode={mode} jumpCount={jumpCount} writeEnabled={writeEnabled} loading={loading}
           userSeq={userSeq} onUserSeq={setUserSeq} busy={busy}
-          rowCount={jumpRowCount} onCreate={doCreate} />
+          rowCount={jumpRowCount} onCreate={doCreate}
+          headerEmpSeq={Math.floor(Number(header.EmpSeq)) || 0} />
         {banner && <div className={styles.banner}>{banner}</div>}
         {mode === 'jump' && (
           <div className={styles.headerForm}>
