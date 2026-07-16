@@ -1,0 +1,55 @@
+/* frontend/pages/sl-invoice/SlInvoice.module.css — 거래명세서입력_evdm(2002821) 점프 수신/단건 조회 화면.
+   PuPoReq.module.css의 색/보더/그리드 토큰을 재사용하되 이 화면이 실제로 쓰는 클래스만 둔다(과잉 금지).
+   Task 6은 읽기 전용이라 편집셀(.cellEdit/.cellDirty)·헤더폼·담당자 입력 토큰은 도입하지 않는다 —
+   필요해지는 Task 9에서 추가할 것. CSS Modules 스코프 — 전역 오염 없음. */
+.layout { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 24px); padding: 12px; box-sizing: border-box; }
+
+/* 툴바 */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid #d9dee5; border-radius: 6px; background: #f7f9fb; }
+.title { font-size: 14px; font-weight: 800; color: #223; }
+.modeBadge { font-size: 12px; font-weight: 700; color: #1660c9; background: #e8f0fc; border: 1px solid #cfe0f7; border-radius: 10px; padding: 2px 10px; }
+.toolbarSpacer { flex: 1; }
+.toolbarBtn { border: 1px solid #cdd6e0; border-radius: 5px; background: #fff; cursor: pointer; font-size: 12px; padding: 6px 12px; color: #223; }
+.toolbarBtn:hover:not(:disabled) { background: #eef2f6; }
+.toolbarBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.toolbarBtnPrimary { border-color: #1660c9; background: #1660c9; color: #fff; font-weight: 700; }
+.toolbarBtnPrimary:hover:not(:disabled) { background: #124ea3; }
+.backLink { font-size: 12px; color: #1660c9; text-decoration: none; padding: 4px 6px; }
+.backLink:hover { text-decoration: underline; }
+
+/* 게이트 배지 */
+.gateBadge { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.gateOff { composes: gateBadge; background: #f0f1f4; color: #666; }
+.gateOn { composes: gateBadge; background: #e2f4e5; color: #1e7a2e; }
+
+/* 안내 배너(점프 폴백) */
+.banner { padding: 8px 12px; background: #fff8e1; color: #7a5c00; border: 1px solid #f0dfa0; border-radius: 6px; font-size: 12px; }
+
+/* 그리드 영역(점프/단건 공용) */
+.gridArea { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+.metaLine { font-size: 12px; color: #556; padding: 0 2px; }
+.readonlyNote { color: #889; }
+.gridWrap { flex: 1; overflow: auto; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; min-height: 80px; }
+.grid { border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+.grid th { position: sticky; top: 0; background: #eef2f6; border: 1px solid #d9dee5; padding: 4px 8px; z-index: 1; }
+.grid td { border: 1px solid #e6eaef; padding: 3px 8px; }
+.num { text-align: right; }
+
+/* 단독 단건 조회 */
+.docArea { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.docSearch { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #d9dee5; border-radius: 6px; background: #f7f9fb; }
+.docLabel { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #334; font-weight: 700; }
+.docLabel input { width: 140px; border: 1px solid #cdd6e0; border-radius: 4px; padding: 4px 8px; font-size: 12px; }
+.docHeaderCard { border: 1px solid #d9dee5; border-radius: 6px; background: #fff; padding: 10px 12px; }
+.docHeaderTitle { font-size: 12px; font-weight: 800; color: #334; margin-bottom: 8px; }
+.docHeaderList { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 16px; margin: 0; }
+.docHeaderItem { display: flex; gap: 8px; font-size: 12px; border-bottom: 1px solid #f0f2f5; padding-bottom: 4px; }
+.docHeaderItem dt { flex: 0 0 96px; color: #667; font-weight: 700; margin: 0; }
+.docHeaderItem dd { flex: 1; color: #223; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 상태 표시 */
+.loading { padding: 24px; text-align: center; color: #556; }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid #d9dee5; border-top-color: #1660c9; border-radius: 50%; animation: sispin 0.9s linear infinite; margin-right: 8px; vertical-align: -4px; }
+@keyframes sispin { to { transform: rotate(360deg); } }
+.error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
+.empty { padding: 24px; text-align: center; color: #889; }
