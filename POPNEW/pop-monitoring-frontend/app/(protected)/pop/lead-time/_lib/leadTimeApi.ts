@@ -49,6 +49,8 @@ const analysisSchema = z.object({
   factUnit: num,
   months: num,
   fromYmd: z.string(),
+  completionBasis: z.enum(['chkinfo', 'goodin']),
+  completionBasisLabel: z.string(),
   completedUnits: num,
   excludedNegative: num,
   units: z.array(unitSchema),
