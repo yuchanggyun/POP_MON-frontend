@@ -2,16 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 import {
   SpeedFactUnitQueryDto,
-  SpeedProcessDetailQueryDto,
+  SpeedFlowStepsQueryDto,
   SpeedRangeQueryDto,
+  SpeedStepUnitsQueryDto,
 } from './dto/request';
 import { SpeedRepository } from './speed.repository';
 import {
   BottleneckRow,
   CompletedLotRow,
-  CycleTimeRow,
-  DistributionRow,
-  WaitingDetailRow,
+  FlowSpeedRow,
+  FlowStepRow,
+  StepUnitRow,
   WeeklyTrendRow,
 } from './speed.map.util';
 
@@ -22,11 +23,6 @@ const DEFAULT_DAYS = 30;
 const CACHE_TTL_MS = 60_000;
 
 type CacheEntry = { expiresAt: number; promise: Promise<unknown> };
-
-export interface ProcessDetailResult {
-  waitingList: WaitingDetailRow[];
-  distribution: DistributionRow[];
-}
 
 @Injectable()
 export class SpeedService {
@@ -50,11 +46,35 @@ export class SpeedService {
     return promise;
   }
 
-  fetchCycleTimes(query: SpeedRangeQueryDto): Promise<CycleTimeRow[]> {
+  /** 공정흐름 랭킹 (실작업h / 리드타임일 / 체류일) */
+  fetchFlowSpeeds(query: SpeedRangeQueryDto): Promise<FlowSpeedRow[]> {
     const factUnit = query.factUnit ?? DEFAULT_FACT_UNIT;
     const days = query.days ?? DEFAULT_DAYS;
-    return this.cached(`cycle:${factUnit}:${days}`, () =>
-      this.repository.findCycleTimes(factUnit, days),
+    return this.cached(`flows:${factUnit}:${days}`, () =>
+      this.repository.findFlowSpeeds(factUnit, days),
+    );
+  }
+
+  /** 흐름 하위 세부공정 흐름도 (ProcNo 순서) */
+  fetchFlowSteps(query: SpeedFlowStepsQueryDto): Promise<FlowStepRow[]> {
+    const factUnit = query.factUnit ?? DEFAULT_FACT_UNIT;
+    const days = query.days ?? DEFAULT_DAYS;
+    return this.cached(`steps:${factUnit}:${days}:${query.procTypeSeq}`, () =>
+      this.repository.findFlowSteps(factUnit, days, query.procTypeSeq),
+    );
+  }
+
+  /** 세부공정 미종결 호기 (4중키 — 팬아웃 교정) */
+  fetchStepUnits(query: SpeedStepUnitsQueryDto): Promise<StepUnitRow[]> {
+    const factUnit = query.factUnit ?? DEFAULT_FACT_UNIT;
+    return this.cached(
+      `units:${factUnit}:${query.procTypeSeq}:${query.procSeq}`,
+      () =>
+        this.repository.findStepUnits(
+          factUnit,
+          query.procTypeSeq,
+          query.procSeq,
+        ),
     );
   }
 
@@ -70,15 +90,6 @@ export class SpeedService {
     const factUnit = query.factUnit ?? DEFAULT_FACT_UNIT;
     return this.cached(`trend:${factUnit}`, () =>
       this.repository.findWeeklyTrend(factUnit),
-    );
-  }
-
-  fetchProcessDetail(
-    query: SpeedProcessDetailQueryDto,
-  ): Promise<ProcessDetailResult> {
-    const factUnit = query.factUnit ?? DEFAULT_FACT_UNIT;
-    return this.cached(`detail:${factUnit}:${query.procTypeSeq}`, () =>
-      this.repository.findProcessDetail(factUnit, query.procTypeSeq),
     );
   }
 

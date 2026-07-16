@@ -1,10 +1,15 @@
 // app/(protected)/pop/speed/_lib/speedApi.ts
 // 생산속도 분석 API — GET /api/pop/speed/* (조회 전용, zod 경계 검증)
-// 계획: docs/superpowers/plans/2026-07-13-pop-speed-analysis.md Task 6
+//
+// 2026-07-16 구조 교정: 공정흐름(ProcTypeSeq) 단일축 → 흐름 → 세부공정(ProcSeq) 2계층.
+// 구 /cycle-times·/process-detail은 산식(다일 WorkSeq를 하루 span으로 계산)과
+// 조인(ProdPlanSeq 단독 → 26.7배 팬아웃)이 구조적으로 깨져 있어 제거됐다.
+// 근거: docs/superpowers/specs/2026-07-16-pop-speed-structure-probe.md
 
 import { z } from "zod";
 
 const num = z.number();
+const numOrNull = z.number().nullable();
 
 export function apiUrl(apiBaseOverride: string | null): string {
   // ?apiBase= 진단용 오버라이드 (jegwan 관용구)
@@ -21,96 +26,88 @@ async function getData<T>(
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const body: unknown = await response.json();
-  const parsed = z
-    .object({ success: z.boolean(), data: schema })
-    .parse(body);
+  const parsed = z.object({ success: z.boolean(), data: schema }).parse(body);
   return parsed.data;
 }
 
-const cycleTimeSchema = z.object({
+/* ---- 공정흐름 랭킹 ---- */
+const flowSpeedSchema = z.object({
   procTypeSeq: num,
   procTypeName: z.string(),
-  avgHours: num,
-  sampleN: num,
-});
-export type CycleTimeRow = z.infer<typeof cycleTimeSchema>;
-
-const bottleneckSchema = z.object({
-  procTypeSeq: num,
-  procTypeName: z.string(),
-  avgWorkingDays: num,
-  maxWorkingDays: num,
-  waitingCount: num,
+  /** 흐름 하위 세부공정 수 */
+  stepCount: num,
+  /** 실작업 평균(h) — 표본 없으면 null (0으로 위장하지 않는다) */
+  avgWorkHours: numOrNull,
+  workSampleN: num,
+  /** 리드타임 평균(일) — 창내 종료행 기준 */
+  avgLeadDays: numOrNull,
+  maxLeadDays: numOrNull,
+  completedCount: num,
   inProgressCount: num,
-  completedCount: num,
-  totalCount: num,
+  /** 대기·중단 (화석 제외) */
+  waitingCount: num,
+  /** 60일 무활동 미종결 */
+  fossilCount: num,
+  maxStayDays: numOrNull,
 });
-export type BottleneckRow = z.infer<typeof bottleneckSchema>;
+export type FlowSpeedRow = z.infer<typeof flowSpeedSchema>;
 
-const weeklyTrendSchema = z.object({
-  procTypeName: z.string(),
-  weekNum: num,
-  weekYear: num,
-  weekStart: z.string(),
-  avgWorkingDays: num,
+/* ---- 세부공정 흐름도 단계 ---- */
+const flowStepSchema = z.object({
+  /** 흐름도 순서 (ProcTypeItem.ProcNo). 9999 = 계획에 없는 실적 */
+  procNo: num,
+  procSeq: num,
+  procName: z.string(),
+  avgWorkHours: numOrNull,
+  workSampleN: num,
+  avgLeadDays: numOrNull,
   completedCount: num,
+  inProgressCount: num,
+  waitingCount: num,
+  fossilCount: num,
+  maxStayDays: numOrNull,
 });
-export type WeeklyTrendRow = z.infer<typeof weeklyTrendSchema>;
+export type FlowStepRow = z.infer<typeof flowStepSchema>;
 
-const waitingDetailSchema = z.object({
+/* ---- 세부공정 미종결 호기 ---- */
+const stepUnitSchema = z.object({
   serialNo: z.string(),
   model: z.string(),
   status: z.enum(["inProgress", "waiting"]),
   workingStDate: z.string(),
-  waitingDays: num,
+  stayDays: num,
+  /** 마지막 활동 이후 경과일 */
+  idleDays: num,
+  isFossil: z.boolean(),
 });
-export type WaitingDetailRow = z.infer<typeof waitingDetailSchema>;
+export type StepUnitRow = z.infer<typeof stepUnitSchema>;
 
-const distributionSchema = z.object({ bucket: z.string(), count: num });
-export type DistributionRow = z.infer<typeof distributionSchema>;
-
-const processDetailSchema = z.object({
-  waitingList: z.array(waitingDetailSchema),
-  distribution: z.array(distributionSchema),
-});
-export type ProcessDetail = z.infer<typeof processDetailSchema>;
-
-export const fetchCycleTimes = (
+export const fetchFlowSpeeds = (
   params: { factUnit: number; days: number },
   apiBase: string | null,
-): Promise<CycleTimeRow[]> =>
+): Promise<FlowSpeedRow[]> =>
   getData(
-    `/api/pop/speed/cycle-times?factUnit=${params.factUnit}&days=${params.days}`,
-    z.array(cycleTimeSchema),
+    `/api/pop/speed/flows?factUnit=${params.factUnit}&days=${params.days}`,
+    z.array(flowSpeedSchema),
     apiBase,
   );
 
-export const fetchBottlenecks = (
-  params: { factUnit: number; days: number },
+export const fetchFlowSteps = (
+  params: { factUnit: number; days: number; procTypeSeq: number },
   apiBase: string | null,
-): Promise<BottleneckRow[]> =>
+): Promise<FlowStepRow[]> =>
   getData(
-    `/api/pop/speed/bottlenecks?factUnit=${params.factUnit}&days=${params.days}`,
-    z.array(bottleneckSchema),
+    `/api/pop/speed/flow-steps?factUnit=${params.factUnit}&days=${params.days}&procTypeSeq=${params.procTypeSeq}`,
+    z.array(flowStepSchema),
     apiBase,
   );
 
-export const fetchWeeklyTrend = (
-  factUnit: number,
+export const fetchStepUnits = (
+  params: { factUnit: number; procTypeSeq: number; procSeq: number },
   apiBase: string | null,
-): Promise<WeeklyTrendRow[]> =>
+): Promise<StepUnitRow[]> =>
   getData(
-    `/api/pop/speed/weekly-trend?factUnit=${factUnit}`,
-    z.array(weeklyTrendSchema),
-    apiBase,
-  );
-
-export const fetchProcessDetail = (
-  params: { factUnit: number; procTypeSeq: number },
-  apiBase: string | null,
-): Promise<ProcessDetail> =>
-  getData(
-    `/api/pop/speed/process-detail?factUnit=${params.factUnit}&procTypeSeq=${params.procTypeSeq}`,
-    processDetailSchema,
+    `/api/pop/speed/step-units?factUnit=${params.factUnit}&procTypeSeq=${params.procTypeSeq}&procSeq=${params.procSeq}`,
+    z.array(stepUnitSchema),
     apiBase,
   );

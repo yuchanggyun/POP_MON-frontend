@@ -251,7 +251,7 @@ export default function OverviewTvClient() {
                   <span className="min-w-0 flex-1 truncate text-[19px] font-bold">{b.procTypeName}</span>
                   <span
                     className={`shrink-0 text-[24px] font-black tabular-nums ${
-                      isCriticalBottleneck(b) ? "text-red-600" : "text-ink-muted"
+                      isCriticalBottleneck(b, bn.factUnit) ? "text-red-600" : "text-ink-muted"
                     }`}
                   >
                     {b.avgWorkingDays.toFixed(1)}일

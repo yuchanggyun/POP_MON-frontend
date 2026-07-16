@@ -1,5 +1,6 @@
 export {
   SpeedFactUnitQueryDto,
-  SpeedProcessDetailQueryDto,
+  SpeedFlowStepsQueryDto,
   SpeedRangeQueryDto,
+  SpeedStepUnitsQueryDto,
 } from './speed.query.dto';

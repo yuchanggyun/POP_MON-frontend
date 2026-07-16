@@ -3,9 +3,160 @@ import {
   mapCompletedLotRow,
   mapCycleTimeRow,
   mapDistributionRow,
+  mapFlowSpeedRow,
+  mapFlowStepRow,
+  mapStepUnitRow,
   mapWaitingDetailRow,
   mapWeeklyTrendRow,
 } from './speed.map.util';
+
+describe('speed.map.util — 세부공정 축 (2026-07-16 구조 교정)', () => {
+  describe('mapFlowSpeedRow (공정흐름 랭킹)', () => {
+    it('실작업분→시간 환산(소수2자리) + 리드타임/체류 분리', () => {
+      expect(
+        mapFlowSpeedRow({
+          ProcTypeSeq: 267,
+          ProcTypeName: ' CP_BP_메인조립 ',
+          stepCount: 4,
+          avgWorkMin: 1053,
+          workSampleN: 18,
+          avgLeadDays: 3.19047,
+          maxLeadDays: 12,
+          completedCount: 42,
+          inProgressCount: 6,
+          waitingCount: 2,
+          fossilCount: 5,
+          maxStayDays: 171,
+        }),
+      ).toEqual({
+        procTypeSeq: 267,
+        procTypeName: 'CP_BP_메인조립',
+        stepCount: 4,
+        avgWorkHours: 17.55,
+        workSampleN: 18,
+        avgLeadDays: 3.2,
+        maxLeadDays: 12,
+        completedCount: 42,
+        inProgressCount: 6,
+        waitingCount: 2,
+        fossilCount: 5,
+        maxStayDays: 171,
+      });
+    });
+
+    it('표본 없는 흐름: 평균은 null 유지 (0으로 위장 금지)', () => {
+      const r = mapFlowSpeedRow({
+        ProcTypeSeq: 9,
+        ProcTypeName: 'X',
+        stepCount: 1,
+        avgWorkMin: null,
+        workSampleN: 0,
+        avgLeadDays: null,
+        maxLeadDays: null,
+        completedCount: 0,
+        inProgressCount: 0,
+        waitingCount: 0,
+        fossilCount: 3,
+        maxStayDays: null,
+      });
+      expect(r.avgWorkHours).toBeNull();
+      expect(r.avgLeadDays).toBeNull();
+      expect(r.maxLeadDays).toBeNull();
+      expect(r.maxStayDays).toBeNull();
+      expect(r.fossilCount).toBe(3);
+    });
+  });
+
+  describe('mapFlowStepRow (세부공정 흐름도 단계)', () => {
+    it('흐름도 순서(procNo) + 세부공정명 + 지표 매핑', () => {
+      expect(
+        mapFlowStepRow({
+          procNo: 2,
+          ProcSeq: 469,
+          ProcName: ' CP_BP_서브스트럭처조립 ',
+          avgWorkMin: 1053,
+          workSampleN: 18,
+          avgLeadDays: 1.5,
+          completedCount: 157,
+          inProgressCount: 4,
+          waitingCount: 1,
+          fossilCount: 0,
+          maxStayDays: 12,
+        }),
+      ).toEqual({
+        procNo: 2,
+        procSeq: 469,
+        procName: 'CP_BP_서브스트럭처조립',
+        avgWorkHours: 17.55,
+        workSampleN: 18,
+        avgLeadDays: 1.5,
+        completedCount: 157,
+        inProgressCount: 4,
+        waitingCount: 1,
+        fossilCount: 0,
+        maxStayDays: 12,
+      });
+    });
+
+    it('계획에만 있고 실적 0인 단계도 행 유지(흐름도 결번 방지)', () => {
+      const r = mapFlowStepRow({
+        procNo: 3,
+        ProcSeq: 470,
+        ProcName: 'CP_BP_이송관조립',
+        avgWorkMin: null,
+        workSampleN: 0,
+        avgLeadDays: null,
+        completedCount: 0,
+        inProgressCount: 0,
+        waitingCount: 0,
+        fossilCount: 0,
+        maxStayDays: null,
+      });
+      expect(r.procNo).toBe(3);
+      expect(r.avgWorkHours).toBeNull();
+      expect(r.completedCount).toBe(0);
+    });
+  });
+
+  describe('mapStepUnitRow (세부공정 미종결 호기 — 팬아웃 교정)', () => {
+    it('상태 판정 + 화석 플래그', () => {
+      expect(
+        mapStepUnitRow({
+          SerialNo: ' CP2601 ',
+          model: ' 32X ',
+          WorkStatus: 2000278001,
+          WorkingSTDate: '20260601',
+          stayDays: 45,
+          idleDays: 3,
+          isFossil: 0,
+        }),
+      ).toEqual({
+        serialNo: 'CP2601',
+        model: '32X',
+        status: 'inProgress',
+        workingStDate: '20260601',
+        stayDays: 45,
+        idleDays: 3,
+        isFossil: false,
+      });
+    });
+
+    it('60일 무활동 = 화석, 작업중단은 waiting 판정', () => {
+      const r = mapStepUnitRow({
+        SerialNo: 'FE2401',
+        model: null,
+        WorkStatus: 2000278002,
+        WorkingSTDate: '20240716',
+        stayDays: 730,
+        idleDays: 730,
+        isFossil: 1,
+      });
+      expect(r.status).toBe('waiting');
+      expect(r.isFossil).toBe(true);
+      expect(r.idleDays).toBe(730);
+    });
+  });
+});
 
 describe('speed.map.util', () => {
   describe('mapCycleTimeRow', () => {

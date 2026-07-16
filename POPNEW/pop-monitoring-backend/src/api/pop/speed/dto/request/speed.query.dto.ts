@@ -38,11 +38,26 @@ export class SpeedFactUnitQueryDto {
   factUnit?: number;
 }
 
-/** GET /process-detail — 사업부 + 공정흐름 */
-export class SpeedProcessDetailQueryDto extends SpeedFactUnitQueryDto {
+/** GET /flow-steps — 사업부 + 기간 + 공정흐름 (하위 세부공정 흐름도) */
+export class SpeedFlowStepsQueryDto extends SpeedRangeQueryDto {
   @ApiProperty({ type: Number, description: '공정흐름 ProcTypeSeq' })
   @Type(() => Number)
   @IsInt()
   @Min(1)
   procTypeSeq!: number;
+}
+
+/** GET /step-units — 세부공정 단위 미종결 호기 (흐름 + 세부공정 2키 필수) */
+export class SpeedStepUnitsQueryDto extends SpeedFactUnitQueryDto {
+  @ApiProperty({ type: Number, description: '공정흐름 ProcTypeSeq' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  procTypeSeq!: number;
+
+  @ApiProperty({ type: Number, description: '세부공정 ProcSeq' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  procSeq!: number;
 }

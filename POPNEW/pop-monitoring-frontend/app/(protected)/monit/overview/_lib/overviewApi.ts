@@ -272,9 +272,27 @@ export function digestUnits(
 /** 완성확인(ChkInfo) 미운영 라인 — completed-lots(전공정완료)가 유일 완성지표 */
 export const COMPLETION_VIA_PROCESS = new Set([3, 4]);
 
-/** 구버전 speed 심각도 규칙과 동일 */
-export const isCriticalBottleneck = (b: BottleneckRow): boolean =>
-  b.avgWorkingDays >= 7 || b.waitingCount >= 3;
+/**
+ * 사업부별 리드타임 P90 (2026-07-16 실측 — 90일 창 종료행 기준, n = CP 590 / 특장 102 / AT 788).
+ * 구규칙은 전 사업부 공통 `>= 7일 || 대기 >= 3`이었는데 근거가 없었다:
+ *  - 실측 P90이 CP 6 / AT 2 / 특장 77로 38배 차이 → 공통 임계는 AT를 놓치고 특장을 도배한다.
+ *  - `대기 >= 3`은 미종결 화석(특장 미종결의 80.5%가 60일+ 무활동)에 걸려 상시 발화했다.
+ *    화석은 이제 API에서 대기 카운트에 포함되지 않는다.
+ * 재측정 시 이 표만 갱신한다. (근거: docs/superpowers/specs/2026-07-16-pop-speed-structure-probe.md)
+ */
+export const LEAD_P90_BY_FACT_UNIT: Record<number, number> = {
+  2: 6, // CPT
+  3: 77, // 특장
+  4: 2, // AT
+};
+const DEFAULT_LEAD_P90 = 6;
+
+/** 심각 = 그 사업부 상위 10%보다 느린 공정 (리드타임 P90 초과) */
+export const isCriticalBottleneck = (
+  b: BottleneckRow,
+  factUnit: number,
+): boolean =>
+  b.avgWorkingDays >= (LEAD_P90_BY_FACT_UNIT[factUnit] ?? DEFAULT_LEAD_P90);
 
 export type FactUnitDigest = {
   factUnit: number;
@@ -297,7 +315,7 @@ export function digestBottlenecks(
     inProgress: rows.reduce((s, b) => s + b.inProgressCount, 0),
     waiting: rows.reduce((s, b) => s + b.waitingCount, 0),
     completed: rows.reduce((s, b) => s + b.completedCount, 0),
-    criticalCount: rows.filter(isCriticalBottleneck).length,
+    criticalCount: rows.filter((b) => isCriticalBottleneck(b, factUnit)).length,
     top: rows.slice(0, 3),
   };
 }

@@ -327,7 +327,7 @@ export default function OverviewClient() {
                   </span>
                   <HBar
                     pct={(b.avgWorkingDays / Math.max(1, bnDigests[i].top[0]?.avgWorkingDays ?? 1)) * 100}
-                    color={isCriticalBottleneck(b) ? "#c0392b" : "#2a63d6"}
+                    color={isCriticalBottleneck(b, bnDigests[i].factUnit) ? "#c0392b" : "#2a63d6"}
                   />
                   <span className="w-[44px] shrink-0 text-right text-[11.5px] font-extrabold text-[#26324a]">
                     {b.avgWorkingDays.toFixed(1)}일

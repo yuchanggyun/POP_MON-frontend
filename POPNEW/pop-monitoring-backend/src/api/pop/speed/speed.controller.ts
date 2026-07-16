@@ -3,29 +3,43 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SpeedService } from './speed.service';
 import {
   SpeedFactUnitQueryDto,
-  SpeedProcessDetailQueryDto,
+  SpeedFlowStepsQueryDto,
   SpeedRangeQueryDto,
+  SpeedStepUnitsQueryDto,
 } from './dto/request';
 
 /**
- * POP 공정별 생산속도 분석 (주간계획 (7)) — 구버전 :3001 kpi-dashboard/
- * bottleneck-analysis 이식. 전부 GET/READ-ONLY.
- * (계획: docs/superpowers/plans/2026-07-13-pop-speed-analysis.md,
- *  프로브: docs/superpowers/specs/2026-07-14-pop-speed-probe.md)
+ * POP 공정별 생산속도 분석 (주간계획 (7)). 전부 GET/READ-ONLY.
+ * 2026-07-16 구조 교정: 공정흐름 단일축 → 흐름 → 세부공정 2계층.
+ * (프로브: docs/superpowers/specs/2026-07-16-pop-speed-structure-probe.md)
  */
 @ApiTags('POP Speed')
 @Controller('/api/pop/speed')
 export class SpeedController {
   constructor(private readonly service: SpeedService) {}
 
-  /** 공정별 사이클타임 (DailyWorker 세션 기반, 기간 파라미터) */
-  @Get('/cycle-times')
-  @ApiOperation({ summary: '공정별 평균 사이클타임 (시간)' })
-  fetchCycleTimes(@Query() query: SpeedRangeQueryDto) {
-    return this.service.fetchCycleTimes(query);
+  /** 공정흐름 랭킹 (실작업h + 리드타임일 + 체류일) */
+  @Get('/flows')
+  @ApiOperation({ summary: '공정흐름 속도 랭킹 (실작업h/리드타임일/체류일)' })
+  fetchFlowSpeeds(@Query() query: SpeedRangeQueryDto) {
+    return this.service.fetchFlowSpeeds(query);
   }
 
-  /** 병목 랭킹 (소요일 AVG/MAX + 대기·중단/진행/완료) */
+  /** 흐름 하위 세부공정 흐름도 (ProcNo 순서) */
+  @Get('/flow-steps')
+  @ApiOperation({ summary: '세부공정 흐름도 + 단계별 속도' })
+  fetchFlowSteps(@Query() query: SpeedFlowStepsQueryDto) {
+    return this.service.fetchFlowSteps(query);
+  }
+
+  /** 세부공정 미종결 호기 (4중키 — 팬아웃 교정) */
+  @Get('/step-units')
+  @ApiOperation({ summary: '세부공정 미종결 호기' })
+  fetchStepUnits(@Query() query: SpeedStepUnitsQueryDto) {
+    return this.service.fetchStepUnits(query);
+  }
+
+  /** 병목 랭킹 (소요일 AVG/MAX + 대기·중단/진행/완료) — /monit/overview 공유 */
   @Get('/bottlenecks')
   @ApiOperation({ summary: '병목 공정 랭킹' })
   fetchBottlenecks(@Query() query: SpeedRangeQueryDto) {
@@ -37,13 +51,6 @@ export class SpeedController {
   @ApiOperation({ summary: '주간 소요일 추이' })
   fetchWeeklyTrend(@Query() query: SpeedFactUnitQueryDto) {
     return this.service.fetchWeeklyTrend(query);
-  }
-
-  /** 공정 드릴다운 (미종결 호기 목록 + 소요일 분포) */
-  @Get('/process-detail')
-  @ApiOperation({ summary: '공정 상세 (미종결 목록 + 분포)' })
-  fetchProcessDetail(@Query() query: SpeedProcessDetailQueryDto) {
-    return this.service.fetchProcessDetail(query);
   }
 
   /** 완성 로트 (전공정완료 기반, 완성확인 미운영 라인 대체지표) */
