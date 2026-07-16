@@ -1,7 +1,7 @@
 // app/(protected)/pop/in-rate/delays/Client.tsx
-// POP 자재 입고/불출 지연현황 — in-rate 계산(RS2)의 자재단위 지연 리스트 뷰 (조회 전용)
-// 지연 = 공정흐름 계획시작일 도래 & (입고<소요 = 미입고 | 입고충족·불출<소요 = 미불출)
-// (계획종료+30일 fossil 컷, 백엔드 판정 — 카테고리 4종 회사 룰 2026-07-15:
+// POP 자재 입고 지연현황 (입고 전용) — in-rate 계산(RS2)의 자재단위 지연 리스트 뷰 (조회 전용)
+// 지연 = 공정흐름 계획시작일 도래 & 입고<소요 (미입고 | 미입고 예상)
+// (계획종료+30일 fossil 컷, 백엔드 판정 — 카테고리 3종 회사 룰 2026-07-15:
 //  미입고는 발주분만, 발주 전은 구매예정일 경과 시 '미입고 예상'. 조사원장
 //  docs/superpowers/specs/2026-07-15-in-rate-delays-logic-review.md)
 // 디자인: in-rate "관제실 라이트" 팔레트 계승
@@ -39,17 +39,16 @@ function delayTone(days: number): { bg: string; fg: string } {
 }
 
 /**
- * 카테고리 — 회사 룰 4종 (2026-07-15 확정):
+ * 카테고리 — 회사 룰 3종 (2026-07-15 확정):
  * 미입고는 발주 나간 것만, 발주 전은 구매예정일(=공정시작일−리드타임) 경과 시 '미입고 예상'.
  * (조사원장 docs/superpowers/specs/2026-07-15-in-rate-delays-logic-review.md)
  */
-type DelayCategory = "" | "unreceived" | "req_pending" | "po_pending" | "unissued";
+type DelayCategory = "" | "unreceived" | "req_pending" | "po_pending";
 
 const CATEGORY_LABEL: Record<string, string> = {
   unreceived: "미입고",
   req_pending: "예상: 요청 미실시",
   po_pending: "예상: 발주 미실시",
-  unissued: "미불출",
 };
 
 /** 조치 주체 — 필터 칩 툴팁 */
@@ -57,14 +56,12 @@ const CATEGORY_OWNER: Record<string, string> = {
   unreceived: "발주분 미입고 — 구매(납품 독촉)",
   req_pending: "구매예정일 경과·요청 없음 — 설계/자재(즉시 구매요청)",
   po_pending: "구매요청 완료·발주 없음 — 구매(발주 처리)",
-  unissued: "입고 완료·불출 안 됨 — 창고/현장",
 };
 
 const CATEGORY_TONE: Record<string, { bg: string; fg: string }> = {
   unreceived: { bg: "#fde8e8", fg: "#b42318" },
   req_pending: { bg: "#f3e8fd", fg: "#6b21a8" },
   po_pending: { bg: "#e8f0fd", fg: "#1e40af" },
-  unissued: { bg: "#fef3e2", fg: "#b54708" },
 };
 
 const fmtYmd = (v: string): string =>
@@ -119,7 +116,7 @@ export default function DelaysClient() {
       if (flowFilter && r.procTypeName !== flowFilter) return false;
       if (kw) {
         const hay =
-          `${r.modelName || modelNameOf(r.modelSeq)} ${r.serialNo} ${r.itemNo} ${r.itemName}`.toLowerCase();
+          `${r.modelName || modelNameOf(r.modelSeq)} ${r.specName ?? ""} ${r.serialNo} ${r.itemNo} ${r.itemName}`.toLowerCase();
         if (!hay.includes(kw)) return false;
       }
       return true;
@@ -146,7 +143,6 @@ export default function DelaysClient() {
       unreceived: byCat("unreceived"),
       reqPending: byCat("req_pending"),
       poPending: byCat("po_pending"),
-      unissued: byCat("unissued"),
       serials: serials.size,
       maxDelay,
       shortSum,
@@ -162,11 +158,10 @@ export default function DelaysClient() {
       <div className="px-5 py-3" style={{ background: INK }}>
         <div className="flex items-baseline gap-3">
           <h1 className="text-[19px] font-black tracking-tight text-white">
-            자재 입고/불출 지연현황
+            자재 입고 지연현황
           </h1>
           <span className="text-[12px] text-slate-300">
-            미입고=발주분만(발주&gt;0 &amp; 입고&lt;소요) · 미입고 예상=발주 전 &amp; 구매예정일(공정시작−리드타임) 경과 ·
-            미불출=입고충족 &amp; 불출&lt;소요 (계획종료+30일 이내)
+            미입고=발주분만(발주&gt;0 &amp; 입고&lt;소요) · 미입고 예상=발주 전 &amp; 구매예정일(공정시작−리드타임) 경과 (계획종료+30일 이내)
           </span>
           <a
             href="/pop/in-rate"
@@ -217,7 +212,6 @@ export default function DelaysClient() {
             <option value="unreceived">미입고 (발주분)</option>
             <option value="req_pending">예상: 요청 미실시</option>
             <option value="po_pending">예상: 발주 미실시</option>
-            <option value="unissued">미불출</option>
           </select>
         </label>
         <label className="flex items-center gap-2">
@@ -279,8 +273,8 @@ export default function DelaysClient() {
             <span className="text-[10.5px]">
               [요청 {stats.reqPending.toLocaleString()}·발주{" "}
               {stats.poPending.toLocaleString()}]
-            </span>{" "}
-            · 미불출 {stats.unissued.toLocaleString()})
+            </span>
+            )
           </span>
         </span>
         <span>
@@ -329,6 +323,7 @@ export default function DelaysClient() {
               <tr>
                 <th className={HEADER_TH}>기종</th>
                 <th className={HEADER_TH}>호기</th>
+                <th className={HEADER_TH}>사양</th>
                 <th className={HEADER_TH}>공정흐름</th>
                 <th className={HEADER_TH}>계획기간</th>
                 <th className={HEADER_TH}>경과</th>
@@ -340,7 +335,6 @@ export default function DelaysClient() {
                 <th className={HEADER_TH}>납품</th>
                 <th className={HEADER_TH}>입고</th>
                 <th className={HEADER_TH}>부족</th>
-                <th className={HEADER_TH}>불출</th>
               </tr>
             </thead>
             <tbody>
@@ -360,6 +354,7 @@ export default function DelaysClient() {
                     >
                       {r.serialNo}
                     </td>
+                    <td className={CELL_TD}>{r.specName || "–"}</td>
                     <td className={CELL_TD}>{r.procTypeName}</td>
                     <td
                       className={`${CELL_TD} whitespace-nowrap text-center`}
@@ -435,12 +430,6 @@ export default function DelaysClient() {
                       }}
                     >
                       {delayShortOf(r).toLocaleString()}
-                    </td>
-                    <td
-                      className={`${CELL_TD} text-right text-[#a16207]`}
-                      style={{ fontFamily: NUM_FONT }}
-                    >
-                      {r.outQty.toLocaleString()}
                     </td>
                   </tr>
                 );

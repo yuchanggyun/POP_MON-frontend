@@ -88,6 +88,8 @@ const delayRowSchema = z.object({
   modelSeq: z.number(),
   modelName: z.string(),
   serialNo: z.string(),
+  specSeq: z.number().optional(),
+  specName: z.string().optional(),
   procTypeName: z.string(),
   itemSeq: z.number(),
   itemNo: z.string(),
@@ -95,13 +97,10 @@ const delayRowSchema = z.object({
   needQty: z.number(),
   delvQty: z.number(),
   delvInQty: z.number(),
-  outQty: z.number(),
-  // 회사 룰 4종 (2026-07-15): 발주 단계 승계 — 구백엔드 호환 위해 optional
   poReqQty: z.number().optional(),
   poQty: z.number().optional(),
   shortQty: z.number(),
-  shortOutQty: z.number(),
-  category: z.enum(["unreceived", "req_pending", "po_pending", "unissued"]),
+  category: z.enum(["unreceived", "req_pending", "po_pending"]),
   requestDate: z.string().optional(),
   reqOverdueDays: z.number().optional(),
   flowSrt: z.string(),
@@ -115,9 +114,8 @@ export type DelayCategoryKey = InRateDelayRow["category"];
 export const isExpectedShortage = (c: DelayCategoryKey): boolean =>
   c === "req_pending" || c === "po_pending";
 
-/** 카테고리별 부족수량 — 미불출은 불출부족, 나머지(미입고·예상)는 입고부족 */
-export const delayShortOf = (r: InRateDelayRow): number =>
-  r.category === "unissued" ? r.shortOutQty : r.shortQty;
+/** 입고 지연 부족수량 = 입고부족(소요-입고) */
+export const delayShortOf = (r: InRateDelayRow): number => r.shortQty;
 
 const delaysSchema = z.object({
   data: z.object({
