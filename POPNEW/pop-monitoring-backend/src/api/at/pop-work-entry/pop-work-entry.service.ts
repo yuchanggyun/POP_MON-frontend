@@ -36,6 +36,7 @@ import {
 } from './dto/request/popup.dto';
 import { PopWriteResultRow } from './pop-work-entry.write.util';
 import { buildChkRows, ChkRowInput } from './pop-proc-flow-manage.util';
+import { isYmRangeInverted } from './pop-proc-flow.util';
 import {
   PopProcFlowChkDeleteDto,
   PopProcFlowChkRowDto,
@@ -223,6 +224,12 @@ export class PopWorkEntryService {
   fetchProcTypeStatus(
     query: PopProcTypeStatusQueryDto,
   ): Promise<PopProcTypeStatusResult> {
+    // 역전 범위는 SP에서 조용히 0행이 되므로 여기서 걸러 사용자에게 알린다.
+    if (isYmRangeInverted(query.fromYm, query.toYm)) {
+      throw new BadRequestException(
+        '조회 시작월이 종료월보다 뒤입니다. 월 범위를 확인해 주세요.',
+      );
+    }
     return this.repository.fetchProcTypeStatus(query);
   }
 

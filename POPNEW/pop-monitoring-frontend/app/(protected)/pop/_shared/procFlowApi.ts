@@ -69,6 +69,10 @@ export const fetchProcTypeStatus = async (
     modelSeq?: number;
     serialNo?: string;
     specSeq?: number;
+    /** 조회 시작월 YYYYMM. 빈값이면 최근 1년 윈도우 */
+    fromYm?: string;
+    /** 조회 종료월 YYYYMM (해당 월 말일 포함). 빈값이면 최근 1년 윈도우 */
+    toYm?: string;
   },
   apiBase: string | null,
 ): Promise<ProcTypeStatus> => {
@@ -76,6 +80,8 @@ export const fetchProcTypeStatus = async (
   if (params.modelSeq) qs.set("modelSeq", String(params.modelSeq));
   if (params.serialNo) qs.set("serialNo", params.serialNo);
   if (params.specSeq) qs.set("specSeq", String(params.specSeq));
+  if (params.fromYm) qs.set("fromYm", params.fromYm);
+  if (params.toYm) qs.set("toYm", params.toYm);
   return (
     (await getData(
       `/api/at/pop-work-entry/proc-type-status?${qs.toString()}`,

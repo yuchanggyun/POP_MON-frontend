@@ -145,6 +145,22 @@ export class PopProcTypeStatusQueryDto {
   @Type(() => Number)
   @IsInt()
   specSeq?: number;
+
+  @ApiPropertyOptional({
+    description: '조회 시작월 YYYYMM (빈값=최근 1년 윈도우)',
+    example: '202606',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}(0[1-9]|1[0-2])$/, { message: 'fromYm은 YYYYMM 형식이어야 합니다' })
+  fromYm?: string;
+
+  @ApiPropertyOptional({
+    description: '조회 종료월 YYYYMM (빈값=최근 1년 윈도우). 해당 월 말일까지 포함',
+    example: '202607',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}(0[1-9]|1[0-2])$/, { message: 'toYm은 YYYYMM 형식이어야 합니다' })
+  toYm?: string;
 }
 
 /** GET /proc-flow-lookups — 사양구조/기종 검색형 드롭다운 소스 (독립화면 2003812) */

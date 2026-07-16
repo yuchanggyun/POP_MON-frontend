@@ -1,8 +1,8 @@
 // app/(protected)/pop/proc-flow-status/Client.tsx
 // POP 공정흐름별 완료확인_evdm (PgmSeq 2003810→2003812) 독립 웹 페이지 — A안 소프트 카드 대시보드.
 // 스펙: docs/superpowers/specs/2026-07-07-pop-proc-flow-status-web-design.md
-// 조회조건: 생산사업장(필수, 기본 CPT=2) / 사양구조 / 기종(캐스케이드) / 호기.
-// 지정년월은 SP 필터 사문화로 제외 — "최근 1년 실적 기준" 안내로 대체 (스펙 §0).
+// 조회조건: 생산사업장(필수, 기본 CPT=2) / 사양구조 / 기종(캐스케이드) / 호기 / 조회월 범위.
+// 조회월은 원본 SP 필터가 사문화라 _WEB 포크로 살렸다. 비우면 최근 1년 = 종전 동작 (스펙 §7).
 // 디자인은 proc-flow-manage 화면과 통일 (화면 전용 fork 컴포넌트 사용).
 
 "use client";
@@ -27,6 +27,9 @@ import {
 
 const DEFAULT_FACT_UNIT_CPT = 2; // 원화면 기본 생산사업장 CPT (스펙 §0)
 
+/** <input type="month">의 'YYYY-MM' → SP DataBlock1의 'YYYYMM'. 빈값은 빈값(=최근 1년) */
+const toYmParam = (v: string) => v.replace("-", "");
+
 export default function ProcFlowStatusClient() {
   // ?apiBase= 진단용 오버라이드 (jegwan 관용구)
   const [apiBase] = useState<string | null>(() =>
@@ -40,6 +43,12 @@ export default function ProcFlowStatusClient() {
   const [specSeq, setSpecSeq] = useState(0);
   const [modelSeq, setModelSeq] = useState(0);
   const [serialInput, setSerialInput] = useState("");
+  // 조회월 범위 ('YYYY-MM'). 기본은 비움 = 최근 1년 (기존 동작 유지)
+  const [fromYm, setFromYm] = useState("");
+  const [toYm, setToYm] = useState("");
+
+  // 역전 범위는 서버도 400으로 막지만, 조회 전에 UI에서 먼저 알린다
+  const rangeInvalid = Boolean(fromYm && toYm && fromYm > toYm);
 
   // 조회 버튼으로 확정된 파라미터만 크로스탭에 반영 (원화면 Qry 버튼 동작)
   const [committed, setCommitted] = useState({
@@ -47,6 +56,8 @@ export default function ProcFlowStatusClient() {
     specSeq: 0,
     modelSeq: 0,
     serialNo: "",
+    fromYm: "",
+    toYm: "",
   });
 
   const factUnits = useQuery({
@@ -94,8 +105,17 @@ export default function ProcFlowStatusClient() {
   });
   const data = status.data ?? { columns: [], rows: [], cells: [] };
 
-  const runQuery = () =>
-    setCommitted({ factUnit, specSeq, modelSeq, serialNo: serialInput.trim() });
+  const runQuery = () => {
+    if (rangeInvalid) return;
+    setCommitted({
+      factUnit,
+      specSeq,
+      modelSeq,
+      serialNo: serialInput.trim(),
+      fromYm: toYmParam(fromYm),
+      toYm: toYmParam(toYm),
+    });
+  };
 
   return (
     <div className="flex h-screen flex-col gap-2.5 bg-[#F5F7FA] p-2.5">
@@ -118,6 +138,11 @@ export default function ProcFlowStatusClient() {
         onModel={setModelSeq}
         serialInput={serialInput}
         onSerialInput={setSerialInput}
+        fromYm={fromYm}
+        onFromYm={setFromYm}
+        toYm={toYm}
+        onToYm={setToYm}
+        rangeInvalid={rangeInvalid}
         onQuery={runQuery}
         lookupsError={lookups.isError}
         fetching={status.isFetching}

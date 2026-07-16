@@ -18,6 +18,9 @@ export const POP_WORK_ENTRY_SP_WHITELIST = {
   evdm_SPDPOPDailyWorkPBOMQuery: { serviceSeq: 2003127 },
   // 팝업: 공정흐름별 완료확인(2003812) — svc 2003127/48, 3결과셋, 영구 DML 0건 (popup_2003812.md)
   evdm_TPDPOPDailyWorkProcTypeWorkEndQuery: { serviceSeq: 2003127 },
+  // 위 SP의 웹 전용 포크 + 월 범위(FromYm/ToYm). 원본과 동일 결과셋·DML 0건.
+  // 빈 월범위 = 원본과 완전 등가 (2026-07-16 .206 3결과셋 대조 검증, sql/2026-07-16-*.sql)
+  evdm_TPDPOPDailyWorkProcTypeWorkEndQuery_WEB: { serviceSeq: 2003127 },
   // 팝업: 공정이상입력(2003747) 이력 조회 — svc 2003221/63, DML 0건 (popup_2003747.md)
   evdm_SPDPOPProcErrorQuery: { serviceSeq: 2003221 },
   // 팝업: 시간수정(2003750) 단건 조회 — svc 2003221/64, DML 0건 (popup_2003750.md)

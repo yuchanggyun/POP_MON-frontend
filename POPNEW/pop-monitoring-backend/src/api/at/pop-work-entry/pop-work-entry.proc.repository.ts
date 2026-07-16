@@ -294,14 +294,17 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
     query: PopProcTypeStatusQueryDto,
   ): Promise<PopProcTypeStatusResult> {
     // 3결과셋 계약: [동적컬럼 정의, 고정행, 셀 희소행렬] (popup_2003812.md §③)
+    // 월 범위(FromYm/ToYm)를 살린 _WEB 포크 사용. 빈값이면 원본과 등가인 최근 1년 윈도우.
     const result = await this.execSp(
-      'evdm_TPDPOPDailyWorkProcTypeWorkEndQuery',
+      'evdm_TPDPOPDailyWorkProcTypeWorkEndQuery_WEB',
       {
         FactUnit: query.factUnit ?? DEFAULT_FACT_UNIT,
         ModelSeq: query.modelSeq ?? 0,
         SerialNo: query.serialNo ?? '',
         SpecSeq: query.specSeq ?? 0,
         WorkingENDDate: '',
+        FromYm: query.fromYm ?? '',
+        ToYm: query.toYm ?? '',
       },
     );
     const sets = result.recordsets as unknown as [
