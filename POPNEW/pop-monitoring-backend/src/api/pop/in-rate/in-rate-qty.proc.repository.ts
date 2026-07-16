@@ -380,11 +380,18 @@ JOIN EVDM_TPDPOPDailyProdPlan P ON P.CompanySeq=1 AND P.ProdPlanSeq=T.ProdPlanSe
 JOIN EVDM_TPDPOPProcType C ON C.CompanySeq=1 AND C.ProcTypeSeq=P.ProcTypeSeq
 GROUP BY T.ModelSeq, T.SerialNo, C.ProcTypeName;
 
+-- 호기↔사양 1:1 (probe 실측 291/291). 사양명 표시용 승계.
+SELECT ModelSeq, SerialNo, MIN(SpecSeq) AS SpecSeq
+INTO #SerialSpec
+FROM #TMPPBOM GROUP BY ModelSeq, SerialNo;
+
 SELECT F.ModelSeq, MAX(ISNULL(RTRIM(MN.MinorName),'')) AS ModelName,
-       F.SerialNo, F.ProcTypeName, F.ItemSeq,
+       F.SerialNo,
+       MAX(SS.SpecSeq) AS SpecSeq,
+       MAX(ISNULL(RTRIM(MN2.MinorName),'')) AS SpecName,
+       F.ProcTypeName, F.ItemSeq,
        MAX(RTRIM(I.ItemNo)) AS ItemNo, MAX(RTRIM(I.ItemName)) AS ItemName,
        SUM(F.NeedQty) AS NeedQty, SUM(F.DelvQty) AS DelvQty, SUM(F.DelvInQty) AS DelvInQty,
-       ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) AS OutQty,
        SUM(ISNULL(F.POReqQty,0)) AS POReqQty, SUM(ISNULL(F.POQty,0)) AS POQty,
        MIN(F.RequestDate) AS RequestDate,
        CASE WHEN MIN(F.RequestDate) IS NULL THEN 0
@@ -393,23 +400,18 @@ SELECT F.ModelSeq, MAX(ISNULL(RTRIM(MN.MinorName),'')) AS ModelName,
        D.FlowSrt, D.FlowEnd,
        DATEDIFF(DAY, CONVERT(DATE, D.FlowSrt), CONVERT(DATE, @refDate)) AS DelayDays
 FROM #FlowItem F
-JOIN #ItemTot T ON T.ModelSeq=F.ModelSeq AND T.SerialNo=F.SerialNo AND T.ItemSeq=F.ItemSeq
-LEFT JOIN #OutSerialItem O ON O.ModelSeq=F.ModelSeq AND O.SerialNo=F.SerialNo AND O.ItemSeq=F.ItemSeq
 LEFT JOIN _TDAItem I ON I.CompanySeq=1 AND I.ItemSeq=F.ItemSeq
 LEFT JOIN _TDAUMinor MN ON MN.CompanySeq=1 AND MN.MinorSeq=F.ModelSeq
+LEFT JOIN #SerialSpec SS ON SS.ModelSeq=F.ModelSeq AND SS.SerialNo=F.SerialNo
+LEFT JOIN _TDAUMinor MN2 ON MN2.CompanySeq=1 AND MN2.MinorSeq=SS.SpecSeq
 JOIN #FlowDates D ON D.ModelSeq=F.ModelSeq AND D.SerialNo=F.SerialNo AND D.ProcTypeName=F.ProcTypeName
 WHERE D.FlowEnd >= @fossilCut
 GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName, F.ItemSeq, D.FlowSrt, D.FlowEnd
 HAVING
-     -- ① 미입고: 발주분만 & 입고 부족 & 공정 시작 도래
+     -- ① 미입고: 발주분 & 입고 부족 & 공정 시작 도래
      (SUM(ISNULL(F.POQty,0)) > 0 AND SUM(F.DelvInQty) < SUM(F.NeedQty) AND D.FlowSrt <= @refDate)
-     -- ② 미입고 예상: 발주 0 & 구매예정일 경과 (공정 시작 전에도 포착 — 예방)
-  OR (SUM(ISNULL(F.POQty,0)) = 0 AND MIN(F.RequestDate) IS NOT NULL
-      AND MIN(F.RequestDate) < @refDate)
-     -- ③ 미불출: 입고 충족 & 불출 부족 & 공정 시작 도래
-  OR (SUM(F.DelvInQty) >= SUM(F.NeedQty)
-      AND ISNULL(SUM(ISNULL(O.OutQty,0) * F.NeedQty / NULLIF(T.TotNeed,0)), 0) < SUM(F.NeedQty)
-      AND D.FlowSrt <= @refDate);
+     -- ② 미입고 예상: 발주 0 & 구매예정일 경과 (공정 시작 전에도 포착)
+  OR (SUM(ISNULL(F.POQty,0)) = 0 AND MIN(F.RequestDate) IS NOT NULL AND MIN(F.RequestDate) < @refDate);
 `;
 
 /** 현재 시점 경로: 기준일 = 오늘 (DB 서버 시간) */
