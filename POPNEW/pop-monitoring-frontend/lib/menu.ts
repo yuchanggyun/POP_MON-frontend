@@ -1,0 +1,73 @@
+export interface MenuLink { label: string; path: string }
+export interface MenuGroup { fn: string; links: MenuLink[] }
+
+// 원천: project-tracker/links.yaml (:3002 POPNEW 41건). 순서 유지. 전부 실존 라우트.
+export const MENU_GROUPS: MenuGroup[] = [
+  { fn: 'HED 종합 모니터링', links: [
+    { label: 'FE 사업부 종합', path: '/monit/hed/fe' },
+    { label: 'CP 사업부 종합', path: '/monit/hed/cp' },
+    { label: 'AT 로트 대시보드', path: '/monit/hed/at' },
+    { label: '재공·정체품 보드(화면32)', path: '/monit/hed/wip' },
+    { label: '인원별 생산현황(화면36)', path: '/monit/hed/workers' },
+  ]},
+  { fn: 'HED 4K 사이니지', links: [
+    { label: 'FE 4K', path: '/monit/hed/fe/4k' },
+    { label: 'CP 4K', path: '/monit/hed/cp/4k' },
+    { label: 'AT 4K', path: '/monit/hed/at/4k' },
+  ]},
+  { fn: '종합·현장 대시보드', links: [
+    { label: '종합 대시보드(관리자)', path: '/monit/overview' },
+    { label: '종합 대시보드 TV', path: '/monit/overview/tv' },
+    { label: '현장 TV', path: '/monit/tv' },
+  ]},
+  { fn: 'AT 사업부 모니터링', links: [
+    { label: 'AT 개요', path: '/monit/at' },
+    { label: '납기 지연 예측(plans)', path: '/monit/at/plans' },
+    { label: '실시간', path: '/monit/at/realtime' },
+    { label: '공정대기', path: '/monit/at/waiting' },
+  ]},
+  { fn: 'CP 사업부 모니터링', links: [
+    { label: '일일', path: '/monit/cp/daily' },
+    { label: '일일 그리드', path: '/monit/cp/daily/grid' },
+    { label: '일일 그리드 상태', path: '/monit/cp/daily/grid/status' },
+    { label: '일일 그리드 대기', path: '/monit/cp/daily/grid/waiting' },
+    { label: '실시간 그리드', path: '/monit/cp/realtime/grid' },
+  ]},
+  { fn: 'FE 사업부 모니터링', links: [
+    { label: 'FE 개요', path: '/monit/fe' },
+    { label: '제관 일일실적', path: '/monit/fe/jegwan' },
+  ]},
+  { fn: '공정별 작업대기', links: [
+    { label: '작업대기 현황', path: '/monit/waiting' },
+  ]},
+  { fn: 'POP 생산분석', links: [
+    { label: '생산속도 분석', path: '/pop/speed' },
+    { label: '제조 리드타임', path: '/pop/lead-time' },
+    { label: '호기별 작업 진도', path: '/pop/unit-progress' },
+    { label: '소요자재 입고정보', path: '/pop/in-rate' },
+    { label: '자재 입고 지연현황', path: '/pop/in-rate/delays' },
+    { label: '공정흐름별 공수집계', path: '/pop/proc-type-work' },
+  ]},
+  { fn: 'POP 실적·발주', links: [
+    { label: '공정실적등록(N)', path: '/pop/work-entry' },
+    { label: '발주등록', path: '/pop/order-entry' },
+  ]},
+  { fn: 'POP 공정흐름', links: [
+    { label: '공정흐름 진행관리', path: '/pop/proc-flow-manage' },
+    { label: '공정흐름별 완료확인', path: '/pop/proc-flow-status' },
+    { label: '공정이상 대시보드', path: '/pop/proc-error' },
+  ]},
+  { fn: 'POP 기초정보(메타 CRUD)', links: [
+    { label: '공정로케이션(화면1)', path: '/pop/base/location' },
+    { label: '생산로케이션작업공정(화면2)', path: '/pop/base/location-proc-type' },
+    { label: '공정명등록(화면3)', path: '/pop/base/base-process' },
+    { label: '공정유형(화면4)', path: '/pop/base/proc-type' },
+  ]},
+  { fn: '품목 카테고리', links: [
+    { label: '카테고리 마스터관리', path: '/parts/item-category' },
+    { label: '카테고리별 창고재고', path: '/parts/wh-stock' },
+  ]},
+  { fn: '관리자', links: [
+    { label: 'ERP 패치이력 조회', path: '/admin/patch-history' },
+  ]},
+];
