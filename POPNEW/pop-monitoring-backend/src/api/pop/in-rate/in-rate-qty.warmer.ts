@@ -17,6 +17,7 @@ const WARM_BOOT_DELAY_MS = 5_000;
 @Injectable()
 export class PopInRateQtyWarmer implements OnModuleInit, OnModuleDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;
+  private bootTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly cache: PopInRateQtyCacheService,
@@ -26,11 +27,16 @@ export class PopInRateQtyWarmer implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit(): void {
-    setTimeout(() => this.warm(), WARM_BOOT_DELAY_MS);
+    this.bootTimer = setTimeout(() => this.warm(), WARM_BOOT_DELAY_MS);
     this.timer = setInterval(() => this.warm(), WARM_INTERVAL_MS);
   }
 
   onModuleDestroy(): void {
+    // 부팅 지연 타이머가 5초 내 종료 시 닫히는 풀에 질의하지 않도록 함께 정리
+    if (this.bootTimer) {
+      clearTimeout(this.bootTimer);
+      this.bootTimer = null;
+    }
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
