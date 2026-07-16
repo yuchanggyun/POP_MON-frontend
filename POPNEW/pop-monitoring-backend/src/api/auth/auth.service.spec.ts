@@ -36,4 +36,14 @@ describe('AuthService.verify', () => {
     const r = await makeService(baseUser({ userlimitDate: '20000101' })).verify('1109001', 'secret');
     expect(r).toMatchObject({ ok: false, reason: 'EXPIRED' });
   });
+  it('빈 입력 → BAD_INPUT', async () => {
+    const r = await makeService(baseUser()).verify('', 'secret');
+    expect(r).toMatchObject({ ok: false, reason: 'BAD_INPUT', user: null });
+    const r2 = await makeService(baseUser()).verify('1109001', '');
+    expect(r2).toMatchObject({ ok: false, reason: 'BAD_INPUT', user: null });
+  });
+  it("userlimitDate '00000000'(무제한 센티널) → 만료 아님(정답 비번이면 OK)", async () => {
+    const r = await makeService(baseUser({ userlimitDate: '00000000' })).verify('1109001', 'secret');
+    expect(r.ok).toBe(true);
+  });
 });
