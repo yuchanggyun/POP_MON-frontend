@@ -45,10 +45,14 @@ export default function ProcSlot({
 }) {
   const { slot, units } = view;
   const colSpan = colSpanOf(slot.gridArea);
-  // colSpan은 레이아웃마다 총 열수가 달라 실폭이 다르다(CP 9열 vs FE 14열).
-  // 보드 폭 대비 비율로 판단해야 좁은 칸에서 기종/호기가 잘리지 않는다. 최대 2열.
+  // 2열은 '밀도가 필요한 넓은 칸'에서만. 폭만으로 판단하면 성긴 칸(아웃트리거 3대·세척장 3로트)도
+  // 2열이 되어 기종/호기(AT는 로트번호)가 잘린다 — 밀도 이득 없이 가독성만 손실.
+  // 판단: 카드 수 ≥ DENSE(스크롤에 가려질 만큼 많음) AND 보드 폭비율 ≥ MIN(2열 나눠도 안 좁음).
+  // 밀집 칸은 2열+툴팁으로 밀도 우선(액세서리 26·AT 브라켓 32), 성긴 칸은 1열 전체표시.
+  const DENSE = 8;
+  const MIN_WIDTH_FRAC = 0.19;
   const widthFrac = cols > 0 ? colSpan / cols : 0;
-  const wide = widthFrac >= 0.2;
+  const wide = units.length >= DENSE && widthFrac >= MIN_WIDTH_FRAC;
   return (
     <div
       className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-line"
