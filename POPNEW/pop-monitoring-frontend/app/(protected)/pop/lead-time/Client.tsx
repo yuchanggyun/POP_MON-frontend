@@ -221,7 +221,7 @@ export default function LeadTimeClient() {
             : analysisQ.isError
               ? "조회 오류 — 새로고침으로 재시도"
               : data
-                ? `완성일 ${fmtYmd(data.fromYmd)} 이후`
+                ? `${completeColLabel} ${fmtYmd(data.fromYmd)} 이후`
                 : ""}
         </span>
       </div>
@@ -388,7 +388,7 @@ export default function LeadTimeClient() {
                     <th className={HEADER_TH}>호기</th>
                     <th className={HEADER_TH}>기종</th>
                     <th className={HEADER_TH}>시작</th>
-                    <th className={HEADER_TH}>완성</th>
+                    <th className={HEADER_TH}>{isGoodIn ? "입고" : "완성"}</th>
                     <th className={HEADER_TH}>실 리드타임</th>
                     <th className={HEADER_TH}>계획</th>
                     <th className={HEADER_TH}>편차</th>
