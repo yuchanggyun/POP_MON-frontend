@@ -12,6 +12,8 @@ export type PopInRateDelayRowDbDto = {
   ModelSeq: number;
   ModelName: string | null;
   SerialNo: string;
+  SpecSeq: number | null;
+  SpecName: string | null;
   ProcTypeName: string;
   ItemSeq: number;
   ItemNo: string | null;
@@ -19,17 +21,16 @@ export type PopInRateDelayRowDbDto = {
   NeedQty: number;
   DelvQty: number;
   DelvInQty: number;
-  OutQty: number | null;
   FlowSrt: string;
   FlowEnd: string;
   DelayDays: number | null;
-  /** 구매요청 수량 (BOMHub 추적 승계, 2026-07-15 회사 룰) */
+  /** 구매요청 수량 (BOMHub 추적 승계) */
   POReqQty: number | null;
   /** 발주 수량 — 미입고 판정의 전제 (발주분만 미입고로 관리) */
   POQty: number | null;
-  /** 구매예정일자 = 공정계획시작일 − 리드타임(특장21/그외5 + 도장조정), evdm_SPDPBOMALLQuery 산출 */
+  /** 구매예정일자 = 공정계획시작일 − 리드타임 */
   RequestDate: string | null;
-  /** 구매요청 마감(RequestDate) 경과일 — 미입고 예상 판정/정렬용. 미도래면 0 이하 */
+  /** 구매예정일 경과일 — 미입고 예상 판정/정렬용. 미도래면 0 이하 */
   ReqOverdueDays: number | null;
 };
 

@@ -10,6 +10,12 @@ export class PopInRateDelayRowDto {
   @ApiProperty({ type: String })
   serialNo: string;
 
+  @ApiProperty({ type: Number, description: '사양 SpecSeq' })
+  specSeq: number;
+
+  @ApiProperty({ type: String, description: '사양명 (Evdm_TPDSpecOrderInfo → _TDAUMinor)' })
+  specName: string;
+
   @ApiProperty({ type: String, description: '자재가 귀속된 공정흐름명' })
   procTypeName: string;
 
@@ -31,9 +37,6 @@ export class PopInRateDelayRowDto {
   @ApiProperty({ type: Number, description: '입고량' })
   delvInQty: number;
 
-  @ApiProperty({ type: Number, description: '생산불출량' })
-  outQty: number;
-
   @ApiProperty({ type: Number, description: '구매요청량 (BOMHub 추적)' })
   poReqQty: number;
 
@@ -46,18 +49,14 @@ export class PopInRateDelayRowDto {
   @ApiProperty({ type: Number, description: '입고부족 = max(0, 소요-입고)' })
   shortQty: number;
 
-  @ApiProperty({ type: Number, description: '불출부족 = max(0, 소요-불출)' })
-  shortOutQty: number;
-
   @ApiProperty({
-    enum: ['unreceived', 'req_pending', 'po_pending', 'unissued'],
+    enum: ['unreceived', 'req_pending', 'po_pending'],
     description:
-      '지연 카테고리 (회사 룰 4종) — unreceived: 발주O&입고<소요(미입고), ' +
-      'req_pending: 발주0·요청0&구매예정일 경과(미입고 예상-요청 미실시), ' +
-      'po_pending: 발주0·요청O&구매예정일 경과(미입고 예상-발주 미실시), ' +
-      'unissued: 입고충족&불출<소요(미불출)',
+      '입고 지연 3종 — unreceived: 발주O&입고<소요(미입고), ' +
+      'req_pending: 발주0·요청0&구매예정일 경과(예상-요청 미실시), ' +
+      'po_pending: 발주0·요청O&구매예정일 경과(예상-발주 미실시)',
   })
-  category: 'unreceived' | 'req_pending' | 'po_pending' | 'unissued';
+  category: 'unreceived' | 'req_pending' | 'po_pending';
 
   @ApiProperty({
     type: String,
