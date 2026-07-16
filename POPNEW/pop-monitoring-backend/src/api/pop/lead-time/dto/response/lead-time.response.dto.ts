@@ -77,9 +77,10 @@ export class LeadTimeTrendPointDto {
 }
 
 /**
- * 제조리드타임 분석 응답 — 완성확인(ChkInfo) 기반 정밀 정의.
- * 커버리지 실측(2026-07-14): CP 143호기 / FE·AT 완성체크 미적재 각 1호기 —
- * completedUnits가 곧 커버리지 지표다 (적재 시작 시 자동 확충).
+ * 제조리드타임 분석 응답 — 사업장별 이원 완성정의 (2026-07-16).
+ * completionBasis: CPT(2)=완성확인(ChkInfo MAX(CompleteDate)) /
+ * AT(4)·특장(3)=생산입고(WorkOrder⋈GoodIn MAX(InDate) — 완성확인 미적재 대체).
+ * completedUnits는 해당 기준의 분석 모수 (음수 리드타임 제외 후).
  */
 export class LeadTimeResponseDto {
   @ApiProperty({ type: Number })
