@@ -26,7 +26,7 @@ export default function LayoutBoard({
       }}
     >
       {slots.map((v) => (
-        <ProcSlot key={v.slot.key} view={v} unitLabel={unitLabel} />
+        <ProcSlot key={v.slot.key} view={v} cols={layout.cols} unitLabel={unitLabel} />
       ))}
     </div>
   );

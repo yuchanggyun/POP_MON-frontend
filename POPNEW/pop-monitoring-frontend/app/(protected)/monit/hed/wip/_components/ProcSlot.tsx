@@ -34,9 +34,21 @@ function headerBgOf(accent: string): string {
   return ACCENT_HEADER_BG[accent.toUpperCase()] ?? accent;
 }
 
-export default function ProcSlot({ view, unitLabel }: { view: SlotView; unitLabel: string }) {
+export default function ProcSlot({
+  view,
+  unitLabel,
+  cols,
+}: {
+  view: SlotView;
+  unitLabel: string;
+  cols: number;
+}) {
   const { slot, units } = view;
-  const wide = colSpanOf(slot.gridArea) >= 2;
+  const colSpan = colSpanOf(slot.gridArea);
+  // colSpan은 레이아웃마다 총 열수가 달라 실폭이 다르다(CP 9열 vs FE 14열).
+  // 보드 폭 대비 비율로 판단해야 좁은 칸에서 기종/호기가 잘리지 않는다. 최대 2열.
+  const widthFrac = cols > 0 ? colSpan / cols : 0;
+  const wide = widthFrac >= 0.2;
   return (
     <div
       className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-line"
@@ -52,7 +64,7 @@ export default function ProcSlot({ view, unitLabel }: { view: SlotView; unitLabe
         </span>
       </div>
       <div
-        className={`grid min-h-0 flex-1 gap-1 overflow-y-auto p-1 ${wide ? "grid-cols-2" : "grid-cols-1"}`}
+        className={`grid min-h-0 flex-1 auto-rows-min content-start gap-1 overflow-y-auto p-1 ${wide ? "grid-cols-2" : "grid-cols-1"}`}
       >
         {units.map((u) => (
           <UnitChip key={u.prodPlanSeq} unit={u} />
