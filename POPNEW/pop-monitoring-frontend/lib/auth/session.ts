@@ -38,11 +38,13 @@ export async function signSession(payload: SessionPayload): Promise<string> {
 
 export async function verifySession(token: string | undefined | null): Promise<SessionPayload | null> {
   if (!token || typeof token !== 'string' || !token.includes('.')) return null;
-  const [body, sig] = token.split('.');
-  if (!body || !sig) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [body, sig] = parts;
+  const key = await hmacKey(); // throws if POPNEW_SESSION_SECRET unset — must propagate, NOT become null
   let ok = false;
   try {
-    ok = await crypto.subtle.verify('HMAC', await hmacKey(), b64urlToBytes(sig), enc.encode(body));
+    ok = await crypto.subtle.verify('HMAC', key, b64urlToBytes(sig), enc.encode(body));
   } catch {
     return null;
   }

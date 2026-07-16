@@ -30,4 +30,23 @@ describe('session sign/verify', () => {
     const token = await signSession({ ...payload, userName: '홍길동' });
     expect((await verifySession(token))?.userName).toBe('홍길동');
   });
+  it('POPNEW_SESSION_SECRET 미설정 시 sign/verify 모두 throw (조용한 null 아님)', async () => {
+    const saved = process.env.POPNEW_SESSION_SECRET;
+    const validToken = await signSession(payload); // signed while secret present
+    delete process.env.POPNEW_SESSION_SECRET;
+    try {
+      await expect(signSession(payload)).rejects.toThrow();
+      await expect(verifySession(validToken)).rejects.toThrow();
+    } finally {
+      process.env.POPNEW_SESSION_SECRET = saved;
+    }
+  });
+  it('userType null 왕복', async () => {
+    const token = await signSession({ ...payload, userType: null });
+    expect((await verifySession(token))?.userType).toBeNull();
+  });
+  it('세그먼트 3개 이상 토큰 → null', async () => {
+    const token = await signSession(payload);
+    expect(await verifySession(`${token}.extra`)).toBeNull();
+  });
 });
