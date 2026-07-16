@@ -174,8 +174,8 @@ const DAILY_OVERRIDES: Record<
 > = {
   main: { rows: 3, cols: 6, gridColumn: "1 / 43" },
   chassis: { rows: 3, cols: 4, gridColumn: "43 / 71" },
-  "core-pump": { rows: 3, cols: 2, gridColumn: "1 / 11" },
-  "drive-unit": { rows: 3, cols: 4, gridColumn: "11 / 31" },
+  "core-pump": { rows: 3, cols: 3, gridColumn: "1 / 16" },
+  "drive-unit": { rows: 3, cols: 3, gridColumn: "16 / 31" },
   leg: { rows: 3, cols: 4, gridColumn: "31 / 51" },
   etc: { rows: 3, cols: 4, gridColumn: "51 / 71" },
 };

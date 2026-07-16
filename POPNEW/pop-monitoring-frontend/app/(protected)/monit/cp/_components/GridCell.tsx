@@ -97,7 +97,7 @@ function StatBlock({
   unit,
   accent,
   align = "left",
-  valueSize = "text-[20px]",
+  valueSize = "text-[15px]",
 }: {
   label: string;
   value: string;
@@ -136,9 +136,9 @@ export default function GridCell({
   const hasData = !!cell;
   const variantStyle =
     variant === "normal"
-      ? "px-4 py-4 min-h-[170px]"
+      ? "px-4 py-3 min-h-[124px]"
       : variant === "compact"
-      ? "px-4 py-3 min-h-[110px]"
+      ? "px-4 py-2 min-h-[84px]"
       : variant === "waiting"
       ? "px-4 py-3 min-h-[140px] min-w-[120px]"
       : variant === "minimal-compact"
@@ -226,10 +226,16 @@ export default function GridCell({
             : "text-slate-600 font-semibold";
         return (
           <div className="w-full flex flex-col gap-1 min-w-0">
-            <div className="text-[24px] leading-tight font-black text-slate-900 tracking-tight truncate">
+            <div
+              className="leading-tight font-black text-slate-900 tracking-tight truncate"
+              style={{ fontSize: "clamp(13px, 17cqi, 23px)" }}
+            >
               {cell.model}
             </div>
-            <div className="text-[16px] font-extrabold text-slate-600 tabular-nums truncate">
+            <div
+              className="font-extrabold text-slate-600 tabular-nums truncate"
+              style={{ fontSize: "clamp(11px, 10cqi, 15px)" }}
+            >
               {cell.serialNo}
             </div>
             {cell.status && (
@@ -262,10 +268,16 @@ export default function GridCell({
         return (
           <div className="w-full flex flex-col gap-1 min-w-0 leading-tight">
             <div className="flex items-baseline gap-1 min-w-0">
-              <span className="text-[16px] font-black text-slate-900 tracking-tight truncate min-w-0">
+              <span
+                className="font-black text-slate-900 tracking-tight truncate min-w-0"
+                style={{ fontSize: "clamp(10px, 12cqi, 15px)" }}
+              >
                 {cell.model}
               </span>
-              <span className="text-[13px] font-extrabold text-slate-600 tabular-nums truncate">
+              <span
+                className="font-extrabold text-slate-600 tabular-nums truncate"
+                style={{ fontSize: "clamp(9px, 7cqi, 12px)" }}
+              >
                 {cell.serialNo}
               </span>
             </div>
@@ -287,9 +299,9 @@ export default function GridCell({
           <div className="w-full flex flex-col gap-2 min-w-0">
             <div className="flex items-start gap-2 min-w-0">
               <div className="flex-1 min-w-0">
-                <div className="text-[24px] leading-tight font-black text-slate-900 tracking-tight flex items-baseline gap-2 min-w-0">
+                <div className="text-[19px] leading-tight font-black text-slate-900 tracking-tight flex items-baseline gap-2 min-w-0">
                   <span className="truncate">{cell.model}</span>
-                  <span className="text-[16px] font-extrabold text-slate-600 tabular-nums truncate">
+                  <span className="text-[13px] font-extrabold text-slate-600 tabular-nums truncate">
                     {cell.serialNo}
                   </span>
                 </div>
@@ -301,7 +313,7 @@ export default function GridCell({
                 value={String(cell.workerCount)}
                 unit="명"
                 accent={proc.accent}
-                valueSize="text-[16px]"
+                valueSize="text-[13px]"
               />
               <StatBlock
                 label="작업시간"
@@ -309,7 +321,7 @@ export default function GridCell({
                 unit="h"
                 accent={proc.accent}
                 align="right"
-                valueSize="text-[16px]"
+                valueSize="text-[13px]"
               />
             </div>
           </div>
@@ -317,13 +329,13 @@ export default function GridCell({
       default:
         return (
           <div className="w-full flex flex-col gap-2 min-w-0">
-            <div className="text-[28px] leading-tight font-black text-slate-900 tracking-tight flex items-baseline gap-2 min-w-0">
+            <div className="text-[22px] leading-tight font-black text-slate-900 tracking-tight flex items-baseline gap-2 min-w-0">
               <span className="truncate">{cell.model}</span>
-              <span className="shrink-0 text-[20px] font-extrabold text-slate-600 tabular-nums">
+              <span className="shrink-0 text-[15px] font-extrabold text-slate-600 tabular-nums">
                 {cell.serialNo}
               </span>
             </div>
-            <div className="text-[16px] text-slate-600 font-semibold truncate">
+            <div className="text-[13px] text-slate-600 font-semibold truncate">
               {cell.processName || proc.title}
             </div>
             <div className="flex justify-between gap-3">
@@ -358,14 +370,16 @@ export default function GridCell({
           ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 focus-visible:ring-offset-1"
           : ""
       }`}
-      style={
-        hasData && !statusClassName
+      style={{
+        // 카드 폭 기준 컨테이너 쿼리 컨텍스트: minimal 계열 폰트가 cqi로 자동 축소된다.
+        containerType: "inline-size",
+        ...(hasData && !statusClassName
           ? {
               backgroundColor: proc.tint,
               borderColor: "rgba(15, 23, 42, 0.12)",
             }
-          : undefined
-      }
+          : {}),
+      }}
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}
       aria-label={
