@@ -27,13 +27,11 @@ export const BASE_PROCESS_REGISTRY: MetaCrudRegistry = {
     {
       key: 'saveMaster',
       source: 'master',
-      dataBlock: 'DataBlock1',
       exportKey: { field: 'ProcSeq', scope: 'scalar' },
     },
     {
       key: 'saveDetail',
       source: 'detail',
-      dataBlock: 'DataBlock2',
       injectKeys: [{ field: 'ProcSeq', from: 'saveMaster', type: 'string' }],
     },
   ],

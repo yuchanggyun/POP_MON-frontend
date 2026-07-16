@@ -57,13 +57,11 @@ export const PROC_TYPE_REGISTRY: MetaCrudRegistry = {
     {
       key: 'saveMaster',
       source: 'master',
-      dataBlock: 'DataBlock1',
       exportKey: { field: 'ProcTypeSeq', scope: 'scalar' },
     },
     {
       key: 'saveItem',
       source: 'detail',
-      dataBlock: 'DataBlock2',
       injectKeys: [{ field: 'ProcTypeSeq', from: 'saveMaster', type: 'int' }],
     },
   ],

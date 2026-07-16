@@ -20,13 +20,11 @@ const PIPE: PipelineChain[] = [
   {
     key: 'saveMaster',
     source: 'master',
-    dataBlock: 'DataBlock1',
     exportKey: { field: 'ProcTypeSeq', scope: 'scalar' },
   },
   {
     key: 'saveItem',
     source: 'detail',
-    dataBlock: 'DataBlock2',
     injectKeys: [{ field: 'ProcTypeSeq', from: 'saveMaster', type: 'int' }],
     exportRows: true,
   },
@@ -36,7 +34,6 @@ const PIPE: PipelineChain[] = [
       fromChainOutput: 'saveItem',
       project: ['ProcTypeSeq', 'Serl', 'BizUnit', 'WC', 'TimeUnit', 'StdWorkTime'],
     },
-    dataBlock: 'DataBlock2',
   },
 ];
 const reg = { screenKey: 'procType', chainPipeline: PIPE } as never;

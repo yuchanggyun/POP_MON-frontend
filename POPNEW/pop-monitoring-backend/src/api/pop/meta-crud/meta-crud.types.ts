@@ -27,8 +27,6 @@ export interface PipelineChain {
   key: string;
   /** 페이로드 출처: 원본 배열 | 직전 체인 출력행 투영 */
   source: PipelineSource;
-  /** 봉투 데이터블록명 (chainDataBlocks와 동일 의미) */
-  dataBlock: string;
   /** keyBag[from].scalar[field] 스칼라 → 각 페이로드 행에 type대로 스탬프 */
   injectKeys?: { field: string; from: string; type: 'int' | 'string' }[];
   /** 실행 후 출력행(WorkingTag='A' && Number(field)>0 첫 행)에서 스칼라 키 캡처 → keyBag[key].scalar */

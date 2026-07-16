@@ -8,7 +8,7 @@ import {
   MetaCrudExecutor,
   WriteChainResult,
 } from '../meta-crud/meta-crud.executor';
-import { runPipeline } from '../meta-crud/meta-crud.pipeline';
+import { assertUnambiguousParent, runMasterDetailSave } from '../meta-crud/master-detail-save';
 import { PROC_TYPE_REGISTRY } from './proc-type.registry';
 import { ProcTypeRepository, LookupRow } from './proc-type.repository';
 import { validateMasterRows, validateDetailRows } from './dto/save.dto';
@@ -99,25 +99,22 @@ export class ProcTypeService {
     const hasMasterDelete = master.some((r) => r.WorkingTag === 'D');
 
     // 1) 모호한 부모키 조합 선제 거부(디테일이 있을 때만 — 부모 특정 필요, 화면3 동형)
-    if (detail.length > 0) {
-      if (selectedProcTypeSeq > 0 && aCount > 0)
-        throw new BadRequestException(
+    //    + 마스터 삭제(계단삭제)와 디테일 저장은 상충 — 계단삭제가 디테일을 지워버림
+    assertUnambiguousParent({
+      master,
+      detailCount: detail.length,
+      selectedParentSeq: selectedProcTypeSeq,
+      messages: {
+        aWithSelected:
           '신규 공정흐름유형(A)과 기존 유형의 디테일을 한 번에 저장할 수 없습니다 — 신규를 먼저 저장하세요',
-        );
-      if (aCount > 1)
-        throw new BadRequestException(
+        multipleA:
           '신규 공정흐름유형(A)이 여러 개라 디테일의 부모를 특정할 수 없습니다 — 하나씩 저장하세요',
-        );
-      if (aCount > 0 && hasMasterDelete)
-        throw new BadRequestException(
+        aWithDelete:
           '신규(A)와 삭제(D) 유형을 디테일과 함께 저장할 수 없습니다 — 흐름을 분리하세요',
-        );
-      // 마스터 삭제(계단삭제)와 디테일 저장은 상충 — 계단삭제가 디테일을 지워버림
-      if (hasMasterDelete)
-        throw new BadRequestException(
+        deleteWithDetail:
           '공정흐름유형 삭제(계단삭제)와 디테일 저장을 함께 요청할 수 없습니다 — 삭제만 요청하세요',
-        );
-    }
+      },
+    });
 
     // 2) 마스터 D: 마스터 Save가 master+Item만 ProcTypeSeq JOIN 계단삭제(recon §7-6).
     //    ⚠ 마스터 Save SP는 Sub를 손대지 않음(Task 7 실증) → 삭제된 Item의 Sub가 고아로 남음.
@@ -167,23 +164,15 @@ export class ProcTypeService {
     //    - selectedProcTypeSeq>0(기존 부모, 마스터 미변경/U): keyBag에 부모키 시드
     //    - Serl 피드포워드: saveItem 출력행이 채번 Serl을 행별 echo(ItemCheck SP L434-440: SET Serl=@Serl+DataSeq
     //      → SELECT * FROM #temp)한다. 서비스가 그 출력행에서 자원 6컬럼을 투영하되 D행은 제외(재삽입 방지).
-    const seedKeyBag: Record<
-      string,
-      { scalar?: Record<string, unknown>; rows?: Record<string, unknown>[] }
-    > =
-      selectedProcTypeSeq > 0
-        ? { saveMaster: { scalar: { ProcTypeSeq: selectedProcTypeSeq } } }
-        : {};
-    const pipe = await runPipeline(
-      this.executor,
-      PROC_TYPE_REGISTRY,
-      {
-        master: master as unknown as Record<string, unknown>[],
-        detail: detail as unknown as Record<string, unknown>[],
-      },
+    const pipe = await runMasterDetailSave({
+      executor: this.executor,
+      reg: PROC_TYPE_REGISTRY,
+      master: master as unknown as Record<string, unknown>[],
+      detail: detail as unknown as Record<string, unknown>[],
+      selectedParentSeq: selectedProcTypeSeq,
+      parentKeyField: 'ProcTypeSeq',
       userSeq,
-      seedKeyBag,
-    );
+    });
 
     // saveItem이 돌았으면(디테일 존재) Sub를 reconcile. D행 제외 투영으로 재삽입 방지 +
     // 전량-D면 빈 투영 → 센티넬이 전역 고아삭제만 트리거.

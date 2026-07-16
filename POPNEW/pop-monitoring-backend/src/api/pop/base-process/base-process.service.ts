@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MetaCrudExecutor } from '../meta-crud/meta-crud.executor';
-import { runPipeline } from '../meta-crud/meta-crud.pipeline';
+import { assertUnambiguousParent, runMasterDetailSave } from '../meta-crud/master-detail-save';
 import { BASE_PROCESS_REGISTRY } from './base-process.registry';
 import { BaseProcessRepository, LookupRow } from './base-process.repository';
 import {
@@ -71,25 +71,19 @@ export class BaseProcessService {
     const selectedProcSeq = Number(body?.selectedProcSeq ?? 0);
 
     // 0) 모호한 부모키 조합 선제 거부 (디테일이 있을 때만 — 부모키 특정 필요)
-    if (detail.length > 0) {
-      const aCount = master.filter((r) => r.WorkingTag === 'A').length;
-      const hasMasterDelete = master.some((r) => r.WorkingTag === 'D');
-      // 기존 공정 디테일 편집 중 신규 공정(A)까지 한 번에 저장 → 디테일이 새 공정으로 오귀속
-      if (selectedProcSeq > 0 && aCount > 0)
-        throw new BadRequestException(
+    assertUnambiguousParent({
+      master,
+      detailCount: detail.length,
+      selectedParentSeq: selectedProcSeq,
+      messages: {
+        aWithSelected:
           '신규 공정(A)과 기존 공정의 디테일을 한 번에 저장할 수 없습니다 — 신규 공정을 먼저 저장하세요',
-        );
-      // 신규 공정이 2개 이상 → 디테일 부모를 특정 불가
-      if (aCount > 1)
-        throw new BadRequestException(
+        multipleA:
           '신규 공정(A)이 여러 개라 디테일의 부모 공정을 특정할 수 없습니다 — 하나씩 저장하세요',
-        );
-      // 신규(A)+삭제(D) 혼재 → 흐름 모호
-      if (aCount > 0 && hasMasterDelete)
-        throw new BadRequestException(
+        aWithDelete:
           '신규(A)와 삭제(D) 공정을 디테일과 함께 저장할 수 없습니다 — 흐름을 분리하세요',
-        );
-    }
+      },
+    });
 
     // 1) 마스터 D 포함: FK 순서(디테일 먼저 → 고아 가드 → 마스터 나중)
     if (master.some((r) => r.WorkingTag === 'D')) {
@@ -125,23 +119,15 @@ export class BaseProcessService {
     }
 
     // A/U 키스레딩: selectedProcSeq>0면 부모키 시드, 마스터 A면 파이프라인이 채번 export.
-    const seedKeyBag: Record<
-      string,
-      { scalar?: Record<string, unknown>; rows?: Record<string, unknown>[] }
-    > =
-      selectedProcSeq > 0
-        ? { saveMaster: { scalar: { ProcSeq: selectedProcSeq } } }
-        : {};
-    const pipe = await runPipeline(
-      this.executor,
-      BASE_PROCESS_REGISTRY,
-      {
-        master: master as unknown as Record<string, unknown>[],
-        detail: detail as unknown as Record<string, unknown>[],
-      },
+    const pipe = await runMasterDetailSave({
+      executor: this.executor,
+      reg: BASE_PROCESS_REGISTRY,
+      master: master as unknown as Record<string, unknown>[],
+      detail: detail as unknown as Record<string, unknown>[],
+      selectedParentSeq: selectedProcSeq,
+      parentKeyField: 'ProcSeq',
       userSeq,
-      seedKeyBag,
-    );
+    });
     const masterResult = pipe.results.saveMaster ?? null;
     const detailResult = pipe.results.saveDetail ?? null;
     return { ok: pipe.ok, master: masterResult, detail: detailResult };
