@@ -17,17 +17,26 @@ export const waitingGridCols = (count: number): number =>
   Math.min(MAX_COLS, Math.max(MIN_COLS, Math.ceil(count / MAX_ROWS_PER_COL)));
 
 /**
+ * 카드 최소폭 (2026-07-16 클리핑 교정): 카드 1행 고정폭 합(상태뱃지 ≈96px +
+ * 부분진행 수량 "12/20" ≈66px + gap 16px) + 카드 px-3 24px ≈ 202px.
+ * 열수를 건수 기준으로 고정하면 4K 미만 해상도에서 카드가 이 폭 아래로
+ * 짜부라져 수량/D+n이 잘리고 가로 스크롤바가 생긴다 — 실제 폭 기준
+ * auto-fit으로 열수를 내리고 초과분은 세로 스크롤로 강등한다 (유실 없음).
+ * 4K(구역 내부 ≈920px)에서는 기존과 동일하게 4열이 유지된다.
+ */
+const CARD_MIN_PX = 210;
+
+/**
  * 공정 대기 전용 위치 섹션 (금일/실시간의 LocationSection과 분리 — 공용 표시 불변):
  * - 헤더: accent 세로바 + 위치명 + "호기 M대 · 대기 N건" 뱃지 (기존 문법 유지)
- * - 본문: cols 열 내부 그리드 (한 화면 수용). 데이터 폭증일은
- *   min-h-0 + overflow-y-auto로 컬럼 내부 스크롤 강등 (유실 없음).
+ * - 본문: 컨테이너 폭 적응형 내부 그리드 (카드 최소폭 보장). 데이터 폭증이나
+ *   낮은 해상도는 min-h-0 + overflow-y-auto로 컬럼 내부 스크롤 강등 (유실 없음).
  */
 export default function WaitingLocationSection({
   title,
   cards,
   accent,
   tint,
-  cols,
   skeleton,
   className,
 }: {
@@ -35,14 +44,11 @@ export default function WaitingLocationSection({
   cards: AtWaitingCard[];
   accent: string;
   tint: string;
-  /** 내부 카드 열수 — 미지정 시 waitingGridCols(cards.length) */
-  cols?: number;
   skeleton?: boolean;
   className?: string;
 }) {
   const accentDark = darkenAccent(accent);
   const unitCount = new Set(cards.map((card) => card.prodPlanSeq)).size;
-  const gridCols = cols ?? waitingGridCols(cards.length);
 
   return (
     <section
@@ -93,7 +99,7 @@ export default function WaitingLocationSection({
           <div
             className="grid gap-2"
             style={{
-              gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`,
+              gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${CARD_MIN_PX}px), 1fr))`,
             }}
           >
             {cards.map((card) => (

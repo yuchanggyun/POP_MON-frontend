@@ -42,11 +42,11 @@ export default function AtWaitingClient() {
   const waiting = useMemo(() => buildWaitingView(procStatus), [procStatus]);
   const showSkeleton = loading && waiting.totalCount === 0;
 
-  // 구역별 내부 칸수 → 4구역 폭을 칸수 비례(fr)로 배분해 카드 폭을 균질화
-  const colCounts = waiting.sections.map(({ cards }) =>
-    waitingGridCols(cards.length),
-  );
-  const gridTemplate = colCounts.map((c) => `${c}fr`).join(" ");
+  // 구역별 기준 칸수 → 4구역 폭을 칸수 비례(fr)로 배분해 카드 폭을 균질화
+  // (실제 내부 열수는 섹션이 자기 폭에 맞춰 auto-fit으로 결정)
+  const gridTemplate = waiting.sections
+    .map(({ cards }) => `${waitingGridCols(cards.length)}fr`)
+    .join(" ");
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F6F8FB] text-slate-900">
@@ -70,14 +70,13 @@ export default function AtWaitingClient() {
           className="grid min-h-0 flex-1 items-stretch gap-3"
           style={{ gridTemplateColumns: gridTemplate }}
         >
-          {waiting.sections.map(({ def, cards }, i) => (
+          {waiting.sections.map(({ def, cards }) => (
             <WaitingLocationSection
               key={def.procLocSeq}
               title={def.name}
               cards={cards}
               accent={def.accent}
               tint={def.tint}
-              cols={colCounts[i]}
               skeleton={showSkeleton}
             />
           ))}
