@@ -32,6 +32,11 @@ describe('auth repository (int)', () => {
     expect(u!.userName).toBe('유창균');
     expect(u!.userSeq).toBe(603);
     expect(u!.loginPwd).toHaveLength(128);
+    expect(u!.companySeq).toBe(1);
+    expect(typeof u!.empSeq).toBe('number');
+    expect(typeof u!.userType === 'string' || u!.userType === null).toBe(true);
+    expect(typeof u!.userName).toBe('string');
+    expect(typeof u!.userlimitDate).toBe('string'); // 운영 컬럼이 문자열임을 실증
   });
 
   it('미존재 ID → null', async () => {

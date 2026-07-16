@@ -34,13 +34,15 @@ export class AuthRepository {
     if (!r) return null;
     return {
       userSeq: Number(r.UserSeq),
+      // empSeq는 세션에 opaque하게만 실림(이 기능은 조인 미사용) → NULL은 0 센티널 허용.
       empSeq: r.EmpSeq == null ? 0 : Number(r.EmpSeq),
       companySeq: Number(r.CompanySeq),
       userId: (r.UserId ?? '').trim(),
       userName: (r.UserName ?? '').trim(),
       userType: r.UserType == null ? null : String(r.UserType).trim(),
       loginStatus: r.LoginStatus == null ? null : Number(r.LoginStatus),
-      userlimitDate: (r.UserlimitDate ?? '').trim(),
+      // UserlimitDate: 운영 스키마는 YYYYMMDD 문자열이나, 드라이버가 Date를 줄 가능성까지 방어(그 경우 만료체크 정규식 미스매치 = fail-open, 안전).
+      userlimitDate: r.UserlimitDate == null ? '' : String(r.UserlimitDate).trim(),
       loginPwd: (r.LoginPwd ?? '').trim(),
     };
   }
