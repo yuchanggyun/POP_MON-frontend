@@ -7,6 +7,7 @@ import { PopInRateProcRepository } from './in-rate.proc.repository';
 import { PopInRateQtyRepository } from './in-rate-qty.repository';
 import { PopInRateQtyProcRepository } from './in-rate-qty.proc.repository';
 import { PopInRateQtyCacheService } from './in-rate-qty.cache.service';
+import { PopInRateQtyWarmer } from './in-rate-qty.warmer';
 
 @Module({
   imports: [MssqlModule],
@@ -24,6 +25,7 @@ import { PopInRateQtyCacheService } from './in-rate-qty.cache.service';
       useExisting: PopInRateQtyProcRepository,
     },
     PopInRateQtyCacheService,
+    PopInRateQtyWarmer,
   ],
 })
 export class PopInRateModule {}
