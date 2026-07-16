@@ -85,6 +85,12 @@ export class LeadTimeResponseDto {
   @ApiProperty({ type: Number })
   factUnit!: number;
 
+  @ApiProperty({ enum: ['chkinfo', 'goodin'], description: '완성 산출 기준' })
+  completionBasis!: 'chkinfo' | 'goodin';
+
+  @ApiProperty({ type: String, description: '기준 표기용 라벨 (완성확인 | 생산입고)' })
+  completionBasisLabel!: string;
+
   @ApiProperty({ type: Number })
   months!: number;
 

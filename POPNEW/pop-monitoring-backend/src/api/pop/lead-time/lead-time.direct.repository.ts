@@ -4,29 +4,43 @@ import { MssqlService } from 'src/infra/mssql/mssql.service';
 import { PinoLogger } from 'nestjs-pino';
 import { LeadTimeRepository } from './lead-time.repository';
 import { LeadTimeUnitDbRow } from './lead-time.analysis.util';
+import { CompletionMode } from './lead-time.completion-mode';
 
 /**
- * 완성 호기 리드타임 조회 — HED 대시보드 CTE 준거 (dashboard.repository.ts):
+ * 완성 호기 리드타임 SQL — comp CTE만 mode로 분기, 나머지 공유.
+ * comp는 두 mode 모두 (ProdPlanSeq, cd) 스키마 → 하류 무변경.
  * - fu: 플랜 귀속 FactUnit = DailyWork MIN(FactUnit)
- * - comp: 완성일 = ChkInfo CompleteYN='1' MAX(CompleteDate) (MIN이면 음수화 — HED 실측)
+ * - comp(chkinfo): 완성일 = ChkInfo CompleteYN='1' MAX(CompleteDate) (MIN이면 음수화 — HED 실측)
+ * - comp(goodin): 완성일 = WorkOrder⋈GoodIn MAX(InDate)
  * - st: 시작일 = DailyWork MIN(WorkingSTDate)
  * - pl: 계획 시작/종료 + ModelSeq/SerialNo (EVDM_TPDPOPDailyProdPlan)
  * - 기종명: _TDAUMinor (POP ModelSeq는 _TDAModel 아님 — 원본 SP 준거)
- * EVDM compat 100: TRY_CONVERT 금지 → ISDATE+CONVERT 패턴. WITH(NOLOCK) 없이
- * (READ-ONLY 집계, hed 관용구 동일). 음수 리드타임은 결함 행 — 제외 + 카운트.
+ * EVDM compat 100 (ISDATE+CONVERT, PERCENTILE_CONT 불가). READ-ONLY.
  */
-const COMPLETED_UNITS_SQL = `
+export function buildCompletedUnitsSql(mode: CompletionMode): string {
+  const compCte =
+    mode === 'chkinfo'
+      ? `comp AS (
+  SELECT ProdPlanSeq, MAX(CompleteDate) AS cd
+  FROM EVDM_TPDPOPProcTypeChkInfo
+  WHERE CompanySeq = 1 AND CompleteYN = '1' AND ISDATE(NULLIF(CompleteDate, '')) = 1
+  GROUP BY ProdPlanSeq
+)`
+      : `comp AS (
+  SELECT w.ProdPlanSeq, MAX(g.InDate) AS cd
+  FROM _TPDSFCWorkOrder w
+  JOIN _TPDSFCGoodIn g ON g.CompanySeq = 1 AND g.WorkOrderSeq = w.WorkOrderSeq
+  WHERE w.CompanySeq = 1 AND ISDATE(NULLIF(g.InDate, '')) = 1
+  GROUP BY w.ProdPlanSeq
+)`;
+
+  return `
 SET NOCOUNT ON;
 ;WITH fu AS (
   SELECT ProdPlanSeq, MIN(FactUnit) AS fu
   FROM EVDM_TPDPOPDailyWork WHERE CompanySeq = 1 GROUP BY ProdPlanSeq
 ),
-comp AS (
-  SELECT ProdPlanSeq, MAX(CompleteDate) AS cd
-  FROM EVDM_TPDPOPProcTypeChkInfo
-  WHERE CompanySeq = 1 AND CompleteYN = '1' AND ISDATE(NULLIF(CompleteDate, '')) = 1
-  GROUP BY ProdPlanSeq
-),
+${compCte},
 st AS (
   SELECT ProdPlanSeq,
          MIN(CASE WHEN ISDATE(NULLIF(WorkingSTDate, '')) = 1
@@ -62,6 +76,7 @@ WHERE c.cd >= @FromYmd;
 SELECT * FROM #base WHERE ActualDays >= 0 ORDER BY CompleteDate DESC, ProdPlanSeq DESC;
 SELECT COUNT(*) AS excludedNegative FROM #base WHERE ActualDays < 0;
 `;
+}
 
 @Injectable()
 export class LeadTimeDirectRepository extends LeadTimeRepository {
@@ -76,6 +91,7 @@ export class LeadTimeDirectRepository extends LeadTimeRepository {
   async findCompletedUnits(
     factUnit: number,
     fromYmd: string,
+    mode: CompletionMode,
   ): Promise<{ rows: LeadTimeUnitDbRow[]; excludedNegative: number }> {
     if (!Number.isInteger(factUnit) || factUnit < 1 || factUnit > 10) {
       throw new Error(`Invalid factUnit: ${factUnit}`);
@@ -85,14 +101,14 @@ export class LeadTimeDirectRepository extends LeadTimeRepository {
     }
 
     this.logger.debug(
-      { event: 'db.query.call', operation: 'lead_time_units', factUnit, fromYmd },
+      { event: 'db.query.call', operation: 'lead_time_units', factUnit, fromYmd, mode },
       'query completed units',
     );
 
     const request = this.mssql.request();
     request.input('FactUnit', sql.Int, factUnit);
     request.input('FromYmd', sql.NChar(8), fromYmd);
-    const result = await request.query(COMPLETED_UNITS_SQL);
+    const result = await request.query(buildCompletedUnitsSql(mode));
 
     const rows = (result.recordsets?.[0] ?? []) as LeadTimeUnitDbRow[];
     const excludedNegative = Number(

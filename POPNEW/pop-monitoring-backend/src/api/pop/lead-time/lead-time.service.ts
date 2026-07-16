@@ -8,6 +8,10 @@ import {
   summarizeMonthlyTrend,
 } from './lead-time.analysis.util';
 import { LeadTimeRepository } from './lead-time.repository';
+import {
+  resolveCompletionMode,
+  completionBasisLabel,
+} from './lead-time.completion-mode';
 
 /** 완성확인 데이터가 유일하게 안정 적재되는 사업장 (2026-07-14 실측: CP 143호기) */
 const DEFAULT_FACT_UNIT = 2;
@@ -57,10 +61,12 @@ export class LeadTimeService {
     const now = new Date();
     const from = new Date(now.getFullYear(), now.getMonth() - months, now.getDate());
     const fromYmd = toYmd(from);
+    const mode = resolveCompletionMode(factUnit);
 
     const { rows, excludedNegative } = await this.repository.findCompletedUnits(
       factUnit,
       fromYmd,
+      mode,
     );
     const units = rows.map(mapUnitRow);
 
@@ -69,6 +75,7 @@ export class LeadTimeService {
         event: 'svc.pop_lead_time.built',
         factUnit,
         months,
+        mode,
         completedUnits: units.length,
         excludedNegative,
       },
@@ -79,6 +86,8 @@ export class LeadTimeService {
       factUnit,
       months,
       fromYmd,
+      completionBasis: mode,
+      completionBasisLabel: completionBasisLabel(mode),
       completedUnits: units.length,
       excludedNegative,
       units,
