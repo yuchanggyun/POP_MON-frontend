@@ -1,6 +1,9 @@
 // TARGET_COLS는 순수 모듈 slPartsAutoCodes.mjs에서 import한다.
 // 서버 전용 slPartsAuto.mjs를 import하면 mssql이 클라이언트 번들에 끌려온다.
 import { TARGET_COLS } from '../../lib/slPartsAutoCodes.mjs';
+// 형제 그리드(MasterGrid/ItemGrid/DetailGrids/StockModal/SimResultGrid)와 동일하게
+// 순수 포맷 헬퍼를 mrpCodes.mjs에서 재사용한다 — 로컬 재정의 금지(2026-07-16 최종 리뷰 수정 4).
+import { fmtQty, ymdDash } from '../../lib/mrpCodes.mjs';
 import styles from './SlPartsAuto.module.css';
 
 const BADGE_CLASS = {
@@ -9,8 +12,6 @@ const BADGE_CLASS = {
   notStockManaged: styles.badgeNotStockManaged,
   noWarehouse: styles.badgeNoWarehouse,
 };
-
-const fmtQty = (v) => (v === null || v === undefined ? '' : Number(v).toLocaleString());
 
 export default function TargetGrid({ rows, loading, error }) {
   if (error) return <div className={styles.error}>{error}</div>;
@@ -46,7 +47,9 @@ export default function TargetGrid({ rows, loading, error }) {
               <td key={c.key} className={c.kind === 'num' ? styles.num : undefined}>
                 {c.key === 'badgeLabel'
                   ? <span className={BADGE_CLASS[r.badge]}>{r.badgeLabel}</span>
-                  : c.kind === 'num' ? fmtQty(r[c.key]) : r[c.key]}
+                  : c.kind === 'num' ? fmtQty(r[c.key])
+                  : c.kind === 'ymd' ? ymdDash(r[c.key])
+                  : r[c.key]}
               </td>
             ))}
           </tr>

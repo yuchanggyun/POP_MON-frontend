@@ -35,6 +35,7 @@ export default function SlPartsAutoPage() {
       <p className={styles.sub}>
         전자결재 승인이 완료된 부품 국내수주 중 아직 거래명세서로 나가지 않은 잔량입니다.
         재고가 부족한 행은 선택할 수 없습니다.
+        선택 기능은 다음 단계(일괄 진행)에서 활성화됩니다.
       </p>
 
       <Filters months={months} onMonthsChange={setMonths} onQuery={handleQuery} loading={loading} />
