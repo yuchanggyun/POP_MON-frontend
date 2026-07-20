@@ -45,3 +45,19 @@
   padding: 24px 32px 40px; background: rgba(0,0,0,0.15); color: #fff; }
 .mgmtClose { position: absolute; top: -8px; right: 12px; color: #fff; cursor: pointer;
   text-decoration: underline; font-size: 13px; }
+
+/* --- SQL 탭 --- */
+.panel { display: flex; flex-direction: column; height: 100%; }
+.tabstrip { display: flex; gap: 4px; border-bottom: 1px solid #e2e2ea; margin-bottom: 10px; }
+.tab, .tabOn { padding: 6px 14px; cursor: pointer; border: 0; background: none; font-size: 13px; color: #555; border-bottom: 2px solid transparent; }
+.tabOn { color: #5b3fbf; border-bottom-color: #5b3fbf; font-weight: 600; }
+.sqlwrap { display: flex; gap: 12px; flex: 1; min-height: 0; }
+.splist { width: 320px; overflow-y: auto; border-right: 1px solid #eee; padding-right: 8px; }
+.spgroup { margin-bottom: 10px; }
+.spgroupHead { font-size: 11px; color: #999; margin: 6px 0 2px; }
+.spitem { padding: 4px 8px; cursor: pointer; border-radius: 4px; font-family: monospace; font-size: 12px; }
+.spitem:hover { background: #f0ecff; color: #5b3fbf; }
+.luabox { margin-top: 10px; font-size: 12px; }
+.luapre { background: #f7f7fb; padding: 8px; border-radius: 4px; overflow-x: auto; white-space: pre-wrap; font-size: 11px; }
+.spbody { flex: 1; overflow: auto; min-width: 0; }
+.spsrc { background: #1e1e2a; color: #e6e6f0; padding: 12px; border-radius: 6px; overflow: auto; font-size: 12px; white-space: pre; }
