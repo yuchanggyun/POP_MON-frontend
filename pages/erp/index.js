@@ -60,11 +60,14 @@ function SqlPanel({ pgmSeq }) {
         )}
       </div>
       <div className={s.spbody}>
-        {sp
-          ? (sp.loading ? <div className={s.wip}>불러오는 중…</div>
+        {sp ? (
+          <>
+            <div className={s.spgroupHead}>{sp.name}</div>
+            {sp.loading ? <div className={s.wip}>불러오는 중…</div>
              : sp.error ? <div className={s.wip}>SP 소스 조회 실패</div>
-             : <pre className={s.spsrc}>{sp.definition}</pre>)
-          : <div className={s.wip}>SP를 클릭하면 소스가 표시됩니다.</div>}
+             : <pre className={s.spsrc}>{sp.definition}</pre>}
+          </>
+        ) : <div className={s.wip}>SP를 클릭하면 소스가 표시됩니다.</div>}
       </div>
     </div>
   );
