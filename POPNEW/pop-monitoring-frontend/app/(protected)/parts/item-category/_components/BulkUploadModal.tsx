@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { BulkReport, bulkAssign } from "../_lib/api";
 import { BulkFileRow, downloadTemplate, parseBulkFile } from "../_lib/excel";
+import { groupBulkErrors } from "../_lib/bulkReasons";
 
 const BTN = "h-[26px] border border-[#9db6cf] bg-white px-3 text-[12px] font-bold disabled:opacity-40";
 
@@ -52,6 +53,19 @@ export function BulkUploadModal({ onClose, onApplied }: { onClose: () => void; o
               반영 예정 {report.validCount.toLocaleString()}건 / 오류 {report.errors.length.toLocaleString()}건
               {report.applied > 0 && ` / 반영됨 ${report.applied.toLocaleString()}건`}
             </div>
+            {report.errors.length > 0 && (
+              <div className="mb-2 space-y-1">
+                {groupBulkErrors(report.errors).map((g) => (
+                  <div key={g.reason} className="border border-[#e5a3a3] bg-[#fdf3f3] px-2 py-1">
+                    <div className="font-bold text-[#b02a2a]">
+                      🔴 {g.title} · {g.count.toLocaleString()}건
+                    </div>
+                    {g.cause && <div className="text-[#555]">{g.cause}</div>}
+                    {g.fix && <div className="text-[#1e6ad4]">→ {g.fix}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
             {report.errors.length > 0 && (
               <table className="mb-2 w-full border-collapse">
                 <thead><tr>
