@@ -15,3 +15,21 @@
 .badgeShort { background:#fdecea; color:#b3261e; border:1px solid #f2c2bc; border-radius:3px; padding:1px 8px; font-size:11px; font-weight:700; }
 .badgeNotStockManaged { background:#e8eef8; color:#2f4f9e; border:1px solid #c6d4ee; border-radius:3px; padding:1px 8px; font-size:11px; }
 .badgeNoWarehouse { background:#fdf3dc; color:#a06000; border:1px solid #ecd9a6; border-radius:3px; padding:1px 8px; font-size:11px; }
+
+.orderRow td {
+  background: #eef2f7;
+  font-weight: 600;
+  border-top: 2px solid #c8d2de;
+}
+.orderBadgeCell { text-align: left; }
+.lineCnt { color: #667; font-weight: 400; font-size: 12px; }
+.lineRow td:first-child { border-right: none; }
+.badgeMixedWh, .badgeOtherWh {
+  display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px;
+  background: #e8e8ee; color: #555a77;
+}
+.runBar { margin: 8px 0; }
+.runBtn {
+  padding: 6px 18px; border: 1px solid #b6c2d2; border-radius: 6px;
+  background: #f4f6f9; color: #8a94a6; cursor: not-allowed; font-size: 14px;
+}
