@@ -93,6 +93,20 @@ function toDateInputValue(v: unknown): string {
   return m ? m[1] : "";
 }
 
+// ⚠ 리뷰 수정(Critical): /schedule(evdm_SPDPOPProcTemplatView)은 전 행 PoPProcSeq=0/PoPProcSerl=0
+// 고정값을 반환한다(recon §3-B 확정) — useCrudGrid("PoPProcSerl")로 키잉하면 전 행 key="0"이 되어
+// (1) updateCell 한 셀 편집이 전 행 동일필드로 전파(공유 스케줄 오염) (2) groupHeaderKeys가 {"0"}로
+// 붕괴해 전 행이 readOnly로 잠긴다. EVDM_TPDPOPTemplatePlan의 실PK 5필드(TemplateSeq/TemplatProcNo/
+// ProcTypeSeq/ProcTypeProcNo/ProcSeq, save.dto.ts 주석과 일치)로 합성 유니크 키를 만들어 우회한다
+// (엔진 useCrudGrid 무변경 — Client 로컬 데이터 변환만). schedule/actual 양쪽 모두 같은 그리드
+// 정의(SSNew2)를 공유하므로 동일하게 적용한다.
+function withRowKey(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  return rows.map((r) => ({
+    ...r,
+    _rowKey: `${r.TemplateSeq}_${r.TemplatProcNo}_${r.ProcTypeSeq}_${r.ProcTypeProcNo}_${r.ProcSeq}`,
+  }));
+}
+
 const WRITE_ENABLED = true; // 게이트는 백엔드가 최종 차단(403) — UI는 시도 허용, 실패 메시지 표출
 
 export default function Client() {
@@ -124,7 +138,7 @@ export default function Client() {
   );
 
   const master = useCrudGrid("PoPProcSeq");
-  const detail = useCrudGrid("PoPProcSerl");
+  const detail = useCrudGrid("_rowKey"); // 합성 유니크 키(위 withRowKey 참조) — PoPProcSerl 고정값 우회
   const [search, setSearch] = useState<Record<string, string>>(EMPTY_SEARCH);
   const [lk, setLk] = useState<Lookups>({
     templates: [],
@@ -204,7 +218,7 @@ export default function Client() {
         `/api/pop/base/proc-template-plan/schedule?templateSeq=${templateSeq}`,
         anyRow,
       );
-      detail.load(data as unknown as Record<string, unknown>[]);
+      detail.load(withRowKey(data as unknown as Record<string, unknown>[]));
       setDetailMode("schedule");
       setScheduleTemplateSeq(templateSeq);
       setDetailSel(null);
@@ -241,7 +255,7 @@ export default function Client() {
         `/api/pop/base/proc-template-plan/actual?popProcSeq=${popProcSeq}`,
         anyRow,
       );
-      detail.load(data as unknown as Record<string, unknown>[]);
+      detail.load(withRowKey(data as unknown as Record<string, unknown>[]));
       setDetailMode("actual");
       setScheduleTemplateSeq(0);
       setDetailSel(null);
