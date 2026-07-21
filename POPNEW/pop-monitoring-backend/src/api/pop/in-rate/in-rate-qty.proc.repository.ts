@@ -147,16 +147,16 @@ CREATE TABLE #TMPPBOM (
     SerialNo NVARCHAR(200), Qty DECIMAL(19,5), BomQty DECIMAL(19,5), OrderQty DECIMAL(19,5),
     BomOrderSeq INT, BomOrderSerl INT, ItemSeq INT, IsStop NCHAR(2), POYN NCHAR(2),
     DelvQty DECIMAL(19,5), DelvInQty DECIMAL(19,5), ProdPlanSeq INT, ProdPlanNo NVARCHAR(100),
-    -- 회사 룰 4종 판정용 (2026-07-15). ⚠as-of 경로는 추적 SP를 쓰지 않고 문서일자 컷오프로
-    -- 납품/입고만 재현하므로, POReqQty/POQty는 **현재값**을 승계한다(시점 컷오프 미적용).
-    -- RequestDate는 계획 기반 마스터값이라 시점 무관. as-of 발주 추적은 향후 IDOrder 기반 확장 대상.
+    -- 회사 룰 4종 판정용 (2026-07-15). as-of 경로는 POReqQty/POQty를 0으로 시드하고
+    -- 아래 IDOrder 시점 추적(#EmuP1: 요청 IDOrder=1·ReqDate, 발주 IDOrder=3·PODate 컷오프)으로만
+    -- 채운다 — 그 시점에 발주/요청이 없었으면 0 유지(2026-07-15 확장). RequestDate는 계획 기반이라 시점 무관.
     POReqQty DECIMAL(19,5), POQty DECIMAL(19,5), RequestDate NVARCHAR(20));
 
 INSERT INTO #TMPPBOM
 SELECT A.OrderInfoSeq, A.BizUnit, A.SpecSeq, G.SpecSerl, AA.ModelSeq, AA.SerialNo,
        PBOM.Qty*A.Qty, PBOM.BomQty*A.Qty, PBOM.OrderQty, PBOM.BomOrderSeq, PBOM.BomOrderSerl,
        F.ItemSeq, PBOM.IsStop, PBOM.POYN, 0, 0, AA.ProdPlanSeq, AA.ProdPlanNo,
-       ISNULL(PBOM.POReqQty,0), ISNULL(PBOM.POQty,0), PBOM.RequestDate
+       0, 0, PBOM.RequestDate
 FROM Evdm_TPDSpecOrderInfoItem A
 JOIN Evdm_TPDSpecOrderInfo AA ON A.CompanySeq=AA.CompanySeq AND A.BizUnit=AA.BizUnit AND A.SpecSeq=AA.SpecSeq AND A.OrderInfoSeq=AA.OrderInfoSeq
 JOIN Evdm_TPDSpecD G ON A.CompanySeq=G.CompanySeq AND A.SpecSeq=G.SpecSeq AND A.SpecSerl=G.SpecSerl
@@ -181,12 +181,24 @@ SELECT BomOrderSeq, BomOrderSerl FROM #TMPPBOM;
 
 EXEC _SCOMProgressTracking 1, 'evdm_TPDSpecBomOrderBuyReq', '#Temp_Order', 'BomOrderSeq', 'BomOrderSerl', '';
 
+-- 시점 컷오프 (2026-07-15 확장 · 2026-07-21 안전지점):
+-- 납품(4)/입고(5)/발주(3)는 문서일자(DelvDate/DelvInDate/PODate) 컷오프로 그 시점 재현.
+-- ⚠구매요청(1)은 문서일자 컷오프 제거 — 원시 유무(POReqQty>0)만 근사한다.
+--   이유: _SCOMProgressTracking이 한 요청 문서를 다수 BomOrderSerl에 1:N 배분하고,
+--   추적 SP(EVDM_SPDBOMHubPOTracking)는 그 위에 순차 상한 배분을 얹어 최종 POReqQty를 만든다.
+--   #EmuP1 원시 SUM은 이 배분을 거치지 않아 요청 세부(요청/발주 미실시 분류)가 추적 SP와 갈린다
+--   (실측 규명 2026-07-21). 판정은 POReqQty>0 유무라 원시 SUM으로 대분류(미입고/예상)는 정합.
+--   요청 완전 정합(시점 배분)은 추적 SP 21KB 통째 시점컷 이식 필요 — 별도 세션 과제.
+--   (조사원장 docs/superpowers/specs/2026-07-15-in-rate-delays-logic-review.md §7)
 SELECT B.BomOrderSeq, B.BomOrderSerl,
+       SUM(CASE WHEN A.IDOrder=1 THEN A.Qty ELSE 0 END) AS POReqQty,
+       SUM(CASE WHEN A.IDOrder=3 AND ISNULL(PO.PODate,'') <= @asOf THEN A.Qty ELSE 0 END) AS POQty,
        SUM(CASE WHEN A.IDOrder=4 AND ISNULL(D4.DelvDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvQty,
        SUM(CASE WHEN A.IDOrder=5 AND ISNULL(D5.DelvInDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvInQty
 INTO #EmuP1
 FROM #TCOMProgressTracking A
 JOIN #Temp_Order B ON A.IDX_NO=B.IDX_NO
+LEFT JOIN _TPUORDPO PO ON A.IDOrder=3 AND PO.CompanySeq=1 AND PO.POSeq=A.Seq
 LEFT JOIN _TPUDelv D4 ON A.IDOrder=4 AND D4.CompanySeq=1 AND D4.DelvSeq=A.Seq
 LEFT JOIN _TPUDelvIn D5 ON A.IDOrder=5 AND D5.CompanySeq=1 AND D5.DelvInSeq=A.Seq
 GROUP BY B.BomOrderSeq, B.BomOrderSerl;
@@ -265,14 +277,18 @@ JOIN (SELECT A.OrderSeq, A.OrderSerl, A.Sort, A.BomOrderSeq, MIN(A.BomOrderSerl)
   ON C.OrderSeq=D.OrderSeq AND C.OrderSerl=D.OrderSerl AND C.Sort=D.Sort
 WHERE C.DelvRTN > 0 OR C.DelvInRTN > 0;
 
-SELECT BomOrderSeq, BomOrderSerl, SUM(DelvQty) AS DelvQty, SUM(DelvInQty) AS DelvInQty
+-- 발주/요청 시점값은 PASS1(BomOrder 직접 추적)만 산출 — PASS2(MRP 간접)는 납품/입고 보완 경로라 0.
+SELECT BomOrderSeq, BomOrderSerl,
+       SUM(POReqQty) AS POReqQty, SUM(POQty) AS POQty,
+       SUM(DelvQty) AS DelvQty, SUM(DelvInQty) AS DelvInQty
 INTO #EmuFinal
-FROM (SELECT BomOrderSeq, BomOrderSerl, DelvQty, DelvInQty FROM #EmuP1
+FROM (SELECT BomOrderSeq, BomOrderSerl, POReqQty, POQty, DelvQty, DelvInQty FROM #EmuP1
       UNION ALL
-      SELECT BomOrderSeq, BomOrderSerl, DelvQty, DelvInQty FROM #EmuP2) X
+      SELECT BomOrderSeq, BomOrderSerl, 0, 0, DelvQty, DelvInQty FROM #EmuP2) X
 GROUP BY BomOrderSeq, BomOrderSerl;
 
-UPDATE A SET A.DelvQty=B.DelvQty, A.DelvInQty=B.DelvInQty
+UPDATE A SET A.DelvQty=B.DelvQty, A.DelvInQty=B.DelvInQty,
+             A.POReqQty=B.POReqQty, A.POQty=B.POQty
 FROM #TMPPBOM A JOIN #EmuFinal B
   ON A.BomOrderSeq=B.BomOrderSeq AND A.BomOrderSerl=B.BomOrderSerl;
 
