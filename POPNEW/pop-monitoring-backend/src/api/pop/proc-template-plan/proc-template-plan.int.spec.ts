@@ -24,6 +24,11 @@ function bind(rq: sql.Request, xml: string, serviceSeq: number): void {
   rq.input('PgmSeq', sql.Int, 2003606);
 }
 
+/** SP 내부 ORDER BY 의존 제거 — via/direct 양쪽에 동일 비교키(JSON 직렬화)로 대칭 정렬(화면5 int spec 선례). */
+function sortRows(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  return [...rows].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}
+
 describe('proc-template-plan (int)', () => {
   let app: INestApplication | null = null;
   let service: ProcTemplatePlanService;
@@ -55,17 +60,38 @@ describe('proc-template-plan (int)', () => {
     const rows = direct.recordset as Record<string, unknown>[];
     expect(via.length).toBe(rows.length);
     expect(via.length).toBeGreaterThan(0);
-    via.forEach((r, i) => expect(r).toEqual(rows[i]));
+    const sortedVia = sortRows(via);
+    const sortedDirect = sortRows(rows);
+    sortedVia.forEach((r, i) => expect(r).toEqual(sortedDirect[i]));
   });
 
-  it('candidates = evdm_SPDPOPProcPlanQuery 전컬럼 일치 (빈 파라미터, ServiceSeq 2003098)', async () => {
-    const via = await service.candidates({});
+  it('candidates = evdm_SPDPOPProcPlanQuery 전컬럼 일치 (유효 FactUnit/날짜창, ServiceSeq 2003098, N>0)', async () => {
+    // ⚠ 빈 파라미터(FactUnit/SrtDate/EndDate 전부 '')는 SP의 `SP.SrtDate >= @SrtDate AND SP.SrtDate <= @EndDate`가
+    // 강제조건(OR 없음)이라 빈 문자열 매칭 시 0행 → 공허통과(vacuous pass)가 되어 ServiceSeq 2003098 override
+    // 배선/봉투가 틀려도 잡아내지 못함(리뷰 지적). Item.AssetSeq=2 조인 조건을 충족하는 실측 행 1건을
+    // 결정적으로 선택해 그 FactUnit/SrtDate(=EndDate, 1일 폭)로 호출 → N>0 보장.
+    const pick = await mssql.request().query(
+      `SELECT TOP 1 SP.FactUnit, SP.SrtDate
+       FROM _TPDMPSDailyProdPlan AS SP
+       JOIN _TDAItem AS Item ON SP.CompanySeq = Item.CompanySeq AND SP.ItemSeq = Item.ItemSeq AND Item.AssetSeq = 2
+       JOIN _TDAFactUnit AS Fact ON SP.CompanySeq = Fact.CompanySeq AND SP.FactUnit = Fact.FactUnit
+       WHERE SP.CompanySeq = 1
+       ORDER BY SP.ProdPlanSeq DESC`);
+    const picked = pick.recordset?.[0] as { FactUnit?: unknown; SrtDate?: unknown } | undefined;
+    expect(picked?.FactUnit).toBeDefined();
+    const factUnit = Number(picked!.FactUnit);
+    const srtDate = String(picked!.SrtDate).trim();
+
+    const via = await service.candidates({ factUnit: String(factUnit), srtDate, endDate: srtDate });
     const rq = mssql.request();
-    bind(rq, '<ROOT><DataBlock1><FactUnit></FactUnit><SrtDate></SrtDate><EndDate></EndDate><ProdPlanNo></ProdPlanNo><ModelSeq>0</ModelSeq><ItemClassSeq>0</ItemClassSeq><TemplateSeq>0</TemplateSeq></DataBlock1></ROOT>', 2003098);
+    bind(rq, `<ROOT><DataBlock1><FactUnit>${factUnit}</FactUnit><SrtDate>${srtDate}</SrtDate><EndDate>${srtDate}</EndDate><ProdPlanNo></ProdPlanNo><ModelSeq>0</ModelSeq><ItemClassSeq>0</ItemClassSeq><TemplateSeq>0</TemplateSeq></DataBlock1></ROOT>`, 2003098);
     const direct = await rq.execute('evdm_SPDPOPProcPlanQuery');
     const rows = direct.recordset as Record<string, unknown>[];
     expect(via.length).toBe(rows.length);
-    via.forEach((r, i) => expect(r).toEqual(rows[i]));
+    expect(via.length).toBeGreaterThan(0);
+    const sortedVia = sortRows(via);
+    const sortedDirect = sortRows(rows);
+    sortedVia.forEach((r, i) => expect(r).toEqual(sortedDirect[i]));
   });
 
   it('lookups: 5리스트 비어있지 않음', async () => {
@@ -93,6 +119,8 @@ describe('proc-template-plan (int)', () => {
     const rows = direct.recordset as Record<string, unknown>[];
     expect(via.length).toBe(rows.length);
     expect(via.length).toBeGreaterThan(0);
-    via.forEach((r, i) => expect(r).toEqual(rows[i]));
+    const sortedVia = sortRows(via);
+    const sortedDirect = sortRows(rows);
+    sortedVia.forEach((r, i) => expect(r).toEqual(sortedDirect[i]));
   });
 });
