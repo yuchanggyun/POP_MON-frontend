@@ -171,6 +171,11 @@ export default function OverviewClient() {
     .flatMap((d) => d.overdue)
     .sort((a, b) => b.overdueDays - a.overdueDays || a.progressPct - b.progressPct);
   const dueSoonTotal = unitDigests.reduce((s, d) => s + d.dueSoon.length, 0);
+  // 지연 위험(예측) — 출하예정(공정계획) 대비 남은 표준공수 부족 호기. CPT·특장만(AT는 전용화면 규칙)
+  const riskCounts = [0, 1].map(
+    (i) => (unitQs[i].data ?? []).filter((u) => u.risk === "위험" && u.progressPct < 100).length,
+  );
+  const riskTotal = riskCounts[0] + riskCounts[1];
   const criticalTotal = bnDigests.reduce((s, d) => s + d.criticalCount, 0);
   const openErrorRows = (pe?.rows ?? [])
     .filter((r) => !r.isClosed)
@@ -207,6 +212,14 @@ export default function OverviewClient() {
           value={String(dueSoonTotal)}
           sub="이번 주 내 계획종료 도래"
           tone={dueSoonTotal > 0 ? "amber" : "green"}
+          href="/pop/unit-progress"
+        />
+        <Kpi
+          label="지연 위험 (예측)"
+          unit="호기"
+          value={String(riskTotal)}
+          sub={`CPT ${riskCounts[0]} · 특장 ${riskCounts[1]} — 남은 표준공수 > 출하예정까지 잔여일`}
+          tone={riskTotal > 0 ? "red" : "green"}
           href="/pop/unit-progress"
         />
         <Kpi

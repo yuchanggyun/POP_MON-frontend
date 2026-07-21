@@ -145,6 +145,8 @@ const unitSchema = z
     doneProcs: num,
     totalProcs: num,
     progressPct: num,
+    // 납기 지연 예측 (2026-07-21 스펙, additive — 구백엔드 호환 optional)
+    risk: z.enum(["높음", "보통", "위험", "판정불가"]).optional(),
   })
   .loose();
 export type UnitRow = z.infer<typeof unitSchema>;
