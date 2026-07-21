@@ -3,6 +3,18 @@
   "pgmId": "FrmPDProcTemplatePlan_POP_evdm",
   "caption": "POP 공정템플릿계획_evdm",
   "route": "pop/base/proc-template-plan",
+  "_manualAugmentation": {
+    "reason": "재추출(extract_screen_meta.py --pgm-seq 2003606)이 마스터 그리드(SSNew)와 검색폼 6/7필드를 여전히 캡처 못함 — _TCAPgmControls/_TCAPgmSheets에 해당 컨트롤 자체가 물리적으로 존재하지 않음(실측 확인, 2026-07-21). recon §2/§3-A(docs/pop-meta-crud/recon/2026-07-20-proc-template-plan-recon.md) 근거로 수동 보강.",
+    "realControls": ["fltProdPlanSeq", "fltTemplateSeq", "txtTemplateName", "SSNew2 전체 17컬럼"],
+    "syntheticControls": ["cboFactUnit/fltFactUnit", "datSrtDate", "datEndDate", "txtProdPlanNo", "txtModelName/fltModelSeq", "txtItemClassMName/fltItemClassSeq", "grids[0] SSNew(마스터) 20컬럼", "actions[] 초기조회(evdm_SPDPOPProcPlanQuery)"],
+    "codeHelpConstSourcing": {
+      "FactUnit=60001": "screen6 자체엔 없음 — 모듈 전역 관행(_TCAPgmControls FactUnitName 418건 중 다수, sibling 2003590/2003819 cmbBizUnit과 동일)",
+      "ModelName=2000084": "screen6 자체엔 없음 — sibling 2003590(plan-create)/2003819(plan-update)의 txtModelNameS 실측값과 동일(Lua mtd6_exec4 필드명 정확히 일치)",
+      "ItemClassMName=18098": "screen6 자체엔 없음 — sibling 2003590/2003819의 txtItemClassMNameS 실측값과 동일. ⚠주의: 브리프 초안의 추정치(19998/2000084)는 틀렸음 — 2000084는 실제로 Model에 대응, ItemClass는 18098이 실제값",
+      "TemplateName=2000141": "screen6 자체 _TCAPgmControls 실측(ControlSeq=177, txtTemplateName) — Step4 쿼리로 재확인",
+      "ProcLocName=2000140": "screen6 자체 SSNew2 col11 실측"
+    }
+  },
   "searchControls": [
     {
       "name": "fltProdPlanSeq",
@@ -30,9 +42,316 @@
       "dataField": "TemplateName",
       "maxLength": 0,
       "codeHelpConst": 2000141
+    },
+    {
+      "name": "fltFactUnit",
+      "caption": "생산사업장코드",
+      "widget": "hidden",
+      "dataBlock": "DataBlock1",
+      "dataField": "FactUnit",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "cboFactUnit",
+      "caption": "생산사업장",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "FactUnitName",
+      "maxLength": 0,
+      "codeHelpConst": 60001
+    },
+    {
+      "name": "datSrtDate",
+      "caption": "시작일",
+      "widget": "date",
+      "dataBlock": "DataBlock1",
+      "dataField": "SrtDate",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "datEndDate",
+      "caption": "종료일",
+      "widget": "date",
+      "dataBlock": "DataBlock1",
+      "dataField": "EndDate",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtProdPlanNo",
+      "caption": "생산계획번호",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProdPlanNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "fltModelSeq",
+      "caption": "기종코드",
+      "widget": "hidden",
+      "dataBlock": "DataBlock1",
+      "dataField": "ModelSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtModelName",
+      "caption": "기종",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ModelName",
+      "maxLength": 0,
+      "codeHelpConst": 2000084
+    },
+    {
+      "name": "fltItemClassSeq",
+      "caption": "품목중분류코드",
+      "widget": "hidden",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemClassSeq",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemClassMName",
+      "caption": "품목중분류",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemClassMName",
+      "maxLength": 0,
+      "codeHelpConst": 18098
     }
   ],
   "grids": [
+    {
+      "name": "SSNew",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "PoPProcSeq",
+          "dataField": "PoPProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "ProdPlanSeq",
+          "dataField": "ProdPlanSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "생산계획번호",
+          "dataField": "ProdPlanNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "생산사업장코드",
+          "dataField": "FactUnit",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "생산사업장",
+          "dataField": "FactUnitName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "품목Seq",
+          "dataField": "ItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "품목번호",
+          "dataField": "ItemNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "품목명",
+          "dataField": "ItemName",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "생산계획수량",
+          "dataField": "ProdQty",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "시작일자",
+          "dataField": "SrtDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "종료일자",
+          "dataField": "EndDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "품목중분류코드",
+          "dataField": "ItemClassSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "품목중분류",
+          "dataField": "ItemClassMName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 18098,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 14,
+          "title": "기종코드",
+          "dataField": "ModelSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 15,
+          "title": "기종",
+          "dataField": "ModelName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 2000104,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 16,
+          "title": "호기",
+          "dataField": "SerialNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 17,
+          "title": "템플릿코드",
+          "dataField": "TemplateSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 18,
+          "title": "템플릿",
+          "dataField": "TemplateName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 2000141,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 19,
+          "title": "공정계획시작일",
+          "dataField": "ProcSrtDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 20,
+          "title": "출하일",
+          "dataField": "ShipDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
     {
       "name": "SSNew2",
       "addRowsCount": 0,
@@ -228,6 +547,21 @@
     }
   ],
   "actions": [
+    {
+      "event": "초기조회(Init)",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "evdm_SPDPOPProcPlanQuery",
+          "serviceSeq": 2003098,
+          "methodSeq": 1,
+          "via": "direct",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
     {
       "event": "조회",
       "visible": true,
