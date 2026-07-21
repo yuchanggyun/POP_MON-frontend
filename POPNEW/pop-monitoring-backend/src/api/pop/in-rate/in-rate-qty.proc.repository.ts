@@ -148,8 +148,8 @@ CREATE TABLE #TMPPBOM (
     BomOrderSeq INT, BomOrderSerl INT, ItemSeq INT, IsStop NCHAR(2), POYN NCHAR(2),
     DelvQty DECIMAL(19,5), DelvInQty DECIMAL(19,5), ProdPlanSeq INT, ProdPlanNo NVARCHAR(100),
     -- 회사 룰 4종 판정용 (2026-07-15). as-of 경로는 POReqQty/POQty를 0으로 시드하고
-    -- 아래 IDOrder 시점 추적(#EmuP1: 요청 IDOrder=1·ReqDate, 발주 IDOrder=3·PODate 컷오프)으로만
-    -- 채운다 — 그 시점에 발주/요청이 없었으면 0 유지(2026-07-15 확장). RequestDate는 계획 기반이라 시점 무관.
+    -- 아래 #EmuP1에서 채운다: 발주(IDOrder=3)는 PODate 시점컷, 요청(IDOrder=1)은 원시 유무 SUM
+    -- (2026-07-21 안전지점 — 요청 시점 배분은 추적 SP 이식 필요, §7). RequestDate는 계획 기반이라 시점 무관.
     POReqQty DECIMAL(19,5), POQty DECIMAL(19,5), RequestDate NVARCHAR(20));
 
 INSERT INTO #TMPPBOM
