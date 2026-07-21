@@ -132,8 +132,10 @@ GROUP BY F.ModelSeq, F.SerialNo, F.ProcTypeName;
 
 /**
  * 기준일(as-of) 변형: 위 QTY_SQL 의 `EXEC EVDM_SPDBOMHubPOTracking` 대신
- * 추적 로직을 셋기반으로 재현하되 납품/입고를 문서 일자(nchar 'YYYYMMDD') <= @asOf 로 컷오프한다.
- * 2026-07-08 실DB 검증: @99991231(전 시점) 결과가 원 EXEC 와 전수 393,762행 0불일치.
+ * 추적 SP 전체(PASS1 직접 체인 + PASS2 MRP 순차상한 배분)를 셋기반으로 재현하되
+ * 요청/발주/납품/입고를 각 헤더 문서일자(nchar 'YYYYMMDD') <= @asOf 로 컷오프한다.
+ * 2026-07-21 실DB 검증: @99991231(전 시점) 결과가 원 EXEC 와 전수 394,435행
+ * 4필드(POReqQty/POQty/DelvQty/DelvInQty) 0불일치 (2026-07-08 납품/입고 검증의 확장).
  * 불출도 _TPDMMOutM.MatOutDate <= @asOf 로 컷오프.
  */
 const QTY_SQL_ASOF = `
@@ -148,8 +150,9 @@ CREATE TABLE #TMPPBOM (
     BomOrderSeq INT, BomOrderSerl INT, ItemSeq INT, IsStop NCHAR(2), POYN NCHAR(2),
     DelvQty DECIMAL(19,5), DelvInQty DECIMAL(19,5), ProdPlanSeq INT, ProdPlanNo NVARCHAR(100),
     -- 회사 룰 4종 판정용 (2026-07-15). as-of 경로는 POReqQty/POQty를 0으로 시드하고
-    -- 아래 #EmuP1에서 채운다: 발주(IDOrder=3)는 PODate 시점컷, 요청(IDOrder=1)은 원시 유무 SUM
-    -- (2026-07-21 안전지점 — 요청 시점 배분은 추적 SP 이식 필요, §7). RequestDate는 계획 기반이라 시점 무관.
+    -- 추적 SP 완전 이식(2026-07-21 §7)으로 채운다: 요청(IDOrder=1·ReqDate)/발주(IDOrder=3·PODate)
+    -- 시점컷 + PASS2(MRP) 발주 순차상한 배분. 전수 394,435행 SP 대조 0 diff(@99991231).
+    -- RequestDate는 계획 기반이라 시점 무관.
     POReqQty DECIMAL(19,5), POQty DECIMAL(19,5), RequestDate NVARCHAR(20));
 
 INSERT INTO #TMPPBOM
@@ -181,23 +184,19 @@ SELECT BomOrderSeq, BomOrderSerl FROM #TMPPBOM;
 
 EXEC _SCOMProgressTracking 1, 'evdm_TPDSpecBomOrderBuyReq', '#Temp_Order', 'BomOrderSeq', 'BomOrderSerl', '';
 
--- 시점 컷오프 (2026-07-15 확장 · 2026-07-21 안전지점):
--- 납품(4)/입고(5)/발주(3)는 문서일자(DelvDate/DelvInDate/PODate) 컷오프로 그 시점 재현.
--- ⚠구매요청(1)은 문서일자 컷오프 제거 — 원시 유무(POReqQty>0)만 근사한다.
---   이유: _SCOMProgressTracking이 한 요청 문서를 다수 BomOrderSerl에 1:N 배분하고,
---   추적 SP(EVDM_SPDBOMHubPOTracking)는 그 위에 순차 상한 배분을 얹어 최종 POReqQty를 만든다.
---   #EmuP1 원시 SUM은 이 배분을 거치지 않아 요청 세부(요청/발주 미실시 분류)가 추적 SP와 갈린다
---   (실측 규명 2026-07-21). 판정은 POReqQty>0 유무라 원시 SUM으로 대분류(미입고/예상)는 정합.
---   요청 완전 정합(시점 배분)은 추적 SP 21KB 통째 시점컷 이식 필요 — 별도 세션 과제.
---   (조사원장 docs/superpowers/specs/2026-07-15-in-rate-delays-logic-review.md §7)
+-- 시점 컷오프 (2026-07-21 추적 SP 완전 이식, 조사원장 §7):
+-- 요청(1)/발주(3)/납품(4)/입고(5)를 각 헤더 문서일자(ReqDate/PODate/DelvDate/DelvInDate)
+-- <= @asOf 로 컷오프해 그 시점을 재현한다. 원SP PASS1의 POReqQty는 원시 SUM(배분 없음)이므로
+-- 헤더일자 컷만으로 구조 동형 — 전수 394,435행 SP 대조 0 diff(@99991231 실측).
 SELECT B.BomOrderSeq, B.BomOrderSerl,
-       SUM(CASE WHEN A.IDOrder=1 THEN A.Qty ELSE 0 END) AS POReqQty,
+       SUM(CASE WHEN A.IDOrder=1 AND ISNULL(RQ.ReqDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS POReqQty,
        SUM(CASE WHEN A.IDOrder=3 AND ISNULL(PO.PODate,'') <= @asOf THEN A.Qty ELSE 0 END) AS POQty,
        SUM(CASE WHEN A.IDOrder=4 AND ISNULL(D4.DelvDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvQty,
        SUM(CASE WHEN A.IDOrder=5 AND ISNULL(D5.DelvInDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvInQty
 INTO #EmuP1
 FROM #TCOMProgressTracking A
 JOIN #Temp_Order B ON A.IDX_NO=B.IDX_NO
+LEFT JOIN _TPUORDPOReq RQ ON A.IDOrder=1 AND RQ.CompanySeq=1 AND RQ.POReqSeq=A.Seq
 LEFT JOIN _TPUORDPO PO ON A.IDOrder=3 AND PO.CompanySeq=1 AND PO.POSeq=A.Seq
 LEFT JOIN _TPUDelv D4 ON A.IDOrder=4 AND D4.CompanySeq=1 AND D4.DelvSeq=A.Seq
 LEFT JOIN _TPUDelvIn D5 ON A.IDOrder=5 AND D5.CompanySeq=1 AND D5.DelvInSeq=A.Seq
@@ -223,12 +222,16 @@ GROUP BY C.OrderSeq, C.OrderSerl, C.OrderSubSerl, C.Sort;
 
 EXEC _SCOMProgressTracking 1, 'EVDM_TPDBomHubMRPBuyReqDetail', '#Temp_Order2', 'OrderSeq', 'OrderSerl', 'OrderSubSerl';
 
+-- PASS2도 발주(IDOrder=2·PODate)를 시점컷 — 원SP는 PASS2에서 ApproReq/PO/Delv/DelvIn
+-- 4열 전부 순차상한 배분하며, 최종 POQty = PASS1 원시 + PASS2 배분 합산이다(2026-07-21 이식).
 SELECT B.OrderSeq, B.OrderSerl, B.Sort,
+       SUM(CASE WHEN A.IDOrder=2 AND ISNULL(P2.PODate,'') <= @asOf THEN A.Qty ELSE 0 END) AS POQty,
        SUM(CASE WHEN A.IDOrder=3 AND ISNULL(D3.DelvDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvQty,
        SUM(CASE WHEN A.IDOrder=4 AND ISNULL(D4.DelvInDate,'') <= @asOf THEN A.Qty ELSE 0 END) AS DelvInQty
 INTO #Grp2
 FROM #TCOMProgressTracking A
 JOIN #Temp_Order2 B ON A.IDX_NO=B.IDX_NO
+LEFT JOIN _TPUORDPO P2 ON A.IDOrder=2 AND P2.CompanySeq=1 AND P2.POSeq=A.Seq
 LEFT JOIN _TPUDelv D3 ON A.IDOrder=3 AND D3.CompanySeq=1 AND D3.DelvSeq=A.Seq
 LEFT JOIN _TPUDelvIn D4 ON A.IDOrder=4 AND D4.CompanySeq=1 AND D4.DelvInSeq=A.Seq
 GROUP BY B.OrderSeq, B.OrderSerl, B.Sort;
@@ -241,6 +244,9 @@ GROUP BY A.BomOrderSeq, A.BomOrderSerl, A.OrderSeq, A.OrderSerl, A.OrderQty, A.S
 
 /* 순차 상한 배분: 그룹(OrderSeq,OrderSerl,Sort) 내 (BomOrderSeq,BomOrderSerl) 순 누적 */
 SELECT L.BomOrderSeq, L.BomOrderSerl,
+       CASE WHEN G.POQty - ISNULL(CB.CumBefore,0) <= 0 THEN 0
+            WHEN G.POQty - ISNULL(CB.CumBefore,0) >= L.OrderQty THEN L.OrderQty
+            ELSE G.POQty - ISNULL(CB.CumBefore,0) END AS POQty,
        CASE WHEN G.DelvQty - ISNULL(CB.CumBefore,0) <= 0 THEN 0
             WHEN G.DelvQty - ISNULL(CB.CumBefore,0) >= L.OrderQty THEN L.OrderQty
             ELSE G.DelvQty - ISNULL(CB.CumBefore,0) END AS DelvQty,
@@ -257,11 +263,13 @@ OUTER APPLY (SELECT SUM(L2.OrderQty) AS CumBefore
                      OR (L2.BomOrderSeq = L.BomOrderSeq AND L2.BomOrderSerl < L.BomOrderSerl))) CB;
 
 /* 잔량 → 그룹 내 최소 라인 귀속 (원SP #Temp_Update 재현) */
-INSERT INTO #EmuP2 (BomOrderSeq, BomOrderSerl, DelvQty, DelvInQty)
+INSERT INTO #EmuP2 (BomOrderSeq, BomOrderSerl, POQty, DelvQty, DelvInQty)
 SELECT D.BomOrderSeq, D.BomOrderSerl,
+       CASE WHEN C.PORTN > 0 THEN C.PORTN ELSE 0 END,
        CASE WHEN C.DelvRTN > 0 THEN C.DelvRTN ELSE 0 END,
        CASE WHEN C.DelvInRTN > 0 THEN C.DelvInRTN ELSE 0 END
 FROM (SELECT G.OrderSeq, G.OrderSerl, G.Sort,
+             G.POQty    - ISNULL(T.TotQty,0) AS PORTN,
              G.DelvQty  - ISNULL(T.TotQty,0) AS DelvRTN,
              G.DelvInQty - ISNULL(T.TotQty,0) AS DelvInRTN
         FROM #Grp2 G
@@ -275,16 +283,16 @@ JOIN (SELECT A.OrderSeq, A.OrderSerl, A.Sort, A.BomOrderSeq, MIN(A.BomOrderSerl)
           ON A.OrderSeq=B.OrderSeq AND A.OrderSerl=B.OrderSerl AND A.BomOrderSeq=B.BomOrderSeq AND A.Sort=B.Sort
        GROUP BY A.OrderSeq, A.OrderSerl, A.Sort, A.BomOrderSeq) D
   ON C.OrderSeq=D.OrderSeq AND C.OrderSerl=D.OrderSerl AND C.Sort=D.Sort
-WHERE C.DelvRTN > 0 OR C.DelvInRTN > 0;
+WHERE C.PORTN > 0 OR C.DelvRTN > 0 OR C.DelvInRTN > 0;
 
--- 발주/요청 시점값은 PASS1(BomOrder 직접 추적)만 산출 — PASS2(MRP 간접)는 납품/입고 보완 경로라 0.
+-- 요청(POReq)은 PASS1 전용(원SP도 PASS2 기여 0). 발주/납품/입고는 PASS1+PASS2 합산.
 SELECT BomOrderSeq, BomOrderSerl,
        SUM(POReqQty) AS POReqQty, SUM(POQty) AS POQty,
        SUM(DelvQty) AS DelvQty, SUM(DelvInQty) AS DelvInQty
 INTO #EmuFinal
 FROM (SELECT BomOrderSeq, BomOrderSerl, POReqQty, POQty, DelvQty, DelvInQty FROM #EmuP1
       UNION ALL
-      SELECT BomOrderSeq, BomOrderSerl, 0, 0, DelvQty, DelvInQty FROM #EmuP2) X
+      SELECT BomOrderSeq, BomOrderSerl, 0, POQty, DelvQty, DelvInQty FROM #EmuP2) X
 GROUP BY BomOrderSeq, BomOrderSerl;
 
 UPDATE A SET A.DelvQty=B.DelvQty, A.DelvInQty=B.DelvInQty,
