@@ -1,0 +1,17 @@
+.page { padding: 16px; font-size: 13px; color: #222; }
+.title { font-size: 17px; font-weight: 700; margin: 0 0 12px; }
+.scopeBadge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 10px; background: #eef4ff; color: #2456b8; font-size: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
+.field { display: flex; flex-direction: column; gap: 2px; }
+.field label { font-size: 11px; color: #666; }
+.input { border: 1px solid #ccc; border-radius: 4px; padding: 5px 8px; font-size: 13px; width: 130px; }
+.btn { background: #2456b8; color: #fff; border: 0; border-radius: 4px; padding: 7px 16px; font-size: 13px; cursor: pointer; }
+.btn:disabled { background: #9db4dd; cursor: default; }
+.tableWrap { overflow-x: auto; border: 1px solid #ddd; border-radius: 6px; }
+.table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+.table th { position: sticky; top: 0; background: #f5f7fa; border-bottom: 1px solid #ddd; padding: 6px 10px; text-align: left; font-weight: 600; }
+.table td { border-bottom: 1px solid #eee; padding: 5px 10px; }
+.table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.error { color: #b3261e; margin: 12px 0; }
+.empty { color: #888; padding: 24px; text-align: center; }
+.count { color: #666; margin: 8px 0; }
