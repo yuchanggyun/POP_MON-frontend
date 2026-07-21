@@ -26,3 +26,23 @@
 .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 10px; }
 .pager button { padding: 4px 12px; border: 1px solid #ccc; background: #fff; border-radius: 4px; cursor: pointer; }
 .pager button:disabled { opacity: .4; cursor: default; }
+
+.detailWrap { display: flex; gap: 12px; align-items: flex-start; }
+.detailMain { flex: 1; min-width: 0; }
+.panel { width: 340px; flex-shrink: 0; border: 1px solid #ddd; border-radius: 8px; padding: 12px; background: #fafbfc; position: sticky; top: 12px; }
+.panelHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+.field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 12px; color: #444; }
+.field select, .field textarea, .field input { padding: 5px 7px; border: 1px solid #ccc; border-radius: 4px; font: inherit; }
+.panelActions { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.saveBtn { padding: 6px 16px; background: #1d4ed8; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+.saveBtn:disabled { opacity: .5; cursor: default; }
+.msg { font-size: 12px; color: #166534; }
+.chainBox { display: flex; gap: 6px; align-items: center; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 4px; padding: 6px 8px; margin: 8px 0; }
+.chainText { flex: 1; font-size: 12px; color: #9a3412; word-break: break-all; }
+.copyBtn { flex-shrink: 0; padding: 3px 8px; border: 1px solid #fdba74; background: #fff; border-radius: 4px; cursor: pointer; font-size: 11px; }
+.timeline { margin-top: 10px; border-top: 1px solid #eee; padding-top: 8px; }
+.timelineHead { font-size: 11px; color: #888; margin-bottom: 6px; }
+.logRow { display: flex; gap: 6px; font-size: 11px; padding: 2px 0; border-bottom: 1px dashed #eee; }
+.logField { color: #64748b; min-width: 84px; }
+.logVal { flex: 1; word-break: break-all; }
+.logMeta { color: #aaa; white-space: nowrap; }
