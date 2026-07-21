@@ -10,6 +10,7 @@ export default function SlCreditDetailPage() {
   const { custSeq, currSeq } = router.query;
   const [data, setData] = useState(null);
   const [bizUnit, setBizUnit] = useState(0);
+  const [allBizUnits, setAllBizUnits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [simAmt, setSimAmt] = useState('');
@@ -26,6 +27,9 @@ export default function SlCreditDetailPage() {
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || '조회 실패');
         setData(json.data);
+        if (bizUnit === 0) {
+          setAllBizUnits([...new Set([...json.data.orders, ...json.data.invoices].map((x) => x.BizUnit))]);
+        }
       } catch (e) { setError(e.message); } finally { setLoading(false); }
     })();
   }, [router.isReady, custSeq, currSeq, bizUnit]);
@@ -41,11 +45,6 @@ export default function SlCreditDetailPage() {
     const limit = Number(h.MaxCredit) + Number(h.SpecCredit);
     const used = ar + (includeNote ? note : 0) + ord + inv;
     return { includeNote, ar, note, ord, inv, limit, used, remain: limit - used };
-  }, [data]);
-
-  const bizUnits = useMemo(() => {
-    if (!data) return [];
-    return [...new Set([...data.orders, ...data.invoices].map((x) => x.BizUnit))];
   }, [data]);
 
   async function runSimulate() {
@@ -69,10 +68,10 @@ export default function SlCreditDetailPage() {
       <p className={styles.sub}>
         기준일 {ymdDash(String(h.StdDate).trim())} · 미수누계 기산 {h.AccInitYM}~ ·
         수주/명세서 유효기간 {h.AvailMon}개월({ymdDash(String(h.FromDate).trim())}~)
-        {bizUnits.length > 1 && (
+        {allBizUnits.length >= 1 && (
           <> · 사업부문 <select value={bizUnit} onChange={(e) => setBizUnit(Number(e.target.value))}>
             <option value={0}>전체</option>
-            {bizUnits.map((b) => <option key={b} value={b}>{b}</option>)}
+            {allBizUnits.map((b) => <option key={b} value={b}>{b}</option>)}
           </select></>
         )}
       </p>
@@ -80,10 +79,14 @@ export default function SlCreditDetailPage() {
       <div className={styles.cards}>
         <div className={styles.card}><div className={styles.k}>한도 (여신+특별)</div><div className={styles.v}>{fmtAmt(sums.limit)}</div></div>
         <div className={styles.card}><div className={styles.k}>사용액 합계</div><div className={styles.v}>{fmtAmt(sums.used)}</div></div>
-        <div className={`${styles.card} ${sums.remain < 0 ? styles.over : ''}`}>
+        <div className={`${styles.card} ${sums.remain < 0 && sums.limit !== 0 ? styles.over : ''}`}>
           <div className={styles.k}>잔여액</div><div className={styles.v}>{fmtAmt(sums.remain)}</div>
         </div>
       </div>
+      {sums.limit === 0 && (
+        <p><span className={`${styles.badge} ${styles.none}`}>통제 제외</span>{' '}
+          <span className={styles.note}>여신한도 미등록 — 저장 시 여신 체크 없음</span></p>
+      )}
 
       <div className={styles.section}>
         <h2>수주 시뮬레이션 — 저장 전에 미리 확인</h2>
@@ -91,7 +94,7 @@ export default function SlCreditDetailPage() {
           <label>사업부문
             <select value={simBu} onChange={(e) => setSimBu(e.target.value)}>
               <option value="">선택</option>
-              {bizUnits.map((b) => <option key={b} value={b}>{b}</option>)}
+              {allBizUnits.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
           </label>
           <label>수주금액(VAT 포함) <input value={simAmt} onChange={(e) => setSimAmt(e.target.value)} placeholder="3255000" /></label>
