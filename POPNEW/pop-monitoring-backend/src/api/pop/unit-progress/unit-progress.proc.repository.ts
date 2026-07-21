@@ -135,10 +135,18 @@ export class UnitProgressProcRepository extends UnitProgressRepository {
                SUM(CASE WHEN dw.ProdPlanSeq IS NOT NULL
                          AND wk.ProdPlanSeq IS NULL
                          AND er.ProdPlanSeq IS NULL
-                    THEN 1 ELSE 0 END) AS done
+                    THEN 1 ELSE 0 END) AS done,
+               -- 납기 예측(2026-07-21 스펙): 출하예정 = 공정계획 MAX(EndDate) · 남은표준공수 = 미완료 공정 합
+               MAX(P.MaxEndDate) AS shipDate,
+               SUM(CASE WHEN dw.ProdPlanSeq IS NOT NULL
+                         AND wk.ProdPlanSeq IS NULL
+                         AND er.ProdPlanSeq IS NULL
+                    THEN 0 ELSE ISNULL(SI.StdWorkMin, 0) END) AS remainStdMin
         FROM (
           -- 표시 제외 공정('비가동' 등)은 진행률 집계에서도 제외 (상세 assembleDetail과 일치)
-          SELECT DISTINCT P.ProdPlanSeq, P.PoPProcSeq, P.ProcTypeSeq, P.ProcSeq
+          SELECT P.ProdPlanSeq, P.PoPProcSeq, P.ProcTypeSeq, P.ProcSeq,
+                 MAX(CASE WHEN RTRIM(ISNULL(P.EndDate, '')) LIKE '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
+                      THEN RTRIM(P.EndDate) END) AS MaxEndDate
           FROM EVDM_TPDPOPDailyProdPlan P WITH(NOLOCK)
           LEFT JOIN EVDM_TPDPOPProcType PT WITH(NOLOCK)
             ON PT.CompanySeq = P.CompanySeq AND PT.ProcTypeSeq = P.ProcTypeSeq
@@ -151,7 +159,10 @@ export class UnitProgressProcRepository extends UnitProgressRepository {
             AND ISNULL(PT.ProcTypeName, '') NOT LIKE @ExcludeLike
             AND ISNULL(BP.ProcName, '') NOT LIKE @ExcludeLike
             AND ISNULL(L.ProcLocName, '') NOT LIKE @ExcludeLike
+          GROUP BY P.ProdPlanSeq, P.PoPProcSeq, P.ProcTypeSeq, P.ProcSeq
         ) P
+        LEFT JOIN ${STD_WORK_MIN_CTE} SI
+          ON SI.ProcTypeSeq = P.ProcTypeSeq AND SI.ProcSeq = P.ProcSeq
         LEFT JOIN (
           SELECT DISTINCT W.ProdPlanSeq, W.PoPProcSeq, W.ProcTypeSeq, W.ProcSeq
           FROM EVDM_TPDPOPDailyWork W WITH(NOLOCK)

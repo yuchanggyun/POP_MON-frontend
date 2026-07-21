@@ -42,6 +42,10 @@ export interface RawProgressRow {
   ProdPlanSeq: number;
   total: number;
   done: number;
+  /** 공정계획행 MAX(EndDate, 8자리만) — MPS 더미(특장 364일)와 달리 실질 출하예정 (2026-07-21 스펙 §0b) */
+  shipDate?: string | null;
+  /** 미완료(대표상태≠done) 공정 표준공수 합(분). 리스트 done과 동일 기준 */
+  remainStdMin?: number | null;
 }
 
 /** 공정 계획행 (EVDM_TPDPOPDailyProdPlan ⋈ TemplateItem ⋈ ProcType ⋈ Location ⋈ BaseProcess) */
@@ -177,6 +181,11 @@ export interface UnitListItem {
   doneProcs: number;
   totalProcs: number;
   progressPct: number;
+  /** 납기 지연 예측 (additive, 상세 shipRisk 승계 — 2026-07-21 스펙) */
+  shipDate: string | null;
+  remainDays: number | null;
+  remainStdDays: number;
+  risk: '높음' | '보통' | '위험' | '판정불가';
 }
 
 /** 호기(SerialNo) → 숫자 정렬키(비정형이면 큰 값) */
@@ -261,12 +270,21 @@ export function dedupeAndRenumber(rows: RawUnitRow[]): RawUnitRow[] {
 export function assembleUnits(
   sp1Rows: RawUnitRow[],
   progressRows: RawProgressRow[],
+  today: Date = new Date(),
 ): UnitListItem[] {
   const prog = new Map(progressRows.map((p) => [p.ProdPlanSeq, p]));
+  const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const items = sp1Rows.map((r) => {
     const p = prog.get(r.ProdPlanSeq);
     const done = p?.done ?? 0;
     const total = p?.total ?? 0;
+    // 납기 예측: 상세 buildSummary와 동일 산식 (shipDate 8자리만 유효, 여유 = 잔여 − 남은표준일)
+    const ship = (p?.shipDate ?? '').trim();
+    const shipDate = /^\d{8}$/.test(ship) ? ship : null;
+    const remainDays = shipDate
+      ? Math.round((ymdToDate(shipDate).getTime() - base.getTime()) / DAY_MS)
+      : null;
+    const remainStdDays = Math.round(((p?.remainStdMin ?? 0) / WORKDAY_MIN) * 10) / 10;
     return {
       qno: 0, // 정렬 후 재부여
       prodPlanSeq: r.ProdPlanSeq,
@@ -280,6 +298,10 @@ export function assembleUnits(
       doneProcs: done,
       totalProcs: total,
       progressPct: progressPct(done, total),
+      shipDate,
+      remainDays,
+      remainStdDays,
+      risk: shipRisk(remainDays, remainStdDays),
     };
   });
   items.sort((a, b) =>
@@ -461,7 +483,16 @@ function buildSummary(
   today: Date,
 ): UnitDetailSummary {
   const doneProcs = cards.filter((c) => c.status === 'done').length;
-  const stdKnown = cards.filter((c) => c.stdMin != null);
+  // 표준공수 합산은 공정 단위 1회 — 재계획 다행이면 카드는 여러 장이나 표준은 중복 가산하지 않는다
+  // (2026-07-21 납기 게이트 실측: 553252 공정 929 계획행 2건 → 상세 +5.0일 부풀림. 리스트 DISTINCT와 정합)
+  const seenStdKeys = new Set<string>();
+  const stdCards = cards.filter((c, i) => {
+    const k = planKey(planRows[i] ?? { PoPProcSeq: -i, ProcTypeSeq: -1, ProcSeq: -1 });
+    if (seenStdKeys.has(k)) return false;
+    seenStdKeys.add(k);
+    return true;
+  });
+  const stdKnown = stdCards.filter((c) => c.stdMin != null);
   const stdTotalMin = stdKnown.length
     ? stdKnown.reduce((a, c) => a + (c.stdMin ?? 0), 0)
     : null;
@@ -476,7 +507,7 @@ function buildSummary(
     : null;
   const remainStdDays =
     Math.round(
-      (cards
+      (stdCards
         .filter((c) => c.status !== 'done')
         .reduce((a, c) => a + (c.stdMin ?? 0), 0) /
         WORKDAY_MIN) * 10,

@@ -187,6 +187,39 @@ describe('assembleUnits', () => {
     ]);
     expect(units.map((u) => u.qno)).toEqual([1, 2, 3, 4]); // 항상 number 1..N
   });
+
+  // CP/FE 납기 지연 예측 (2026-07-21 스펙): 리스트 레벨 shipRisk 부착
+  it('납기 리스크 부착: shipDate/remainDays/remainStdDays/risk (기준일 고정, shipRisk 승계)', () => {
+    const today = new Date(2026, 6, 21); // 2026-07-21
+    const r = (seq: number): RawUnitRow => ({
+      QNo: 1, ModelSeq: 1, ModelName: 'M', SerialNo: String(seq), ProdPlanNo: `P${seq}`,
+      ProdPlanSeq: seq, ProdPlanSrtDate: '', ProdPlanEndDate: '', RecentWorkingDate: null,
+    });
+    const units = assembleUnits(
+      [r(1), r(2), r(3), r(4)],
+      [
+        // 위험: 잔여 31일 < 남은표준 116.3일 (55,824분/480)
+        { ProdPlanSeq: 1, total: 10, done: 2, shipDate: '20260821', remainStdMin: 55824 },
+        // 높음: 잔여 42일 − 남은표준 30.0일 = 여유 12 ≥ 3
+        { ProdPlanSeq: 2, total: 10, done: 5, shipDate: '20260901', remainStdMin: 14400 },
+        // 보통: 잔여 42일 − 남은표준 40.0일 = 여유 2 (0 ≤ 여유 < 3)
+        { ProdPlanSeq: 3, total: 10, done: 5, shipDate: '20260901', remainStdMin: 19200 },
+        // 판정불가: 비정형 shipDate
+        { ProdPlanSeq: 4, total: 10, done: 5, shipDate: '2026', remainStdMin: 480 },
+      ],
+      today,
+    );
+    const bySeq = new Map(units.map((u) => [u.prodPlanSeq, u]));
+    expect(bySeq.get(1)).toMatchObject({
+      shipDate: '20260821', remainDays: 31, remainStdDays: 116.3, risk: '위험',
+    });
+    expect(bySeq.get(2)).toMatchObject({ remainDays: 42, remainStdDays: 30, risk: '높음' });
+    expect(bySeq.get(3)).toMatchObject({ remainDays: 42, remainStdDays: 40, risk: '보통' });
+    expect(bySeq.get(4)).toMatchObject({ shipDate: null, remainDays: null, risk: '판정불가' });
+    // 진행률 행 자체가 없는 호기(고아) → 판정불가 (기존 0/0 관용구와 정합)
+    const orphan = assembleUnits([r(9)], [], today)[0];
+    expect(orphan).toMatchObject({ shipDate: null, remainDays: null, remainStdDays: 0, risk: '판정불가' });
+  });
 });
 
 describe('assembleDetail', () => {
@@ -246,6 +279,16 @@ describe('assembleDetail', () => {
       inputAt: '20260701 08:00', outputAt: '20260701 16:30',
       workMin: 480, workerCnt: 2, status: 'done',
     });
+  });
+
+  it('재계획 다행(동일 공정키 계획행 2개): 표준공수 합산은 공정 단위 1회 — 리스트 배치와 정합 (2026-07-21 게이트 실측)', () => {
+    // 공정 11/101/6 이 다른 날짜로 한 번 더 계획됨 (재계획) — 카드 2장, 표준공수는 1회만
+    const dup = { ...base.planRows[1], SrtDate: '20260710', SrtTime: '08:00', EndDate: '20260715', EndTime: '17:00' };
+    const d = assembleDetail({ ...base, planRows: [...base.planRows, dup] }, new Date(2026, 6, 10));
+    expect(d.summary.stdTotalMin).toBe(1080); // 540+540 — 중복행 미가산
+    // 미완료 표준: 공정11(error, 540) 1회 + 공정20(null) → 540/480 = 1.1
+    expect(d.summary.remainStdDays).toBe(1.1);
+    expect(d.summary.shipDate).toBe('20260715'); // 출하예정은 중복행 포함 MAX(EndDate)
   });
 
   it('계획 시각 전무 → 표준/달성률/출하일 null, risk 판정불가', () => {

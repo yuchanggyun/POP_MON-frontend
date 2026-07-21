@@ -147,4 +147,42 @@ describe('unit-progress (int, 실DB)', () => {
       );
     }
   });
+
+  // CP/FE 납기 예측 게이트 (2026-07-21 스펙 §4-1): 리스트 배치 = 상세 산출 완전일치
+  it('납기 예측 게이트: 리스트 배치(shipDate·remainStdDays·risk) ↔ 상세 assembleDetail 일치 — CPT·특장 표본', async () => {
+    const now = new Date();
+    const month = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+    let checked = 0;
+    for (const factUnit of [2, 3]) {
+      const rows = await repo.fetchUnits({ factUnit, month, modelSeq: 0, serialNo: '' });
+      if (rows.length === 0) continue;
+      const progress = await repo.fetchProgress(rows.map((r) => r.ProdPlanSeq));
+      const units = assembleUnits(rows, progress, now);
+      // 판정 가능 표본 우선 + 판정불가 1건(있으면)도 대조
+      const judged = units.filter((u) => u.shipDate != null).slice(0, 2);
+      const noShip = units.find((u) => u.shipDate == null);
+      for (const u of [...judged, ...(noShip ? [noShip] : [])]) {
+        const input = await repo.fetchDetail(u.prodPlanSeq);
+        if (input.planRows.length === 0) continue; // 공정계획 자체가 없는 고아 — 상세 404 케이스
+        const d = assembleDetail(input, now);
+        expect({ seq: u.prodPlanSeq, ship: u.shipDate, remain: u.remainDays, risk: u.risk }).toEqual({
+          seq: u.prodPlanSeq, ship: d.summary.shipDate, remain: d.summary.remainDays, risk: d.summary.risk,
+        });
+        // 남은표준일: 리스트=DISTINCT 공정 단위, 상세=카드(계획행) 단위 — 동일해야 정상.
+        // 다르면 동일 공정 다계획행(재계획) 케이스이므로 게이트에서 드러낸다.
+        expect(u.remainStdDays).toBe(d.summary.remainStdDays);
+        checked++;
+        // eslint-disable-next-line no-console
+        console.log(
+          `[납기게이트] fu=${factUnit} seq=${u.prodPlanSeq} ${u.modelName}#${u.serialNo}`,
+          `ship=${u.shipDate} remain=${u.remainDays} std=${u.remainStdDays} risk=${u.risk} (상세 일치)`,
+        );
+      }
+      // 분포 로그 (스펙 §4-4)
+      const dist = units.reduce((a: Record<string, number>, x) => ({ ...a, [x.risk]: (a[x.risk] ?? 0) + 1 }), {});
+      // eslint-disable-next-line no-console
+      console.log(`[납기분포] fu=${factUnit} units=${units.length}`, JSON.stringify(dist));
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
 });
