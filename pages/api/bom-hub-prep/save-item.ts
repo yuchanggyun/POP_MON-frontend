@@ -48,7 +48,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
   try {
     const pool = await getPool();
     const out = await savePrepItem(pool, {
-      companySeq: sess.companySeq ?? 1,
+      companySeq: 1, // 조회 경로가 전부 CompanySeq=1 하드코딩 → 쓰기 키도 1로 맞춰야 조회에 보임(단일회사)
       orderInfoSeq, specSerl,
       prepStatus: b.prepStatus, pendingReason: reason, replyNote: reply,
       ownerUserSeq: b.ownerUserSeq, dueDate,
