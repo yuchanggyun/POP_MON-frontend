@@ -1,0 +1,98 @@
+// /scm/prod-results — 생산실적조회(SCM) 웹 전환 (원화면 1016). 데이터는 fetch만.
+import { useCallback, useEffect, useState } from 'react';
+import Head from 'next/head';
+import styles from '../Scm.module.css';
+
+function ymd(d) {
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}${mm}${dd}`;
+}
+function defaultRange() {
+  const to = new Date();
+  const fr = new Date(to.getTime() - 6 * 86400000); // 최근 7일 (실적은 대량 — 짧은 기본창)
+  return { dateFr: ymd(fr), dateTo: ymd(to) };
+}
+
+// 컬럼 키는 SP 실출력 확인 후 확정(Step 6) — 초기값은 입력계약 기반 후보
+const COLS = [
+  { key: 'WorkDate', label: '작업일' },
+  { key: 'WorkOrderNo', label: '작업지시번호' },
+  { key: 'GoodItemNo', label: '품번' },
+  { key: 'GoodItemName', label: '품명' },
+  { key: 'ProcName', label: '공정' },
+  { key: 'EmpName', label: '작업자' },
+  { key: 'CustSeq', label: '거래처', num: true },
+];
+
+export default function ScmProdResultsPage() {
+  const [filters, setFilters] = useState(() => ({ ...defaultRange(), goodItemNo: '', goodItemName: '', workOrderNo: '' }));
+  const [rows, setRows] = useState(null);
+  const [scope, setScope] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError(null);
+    try {
+      const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v !== ''));
+      const r = await fetch(`/api/scm/prod-results/list?${qs}`);
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      setRows(j.rows); setScope(j.scope);
+    } catch (e) {
+      setError(e.message); setRows(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [filters]);
+
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k) => (e) => setFilters((f) => ({ ...f, [k]: e.target.value }));
+
+  return (
+    <div className={styles.page}>
+      <Head><title>생산실적조회 — SCM</title></Head>
+      <h1 className={styles.title}>
+        생산실적조회(SCM)
+        {scope?.forced && <span className={styles.scopeBadge}>내 거래처 데이터만 표시</span>}
+      </h1>
+      <div className={styles.filters}>
+        <div className={styles.field}><label>작업일 From (YYYYMMDD)</label>
+          <input className={styles.input} value={filters.dateFr} onChange={set('dateFr')} /></div>
+        <div className={styles.field}><label>작업일 To</label>
+          <input className={styles.input} value={filters.dateTo} onChange={set('dateTo')} /></div>
+        <div className={styles.field}><label>품번</label>
+          <input className={styles.input} value={filters.goodItemNo} onChange={set('goodItemNo')} /></div>
+        <div className={styles.field}><label>품명</label>
+          <input className={styles.input} value={filters.goodItemName} onChange={set('goodItemName')} /></div>
+        <div className={styles.field}><label>작업지시번호</label>
+          <input className={styles.input} value={filters.workOrderNo} onChange={set('workOrderNo')} /></div>
+        <button className={styles.btn} onClick={load} disabled={loading}>{loading ? '조회 중…' : '조회'}</button>
+      </div>
+      {error && <div className={styles.error}>{error}</div>}
+      {rows && (
+        <>
+          <div className={styles.count}>{rows.length.toLocaleString()}건</div>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead><tr>{COLS.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    {COLS.map((c) => (
+                      <td key={c.key} className={c.num ? styles.num : undefined}>
+                        {c.num && typeof r[c.key] === 'number' ? r[c.key].toLocaleString() : String(r[c.key] ?? '')}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {rows.length === 0 && <div className={styles.empty}>조회 결과가 없습니다</div>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
