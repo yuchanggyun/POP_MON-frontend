@@ -66,7 +66,7 @@ export default function UnitDetail({ bizUnit, specSeq, unit, onBack }) {
               // ⚠️ 품번 칸에는 실존 품번만. ItemNo의 비-품번 텍스트는 '사유'로 (spec §2.5)
               const reason = pendingReasonFromItemNo(r);
               return (
-                <tr key={r.SpecSerl} className={s.row} onClick={() => setSelected(r)}>
+                <tr key={r.SpecSerl} className={s.row} onClick={() => setSelected({ ...r, OrderInfoSeq: unit.OrderInfoSeq })}>
                   <td>{r.GroupKindName}</td>
                   <td>{buildManageGroupName(r.ControlNo, r.ManageCodeName)}</td>
                   <td>{r.SpecDetailNameK || r.SpecDetailName}</td>
