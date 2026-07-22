@@ -660,13 +660,24 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
       // ③ 실 WorkSeq 재채번 + 이관 (행별. FactUnit 필수 — NULL INSERT 사고 전례)
       let transferred = 0;
       for (const w of virtWorks) {
+        // 기존 채번 채널 재사용(.206 실측): 라이브 Check SP·MultiStart SP와 동일한
+        // _SCOMCreateSeq(_TCOMCreateSeqMax 카운터, 행 X락으로 전 라이터 직렬화).
+        // 반환값 = 이전 MaxSeq → 할당 seq = 반환+1 (MultiStart의 SET WorkSeq=@NewWorkSeq+1 관행).
+        // 카운터 드리프트(카운터<실MAX) 시 기존행 충돌 위험 → 방어 검증 후 실패 시 롤백.
         const seqReq = new sql.Request(tx);
         const seqRes = await seqReq.query(`
-          SELECT ISNULL(MAX(WorkSeq), 0) + 1 AS NextWorkSeq
-          FROM EVDM_TPDPOPDailyWork WITH (UPDLOCK, HOLDLOCK)
-          WHERE CompanySeq = 1
+          DECLARE @Seq INT;
+          EXEC @Seq = _SCOMCreateSeq 1, N'EVDM_TPDPOPDailyWork', 'WorkSeq', 1;
+          SELECT @Seq + 1 AS NextWorkSeq,
+                 (SELECT ISNULL(MAX(WorkSeq), 0) FROM EVDM_TPDPOPDailyWork WHERE CompanySeq = 1) AS CurMax;
         `);
         const workSeq = Number(seqRes.recordset[0]['NextWorkSeq']);
+        const curMax = Number(seqRes.recordset[0]['CurMax']);
+        if (workSeq <= curMax) {
+          throw new BadRequestException(
+            `채번 카운터가 실데이터보다 뒤처져 있습니다 (채번 ${workSeq} <= MAX ${curMax}) — 관리자 확인 필요.`,
+          );
+        }
 
         const iReq = new sql.Request(tx);
         iReq.input('WorkSeq', sql.Int, workSeq);
