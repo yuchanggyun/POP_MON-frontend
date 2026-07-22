@@ -50,12 +50,13 @@ export interface ApplyResult extends ApplyPreview {
   applySeq: number;
 }
 
-/** kind 배지: keep=회색·replace=파랑·add=초록·drop=취소선(brief §UI요구사항 고정 매핑). */
+/** kind 배지: keep=neutral(회색 아웃라인)·replace=info(파랑)·add=pmx-chip-new(페트롤)·drop=pmx-chip-del(위험, 취소선)
+ *  (brief §UI요구사항 고정 매핑 — Steelworks Console 토큰으로 조화). */
 export const KIND_BADGE: Record<ApplyStepKind, { label: string; cls: string }> = {
-  keep: { label: "유지", cls: "bg-gray-100 text-gray-600 border-gray-300" },
-  replace: { label: "교체", cls: "bg-blue-50 text-blue-700 border-blue-300" },
-  add: { label: "추가", cls: "bg-emerald-50 text-emerald-700 border-emerald-300" },
-  drop: { label: "삭제", cls: "bg-red-50 text-red-600 border-red-300" },
+  keep: { label: "유지", cls: "pmx-chip pmx-chip-neutral" },
+  replace: { label: "교체", cls: "pmx-chip pmx-chip-info" },
+  add: { label: "추가", cls: "pmx-chip pmx-chip-new" },
+  drop: { label: "삭제", cls: "pmx-chip pmx-chip-del" },
 };
 
 export function kindBadge(kind: ApplyStepKind): { label: string; cls: string } {
@@ -64,7 +65,9 @@ export function kindBadge(kind: ApplyStepKind): { label: string; cls: string } {
 
 /** drop 행은 취소선 텍스트로 표시(brief §UI요구사항). */
 export function kindTextCls(kind: ApplyStepKind): string {
-  return kind === "drop" ? "text-gray-400 line-through" : "text-gray-700";
+  return kind === "drop"
+    ? "text-[var(--pmx-faint)] line-through"
+    : "text-[var(--pmx-ink)]";
 }
 
 /** nchar(16) 'YYYYMMDD'(RTRIM 후) → 'YYYY-MM-DD' 표기 — proc-flow-manage/_lib/api.ts formatYmd 동형 로컬 사본. */

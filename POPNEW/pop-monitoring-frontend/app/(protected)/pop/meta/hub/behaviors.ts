@@ -69,22 +69,21 @@ export function topUsageByPlanCount(usage: HubUsageEntry[], limit: number): HubU
     .slice(0, limit);
 }
 
-/** 상태 배지: D=초안/A=활성/R=폐기(스튜디오와 동일 매핑, 로컬 미러). version/status가 null이면 '—'. */
+/** 상태 배지: D=초안/A=활성/R=폐기(스튜디오와 동일 매핑, 로컬 미러). version/status가 null이면 '—'.
+ *  Steelworks Console 토큰: D=info(파랑) · A=pmx-chip-new(페트롤) · R=neutral(회색 아웃라인). */
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  D: { label: "초안", cls: "bg-gray-100 text-gray-600 border-gray-300" },
-  A: { label: "활성", cls: "bg-emerald-50 text-emerald-700 border-emerald-300" },
-  R: { label: "폐기", cls: "bg-red-50 text-red-600 border-red-300" },
+  D: { label: "초안", cls: "pmx-chip pmx-chip-info" },
+  A: { label: "활성", cls: "pmx-chip pmx-chip-new" },
+  R: { label: "폐기", cls: "pmx-chip pmx-chip-neutral" },
 };
-const UNKNOWN_STATUS_BADGE = { label: "?", cls: "bg-gray-50 text-gray-400 border-gray-200" };
+const UNKNOWN_STATUS_BADGE = { label: "?", cls: "pmx-chip pmx-chip-neutral" };
 
 export function statusBadge(status: string | null): { label: string; cls: string } | null {
   if (status == null) return null;
   return STATUS_BADGE[status] ?? UNKNOWN_STATUS_BADGE;
 }
 
-/** R1/R2 위반 배지 스타일. */
+/** R1/R2 위반 배지 스타일 — R1=amber(pmx-chip-mod) · R2=info(pmx-chip-info). */
 export function ruleBadgeCls(rule: "R1" | "R2"): string {
-  return rule === "R1"
-    ? "bg-amber-50 text-amber-700 border-amber-300"
-    : "bg-orange-50 text-orange-700 border-orange-300";
+  return rule === "R1" ? "pmx-chip pmx-chip-mod" : "pmx-chip pmx-chip-info";
 }

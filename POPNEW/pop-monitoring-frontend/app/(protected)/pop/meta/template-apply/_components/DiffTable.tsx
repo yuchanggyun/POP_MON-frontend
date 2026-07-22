@@ -1,12 +1,9 @@
 // app/(protected)/pop/meta/template-apply/_components/DiffTable.tsx
-// ② 미리보기 diff 테이블 — kind별 색(keep 회색·replace 파랑·add 초록·drop 취소선, brief §UI요구사항②).
+// ② 미리보기 diff 테이블 — kind별 색(keep neutral·replace info·add petrol·drop 취소선, brief §UI요구사항②).
 // preview/execute 응답(ApplyPreview.steps) 공용 렌더 — execute 후 ApplyResult도 동일 shape이라 재사용 가능.
-
+// UI: "Steelworks Console" pmx-grid 정렬 — 시각 전용.
+import "../../../_meta-crud/meta-theme.css";
 import { kindBadge, kindTextCls, stepDateLabel, type ApplyStepDiff } from "../behaviors";
-
-const TH_CLS =
-  "sticky top-0 whitespace-nowrap border-b border-gray-200 bg-gray-50 px-2 py-1.5 text-left text-[11px] font-bold text-gray-500";
-const TD_CLS = "whitespace-nowrap px-2 py-1 text-[12px]";
 
 export function DiffTable({
   steps,
@@ -18,14 +15,14 @@ export function DiffTable({
   emptyLabel: string;
 }) {
   return (
-    <div className="max-h-[420px] min-h-[120px] overflow-auto border border-gray-200">
-      <table className="w-full border-collapse">
+    <div className="max-h-[420px] min-h-[120px] overflow-auto rounded-[4px] border border-[var(--pmx-line)]">
+      <table className="pmx-grid w-full border-collapse">
         <thead>
           <tr>
-            <th className={TH_CLS}>구분</th>
-            <th className={TH_CLS}>템플릿공정순서</th>
-            <th className={TH_CLS}>공정명</th>
-            <th className={TH_CLS}>일자(구→신)</th>
+            <th>구분</th>
+            <th>템플릿공정순서</th>
+            <th>공정명</th>
+            <th>일자(구→신)</th>
           </tr>
         </thead>
         <tbody>
@@ -34,22 +31,20 @@ export function DiffTable({
             return (
               <tr
                 key={`${s.popProcSerl ?? "add"}-${s.templatProcNo}-${s.procTypeSeq}-${s.procSeq}-${idx}`}
-                className="border-b border-gray-100"
+                className="!cursor-default hover:!bg-transparent"
               >
-                <td className={TD_CLS}>
-                  <span className={`rounded-full border px-1.5 py-0.5 text-[10.5px] font-bold ${badge.cls}`}>
-                    {badge.label}
-                  </span>
+                <td>
+                  <span className={badge.cls}>{badge.label}</span>
                 </td>
-                <td className={`${TD_CLS} ${kindTextCls(s.kind)}`}>{s.templatProcNo}</td>
-                <td className={`${TD_CLS} ${kindTextCls(s.kind)}`}>{s.procName ?? "-"}</td>
-                <td className={`${TD_CLS} ${kindTextCls(s.kind)}`}>{stepDateLabel(s)}</td>
+                <td className={`whitespace-nowrap ${kindTextCls(s.kind)}`}>{s.templatProcNo}</td>
+                <td className={`whitespace-nowrap ${kindTextCls(s.kind)}`}>{s.procName ?? "-"}</td>
+                <td className={`whitespace-nowrap ${kindTextCls(s.kind)}`}>{stepDateLabel(s)}</td>
               </tr>
             );
           })}
           {steps.length === 0 ? (
-            <tr>
-              <td colSpan={4} className="px-2 py-6 text-center text-[12px] text-gray-400">
+            <tr className="!cursor-default hover:!bg-transparent">
+              <td colSpan={4} className="px-2 py-6 text-center text-[12px] text-[var(--pmx-faint)]">
                 {loading ? "조회 중…" : emptyLabel}
               </td>
             </tr>

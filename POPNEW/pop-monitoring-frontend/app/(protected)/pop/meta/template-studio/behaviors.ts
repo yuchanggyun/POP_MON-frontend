@@ -50,14 +50,15 @@ export interface ReviseRequestBody {
   predecessorAction: PredecessorAction;
 }
 
-/** 상태 배지: D=초안/A=활성/R=폐기 (brief §UI요구사항 고정 매핑) */
+/** 상태 배지: D=초안/A=활성/R=폐기 (brief §UI요구사항 고정 매핑)
+ *  Steelworks Console 토큰: D=info(파랑) · A=pmx-chip-new(페트롤) · R=neutral(회색 아웃라인). */
 export const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  D: { label: "초안", cls: "bg-gray-100 text-gray-600 border-gray-300" },
-  A: { label: "활성", cls: "bg-emerald-50 text-emerald-700 border-emerald-300" },
-  R: { label: "폐기", cls: "bg-red-50 text-red-600 border-red-300" },
+  D: { label: "초안", cls: "pmx-chip pmx-chip-info" },
+  A: { label: "활성", cls: "pmx-chip pmx-chip-new" },
+  R: { label: "폐기", cls: "pmx-chip pmx-chip-neutral" },
 };
 
-const UNKNOWN_STATUS_BADGE = { label: "?", cls: "bg-gray-50 text-gray-400 border-gray-200" };
+const UNKNOWN_STATUS_BADGE = { label: "?", cls: "pmx-chip pmx-chip-neutral" };
 
 export function statusBadge(status: string): { label: string; cls: string } {
   return STATUS_BADGE[status] ?? UNKNOWN_STATUS_BADGE;

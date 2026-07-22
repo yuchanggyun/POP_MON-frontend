@@ -3,9 +3,12 @@
 // 재적용(Task 6 API) 프론트 — ①대상 목록 ②행 선택→미리보기 diff ③[재적용 실행] 확인→실행→결과.
 // 1건씩만(일괄 버튼 없음 — 스펙 §5.4 v1). 에러 표면: 403 게이트/400 검증/409 드리프트를 구분 표시,
 // 409는 "미리보기를 다시 실행하세요"를 유도(brief 지시).
+// UI: "Steelworks Console" 디자인 시스템(_meta-crud/meta-theme.css) 정렬 — 시각 전용, 로직 무변경.
 
 import { useEffect, useState } from "react";
 import { MessageDialog } from "../../work-entry/_components/MessageDialog";
+import "../../_meta-crud/meta-theme.css";
+import { MetaPanel, MetaPageHeader } from "../../_meta-crud/MetaPanel";
 import { ApiError, executeApply, fetchPreview, fetchTargets } from "./_lib/api";
 import { TargetsTable, targetKey } from "./_components/TargetsTable";
 import { DiffTable } from "./_components/DiffTable";
@@ -110,62 +113,60 @@ export default function Client() {
   return (
     <main className="mx-auto flex max-w-[1400px] flex-col gap-4 p-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold">POP 재적용</h1>
-        <button
-          type="button"
-          onClick={loadTargets}
-          className="h-8 rounded border border-gray-300 bg-white px-3 text-sm hover:bg-gray-50"
-        >
+        <MetaPageHeader title="POP 재적용" />
+        <button type="button" onClick={loadTargets} className="pmx-btn">
           {loadingTargets ? "조회 중…" : "새로고침"}
         </button>
       </div>
 
       {result ? (
-        <div className="flex flex-wrap items-center gap-3 border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-700">
+        <div className="flex flex-wrap items-center gap-3 rounded-[4px] border border-[var(--pmx-primary)] bg-[var(--pmx-primary-soft)] px-3 py-2 text-[13px] text-[var(--pmx-primary-hi)]">
           <span className="font-bold">재적용 완료 — applySeq {result.applySeq}</span>
           {summaryCounts(result).map((c) => (
-            <span key={c.label}>
+            <span key={c.label} className="tabular-nums">
               {c.label} {c.value}
             </span>
           ))}
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-gray-700">① 재적용 대상 계획</h2>
+      <MetaPanel title="① 재적용 대상 계획">
         <TargetsTable
           targets={targets}
           selectedKey={selected ? targetKey(selected) : null}
           onSelect={selectTarget}
           loading={loadingTargets}
         />
-      </section>
+      </MetaPanel>
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-medium text-gray-700">② 미리보기(diff)</h2>
+      <MetaPanel
+        title="② 미리보기(diff)"
+        actions={
           <button
             type="button"
             disabled={!selected}
             onClick={() => setConfirmOpen(true)}
-            className="h-8 rounded border border-gray-300 bg-blue-600 px-3 text-sm font-bold text-white disabled:opacity-40"
+            className="pmx-btn pmx-btn-primary"
           >
             재적용 실행
           </button>
+        }
+      >
+        <div className="mb-2">
+          {selected ? (
+            <p className="text-[12px] text-[var(--pmx-muted)]">
+              계획번호 {selected.prodPlanSeq}(공정순번 {selected.popProcSeq}) 선택됨
+            </p>
+          ) : (
+            <p className="text-[12px] text-[var(--pmx-faint)]">위 목록에서 계획을 선택하세요</p>
+          )}
         </div>
-        {selected ? (
-          <p className="text-[12px] text-gray-500">
-            계획번호 {selected.prodPlanSeq}(공정순번 {selected.popProcSeq}) 선택됨
-          </p>
-        ) : (
-          <p className="text-[12px] text-gray-400">위 목록에서 계획을 선택하세요</p>
-        )}
         <DiffTable
           steps={preview?.steps ?? []}
           loading={loadingPreview}
           emptyLabel="미리보기 데이터가 없습니다"
         />
-      </section>
+      </MetaPanel>
 
       <ConfirmApplyDialog
         open={confirmOpen}

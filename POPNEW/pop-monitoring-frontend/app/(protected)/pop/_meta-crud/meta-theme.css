@@ -166,3 +166,6 @@
 .pmx-chip-new    { color: var(--pmx-primary-hi); border-color: var(--pmx-primary);  background: var(--pmx-primary-soft); }
 .pmx-chip-mod    { color: var(--pmx-amber);      border-color: #d97706;             background: var(--pmx-amber-soft); }
 .pmx-chip-del    { color: var(--pmx-danger);     border-color: var(--pmx-danger);   background: var(--pmx-danger-soft); }
+/* 화면7~9(허브·스튜디오·재적용) 추가 배지 변형 — 기존 4종에 없는 info/neutral 색상 (additive only) */
+.pmx-chip-info    { color: var(--pmx-info);       border-color: var(--pmx-info);         background: var(--pmx-info-soft); }
+.pmx-chip-neutral { color: var(--pmx-muted);      border-color: var(--pmx-line-strong);  background: #eef1f4; }
