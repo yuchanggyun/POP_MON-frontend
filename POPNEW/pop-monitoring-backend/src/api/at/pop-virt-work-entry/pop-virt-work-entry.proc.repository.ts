@@ -36,6 +36,16 @@ import {
   VirtMapDto,
 } from './dto/request/write.dto';
 
+/** 매핑 후보 무필터 기본 기간창(일). SP 전범위=6만행+(렌더 크래시 실측) */
+const MAP_CANDIDATE_DEFAULT_WINDOW_DAYS = 90;
+const MAP_CANDIDATE_CAP = 500;
+
+function defaultFromDate(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - MAP_CANDIDATE_DEFAULT_WINDOW_DAYS);
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+}
+
 @Injectable()
 export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
   constructor(
@@ -185,6 +195,7 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
   async fetchMapCandidates(q: MapCandidatesQueryDto): Promise<{
     candidates: Row[];
     virtProcs: Row[];
+    truncated: boolean;
   }> {
     // 1) 가상 실적이 달린 공정 키
     const vreq = this.mssql.request();
@@ -201,15 +212,19 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
     const spRes = await this.execSp('evdm_SPDPOPProcPlanQuery', {
       FactUnit: q.factUnit ?? 0,
       // SP 원문 실측(.206): 날짜 필터는 무조건 적용(SrtDate<=@EndDate — 빈값이면 0행),
-      // 숫자 필터는 NULL이면 (@X=0 OR …)이 전부 false → 미지정은 0/전범위로 보내야 함
-      SrtDate: q.fromDate ?? '19000101',
+      // 숫자 필터는 NULL이면 (@X=0 OR …)이 전부 false → 미지정은 0/전범위로 보내야 함.
+      // 무필터 전범위는 6만행+ 반환(브라우저 렌더 크래시 실측) → 기본 기간창 = 최근 90일
+      SrtDate: q.fromDate ?? defaultFromDate(),
       EndDate: q.toDate ?? '99991231',
       ProdPlanNo: q.prodPlanNo ?? '',
       ModelSeq: 0,
       ItemClassSeq: 0,
       TemplateSeq: 0,
     });
-    const candidates = (spRes.recordset ?? []) as Row[];
+    const all = (spRes.recordset ?? []) as Row[];
+    // 상한 500행 — 초과분은 절단하고 플래그로 고지 (silent cap 금지)
+    const truncated = all.length > MAP_CANDIDATE_CAP;
+    const candidates = truncated ? all.slice(0, MAP_CANDIDATE_CAP) : all;
 
     // 3) 후보별 공정 전량매칭 판정 (실계획 전개행 일괄 조회 후 판정)
     const seqs = candidates
@@ -244,7 +259,7 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
         c['MissingProcs'] = virtProcs;
       }
     }
-    return { candidates, virtProcs };
+    return { candidates, virtProcs, truncated };
   }
 
   /** 발행 — VAT 채번 + 헤더 INSERT + 템플릿 전개행 INSERT (단일 트랜잭션) */

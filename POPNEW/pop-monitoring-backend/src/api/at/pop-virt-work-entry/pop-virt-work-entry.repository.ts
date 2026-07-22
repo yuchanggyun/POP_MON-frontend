@@ -27,6 +27,7 @@ export abstract class PopVirtWorkEntryRepository {
   abstract fetchMapCandidates(q: MapCandidatesQueryDto): Promise<{
     candidates: Row[];
     virtProcs: Row[];
+    truncated: boolean;
   }>;
   abstract issueOrder(dto: VirtIssueDto, procs: Row[]): Promise<{ virtOrderSeq: number; virtOrderNo: string }>;
   abstract cancelOrder(dto: VirtCancelDto): Promise<void>;

@@ -42,7 +42,7 @@ function CandidateGrid({
   loading,
 }: {
   rows: MapCandidateRow[];
-  selectedSeq: number | null;
+  selectedSeq: string | null;
   onSelect: (row: MapCandidateRow) => void;
   loading: boolean;
 }) {
@@ -52,6 +52,7 @@ function CandidateGrid({
         <thead>
           <tr>
             <th className={HEADER_CLS} style={{ width: 30 }} />
+            <th className={HEADER_CLS} style={{ width: 34 }}>선택</th>
             <th className={HEADER_CLS} style={{ minWidth: 110 }}>계획번호</th>
             <th className={HEADER_CLS} style={{ minWidth: 140 }}>품목명</th>
             <th className={HEADER_CLS} style={{ minWidth: 56 }}>계획{"\n"}수량</th>
@@ -64,11 +65,11 @@ function CandidateGrid({
         <tbody>
           {rows.map((r, i) => {
             const selectable = r.FullMatch === 1;
-            const selected = selectable && r.PoPProcSeq === selectedSeq;
+            const selected = selectable && `${r.PoPProcSeq}-${r.ProdPlanSeq}` === selectedSeq;
             const rowBg = selected ? "#ffe3a3" : i % 2 === 0 ? "#ffffff" : "#f7f9fb";
             return (
               <tr
-                key={r.PoPProcSeq}
+                key={`${r.PoPProcSeq}-${r.ProdPlanSeq}`}
                 onClick={() => selectable && onSelect(r)}
                 className={selectable ? "cursor-pointer" : "cursor-not-allowed opacity-70"}
               >
@@ -122,7 +123,7 @@ function CandidateGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={8} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={9} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
                 가상지시를 선택하고 조회하세요
               </td>
             </tr>
@@ -147,6 +148,7 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
   const [candidates, setCandidates] = useState<MapCandidateRow[]>([]);
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [candidatesError, setCandidatesError] = useState(false);
+  const [candidatesTruncated, setCandidatesTruncated] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState<MapCandidateRow | null>(null);
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -201,6 +203,7 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
       .then((res) => {
         if (seq !== searchSeqRef.current) return;
         setCandidates(res.candidates ?? []);
+        setCandidatesTruncated(Boolean((res as { truncated?: boolean }).truncated));
       })
       .catch(() => {
         if (seq !== searchSeqRef.current) return;
@@ -342,12 +345,17 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
           </div>
 
           <GroupBox title="실계획 후보 (전량매칭만 선택 가능)" className="min-h-0 flex-1">
+            {candidatesTruncated ? (
+              <p className="px-3 pt-2 text-[12px] text-[#b45309]">
+                후보가 500건을 초과해 일부만 표시합니다 — 기간·계획번호로 좁혀주세요.
+              </p>
+            ) : null}
             {candidatesError ? (
               <p className="p-3 text-[12px] text-[#c22]">실계획 후보 로딩 실패</p>
             ) : (
               <CandidateGrid
                 rows={candidates}
-                selectedSeq={selectedCandidate?.PoPProcSeq ?? null}
+                selectedSeq={selectedCandidate ? `${selectedCandidate.PoPProcSeq}-${selectedCandidate.ProdPlanSeq}` : null}
                 onSelect={onSelectCandidate}
                 loading={candidatesLoading}
               />
