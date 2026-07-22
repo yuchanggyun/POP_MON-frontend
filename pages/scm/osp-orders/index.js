@@ -21,7 +21,7 @@ const COLS = [
   { key: 'GoodItemNo', label: '품번' },
   { key: 'GoodItemName', label: '품명' },
   { key: 'ProcName', label: '공정' },
-  { key: 'IsCfm', label: '확정' },
+  { key: 'IsConfirm', label: '확정' },
   { key: 'CustSeq', label: '거래처', num: true },
 ];
 
