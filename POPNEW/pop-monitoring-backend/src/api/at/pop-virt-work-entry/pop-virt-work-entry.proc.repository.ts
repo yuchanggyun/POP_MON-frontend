@@ -199,13 +199,15 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
 
     // 2) 실계획 후보 (기존 SP 재사용 — DML 0건)
     const spRes = await this.execSp('evdm_SPDPOPProcPlanQuery', {
-      FactUnit: q.factUnit ?? '',
-      SrtDate: q.fromDate ?? '',
-      EndDate: q.toDate ?? '',
+      FactUnit: q.factUnit ?? 0,
+      // SP 원문 실측(.206): 날짜 필터는 무조건 적용(SrtDate<=@EndDate — 빈값이면 0행),
+      // 숫자 필터는 NULL이면 (@X=0 OR …)이 전부 false → 미지정은 0/전범위로 보내야 함
+      SrtDate: q.fromDate ?? '19000101',
+      EndDate: q.toDate ?? '99991231',
       ProdPlanNo: q.prodPlanNo ?? '',
-      ModelSeq: '',
-      ItemClassSeq: '',
-      TemplateSeq: '',
+      ModelSeq: 0,
+      ItemClassSeq: 0,
+      TemplateSeq: 0,
     });
     const candidates = (spRes.recordset ?? []) as Row[];
 
