@@ -271,7 +271,7 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
     if (!selectedOrder || !selectedCandidate || busy) return;
     setDialog({
       title: "생산계획 매핑",
-      message: `가상지시 ${selectedOrder.VirtOrderNo} → 생산계획 ${selectedCandidate.ProdPlanNo}\n이관 실적 ${selectedOrder.WorkCnt}건을 이관합니다.\n계속하시겠습니까?`,
+      message: `가상지시 ${selectedOrder.VirtOrderNo} → 생산계획 ${selectedCandidate.ProdPlanNo}\n이관 실적 ${selectedOrder.WorkCnt}건을 이관합니다.\n※ 작업중(미종료) 상태의 실적은 이관 후 실적등록 화면에도 작업중으로 표시됩니다.\n계속하시겠습니까?`,
       confirm: true,
       onYes: () => void executeMap(),
     });
