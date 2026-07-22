@@ -104,7 +104,7 @@ export function validateItems(items: readonly TemplateItemRow[]): RuleViolation[
  * R2: 공정 일정 무결성.
  * - WorkStrDay/WorkEndDay는 빈값 또는 양의 정수 문자열(`n일차` 오프셋)
  * - 둘 다 값이 있으면 WorkEndDay >= WorkStrDay
- * - WorkerQty는 null 또는 양수
+ * - WorkerQty는 null 또는 0 또는 양수 (0=인원 미지정 관행, 실측 729/2306 EVDM_TPDPOPTemplatePlan)
  */
 export function validateSchedule(rows: readonly TemplateScheduleRow[]): RuleViolation[] {
   const violations: RuleViolation[] = [];
@@ -138,11 +138,12 @@ export function validateSchedule(rows: readonly TemplateScheduleRow[]): RuleViol
       });
     }
 
-    if (row.WorkerQty !== null && row.WorkerQty <= 0) {
+    // WorkerQty는 음수만 위반. 0과 null은 유효함(인원 미지정 관행)
+    if (row.WorkerQty !== null && row.WorkerQty < 0) {
       violations.push({
         rule: 'R2',
         row: rowNum,
-        message: `WorkerQty(${row.WorkerQty})는 null 또는 양수여야 합니다`,
+        message: `작업인원수는 음수가 될 수 없습니다`,
       });
     }
   });

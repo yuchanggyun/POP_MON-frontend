@@ -103,12 +103,19 @@ describe('validateSchedule (R2)', () => {
     );
   });
 
-  it('위반: WorkerQty가 0 (null 또는 양수만 허용)', () => {
+  it('통과: WorkerQty가 0은 인원 미지정 관행으로 유효', () => {
     const violations = validateSchedule([
       { WorkStrDay: '1', WorkEndDay: '2', WorkerQty: 0 },
     ]);
+    expect(violations).toEqual([]);
+  });
+
+  it('위반: WorkerQty가 음수', () => {
+    const violations = validateSchedule([
+      { WorkStrDay: '1', WorkEndDay: '2', WorkerQty: -1 },
+    ]);
     expect(violations).toContainEqual(
-      expect.objectContaining({ rule: 'R2', row: 1, message: expect.stringContaining('WorkerQty') }),
+      expect.objectContaining({ rule: 'R2', row: 1, message: expect.stringContaining('음수') }),
     );
   });
 
