@@ -496,7 +496,8 @@ function buildSummary(
   const stdTotalMin = stdKnown.length
     ? stdKnown.reduce((a, c) => a + (c.stdMin ?? 0), 0)
     : null;
-  const workTotalMin = cards.reduce((a, c) => a + c.workMin, 0);
+  // 투입공수도 공정 단위 1회 — 중복 카드는 같은 실적행(WorkSeq)을 공유하므로 재가산하면 부풀려진다
+  const workTotalMin = stdCards.reduce((a, c) => a + c.workMin, 0);
   const shipDates = planRows
     .map((p) => (p.EndDate ?? '').trim())
     .filter((d) => /^\d{8}$/.test(d));

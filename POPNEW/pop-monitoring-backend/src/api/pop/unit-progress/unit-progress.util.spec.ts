@@ -289,6 +289,8 @@ describe('assembleDetail', () => {
     // 미완료 표준: 공정11(error, 540) 1회 + 공정20(null) → 540/480 = 1.1
     expect(d.summary.remainStdDays).toBe(1.1);
     expect(d.summary.shipDate).toBe('20260715'); // 출하예정은 중복행 포함 MAX(EndDate)
+    // 투입공수도 공정 단위 1회 — 중복 카드가 같은 실적행(WorkSeq)을 공유하므로 재가산 금지
+    expect(d.summary.workTotalMin).toBe(600); // 480(공정10)+120(공정11 1회)
   });
 
   it('계획 시각 전무 → 표준/달성률/출하일 null, risk 판정불가', () => {
