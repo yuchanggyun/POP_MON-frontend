@@ -435,17 +435,19 @@ export class ApplyService {
     }
     const fromTemplateSeq = fromSet[0];
 
-    // 기준일 역산 — 구템플릿 일정 조인이 성립한 행만 사용(실측 공식, probe-apply-basedate.md)
-    const joined = planRows.filter(
-      (r) => r.oldWorkStrDay != null && DIGITS_RE.test(r.oldWorkStrDay),
+    // 기준일 역산 — 45/45 실측 검증은 "전 행이 구템플릿 일정과 조인되는" 계획만 커버한다.
+    // 부분조인(일부만 조인 성립)이면 MIN(WorkStrDay)가 소실행 때문에 오판되어 전체 일정이
+    // 조용히 밀릴 수 있으므로, 단 1건이라도 조인이 소실되면 검증 도메인 밖으로 간주해 거부한다.
+    const unjoined = planRows.filter(
+      (r) => r.oldWorkStrDay == null || !DIGITS_RE.test(r.oldWorkStrDay),
     );
-    if (joined.length === 0) {
+    if (unjoined.length > 0) {
       throw new BadRequestException(
-        '기준일을 도출할 수 없습니다 — 현행 스텝이 구템플릿 일정과 조인되지 않습니다',
+        `기준일 역산 불가: 템플릿계획 조인 소실 행 ${unjoined.length}건 — 재적용 불가(실측 검증 도메인 밖)`,
       );
     }
     const base = deriveBaseDate(
-      joined.map((r) => ({ srtDate: r.srtDate, workStrDay: Number(r.oldWorkStrDay) })),
+      planRows.map((r) => ({ srtDate: r.srtDate, workStrDay: Number(r.oldWorkStrDay) })),
     );
 
     // 새 일정 계산 — SP와 동일하게 전 템플릿 스텝의 MIN~MAX 범위로 달력 매핑

@@ -280,6 +280,24 @@ describe('ApplyService.preview', () => {
     ]);
     await expect(service.preview(DTO)).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  // I-1: 45/45 실측 검증은 "전 행 조인 성립" 계획만 커버 — 부분조인(일부만 구템플릿과
+  // 조인 실패)이면 MIN(WorkStrDay)가 소실행에 의해 오판될 수 있어 기준일 역산 자체를 거부해야 한다.
+  it('구템플릿 조인 소실 행이 1건이라도 있으면(부분조인) 400 — 소실 행수를 메시지에 명시', async () => {
+    const { service, repo } = makeService();
+    repo.loadPlanSteps.mockResolvedValue(
+      CURRENT.map((r, i) => (i === 1 ? { ...r, OldWorkStrDay: null } : { ...r })),
+    );
+    await expect(service.preview(DTO)).rejects.toThrow(/조인 소실 행 1건/);
+  });
+
+  it('전 행이 구템플릿과 조인되면(전조인) 정상적으로 기준일을 도출한다', async () => {
+    // CURRENT는 전 행 OldWorkStrDay 세팅 — 위 preview 기본 케이스가 이미 이 경로를 검증하지만,
+    // I-1 가드 추가 후 회귀가 없음을 명시적으로 재확인한다.
+    const { service } = makeService();
+    const p = await service.preview(DTO);
+    expect(p.baseDate).toBe('20260706');
+  });
 });
 
 describe('ApplyService.execute — 게이트/가드', () => {

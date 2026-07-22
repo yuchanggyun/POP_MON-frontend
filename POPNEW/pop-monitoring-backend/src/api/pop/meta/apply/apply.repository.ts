@@ -210,9 +210,18 @@ export class ApplyRepository {
     });
     const r = await req.query(`
       -- APPLY_DELETE_PLAN_ROWS
-      DELETE FROM EVDM_TPDPOPDailyProdPlan
-      WHERE CompanySeq = @CompanySeq AND PoPProcSeq = @PoPProcSeq AND ProdPlanSeq = @ProdPlanSeq
-        AND PoPProcSerl IN (${params.join(',')})
+      -- 시작 레이스 봉쇄: 재분류(tx 내부) ~ DELETE 사이에 작업자가 DailyWork를 등록하면
+      -- NOT EXISTS가 거짓이 되어 해당 행은 삭제되지 않고, 아래 영향행수 검증이 롤백을 유발한다.
+      DELETE P
+      FROM EVDM_TPDPOPDailyProdPlan P
+      WHERE P.CompanySeq = @CompanySeq AND P.PoPProcSeq = @PoPProcSeq AND P.ProdPlanSeq = @ProdPlanSeq
+        AND P.PoPProcSerl IN (${params.join(',')})
+        AND NOT EXISTS (
+          SELECT 1 FROM EVDM_TPDPOPDailyWork W WITH (HOLDLOCK)
+           WHERE W.CompanySeq = P.CompanySeq AND W.ProdPlanSeq = P.ProdPlanSeq
+             AND W.PoPProcSeq = P.PoPProcSeq AND W.ProcTypeSeq = P.ProcTypeSeq
+             AND W.ProcSeq = P.ProcSeq
+        )
     `);
     return Array.isArray(r.rowsAffected) ? Number(r.rowsAffected[0] ?? 0) : 0;
   }
