@@ -50,13 +50,6 @@ export interface ApplyResult extends ApplyPreview {
   applySeq: number;
 }
 
-/** preview 쿼리·execute body 공통 키(브리프 §3건). */
-export interface ApplyKeysRequest {
-  prodPlanSeq: number;
-  popProcSeq: number;
-  toTemplateSeq: number;
-}
-
 /** kind 배지: keep=회색·replace=파랑·add=초록·drop=취소선(brief §UI요구사항 고정 매핑). */
 export const KIND_BADGE: Record<ApplyStepKind, { label: string; cls: string }> = {
   keep: { label: "유지", cls: "bg-gray-100 text-gray-600 border-gray-300" },

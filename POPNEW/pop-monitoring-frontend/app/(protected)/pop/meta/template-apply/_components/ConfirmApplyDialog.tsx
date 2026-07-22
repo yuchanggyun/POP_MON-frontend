@@ -27,9 +27,10 @@ export function ConfirmApplyDialog({
           <h3 className="text-[14px] font-bold text-gray-800">재적용 실행 확인</h3>
           <button
             type="button"
+            disabled={busy}
             onClick={onClose}
             aria-label="닫기"
-            className="ml-auto h-6 w-7 border border-gray-300 bg-white text-[12px] font-bold hover:bg-gray-50"
+            className="ml-auto h-6 w-7 border border-gray-300 bg-white text-[12px] font-bold hover:bg-gray-50 disabled:opacity-40"
           >
             ✕
           </button>
@@ -58,8 +59,9 @@ export function ConfirmApplyDialog({
         <div className="flex justify-end gap-2 border-t border-gray-200 px-3 py-2.5">
           <button
             type="button"
+            disabled={busy}
             onClick={onClose}
-            className="h-8 rounded border border-gray-300 bg-white px-3 text-[13px] hover:bg-gray-50"
+            className="h-8 rounded border border-gray-300 bg-white px-3 text-[13px] hover:bg-gray-50 disabled:opacity-40"
           >
             취소
           </button>

@@ -5,7 +5,7 @@
 // 단일 객체 GET·POST는 이 파일에 로컬로 둔다(template-studio/_lib/api.ts postObject와 동형 관용구).
 
 import { z } from "zod";
-import { apiBase, getJson } from "../../../_meta-crud/api";
+import { apiBase } from "../../../_meta-crud/api";
 import type { ApplyPreview, ApplyResult, ApplyStepDiff, ApplyTargetEntry } from "../behaviors";
 
 /** 실패 응답에서 뽑아낸 HTTP 상태코드를 보존 — 409(드리프트)만 별도 UX(재조회 유도)가 필요하다. */
@@ -81,6 +81,14 @@ export async function getObject<T>(path: string, schema: z.ZodType<T>): Promise<
   return parsed.data;
 }
 
+/** GET 배열 언랩 — targets 전용(meta-crud getJson은 에러 미표면이라 로컬 대체). */
+export async function getArray<T>(path: string, schema: z.ZodType<T>): Promise<T[]> {
+  const res = await fetch(`${apiBase()}${path}`, { cache: "no-store" });
+  if (!res.ok) await extractErrorMessage(res);
+  const parsed = z.object({ success: z.boolean(), data: z.array(schema) }).parse(await res.json());
+  return parsed.data;
+}
+
 /** POST 단일 객체 언랩 — execute 전용({ok,rows} 계약이 아닌 ApplyResult 페이로드). */
 export async function postObject<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
   const res = await fetch(`${apiBase()}${path}`, {
@@ -95,7 +103,7 @@ export async function postObject<T>(path: string, body: unknown, schema: z.ZodTy
 }
 
 export function fetchTargets(): Promise<ApplyTargetEntry[]> {
-  return getJson("/api/pop/meta/apply/targets", targetEntrySchema);
+  return getArray("/api/pop/meta/apply/targets", targetEntrySchema);
 }
 
 export function fetchPreview(keys: {
