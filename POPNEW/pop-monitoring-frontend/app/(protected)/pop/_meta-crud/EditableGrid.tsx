@@ -63,7 +63,13 @@ export default function EditableGrid({
         return <span className="whitespace-nowrap text-gray-600">{formatDateTime(value)}</span>;
       }
       return (
-        <span className={col.cellType === 1 ? "block text-right tabular-nums" : undefined}>
+        <span
+          className={
+            col.cellType === 1
+              ? "block whitespace-nowrap text-right tabular-nums"
+              : "whitespace-nowrap"
+          }
+        >
           {String(value ?? "")}
         </span>
       );
