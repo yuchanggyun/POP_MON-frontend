@@ -1,5 +1,6 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PinoLogger } from 'nestjs-pino';
 import { MetaCrudExecutor } from '../../meta-crud/meta-crud.executor';
 import { ProcTemplateService } from '../../proc-template/proc-template.service';
 import { ProcTemplatePlanService } from '../../proc-template-plan/proc-template-plan.service';
@@ -44,6 +45,20 @@ interface DepOverrides {
   curVer?: TemplateVerRow | null;
   tableExists?: boolean;
   insertVerReject?: boolean;
+  /** 보상 D체인(execWriteChain saveMaster/D) 자체가 실패하는 케이스 — 원 예외 보존 검증용. */
+  compensationDChainReject?: boolean;
+  /** 보상 deleteVer 자체가 실패하는 케이스 — 원 예외 보존 검증용. */
+  deleteVerReject?: boolean;
+}
+
+function makeLogger(): PinoLogger {
+  return {
+    setContext: jest.fn(),
+    debug: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+    info: jest.fn(),
+  } as unknown as PinoLogger;
 }
 
 function makeDeps(overrides: DepOverrides = {}) {
@@ -62,6 +77,9 @@ function makeDeps(overrides: DepOverrides = {}) {
           ok: overrides.mresOk ?? true,
           rows: overrides.mresRows ?? [{ ...(rows[0] as Row), TemplateSeq: NEW_SEQ }],
         };
+      }
+      if (key === 'saveMaster' && tag === 'D' && overrides.compensationDChainReject) {
+        throw new Error('보상 D체인 실패(원 예외와 무관)');
       }
       return { ok: true, rows: rows as Row[] };
     }),
@@ -94,8 +112,16 @@ function makeDeps(overrides: DepOverrides = {}) {
   } as unknown as HubRepository;
 
   const verRepo = {
-    tableExists: jest.fn(async () => overrides.tableExists ?? true),
-    findByTemplate: jest.fn(async () => (overrides.curVer === undefined ? CUR_VER : overrides.curVer)),
+    // ④번 가드 테스트(predecessorAction 오류 시 DB 접근 0건)가 실제로 회귀를 잡을 수 있도록
+    // tableExists/findByTemplate 호출도 반드시 calls에 기록한다(이전엔 무기록이라 검증이 공허했음).
+    tableExists: jest.fn(async () => {
+      calls.push('verRepo.tableExists');
+      return overrides.tableExists ?? true;
+    }),
+    findByTemplate: jest.fn(async () => {
+      calls.push('verRepo.findByTemplate');
+      return overrides.curVer === undefined ? CUR_VER : overrides.curVer;
+    }),
     listAll: jest.fn(async () => [] as TemplateVerRow[]),
     insertVer: jest.fn(async () => {
       calls.push('verRepo.insertVer');
@@ -105,9 +131,15 @@ function makeDeps(overrides: DepOverrides = {}) {
     updateStatus: jest.fn(async (_seq: number, status: string) => {
       calls.push(`verRepo.updateStatus:${status}`);
     }),
+    deleteVer: jest.fn(async () => {
+      calls.push('verRepo.deleteVer');
+      if (overrides.deleteVerReject) throw new Error('deleteVer 실패(원 예외와 무관)');
+    }),
   } as unknown as TemplateVerRepository;
 
-  return { executor, procTemplateService, procTemplatePlanService, hub, verRepo, calls };
+  const logger = makeLogger();
+
+  return { executor, procTemplateService, procTemplatePlanService, hub, verRepo, logger, calls };
 }
 
 function makeService(overrides: DepOverrides, gate: string | undefined = 'true') {
@@ -119,6 +151,7 @@ function makeService(overrides: DepOverrides, gate: string | undefined = 'true')
     deps.hub,
     deps.verRepo,
     config(gate),
+    deps.logger,
   );
   return { svc, ...deps };
 }
@@ -153,28 +186,30 @@ describe('StudioService.revise — 게이트/입력 검증', () => {
     ).rejects.toThrow('DDL 백필 필요');
   });
 
-  it('Ver 행이 없으면(findByTemplate null) 400', async () => {
+  it('Ver 행이 없으면(findByTemplate null) 404 — DDL 미비가 아니라 대상 부재', async () => {
     const { svc } = makeService({ curVer: null });
     await expect(
       svc.revise(33, { predecessorAction: 'keep' }),
-    ).rejects.toThrow('DDL 백필 필요');
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 
-describe('StudioService.revise — ③ 순서: saveMaster(A) → Item복제 → 스케줄복제 → insertVer', () => {
+describe('StudioService.revise — ③ 순서: saveMaster(A) → Item복제 → insertVer → 스케줄복제', () => {
   it('정확한 순서로 실행되고 각 단계 페이로드가 기대대로 구성된다', async () => {
     const { svc, procTemplateService, procTemplatePlanService, verRepo, calls } = makeService({});
 
     const result = await svc.revise(33, { predecessorAction: 'keep', note: '수정본' });
 
     expect(calls).toEqual([
+      'verRepo.tableExists',
+      'verRepo.findByTemplate',
       'execQuery:masterList',
       'execWriteChain:saveMaster:A',
       'procTemplateService.detail',
       'procTemplateService.save',
+      'verRepo.insertVer',
       'procTemplatePlanService.schedule',
       'procTemplatePlanService.save',
-      'verRepo.insertVer',
     ]);
     expect(result).toEqual({ newTemplateSeq: NEW_SEQ, version: 2 });
 
@@ -197,31 +232,60 @@ describe('StudioService.revise — ③ 순서: saveMaster(A) → Item복제 → 
   });
 });
 
-describe('StudioService.revise — ④ 중간 실패 시 보상삭제', () => {
-  it('Item 복제 실패 시 신규 템플릿 D 계단삭제 호출 + insertVer 미실행 + 원 예외 전파', async () => {
+describe('StudioService.revise — ④ 중간 실패 시 보상(계단삭제 + 조건부 deleteVer)', () => {
+  it('Item 복제 실패 시 D 계단삭제만 호출 + insertVer/deleteVer 미실행 + 원 예외 전파', async () => {
     const { svc, calls } = makeService({ itemSaveOk: false });
     await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toThrow();
     expect(calls).toContain('execWriteChain:saveMaster:D');
     expect(calls).not.toContain('verRepo.insertVer');
+    expect(calls).not.toContain('verRepo.deleteVer');
   });
 
-  it('스케줄 복제 실패 시에도 동일 보상', async () => {
-    const { svc, calls } = makeService({ scheduleSaveOk: false });
-    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toThrow();
-    expect(calls).toContain('execWriteChain:saveMaster:D');
-    expect(calls).not.toContain('verRepo.insertVer');
-  });
-
-  it('insertVer 실패 시에도 동일 보상', async () => {
+  it('insertVer 실패 시 D 계단삭제만 호출 + deleteVer는 미실행(삽입된 행이 없음)', async () => {
     const { svc, calls } = makeService({ insertVerReject: true });
     await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toThrow();
     expect(calls).toContain('execWriteChain:saveMaster:D');
+    expect(calls).not.toContain('verRepo.deleteVer');
+  });
+
+  it('스케줄 복제 실패 시(insertVer는 이미 성공) D 계단삭제 + deleteVer 둘 다 호출', async () => {
+    const { svc, calls, verRepo } = makeService({ scheduleSaveOk: false });
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toThrow();
+    expect(calls).toContain('verRepo.insertVer');
+    expect(calls).toContain('execWriteChain:saveMaster:D');
+    expect(calls).toContain('verRepo.deleteVer');
+    expect(verRepo.deleteVer).toHaveBeenCalledWith(NEW_SEQ);
   });
 
   it('마스터 복제 자체가 실패하면 보상삭제 없이(신규 TemplateSeq 미확보) 즉시 실패', async () => {
     const { svc, calls } = makeService({ mresOk: false });
     await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toBeInstanceOf(BadRequestException);
     expect(calls.filter((c) => c.startsWith('execWriteChain:saveMaster'))).toHaveLength(1);
+  });
+
+  it('보상(D 계단삭제) 자체가 실패해도 원 예외가 그대로 전파된다(보상 오류로 치환되지 않음)', async () => {
+    const { svc, calls, logger } = makeService({
+      itemSaveOk: false,
+      compensationDChainReject: true,
+    });
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toMatchObject({
+      message: expect.stringContaining('Item 복제 실패'),
+    });
+    // 보상 시도는 실제로 일어났다(호출 자체는 기록됨) — 다만 그 실패가 원 예외를 가리지 않는다.
+    expect(calls).toContain('execWriteChain:saveMaster:D');
+    expect(logger.error).toHaveBeenCalled();
+  });
+
+  it('보상(deleteVer) 자체가 실패해도 원 예외가 그대로 전파된다', async () => {
+    const { svc, calls, logger } = makeService({
+      scheduleSaveOk: false,
+      deleteVerReject: true,
+    });
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toMatchObject({
+      message: expect.stringContaining('스케줄 복제 실패'),
+    });
+    expect(calls).toContain('verRepo.deleteVer');
+    expect(logger.error).toHaveBeenCalled();
   });
 });
 
@@ -253,7 +317,7 @@ describe('StudioService.activate — 검증 게이트', () => {
     ]);
     const svc = new StudioService(
       deps.executor, deps.procTemplateService, deps.procTemplatePlanService,
-      deps.hub, deps.verRepo, config('true'),
+      deps.hub, deps.verRepo, config('true'), deps.logger,
     );
 
     await expect(svc.activate(33)).rejects.toMatchObject({
@@ -299,7 +363,7 @@ describe('StudioService.templates — DDL 백필 게이트', () => {
     ]);
     const svc = new StudioService(
       deps.executor, deps.procTemplateService, deps.procTemplatePlanService,
-      deps.hub, deps.verRepo, config('true'),
+      deps.hub, deps.verRepo, config('true'), deps.logger,
     );
 
     const result = await svc.templates();

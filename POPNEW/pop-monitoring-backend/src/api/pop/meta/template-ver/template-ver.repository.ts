@@ -129,6 +129,22 @@ export class TemplateVerRepository {
     }
   }
 
+  /**
+   * 개정 보상 삭제 — status='D'(초안)인 행만 지운다(WHERE Status='D' 가드로 활성화(A)/폐기(R) 행은
+   * 절대 삭제 못함). 이 사이드카 테이블은 ERP 테이블(MERGE-only 계약)과 달리 직접 DELETE가 허용된다.
+   * StudioService.revise()가 스케줄 복제 실패 시 insertVer로 만든 초안행을 되돌리는 용도로만 호출한다.
+   */
+  async deleteVer(templateSeq: number): Promise<void> {
+    await this.mssql
+      .request()
+      .input('CompanySeq', sql.Int, this.DEFAULT_COMPANY_SEQ)
+      .input('TemplateSeq', sql.Int, templateSeq)
+      .query(`
+        DELETE FROM EVDM_TPDPOPTemplateVer
+         WHERE CompanySeq = @CompanySeq AND TemplateSeq = @TemplateSeq AND Status = 'D'
+      `);
+  }
+
   /** EVDM_TPDPOPTemplateVer 존재 여부 — DDL 백필 전(테이블 미생성)을 다른 repository가 조용히 폭발하지 않게 확인. */
   async tableExists(): Promise<boolean> {
     const r = await this.mssql

@@ -156,6 +156,25 @@ describe('TemplateVerRepository', () => {
     });
   });
 
+  describe('deleteVer', () => {
+    it("CompanySeq/TemplateSeq를 바인딩하고 Status='D' 가드가 포함된 DELETE를 실행한다", async () => {
+      const { mssql, request } = mockMssql();
+      const repo = new TemplateVerRepository(mssql as never);
+
+      await repo.deleteVer(999);
+
+      const byName = inputByName(request);
+      expect(byName.CompanySeq).toBe(1);
+      expect(byName.TemplateSeq).toBe(999);
+      expect(request.query).toHaveBeenCalledWith(
+        expect.stringContaining('DELETE FROM EVDM_TPDPOPTemplateVer'),
+      );
+      expect(request.query).toHaveBeenCalledWith(
+        expect.stringContaining("Status = 'D'"),
+      );
+    });
+  });
+
   describe('tableExists', () => {
     it('OBJECT_ID가 값을 반환하면 true', async () => {
       const { mssql, request } = mockMssql([{ oid: 123456 }]);

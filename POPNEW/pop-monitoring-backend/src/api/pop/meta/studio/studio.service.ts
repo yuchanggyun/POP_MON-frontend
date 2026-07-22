@@ -1,5 +1,11 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PinoLogger } from 'nestjs-pino';
 import { MetaCrudExecutor, WriteChainResult } from '../../meta-crud/meta-crud.executor';
 import { PROC_TEMPLATE_REGISTRY } from '../../proc-template/proc-template.registry';
 import { ProcTemplateService } from '../../proc-template/proc-template.service';
@@ -33,7 +39,10 @@ export class StudioService {
     private readonly hub: HubRepository,
     private readonly verRepo: TemplateVerRepository,
     private readonly config: ConfigService,
-  ) {}
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(StudioService.name);
+  }
 
   /** 계보(RootSeq) 그룹핑 목록 — 허브 usage(planCount 등) 재사용 + Ver(RootSeq/Version/Status) 조인. */
   async templates(): Promise<StudioTemplateGroup[]> {
@@ -98,9 +107,14 @@ export class StudioService {
   }
 
   /**
-   * 개정: 마스터 A복제(채번) → Item 전행 복제(화면5 save 재사용) → 스케줄 복제(화면6 save 재사용)
-   * → Ver INSERT(status='D') → predecessorAction 처리. Item/스케줄/Ver 중 하나라도 실패하면
-   * 신규 템플릿을 화면5 계단삭제(WorkingTag='D')로 보상하고 원 예외를 그대로 던진다.
+   * 개정: 마스터 A복제(채번) → Item 전행 복제(화면5 save 재사용) → Ver INSERT(status='D')
+   * → 스케줄 복제(화면6 save 재사용) → predecessorAction 처리.
+   * Ver INSERT를 스케줄 복제보다 앞세운 이유(리뷰 High 대응): 동시 개정 레이스로 UQ_TemplateVer_RootVer
+   * 위반이 나면 스케줄행이 아직 없는 시점에 실패하므로, 화면5 계단삭제 보상만으로 EVDM_TPDPOPTemplatePlan
+   * 고아행(그 테이블엔 삭제 경로가 없음 — MERGE-only)이 절대 발생하지 않는다.
+   * Item/Ver 실패 시 보상 = 신규 템플릿 화면5 계단삭제(WorkingTag='D')만.
+   * 스케줄 복제 실패 시(Ver INSERT는 이미 성공한 뒤) 보상 = 계단삭제 + verRepo.deleteVer(Status='D' 한정)로
+   * 사이드카 잔존 초안행도 제거한다. 보상 자체가 실패해도 로그만 남기고 원 예외를 그대로 던진다.
    */
   async revise(templateSeq: number, body: unknown): Promise<StudioReviseResult> {
     this.assertWriteEnabled();
@@ -112,7 +126,8 @@ export class StudioService {
     }
     const cur = await this.verRepo.findByTemplate(templateSeq);
     if (!cur) {
-      throw new BadRequestException(DDL_NOT_READY_MESSAGE);
+      // 테이블은 존재하지만(DDL 백필 완료) 이 템플릿의 버전행이 없는 경우 — DDL 문제가 아니라 대상 부재.
+      throw new NotFoundException(`TemplateSeq=${templateSeq}에 해당하는 버전 정보가 없습니다`);
     }
 
     const masterRows = await this.executor.execQuery(
@@ -147,10 +162,10 @@ export class StudioService {
     }
     const newSeq = this.pickAssignedSeq(mres, 'TemplateSeq');
 
+    let verInserted = false;
     try {
-      // ② Item 복제 → ③ 스케줄 복제 → ④ Ver INSERT
+      // ② Item 복제 → ③ Ver INSERT(스케줄보다 선행 — 리뷰 High: orphan 방지) → ④ 스케줄 복제
       await this.cloneItems(templateSeq, newSeq);
-      await this.cloneSchedule(templateSeq, newSeq);
       await this.verRepo.insertVer({
         templateSeq: newSeq,
         rootSeq: cur.RootSeq,
@@ -160,8 +175,31 @@ export class StudioService {
         note: dto.note,
         userSeq,
       });
+      verInserted = true;
+      await this.cloneSchedule(templateSeq, newSeq);
     } catch (e) {
-      // 보상: 신규 템플릿 계단삭제(Save SP가 Item 계단삭제 내장 — 화면5 실측). insertVer는 미실행 상태 유지.
+      await this.compensateRevise(newSeq, verInserted, userSeq);
+      throw e;
+    }
+
+    if (dto.predecessorAction === 'retire') {
+      await this.verRepo.updateStatus(templateSeq, 'R', userSeq);
+    }
+
+    return { newTemplateSeq: newSeq, version: cur.Version + 1 };
+  }
+
+  /**
+   * 개정 중간 실패 보상 — 신규 템플릿 화면5 계단삭제(WorkingTag='D') + (insertVer가 이미 성공했다면)
+   * Ver 사이드카 초안행 삭제(deleteVer, Status='D' 한정 가드). 각 단계는 독립 try/catch로 감싸 하나가
+   * 실패해도 나머지를 시도하며, 보상 실패는 로그만 남기고 절대 던지지 않는다(원 예외 보존은 호출부 책임).
+   */
+  private async compensateRevise(
+    newSeq: number,
+    verInserted: boolean,
+    userSeq: number,
+  ): Promise<void> {
+    try {
       await this.executor.execWriteChain(
         PROC_TEMPLATE_REGISTRY,
         'saveMaster',
@@ -177,14 +215,33 @@ export class StudioService {
         ],
         userSeq,
       );
-      throw e;
+    } catch (compErr) {
+      this.logger.error(
+        {
+          event: 'svc.studio.revise_compensation_failed',
+          step: 'master_d_chain',
+          newTemplateSeq: newSeq,
+          err: compErr,
+        },
+        '개정 보상(화면5 계단삭제) 실패 — 원 예외를 그대로 전파합니다',
+      );
     }
 
-    if (dto.predecessorAction === 'retire') {
-      await this.verRepo.updateStatus(templateSeq, 'R', userSeq);
+    if (verInserted) {
+      try {
+        await this.verRepo.deleteVer(newSeq);
+      } catch (compErr) {
+        this.logger.error(
+          {
+            event: 'svc.studio.revise_compensation_failed',
+            step: 'delete_ver',
+            newTemplateSeq: newSeq,
+            err: compErr,
+          },
+          '개정 보상(Ver 사이드카 삭제) 실패 — 원 예외를 그대로 전파합니다',
+        );
+      }
     }
-
-    return { newTemplateSeq: newSeq, version: cur.Version + 1 };
   }
 
   /** A 승격 — 현재(신규 버전) Item/스케줄이 R1/R2를 통과해야만 status='A'로 전이한다. */
