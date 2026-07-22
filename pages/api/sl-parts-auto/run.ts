@@ -19,6 +19,10 @@ type Ok = { ok: true; data: { runSeq: number; results: any[] } };
 type Err = { ok: false; error: string; code: string };
 
 const MAX_ORDERS = 50;
+// [Phase 2 최종 리뷰 지적 Important] targets.ts의 MAX_MONTHS(36)와 동일값 — UI 조회창의 상한을
+// 그대로 재조회 상한으로도 쓴다(진실 공급원 드리프트 방지). months 미지정 시 이 값이 그대로
+// runInvoiceStep의 기본값(36)과 일치해 "UI 조회창 ≤ 재조회창"이 항상 보장된다.
+const MAX_MONTHS = 36;
 
 function toPosInt(v: unknown): number | null {
   const n = Number(v);
@@ -62,9 +66,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
   // 명세서가 두 번 생성될 수 있다(runInvoiceStep은 요청 목록을 그대로 순회). 방어는 여기서.
   const uniqueOrderSeqs = [...new Set(orderSeqs)];
 
+  // [Phase 2 최종 리뷰 지적 Important] months(재조회 시간창) — 선택 파라미터. 지정 시 targets.ts와
+  // 동일 범위(1~36)로 검증한다. 미지정이면 runInvoiceStep의 기본값(36 = MAX_MONTHS)이 적용되어
+  // UI가 어떤 months로 조회했든(≤36) 재조회창이 항상 이를 포함한다 — "UI 조회창 ≤ 재조회창" 보장.
+  const rawMonths = body.months;
+  let months: number | undefined;
+  if (rawMonths !== undefined) {
+    const n = Number(rawMonths);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_MONTHS) {
+      return res.status(400).json({
+        ok: false, error: `months는 1~${MAX_MONTHS} 정수여야 합니다`, code: 'BAD_PARAM',
+      });
+    }
+    months = n;
+  }
+
   try {
     const pool = await getPool();
-    const out = await runInvoiceStep(pool, uniqueOrderSeqs, sess.userSeq);
+    const out = await runInvoiceStep(
+      pool, uniqueOrderSeqs, sess.userSeq, months !== undefined ? { months } : undefined,
+    );
     return res.status(200).json({ ok: true, data: { runSeq: out.runSeq, results: out.results } });
   } catch (e: any) {
     console.error('[sl-parts-auto/run]', e);
