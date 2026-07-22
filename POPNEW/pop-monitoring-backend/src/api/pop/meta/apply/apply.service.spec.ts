@@ -317,6 +317,18 @@ describe('ApplyService.preview', () => {
     expect(p.baseDate).toBe('20260706');
     expect(p.kept).toBe(1);
   });
+
+  // M-A(리뷰): 예전 가드(DIGITS_RE=/^[0-9]+$/)는 '0'을 숫자로 통과시켜, OldWorkStrDay='0'인
+  // 옛 템플릿 조인행이 deriveBaseDate까지 흘러가 plain Error → 마스킹된 500으로 노출됐다.
+  // R2(template-rules.ts DAY_OFFSET_RE)와 동형으로 '0'을 미조인(unjoined) 취급해 400으로 선차단해야 한다.
+  it("구템플릿 조인 OldWorkStrDay='0'(옛 템플릿 데이터)이면 미조인 취급 400 — 500 마스킹 결함 봉합", async () => {
+    const { service, repo } = makeService();
+    repo.loadPlanSteps.mockResolvedValue(
+      CURRENT.map((r, i) => (i === 0 ? { ...r, OldWorkStrDay: '0' } : { ...r })),
+    );
+    await expect(service.preview(DTO)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.preview(DTO)).rejects.toThrow(/조인 소실 행 1건/);
+  });
 });
 
 describe('ApplyService.execute — 게이트/가드', () => {

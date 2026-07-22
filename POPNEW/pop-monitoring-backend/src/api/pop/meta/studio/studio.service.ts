@@ -10,6 +10,7 @@ import { MetaCrudExecutor, WriteChainResult } from '../../meta-crud/meta-crud.ex
 import { PROC_TEMPLATE_REGISTRY } from '../../proc-template/proc-template.registry';
 import { ProcTemplateService } from '../../proc-template/proc-template.service';
 import { ProcTemplatePlanService } from '../../proc-template-plan/proc-template-plan.service';
+import { PROC_TEMPLATE_PLAN_REGISTRY } from '../../proc-template-plan/proc-template-plan.registry';
 import { HubRepository } from '../hub/hub.repository';
 import { TemplateVerRepository } from '../template-ver/template-ver.repository';
 import { RuleViolation, validateItems, validateSchedule, versionedName } from '../rules/template-rules';
@@ -24,6 +25,14 @@ import {
 
 const WRITE_GATE_ENV_KEY = 'POP_META_STUDIO_WRITE_ENABLED';
 const DDL_NOT_READY_MESSAGE = 'DDL 백필 필요';
+// H-1(리뷰): 스튜디오 개정/승격은 화면5(마스터/Item)·화면6(스케줄) 저장 체인을
+// execWriteChain으로 직접 재사용한다 — 그 두 서비스의 자체 게이트를 우회하지 않도록
+// 스튜디오 게이트 자신 + 화면5/6 게이트까지 3개 전부를 DB 접근 전에 선행 검증한다.
+const REQUIRED_WRITE_GATE_ENV_KEYS = [
+  WRITE_GATE_ENV_KEY,
+  PROC_TEMPLATE_REGISTRY.writeGateEnvKey,
+  PROC_TEMPLATE_PLAN_REGISTRY.writeGateEnvKey,
+] as const;
 
 /**
  * POP 공정 템플릿 스튜디오 백엔드 — 개정(다음 버전 복제) 플로우.
@@ -110,8 +119,12 @@ export class StudioService {
    * 개정: 마스터 A복제(채번) → Item 전행 복제(화면5 save 재사용) → Ver INSERT(status='D')
    * → 스케줄 복제(화면6 save 재사용) → predecessorAction 처리.
    * Ver INSERT를 스케줄 복제보다 앞세운 이유(리뷰 High 대응): 동시 개정 레이스로 UQ_TemplateVer_RootVer
-   * 위반이 나면 스케줄행이 아직 없는 시점에 실패하므로, 화면5 계단삭제 보상만으로 EVDM_TPDPOPTemplatePlan
-   * 고아행(그 테이블엔 삭제 경로가 없음 — MERGE-only)이 절대 발생하지 않는다.
+   * 위반이 나면 스케줄행이 아직 없는 시점에 실패하므로, "그 레이스"에 한해서는 화면5 계단삭제 보상만으로
+   * EVDM_TPDPOPTemplatePlan 고아행이 발생하지 않는다(그 테이블엔 삭제 경로가 없음 — MERGE-only).
+   * ⚠ 정정(리뷰 Medium): 이 순서가 모든 고아행 경로를 막는 것은 아니다 — cloneSchedule() 도중(스케줄행 일부만
+   * INSERT된 상태) 실패하면, 그 스케줄행들은 이미 계단삭제(D)된 신규 TemplateSeq에 종속된 채 테이블에
+   * 남는다. 조회 경로(schedule/hub 등)는 살아있는 TemplateSeq만 보므로 이 잔존행은 조용히 보이지 않게 될
+   * 뿐 자동으로 지워지지 않는다(수동 정리만 가능) — "고아행 절대 불가"는 동시 레이스 케이스에 한정된다.
    * Item/Ver 실패 시 보상 = 신규 템플릿 화면5 계단삭제(WorkingTag='D')만.
    * 스케줄 복제 실패 시(Ver INSERT는 이미 성공한 뒤) 보상 = 계단삭제 + verRepo.deleteVer(Status='D' 한정)로
    * 사이드카 잔존 초안행도 제거한다. 보상 자체가 실패해도 로그만 남기고 원 예외를 그대로 던진다.
@@ -128,6 +141,15 @@ export class StudioService {
     if (!cur) {
       // 테이블은 존재하지만(DDL 백필 완료) 이 템플릿의 버전행이 없는 경우 — DDL 문제가 아니라 대상 부재.
       throw new NotFoundException(`TemplateSeq=${templateSeq}에 해당하는 버전 정보가 없습니다`);
+    }
+
+    // H-2(리뷰): version = cur.Version + 1을 계보 최신 버전 확인 없이 계산하면, 옛 버전을 개정하는
+    // (정상 UI 경로에서도 발생 가능한) 경우 UQ(CompanySeq,RootSeq,Version) 위반으로 masked 500이 난다.
+    // 계보(RootSeq) 전체를 조회해 cur가 최신이 아니면 즉시 400으로 차단한다.
+    const lineage = await this.verRepo.findLineage(cur.RootSeq);
+    const maxVersion = lineage.reduce((m, v) => Math.max(m, v.Version), 0);
+    if (cur.Version !== maxVersion) {
+      throw new BadRequestException(`최신 버전(v${maxVersion})에서만 개정할 수 있습니다`);
     }
 
     const masterRows = await this.executor.execQuery(
@@ -319,9 +341,15 @@ export class StudioService {
     return Number(found[field]);
   }
 
+  /** H-1: 스튜디오·화면5·화면6 3게이트 전부 'true'여야 통과 — 하나라도 누락이면 그 이름을 특정해 403. */
   private assertWriteEnabled(): void {
-    if (this.config.get<string>(WRITE_GATE_ENV_KEY) !== 'true') {
-      throw new ForbiddenException(`쓰기 경로가 비활성화되어 있습니다 (${WRITE_GATE_ENV_KEY}).`);
+    const missing = REQUIRED_WRITE_GATE_ENV_KEYS.filter(
+      (key) => this.config.get<string>(key) !== 'true',
+    );
+    if (missing.length > 0) {
+      throw new ForbiddenException(
+        `쓰기 경로가 비활성화되어 있습니다 (${missing.join(', ')}).`,
+      );
     }
   }
 

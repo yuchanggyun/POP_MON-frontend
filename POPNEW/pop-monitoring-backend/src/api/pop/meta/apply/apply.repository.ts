@@ -129,7 +129,15 @@ export class ApplyRepository {
     return (r.recordset ?? []) as TemplateStepRow[];
   }
 
-  /** 구버전 템플릿 사용 + 미시작 스텝 ≥1 계획 목록 (같은 계보에 더 높은 활성(A) 버전 존재). */
+  /**
+   * 구버전 템플릿 사용 + 미시작 스텝 ≥1 계획 목록 (같은 계보에 더 높은 활성(A) 버전 존재).
+   * H-3(리뷰): 단일-템플릿 판정(COUNT(DISTINCT TemplateSeq)=1)은 전체 스텝이 아니라 "미시작(Started=0)"
+   * 스텝만 대상으로 한다. 부분 재적용(일부는 keep되어 구 TemplateSeq를 유지, 일부는 새 TemplateSeq로
+   * 교체) 이후에는 계획 하나에 TemplateSeq가 2종류(옛것=시작된 keep 스텝, 새것=미시작 스텝) 섞여
+   * 있는 게 정상이다 — 전체 행 기준으로 판정하면 그 계획이 영원히 대상 목록에서 사라진다(preview의
+   * fromSet도 deleteRows=미시작 스텝 기준으로만 판정하는 것과 동일한 의미론으로 정렬).
+   * g.TemplateSeq(= 다음 적용의 "from" 후보)도 동일하게 미시작 스텝 기준으로 뽑는다.
+   */
   async loadTargets(): Promise<ApplyTargetEntry[]> {
     const r = await this.mssql
       .request()
@@ -141,7 +149,8 @@ export class ApplyRepository {
                T.TemplateName, V.RootSeq, V.Version,
                NV.TemplateSeq AS LatestTemplateSeq, NV.Version AS LatestVersion
         FROM (
-          SELECT s.PoPProcSeq, s.ProdPlanSeq, MIN(s.TemplateSeq) AS TemplateSeq,
+          SELECT s.PoPProcSeq, s.ProdPlanSeq,
+                 MIN(CASE WHEN s.Started = 0 THEN s.TemplateSeq END) AS TemplateSeq,
                  COUNT(*) AS Steps, SUM(s.Started) AS StartedSteps,
                  MIN(s.SrtDate) AS MinSrtDate, MAX(s.EndDate) AS MaxEndDate
           FROM (
@@ -157,7 +166,10 @@ export class ApplyRepository {
             WHERE P.CompanySeq = @CompanySeq
           ) s
           GROUP BY s.PoPProcSeq, s.ProdPlanSeq
-          HAVING COUNT(DISTINCT s.TemplateSeq) = 1 AND SUM(s.Started) < COUNT(*)
+          -- 미시작(Started=0) 스텝의 TemplateSeq가 단일해야 하고(혼재면 재적용 불가 — preview와 동형),
+          -- 미시작 스텝이 ≥1건이어야(전 스텝 시작이면 재적용 대상 아님) 함은 그대로 유지.
+          HAVING COUNT(DISTINCT CASE WHEN s.Started = 0 THEN s.TemplateSeq END) = 1
+             AND SUM(s.Started) < COUNT(*)
         ) g
         JOIN EVDM_TPDPOPTemplateVer V
           ON V.CompanySeq = @CompanySeq AND V.TemplateSeq = g.TemplateSeq

@@ -32,6 +32,10 @@ import {
 const WRITE_GATE_ENV_KEY = 'POP_META_APPLY_WRITE_ENABLED';
 const DDL_NOT_READY_MESSAGE = 'DDL 백필 필요';
 const DIGITS_RE = /^[0-9]+$/;
+// M-A(리뷰): R2(template-rules.ts DAY_OFFSET_RE)와 동형 — '0'은 유효한 일차 오프셋이 아니다.
+// 예전엔 DIGITS_RE(0 포함)로 조인 소실 가드를 통과시켜 OldWorkStrDay='0'인 구템플릿 행이
+// deriveBaseDate까지 흘러가 plain Error → 마스킹된 500을 냈다(옛 템플릿 데이터 실측).
+const POSITIVE_DAY_RE = /^[1-9][0-9]*$/;
 const SRT_DATE_RE = /^\d{8}$/;
 
 interface CurStep extends ClassifierCurrentStep {
@@ -440,7 +444,7 @@ export class ApplyService {
     // 부분조인(일부만 조인 성립)이면 MIN(WorkStrDay)가 소실행 때문에 오판되어 전체 일정이
     // 조용히 밀릴 수 있으므로, 단 1건이라도 조인이 소실되면 검증 도메인 밖으로 간주해 거부한다.
     const unjoined = planRows.filter(
-      (r) => r.oldWorkStrDay == null || !DIGITS_RE.test(r.oldWorkStrDay),
+      (r) => r.oldWorkStrDay == null || !POSITIVE_DAY_RE.test(r.oldWorkStrDay),
     );
     if (unjoined.length > 0) {
       throw new BadRequestException(

@@ -11,9 +11,29 @@ import { StudioService } from './studio.service';
 
 type Row = Record<string, unknown>;
 
+// H-1(리뷰): 스튜디오 쓰기 경로는 자신의 게이트 + 화면5(ProcTemplate)·화면6(TemplatePlan) 게이트까지
+// 3개 전부가 열려야 한다. 기존 config(gate)는 STUDIO 게이트만 제어했으므로, 이후로는 gate 값을
+// 3개 게이트 전부에 동일하게 적용한다(기존 happy-path 테스트는 gate='true'로 3개 전부 open 유지,
+// 게이트 미개방 테스트는 gate='false'로 3개 전부 close — 회귀 없음). 게이트별 개별 제어가 필요한
+// H-1 세부 테스트는 아래 envConfig()를 별도로 사용한다.
+const GATE_KEYS = {
+  studio: 'POP_META_STUDIO_WRITE_ENABLED',
+  procTemplate: 'POP_META_PROCTEMPLATE_WRITE_ENABLED',
+  templatePlan: 'POP_META_TEMPLATEPLAN_WRITE_ENABLED',
+} as const;
+
 function config(gate: string | undefined): ConfigService {
   return {
-    get: (k: string) => (k === 'POP_META_STUDIO_WRITE_ENABLED' ? gate : '603'),
+    get: (k: string) =>
+      k === GATE_KEYS.studio || k === GATE_KEYS.procTemplate || k === GATE_KEYS.templatePlan
+        ? gate
+        : '603',
+  } as unknown as ConfigService;
+}
+
+function envConfig(env: Record<string, string | undefined>): ConfigService {
+  return {
+    get: (k: string) => (k === 'POP_META_USER_SEQ' ? '603' : env[k]),
   } as unknown as ConfigService;
 }
 
@@ -43,6 +63,8 @@ interface DepOverrides {
   itemSaveOk?: boolean;
   scheduleSaveOk?: boolean;
   curVer?: TemplateVerRow | null;
+  /** H-2: RootSeq 계보 조회 결과 — 기본값은 [CUR_VER](= 단일 버전, 항상 최신). */
+  lineage?: TemplateVerRow[];
   tableExists?: boolean;
   insertVerReject?: boolean;
   /** 보상 D체인(execWriteChain saveMaster/D) 자체가 실패하는 케이스 — 원 예외 보존 검증용. */
@@ -122,6 +144,10 @@ function makeDeps(overrides: DepOverrides = {}) {
       calls.push('verRepo.findByTemplate');
       return overrides.curVer === undefined ? CUR_VER : overrides.curVer;
     }),
+    findLineage: jest.fn(async () => {
+      calls.push('verRepo.findLineage');
+      return overrides.lineage ?? [CUR_VER];
+    }),
     listAll: jest.fn(async () => [] as TemplateVerRow[]),
     insertVer: jest.fn(async () => {
       calls.push('verRepo.insertVer');
@@ -151,6 +177,21 @@ function makeService(overrides: DepOverrides, gate: string | undefined = 'true')
     deps.hub,
     deps.verRepo,
     config(gate),
+    deps.logger,
+  );
+  return { svc, ...deps };
+}
+
+/** H-1 세부 테스트 전용 — 3게이트를 개별 제어하기 위해 config(gate) 대신 env map을 직접 주입한다. */
+function makeServiceWithEnv(overrides: DepOverrides, env: Record<string, string | undefined>) {
+  const deps = makeDeps(overrides);
+  const svc = new StudioService(
+    deps.executor,
+    deps.procTemplateService,
+    deps.procTemplatePlanService,
+    deps.hub,
+    deps.verRepo,
+    envConfig(env),
     deps.logger,
   );
   return { svc, ...deps };
@@ -194,6 +235,104 @@ describe('StudioService.revise — 게이트/입력 검증', () => {
   });
 });
 
+describe('StudioService.assertWriteEnabled — H-1: 3게이트 전부 필요(화면5/6 우회 방지)', () => {
+  const ALL_ON: Record<string, string> = {
+    [GATE_KEYS.studio]: 'true',
+    [GATE_KEYS.procTemplate]: 'true',
+    [GATE_KEYS.templatePlan]: 'true',
+  };
+
+  it('STUDIO 게이트만 누락이면 403 + 메시지에 STUDIO 게이트명 명시, DB 접근 0건', async () => {
+    const { svc, calls } = makeServiceWithEnv(
+      {},
+      { ...ALL_ON, [GATE_KEYS.studio]: 'false' },
+    );
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toMatchObject({
+      message: expect.stringContaining(GATE_KEYS.studio),
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('화면5(PROCTEMPLATE) 게이트만 누락이면 403 + 메시지에 해당 게이트명 명시, DB 접근 0건', async () => {
+    const { svc, calls } = makeServiceWithEnv(
+      {},
+      { ...ALL_ON, [GATE_KEYS.procTemplate]: 'false' },
+    );
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toMatchObject({
+      message: expect.stringContaining(GATE_KEYS.procTemplate),
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('화면6(TEMPLATEPLAN) 게이트만 누락이면 403 + 메시지에 해당 게이트명 명시, DB 접근 0건', async () => {
+    const { svc, calls } = makeServiceWithEnv(
+      {},
+      { ...ALL_ON, [GATE_KEYS.templatePlan]: 'false' },
+    );
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toMatchObject({
+      message: expect.stringContaining(GATE_KEYS.templatePlan),
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('3게이트 모두 누락이면 403 메시지에 3개 이름이 모두 포함된다', async () => {
+    const { svc } = makeServiceWithEnv({}, {});
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toMatchObject({
+      message: expect.stringMatching(
+        new RegExp(
+          `${GATE_KEYS.studio}.*${GATE_KEYS.procTemplate}.*${GATE_KEYS.templatePlan}`,
+        ),
+      ),
+    });
+  });
+
+  it('3게이트 전부 열리면 정상 진행(DB 접근 발생)', async () => {
+    const { svc, calls } = makeServiceWithEnv({}, ALL_ON);
+    await svc.revise(33, { predecessorAction: 'keep' });
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it('activate()도 동일하게 3게이트를 요구한다(화면5 게이트 누락 → 403, DB 접근 0건)', async () => {
+    const { svc, calls } = makeServiceWithEnv(
+      {},
+      { ...ALL_ON, [GATE_KEYS.procTemplate]: 'false' },
+    );
+    await expect(svc.activate(33)).rejects.toMatchObject({
+      message: expect.stringContaining(GATE_KEYS.procTemplate),
+    });
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('StudioService.revise — H-2: 최신 버전에서만 개정 가능(UQ 위반 masked 500 방지)', () => {
+  it('cur가 계보 최신이 아니면 400 + 메시지에 최신 버전 번호, 이후 단계(masterList 이하) 미실행', async () => {
+    const { svc, calls } = makeService({
+      curVer: { ...CUR_VER, Version: 1 },
+      lineage: [
+        { ...CUR_VER, VerSeq: 2, TemplateSeq: 999, Version: 2 },
+        { ...CUR_VER, VerSeq: 1, TemplateSeq: 33, Version: 1 },
+      ],
+    });
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(svc.revise(33, { predecessorAction: 'keep' })).rejects.toThrow(
+      /최신 버전\(v2\)에서만/,
+    );
+    expect(calls).not.toContain('execQuery:masterList');
+    expect(calls).not.toContain('execWriteChain:saveMaster:A');
+  });
+
+  it('cur가 계보 최신이면(단일 버전 포함) 정상 진행 — version = 최신+1(무회귀)', async () => {
+    const { svc } = makeService({
+      curVer: { ...CUR_VER, Version: 1 },
+      lineage: [{ ...CUR_VER, VerSeq: 1, TemplateSeq: 33, Version: 1 }],
+    });
+    const result = await svc.revise(33, { predecessorAction: 'keep' });
+    expect(result.version).toBe(2);
+  });
+});
+
 describe('StudioService.revise — ③ 순서: saveMaster(A) → Item복제 → insertVer → 스케줄복제', () => {
   it('정확한 순서로 실행되고 각 단계 페이로드가 기대대로 구성된다', async () => {
     const { svc, procTemplateService, procTemplatePlanService, verRepo, calls } = makeService({});
@@ -203,6 +342,7 @@ describe('StudioService.revise — ③ 순서: saveMaster(A) → Item복제 → 
     expect(calls).toEqual([
       'verRepo.tableExists',
       'verRepo.findByTemplate',
+      'verRepo.findLineage',
       'execQuery:masterList',
       'execWriteChain:saveMaster:A',
       'procTemplateService.detail',

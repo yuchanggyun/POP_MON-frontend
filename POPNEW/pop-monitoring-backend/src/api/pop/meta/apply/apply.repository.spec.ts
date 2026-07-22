@@ -66,3 +66,34 @@ describe('ApplyRepository.deletePlanRows', () => {
     expect(sql.Request).not.toHaveBeenCalled();
   });
 });
+
+// H-3(리뷰): 단일-템플릿 판정(COUNT DISTINCT)과 from-후보 TemplateSeq(MIN)는 전체 스텝이 아니라
+// 미시작(Started=0) 스텝만 대상으로 해야 한다 — 그래야 부분 재적용(keep=옛 TemplateSeq +
+// 신규 미시작=새 TemplateSeq 혼재) 이후에도 그 계획이 targets 목록에서 사라지지 않는다.
+describe('ApplyRepository.loadTargets — H-3: 미시작 스텝 기준 단일-템플릿 판정', () => {
+  it('SQL이 Started=0 스텝만으로 COUNT(DISTINCT TemplateSeq)=1 및 TemplateSeq(MIN)를 계산한다', async () => {
+    const request = {
+      input: jest.fn().mockReturnThis(),
+      query: jest.fn().mockResolvedValue({ recordset: [] }),
+    };
+    const mssql = { request: jest.fn().mockReturnValue(request), getPool: jest.fn() };
+    const repo = new ApplyRepository(mssql as never);
+
+    await repo.loadTargets();
+
+    const sqlText = (request.query as jest.Mock).mock.calls[0][0] as string;
+
+    // 단일-템플릿 판정이 Started=0 조건부(CASE WHEN)로 걸려있어야 한다(전체 행 COUNT(DISTINCT)가 아님).
+    expect(sqlText).toMatch(
+      /COUNT\(DISTINCT CASE WHEN s\.Started = 0 THEN s\.TemplateSeq END\)\s*=\s*1/,
+    );
+    // from-후보 TemplateSeq도 동일하게 미시작 스텝 기준(MIN + CASE WHEN)이어야 한다.
+    expect(sqlText).toMatch(
+      /MIN\(CASE WHEN s\.Started = 0 THEN s\.TemplateSeq END\) AS TemplateSeq/,
+    );
+    // 기존 조건(≥1건 미시작 스텝) 및 활성(A) 최신버전 조인은 그대로 보존.
+    expect(sqlText).toContain('SUM(s.Started) < COUNT(*)');
+    expect(sqlText).toMatch(/JOIN EVDM_TPDPOPTemplateVer NV/);
+    expect(sqlText).toContain("RTRIM(NV.Status) = 'A'");
+  });
+});
