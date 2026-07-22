@@ -17,6 +17,11 @@ import {
   VirtWorkerSaveDto,
   VirtMapDto,
 } from './dto/request/write.dto';
+import {
+  PlanLinkPreviewQueryDto,
+  ItemSearchQueryDto,
+  PlanLinkExecuteDto,
+} from './dto/request/plan-link.dto';
 
 /**
  * POP 가상 작업지시 공정실적등록 + 생산계획 매핑 (웹 전용 신규 화면).
@@ -71,21 +76,56 @@ export class PopVirtWorkEntryController {
 
   @Post('/issue')
   @ApiOperation({ summary: '가상 작업지시 발행 (VAT 채번 + 템플릿 전개)' })
-  issue(@Body() dto: VirtIssueDto) { return this.service.issue(dto); }
+  issue(@Body() dto: VirtIssueDto) {
+    return this.service.issue(dto);
+  }
 
   @Post('/cancel')
   @ApiOperation({ summary: '가상 작업지시 취소 (실적 0건일 때만)' })
-  cancel(@Body() dto: VirtCancelDto) { return this.service.cancel(dto); }
+  cancel(@Body() dto: VirtCancelDto) {
+    return this.service.cancel(dto);
+  }
 
   @Post('/work-save')
   @ApiOperation({ summary: '가상 실적 시작/종료/중단/삭제' })
-  workSave(@Body() dto: VirtWorkSaveDto) { return this.service.workSave(dto); }
+  workSave(@Body() dto: VirtWorkSaveDto) {
+    return this.service.workSave(dto);
+  }
 
   @Post('/worker-save')
   @ApiOperation({ summary: '가상 실적 작업자 수량/시간 수정' })
-  workerSave(@Body() dto: VirtWorkerSaveDto) { return this.service.workerSave(dto); }
+  workerSave(@Body() dto: VirtWorkerSaveDto) {
+    return this.service.workerSave(dto);
+  }
 
   @Post('/map')
-  @ApiOperation({ summary: '생산계획 매핑 — 가상 실적을 실테이블로 이관 (단일 트랜잭션)' })
-  map(@Body() dto: VirtMapDto) { return this.service.map(dto); }
+  @ApiOperation({
+    summary: '생산계획 매핑 — 가상 실적을 실테이블로 이관 (단일 트랜잭션)',
+  })
+  map(@Body() dto: VirtMapDto) {
+    return this.service.map(dto);
+  }
+
+  @Get('/link-preview')
+  @ApiOperation({
+    summary: '가상지시 계획연결 미리보기 (헤더 스냅샷 + 연결 기본값)',
+  })
+  linkPreview(@Query() q: PlanLinkPreviewQueryDto) {
+    return this.service.linkPreview(q);
+  }
+
+  @Get('/item-search')
+  @ApiOperation({ summary: '품목 검색 (계획연결 품목 선택용)' })
+  itemSearch(@Query() q: ItemSearchQueryDto) {
+    return this.service.itemSearch(q);
+  }
+
+  @Post('/link-execute')
+  @ApiOperation({
+    summary:
+      '가상지시 계획연결 원클릭 체인 (Check→Save→표적승인→POP계획→매핑, 단일 트랜잭션)',
+  })
+  linkExecute(@Body() dto: PlanLinkExecuteDto) {
+    return this.service.linkExecute(dto);
+  }
 }

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PopVirtWorkEntryRepository } from './pop-virt-work-entry.repository';
+import { PopVirtPlanLinkRepository } from './pop-virt-plan-link.repository';
 import {
   VirtOrdersQueryDto,
   VirtProcsQueryDto,
@@ -21,11 +22,17 @@ import {
   VirtWorkerSaveDto,
   VirtMapDto,
 } from './dto/request/write.dto';
+import {
+  PlanLinkPreviewQueryDto,
+  ItemSearchQueryDto,
+  PlanLinkExecuteDto,
+} from './dto/request/plan-link.dto';
 
 @Injectable()
 export class PopVirtWorkEntryService {
   constructor(
     private readonly repo: PopVirtWorkEntryRepository,
+    private readonly planLinkRepo: PopVirtPlanLinkRepository,
     private readonly config: ConfigService,
   ) {}
 
@@ -43,6 +50,15 @@ export class PopVirtWorkEntryService {
     if (this.config.get('POP_VIRT_MAPPING_WRITE_ENABLED') !== 'true') {
       throw new ForbiddenException(
         '생산계획 매핑이 비활성화되어 있습니다 (POP_VIRT_MAPPING_WRITE_ENABLED).',
+      );
+    }
+  }
+
+  /** 가상지시 계획연결 원클릭 체인 게이트 (기본 차단) — linkExecute 첫 줄 */
+  protected assertPlanLinkEnabled() {
+    if (this.config.get('POP_VIRT_PLANLINK_WRITE_ENABLED') !== 'true') {
+      throw new ForbiddenException(
+        '가상지시 계획연결이 비활성화되어 있습니다 (POP_VIRT_PLANLINK_WRITE_ENABLED).',
       );
     }
   }
@@ -71,7 +87,9 @@ export class PopVirtWorkEntryService {
 
   async issue(dto: VirtIssueDto) {
     this.assertWriteEnabled();
-    const procs = await this.repo.fetchTemplateProcs({ templateSeq: dto.templateSeq });
+    const procs = await this.repo.fetchTemplateProcs({
+      templateSeq: dto.templateSeq,
+    });
     if (procs.length === 0) {
       throw new BadRequestException('템플릿에 전개 가능한 공정이 없습니다.');
     }
@@ -96,6 +114,22 @@ export class PopVirtWorkEntryService {
   async map(dto: VirtMapDto) {
     this.assertMapEnabled();
     const r = await this.repo.executeMap(dto);
+    return { ok: true, ...r };
+  }
+
+  /** 조회 전용 — 게이트 무관 */
+  linkPreview(q: PlanLinkPreviewQueryDto) {
+    return this.planLinkRepo.linkPreview(q.virtOrderSeq);
+  }
+
+  /** 조회 전용 — 게이트 무관 */
+  itemSearch(q: ItemSearchQueryDto) {
+    return this.planLinkRepo.itemSearch(q.keyword);
+  }
+
+  async linkExecute(dto: PlanLinkExecuteDto) {
+    this.assertPlanLinkEnabled();
+    const r = await this.planLinkRepo.linkExecute(dto);
     return { ok: true, ...r };
   }
 }
