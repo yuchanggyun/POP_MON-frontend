@@ -10,7 +10,12 @@ import {
   ModelsQueryDto,
   MapCandidatesQueryDto,
 } from './dto/request/query.dto';
-import { VirtIssueDto, VirtCancelDto } from './dto/request/write.dto';
+import {
+  VirtIssueDto,
+  VirtCancelDto,
+  VirtWorkSaveDto,
+  VirtWorkerSaveDto,
+} from './dto/request/write.dto';
 
 /**
  * POP 가상 작업지시 공정실적등록 + 생산계획 매핑 (웹 전용 신규 화면).
@@ -70,4 +75,12 @@ export class PopVirtWorkEntryController {
   @Post('/cancel')
   @ApiOperation({ summary: '가상 작업지시 취소 (실적 0건일 때만)' })
   cancel(@Body() dto: VirtCancelDto) { return this.service.cancel(dto); }
+
+  @Post('/work-save')
+  @ApiOperation({ summary: '가상 실적 시작/종료/중단/삭제' })
+  workSave(@Body() dto: VirtWorkSaveDto) { return this.service.workSave(dto); }
+
+  @Post('/worker-save')
+  @ApiOperation({ summary: '가상 실적 작업자 수량/시간 수정' })
+  workerSave(@Body() dto: VirtWorkerSaveDto) { return this.service.workerSave(dto); }
 }

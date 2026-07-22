@@ -14,7 +14,12 @@ import {
   ModelsQueryDto,
   MapCandidatesQueryDto,
 } from './dto/request/query.dto';
-import { VirtIssueDto, VirtCancelDto } from './dto/request/write.dto';
+import {
+  VirtIssueDto,
+  VirtCancelDto,
+  VirtWorkSaveDto,
+  VirtWorkerSaveDto,
+} from './dto/request/write.dto';
 
 @Injectable()
 export class PopVirtWorkEntryService {
@@ -74,6 +79,16 @@ export class PopVirtWorkEntryService {
   async cancel(dto: VirtCancelDto) {
     this.assertWriteEnabled();
     await this.repo.cancelOrder(dto);
+    return { ok: true };
+  }
+
+  async workSave(dto: VirtWorkSaveDto) {
+    this.assertWriteEnabled();
+    return this.repo.saveWork(dto);
+  }
+  async workerSave(dto: VirtWorkerSaveDto) {
+    this.assertWriteEnabled();
+    await this.repo.saveWorker(dto);
     return { ok: true };
   }
 }

@@ -11,6 +11,7 @@ import {
 } from './pop-virt-work-entry.sp.util';
 import {
   buildVirtOrderNo,
+  calcTotalWorkingMinutes,
   judgeProcMatch,
   ProcKey,
 } from './pop-virt-work-entry.rules.util';
@@ -27,7 +28,12 @@ import {
   ModelsQueryDto,
   MapCandidatesQueryDto,
 } from './dto/request/query.dto';
-import { VirtIssueDto, VirtCancelDto } from './dto/request/write.dto';
+import {
+  VirtIssueDto,
+  VirtCancelDto,
+  VirtWorkSaveDto,
+  VirtWorkerSaveDto,
+} from './dto/request/write.dto';
 
 @Injectable()
 export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
@@ -330,5 +336,198 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
         '취소할 수 없습니다 — 실적이 존재하거나 이미 매핑/취소된 지시입니다.',
       );
     }
+  }
+
+  private nowParts() {
+    const d = new Date();
+    const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const hm = `${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+    return { ymd, hm };
+  }
+
+  async saveWork(dto: VirtWorkSaveDto): Promise<{ virtWorkSeq?: number }> {
+    const { ymd, hm } = this.nowParts();
+    const tx = new sql.Transaction(this.mssql.getPool());
+    await tx.begin();
+    try {
+      if (dto.action === 'start') {
+        const empSeqs = dto.empSeqs ?? [];
+        if (empSeqs.length === 0) throw new BadRequestException('투입 작업자를 선택하세요.');
+        // ① 중복 시작 차단 — 다른 가상 작업에서 작업중인 작업자
+        const dupReq = new sql.Request(tx);
+        // empSeqs는 class-validator 통과한 숫자 배열 — 안전 인라인
+        const dupRes = await dupReq.query(`
+          SELECT DISTINCT K.EmpSeq FROM EVDM_TPDPOPVirtDailyWorker K
+          JOIN EVDM_TPDPOPVirtDailyWork W
+            ON W.CompanySeq = K.CompanySeq AND W.VirtWorkSeq = K.VirtWorkSeq
+          WHERE K.CompanySeq = 1 AND W.WorkStatus = 2000278001
+            AND K.EmpSeq IN (${empSeqs.map(Number).join(',')})
+        `);
+        if ((dupRes.recordset ?? []).length > 0) {
+          const seqs = dupRes.recordset.map((r: Row) => r['EmpSeq']).join(', ');
+          throw new BadRequestException(`이미 작업중인 작업자가 있습니다 (EmpSeq: ${seqs}).`);
+        }
+        // 지시 헤더에서 FactUnit 취득 + OPEN 검증
+        const ordReq = new sql.Request(tx);
+        ordReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
+        const ordRes = await ordReq.query(`
+          SELECT FactUnit FROM EVDM_TPDPOPVirtWorkOrder
+          WHERE CompanySeq = 1 AND VirtOrderSeq = @VirtOrderSeq AND Status = 1
+        `);
+        if ((ordRes.recordset ?? []).length === 0) {
+          throw new BadRequestException('유효한(OPEN) 가상지시가 아닙니다.');
+        }
+        const wReq = new sql.Request(tx);
+        wReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
+        wReq.input('FactUnit', sql.Int, Number(ordRes.recordset[0]['FactUnit']));
+        wReq.input('ProcTypeSeq', sql.Int, dto.procTypeSeq ?? 0);
+        wReq.input('ProcSeq', sql.Int, dto.procSeq ?? 0);
+        wReq.input('Ymd', sql.NVarChar(8), ymd);
+        wReq.input('Hm', sql.NVarChar(6), hm);
+        wReq.input('Cnt', sql.Int, empSeqs.length);
+        wReq.input('UserSeq', sql.Int, dto.userSeq);
+        const wRes = await wReq.query(`
+          INSERT EVDM_TPDPOPVirtDailyWork
+            (CompanySeq, VirtOrderSeq, FactUnit, ProcTypeSeq, ProcSeq,
+             WorkingSTDate, WorkingSTTime, ToTWorkerCNT, WorkStatus, EndYN, LastUserSeq)
+          OUTPUT INSERTED.VirtWorkSeq
+          VALUES (1, @VirtOrderSeq, @FactUnit, @ProcTypeSeq, @ProcSeq,
+                  @Ymd, @Hm, @Cnt, 2000278001, 'N', @UserSeq)
+        `);
+        const virtWorkSeq = Number(wRes.recordset[0]['VirtWorkSeq']);
+        let serl = 0;
+        for (const empSeq of empSeqs) {
+          serl += 1;
+          const kReq = new sql.Request(tx);
+          kReq.input('VirtWorkSeq', sql.Int, virtWorkSeq);
+          kReq.input('WorkSerl', sql.Int, serl);
+          kReq.input('EmpSeq', sql.Int, Number(empSeq));
+          kReq.input('Ymd', sql.NChar(8), ymd);
+          kReq.input('Hm', sql.NChar(4), hm);
+          kReq.input('UserSeq', sql.Int, dto.userSeq);
+          await kReq.query(`
+            INSERT EVDM_TPDPOPVirtDailyWorker
+              (CompanySeq, VirtWorkSeq, WorkSerl, EmpSeq, EmpSerl,
+               WorkingDate, WorkingHourFr, WorkStatus, ActualQty, ProcErrorYN, LastUserSeq)
+            VALUES (1, @VirtWorkSeq, @WorkSerl, @EmpSeq, 1,
+                    @Ymd, @Hm, 2000278001, 0, 'N', @UserSeq)
+          `);
+        }
+        await tx.commit();
+        return { virtWorkSeq };
+      }
+
+      if (dto.virtWorkSeq == null) throw new BadRequestException('virtWorkSeq가 필요합니다.');
+      if (dto.action === 'end' || dto.action === 'stop') {
+        const status = dto.action === 'end' ? 2000278004 : 2000278002;
+        const uReq = new sql.Request(tx);
+        uReq.input('VirtWorkSeq', sql.Int, dto.virtWorkSeq);
+        uReq.input('Status', sql.Int, status);
+        uReq.input('StopType', sql.Int, dto.stopType ?? null);
+        uReq.input('Ymd', sql.NVarChar(8), ymd);
+        uReq.input('Hm', sql.NVarChar(6), hm);
+        uReq.input('EndYN', sql.NChar(1), dto.action === 'end' ? 'Y' : 'N');
+        uReq.input('UserSeq', sql.Int, dto.userSeq);
+        const uRes = await uReq.query(`
+          UPDATE EVDM_TPDPOPVirtDailyWork
+          SET WorkingENDDate = @Ymd, WorkingENDTime = @Hm, WorkStatus = @Status,
+              EndYN = @EndYN, StopType = @StopType,
+              LastUserSeq = @UserSeq, LastDateTime = GETDATE()
+          WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq
+            AND WorkStatus = 2000278001 AND TransferredWorkSeq IS NULL
+        `);
+        if ((uRes.rowsAffected[0] ?? 0) === 0) {
+          throw new BadRequestException('작업중 상태가 아니거나 이미 이관된 실적입니다.');
+        }
+        // 작업자 종료시각·근무시간·수량 일괄 반영 (점심 차감은 SQL로 동일 규칙)
+        const kReq = new sql.Request(tx);
+        kReq.input('VirtWorkSeq', sql.Int, dto.virtWorkSeq);
+        kReq.input('Hm', sql.NChar(4), hm);
+        kReq.input('ActualQty', sql.Decimal(19, 5), dto.actualQty ?? null);
+        kReq.input('UserSeq', sql.Int, dto.userSeq);
+        await kReq.query(`
+          UPDATE K
+          SET WorkingHourTo = @Hm,
+              TotalWorkingHour = CONVERT(NVARCHAR(10),
+                (DATEDIFF(MINUTE,
+                   CONVERT(datetime, STUFF(K.WorkingHourFr, 3, 0, ':')),
+                   CONVERT(datetime, STUFF(@Hm, 3, 0, ':')))
+                 - CASE WHEN K.WorkingHourFr <= '1200' AND @Hm >= '1300' THEN 60
+                        WHEN K.WorkingHourFr > '1200' AND K.WorkingHourFr < '1300' AND @Hm > '1200' AND @Hm <= '1300'
+                          THEN DATEDIFF(MINUTE, STUFF(K.WorkingHourFr, 3, 0, ':'), STUFF(@Hm, 3, 0, ':'))
+                        WHEN K.WorkingHourFr <= '1200' AND @Hm > '1200' THEN DATEDIFF(MINUTE, '12:00', STUFF(@Hm, 3, 0, ':'))
+                        WHEN K.WorkingHourFr < '1300' AND K.WorkingHourFr > '1200' AND @Hm >= '1300' THEN DATEDIFF(MINUTE, STUFF(K.WorkingHourFr, 3, 0, ':'), '13:00')
+                        ELSE 0 END)),
+              WorkStatus = (SELECT WorkStatus FROM EVDM_TPDPOPVirtDailyWork
+                            WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq),
+              ActualQty = ISNULL(@ActualQty, K.ActualQty),
+              LastUserSeq = @UserSeq, LastDateTime = GETDATE()
+          FROM EVDM_TPDPOPVirtDailyWorker K
+          WHERE K.CompanySeq = 1 AND K.VirtWorkSeq = @VirtWorkSeq
+        `);
+        await tx.commit();
+        return {};
+      }
+
+      // delete — 물리 삭제 (이관 전만)
+      const dReq = new sql.Request(tx);
+      dReq.input('VirtWorkSeq', sql.Int, dto.virtWorkSeq);
+      const chk = await dReq.query(`
+        SELECT TransferredWorkSeq FROM EVDM_TPDPOPVirtDailyWork
+        WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq
+      `);
+      if ((chk.recordset ?? []).length === 0) throw new BadRequestException('실적이 없습니다.');
+      if (chk.recordset[0]['TransferredWorkSeq'] != null) {
+        throw new BadRequestException('이미 이관된 실적은 삭제할 수 없습니다.');
+      }
+      const d1 = new sql.Request(tx);
+      d1.input('VirtWorkSeq', sql.Int, dto.virtWorkSeq);
+      await d1.query(`DELETE EVDM_TPDPOPVirtDailyWorker WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq`);
+      const d2 = new sql.Request(tx);
+      d2.input('VirtWorkSeq', sql.Int, dto.virtWorkSeq);
+      await d2.query(`DELETE EVDM_TPDPOPVirtDailyWork WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq`);
+      await tx.commit();
+      return {};
+    } catch (e) {
+      await tx.rollback();
+      throw e;
+    }
+  }
+
+  async saveWorker(dto: VirtWorkerSaveDto): Promise<void> {
+    const req = this.mssql.request();
+    req.input('VirtWorkSeq', sql.Int, dto.virtWorkSeq);
+    req.input('WorkSerl', sql.Int, dto.workSerl);
+    req.input('EmpSeq', sql.Int, dto.empSeq);
+    req.input('EmpSerl', sql.Int, dto.empSerl);
+    req.input('UserSeq', sql.Int, dto.userSeq);
+    if (dto.action === 'qty') {
+      req.input('ActualQty', sql.Decimal(19, 5), dto.actualQty ?? 0);
+      const r = await req.query(`
+        UPDATE EVDM_TPDPOPVirtDailyWorker
+        SET ActualQty = @ActualQty, LastUserSeq = @UserSeq, LastDateTime = GETDATE()
+        WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq AND WorkSerl = @WorkSerl
+          AND EmpSeq = @EmpSeq AND EmpSerl = @EmpSerl
+      `);
+      if ((r.rowsAffected[0] ?? 0) === 0) throw new BadRequestException('대상 작업자가 없습니다.');
+      return;
+    }
+    // time — 시간수정: TotalWorkingHour는 앱에서 규칙 함수로 재계산해 저장
+    if (!dto.workingHourFr || !dto.workingHourTo) {
+      throw new BadRequestException('시작/종료 시각(HHMM)이 필요합니다.');
+    }
+    const total = calcTotalWorkingMinutes(dto.workingHourFr, dto.workingHourTo);
+    if (total <= 0) throw new BadRequestException('종료 시각은 시작 시각 이후여야 합니다.');
+    req.input('Fr', sql.NChar(4), dto.workingHourFr);
+    req.input('To', sql.NChar(4), dto.workingHourTo);
+    req.input('Total', sql.NChar(10), String(total));
+    const r = await req.query(`
+      UPDATE EVDM_TPDPOPVirtDailyWorker
+      SET WorkingHourFr = @Fr, WorkingHourTo = @To, TotalWorkingHour = @Total,
+          LastUserSeq = @UserSeq, LastDateTime = GETDATE()
+      WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq AND WorkSerl = @WorkSerl
+        AND EmpSeq = @EmpSeq AND EmpSerl = @EmpSerl
+    `);
+    if ((r.rowsAffected[0] ?? 0) === 0) throw new BadRequestException('대상 작업자가 없습니다.');
   }
 }
