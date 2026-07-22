@@ -12,7 +12,7 @@ const INSERT_STATUSES = new Set(['D', 'A']);
 const UPDATE_STATUSES = new Set(['A', 'R']);
 
 const SELECT_COLS =
-  'VerSeq, CompanySeq, TemplateSeq, RootSeq, Version, SourceSeq, Status, RevisionNote';
+  'VerSeq, CompanySeq, TemplateSeq, RootSeq, Version, SourceSeq, RTRIM(Status) AS Status, RevisionNote';
 
 /**
  * TemplateVer/TemplateApply 사이드카 repository.

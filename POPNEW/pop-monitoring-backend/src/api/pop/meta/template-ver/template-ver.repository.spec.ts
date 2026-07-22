@@ -176,6 +176,17 @@ describe('TemplateVerRepository', () => {
       expect(result).toEqual(row);
       expect(inputByName(request).TemplateSeq).toBe(3000);
     });
+
+    it('SELECT에 RTRIM(Status) AS Status가 포함되어 nchar(2) 패딩을 방어한다', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new TemplateVerRepository(mssql as never);
+
+      await repo.findByTemplate(3000);
+
+      expect(request.query).toHaveBeenCalledWith(
+        expect.stringContaining('RTRIM(Status) AS Status'),
+      );
+    });
   });
 
   describe('listAll', () => {
