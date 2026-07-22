@@ -19,6 +19,8 @@ async function bootstrap() {
   const config = app.get(ConfigService);
 
   app.enableShutdownHooks();
+  // 엑셀 일괄등록 등 대량 JSON 본문 허용 (기본 100kb → 약 2,000행에서 차단되던 문제 해소)
+  app.useBodyParser('json', { limit: '10mb' });
   // Trust proxy 설정 (프록시/LB 환경에서 정확한 클라이언트 IP 추출)
   app.set('trust proxy', true);
   // (선택) 로컬망 브라우저에서 쿠키/인증까지 쓸 거면 옵션 CORS 권장
