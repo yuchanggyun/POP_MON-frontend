@@ -12,6 +12,7 @@ import { MessageDialog, type DialogState } from "../work-entry/_components/Messa
 import { virtApi, fetchFactUnits, fetchWorkerPairs } from "./_lib/api";
 import type { VirtOrderRow, VirtProcRow, VirtWorkerRow, FactUnitRow, WorkerPairRow } from "./_lib/types";
 import { VirtOrderGrid, VirtProcGrid, VirtWorkerGrid, WorkerStartDialog } from "./_components/EntryGrids";
+import { IssueDialog } from "./_components/IssueDialog";
 
 const DEFAULT_FACT_UNIT = 4; // ATT 우선 (설계 스펙 §0 결정1)
 
@@ -46,6 +47,7 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
   const [busy, setBusy] = useState(false);
   const [startDialogOpen, setStartDialogOpen] = useState(false);
   const [workerPairs, setWorkerPairs] = useState<WorkerPairRow[]>([]);
+  const [issueDialogOpen, setIssueDialogOpen] = useState(false);
 
   const showMessage = (message: string, title?: string) => setDialog({ title, message });
   const confirmDialog = (message: string, onYes: () => void) =>
@@ -166,6 +168,13 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
     const nextProcs = await reloadProcs(orderSeq);
     const next = keepSerl != null ? (nextProcs.find((p) => p.VirtProcSerl === keepSerl) ?? null) : null;
     setSelectedProc(next);
+    // 투입 작업자 명시적 재조회 — end/stop은 VirtWorkSeq가 그대로라 selectedProc?.VirtWorkSeq
+    // effect deps가 안 바뀌어 자동 재조회가 스킵된다(T7 리뷰 MEDIUM). 여기서 직접 재조회한다.
+    if (next?.VirtWorkSeq != null) {
+      void reloadWorkers(next.VirtWorkSeq);
+    } else {
+      setWorkers([]);
+    }
   };
 
   const runWrite = async (title: string, exec: () => Promise<unknown>, successMessage: string) => {
@@ -273,6 +282,12 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
     });
   };
 
+  const onIssued = (virtOrderNo: string) => {
+    setIssueDialogOpen(false);
+    showMessage(`가상지시가 발행되었습니다.\n지시번호: ${virtOrderNo}`, "가상지시 발행");
+    void reloadOrders();
+  };
+
   return (
     <div
       className="flex h-screen flex-col gap-1.5 overflow-hidden bg-[#e6e9ee] p-1.5"
@@ -323,8 +338,7 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
             </select>
             <button
               type="button"
-              disabled
-              title="Task 8에서 구현 예정"
+              onClick={() => setIssueDialogOpen(true)}
               className={`${BTN_CLS} w-[140px]`}
             >
               가상지시 발행
@@ -394,6 +408,13 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
           onCancel={() => setStartDialogOpen(false)}
         />
       ) : null}
+      <IssueDialog
+        open={issueDialogOpen}
+        factUnit={factUnit}
+        userSeq={userSeq}
+        onClose={() => setIssueDialogOpen(false)}
+        onIssued={onIssued}
+      />
       <MessageDialog state={dialog} onClose={() => setDialog(null)} />
     </div>
   );
