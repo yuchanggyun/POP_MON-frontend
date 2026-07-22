@@ -23,7 +23,10 @@ function hhmmToMin(hhmm: string): number {
 }
 
 /** 근무 분 계산 — 점심(12:00~13:00) 교차 구간만큼 차감 (원화면 시간수정 팝업 규칙) */
-export function calcTotalWorkingMinutes(hhmmFr: string, hhmmTo: string): number {
+export function calcTotalWorkingMinutes(
+  hhmmFr: string,
+  hhmmTo: string,
+): number {
   const fr = hhmmToMin(hhmmFr);
   const to = hhmmToMin(hhmmTo);
   if (to <= fr) return 0;
@@ -44,7 +47,9 @@ export function judgeProcMatch(
   virtProcs: ProcKey[],
   planProcs: ProcKey[],
 ): { fullMatch: boolean; missing: ProcKey[] } {
-  const planSet = new Set(planProcs.map((p) => `${p.ProcTypeSeq}:${p.ProcSeq}`));
+  const planSet = new Set(
+    planProcs.map((p) => `${p.ProcTypeSeq}:${p.ProcSeq}`),
+  );
   const missing = virtProcs.filter(
     (v) => !planSet.has(`${v.ProcTypeSeq}:${v.ProcSeq}`),
   );
