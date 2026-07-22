@@ -251,9 +251,10 @@ describe('buildPopPlanRows', () => {
     const row = rows[0];
     expect(row['TemplatToProcNo']).toBeNull();
     expect(row['ProcTypeToProcNo']).toBeNull();
-    expect(row['SrtDate']).toBeNull();
+    // SrtDate/EndDate는 proc 미보유 시 계획기간 폴백(.206 실측 — SS6 기간필터 필수), 시간만 null
+    expect(row['SrtDate']).toBe(header.srtDate);
     expect(row['SrtTime']).toBeNull();
-    expect(row['EndDate']).toBeNull();
+    expect(row['EndDate']).toBe(header.endDate);
     expect(row['EndTime']).toBeNull();
   });
 
