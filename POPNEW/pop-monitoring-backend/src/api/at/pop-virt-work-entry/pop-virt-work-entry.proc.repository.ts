@@ -354,6 +354,9 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
       if (dto.action === 'start') {
         const empSeqs = dto.empSeqs ?? [];
         if (empSeqs.length === 0) throw new BadRequestException('투입 작업자를 선택하세요.');
+        if (dto.procTypeSeq == null || dto.procSeq == null) {
+          throw new BadRequestException('공정 정보(procTypeSeq/procSeq)가 필요합니다.');
+        }
         // ① 중복 시작 차단 — 다른 가상 작업에서 작업중인 작업자
         const dupReq = new sql.Request(tx);
         // empSeqs는 class-validator 통과한 숫자 배열 — 안전 인라인
@@ -368,6 +371,18 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
           const seqs = dupRes.recordset.map((r: Row) => r['EmpSeq']).join(', ');
           throw new BadRequestException(`이미 작업중인 작업자가 있습니다 (EmpSeq: ${seqs}).`);
         }
+        // ①-2 실화면 교차 이중투입 차단 — 읽기 전용 (불변식: 실테이블 DML은 executeMap 한정)
+        const dupRealReq = new sql.Request(tx);
+        const dupRealRes = await dupRealReq.query(`
+          SELECT DISTINCT K.EmpSeq FROM EVDM_TPDPOPDailyWorker K
+          JOIN EVDM_TPDPOPDailyWork W ON W.CompanySeq = K.CompanySeq AND W.WorkSeq = K.WorkSeq
+          WHERE K.CompanySeq = 1 AND W.WorkStatus = 2000278001
+            AND K.EmpSeq IN (${empSeqs.map(Number).join(',')})
+        `);
+        if ((dupRealRes.recordset ?? []).length > 0) {
+          const seqs = dupRealRes.recordset.map((r: Row) => r['EmpSeq']).join(', ');
+          throw new BadRequestException(`실적등록 화면에서 이미 작업중인 작업자가 있습니다 (EmpSeq: ${seqs}).`);
+        }
         // 지시 헤더에서 FactUnit 취득 + OPEN 검증
         const ordReq = new sql.Request(tx);
         ordReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
@@ -378,11 +393,24 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
         if ((ordRes.recordset ?? []).length === 0) {
           throw new BadRequestException('유효한(OPEN) 가상지시가 아닙니다.');
         }
+        // ② 공정키 검증 — 가상지시 전개행에 존재하는 (ProcTypeSeq, ProcSeq)만 허용 (고아 실적행 방지)
+        const procChkReq = new sql.Request(tx);
+        procChkReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
+        procChkReq.input('ProcTypeSeq', sql.Int, dto.procTypeSeq);
+        procChkReq.input('ProcSeq', sql.Int, dto.procSeq);
+        const procChkRes = await procChkReq.query(`
+          SELECT 1 FROM EVDM_TPDPOPVirtPlanProc
+          WHERE CompanySeq = 1 AND VirtOrderSeq = @VirtOrderSeq
+            AND ProcTypeSeq = @ProcTypeSeq AND ProcSeq = @ProcSeq
+        `);
+        if ((procChkRes.recordset ?? []).length === 0) {
+          throw new BadRequestException('해당 가상지시에 없는 공정입니다.');
+        }
         const wReq = new sql.Request(tx);
         wReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
         wReq.input('FactUnit', sql.Int, Number(ordRes.recordset[0]['FactUnit']));
-        wReq.input('ProcTypeSeq', sql.Int, dto.procTypeSeq ?? 0);
-        wReq.input('ProcSeq', sql.Int, dto.procSeq ?? 0);
+        wReq.input('ProcTypeSeq', sql.Int, dto.procTypeSeq);
+        wReq.input('ProcSeq', sql.Int, dto.procSeq);
         wReq.input('Ymd', sql.NVarChar(8), ymd);
         wReq.input('Hm', sql.NVarChar(6), hm);
         wReq.input('Cnt', sql.Int, empSeqs.length);
@@ -450,15 +478,25 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
           UPDATE K
           SET WorkingHourTo = @Hm,
               TotalWorkingHour = CONVERT(NVARCHAR(10),
-                (DATEDIFF(MINUTE,
-                   CONVERT(datetime, STUFF(K.WorkingHourFr, 3, 0, ':')),
-                   CONVERT(datetime, STUFF(@Hm, 3, 0, ':')))
-                 - CASE WHEN K.WorkingHourFr <= '1200' AND @Hm >= '1300' THEN 60
-                        WHEN K.WorkingHourFr > '1200' AND K.WorkingHourFr < '1300' AND @Hm > '1200' AND @Hm <= '1300'
-                          THEN DATEDIFF(MINUTE, STUFF(K.WorkingHourFr, 3, 0, ':'), STUFF(@Hm, 3, 0, ':'))
-                        WHEN K.WorkingHourFr <= '1200' AND @Hm > '1200' THEN DATEDIFF(MINUTE, '12:00', STUFF(@Hm, 3, 0, ':'))
-                        WHEN K.WorkingHourFr < '1300' AND K.WorkingHourFr > '1200' AND @Hm >= '1300' THEN DATEDIFF(MINUTE, STUFF(K.WorkingHourFr, 3, 0, ':'), '13:00')
-                        ELSE 0 END)),
+                -- 음수 근무분 클램프 (밤샘 미종료건이 익일 종료되는 경우 @Hm < WorkingHourFr → 음수 방지, SQL2008 세이프)
+                CASE WHEN (DATEDIFF(MINUTE,
+                       CONVERT(datetime, STUFF(K.WorkingHourFr, 3, 0, ':')),
+                       CONVERT(datetime, STUFF(@Hm, 3, 0, ':')))
+                     - CASE WHEN K.WorkingHourFr <= '1200' AND @Hm >= '1300' THEN 60
+                            WHEN K.WorkingHourFr > '1200' AND K.WorkingHourFr < '1300' AND @Hm > '1200' AND @Hm <= '1300'
+                              THEN DATEDIFF(MINUTE, STUFF(K.WorkingHourFr, 3, 0, ':'), STUFF(@Hm, 3, 0, ':'))
+                            WHEN K.WorkingHourFr <= '1200' AND @Hm > '1200' THEN DATEDIFF(MINUTE, '12:00', STUFF(@Hm, 3, 0, ':'))
+                            WHEN K.WorkingHourFr < '1300' AND K.WorkingHourFr > '1200' AND @Hm >= '1300' THEN DATEDIFF(MINUTE, STUFF(K.WorkingHourFr, 3, 0, ':'), '13:00')
+                            ELSE 0 END) < 0 THEN 0
+                     ELSE (DATEDIFF(MINUTE,
+                       CONVERT(datetime, STUFF(K.WorkingHourFr, 3, 0, ':')),
+                       CONVERT(datetime, STUFF(@Hm, 3, 0, ':')))
+                     - CASE WHEN K.WorkingHourFr <= '1200' AND @Hm >= '1300' THEN 60
+                            WHEN K.WorkingHourFr > '1200' AND K.WorkingHourFr < '1300' AND @Hm > '1200' AND @Hm <= '1300'
+                              THEN DATEDIFF(MINUTE, STUFF(K.WorkingHourFr, 3, 0, ':'), STUFF(@Hm, 3, 0, ':'))
+                            WHEN K.WorkingHourFr <= '1200' AND @Hm > '1200' THEN DATEDIFF(MINUTE, '12:00', STUFF(@Hm, 3, 0, ':'))
+                            WHEN K.WorkingHourFr < '1300' AND K.WorkingHourFr > '1200' AND @Hm >= '1300' THEN DATEDIFF(MINUTE, STUFF(K.WorkingHourFr, 3, 0, ':'), '13:00')
+                            ELSE 0 END) END),
               WorkStatus = (SELECT WorkStatus FROM EVDM_TPDPOPVirtDailyWork
                             WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq),
               ActualQty = ISNULL(@ActualQty, K.ActualQty),

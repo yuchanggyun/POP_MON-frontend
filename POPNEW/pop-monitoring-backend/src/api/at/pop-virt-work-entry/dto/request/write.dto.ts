@@ -1,10 +1,10 @@
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, MaxLength,
 } from 'class-validator';
 
 export class VirtIssueDto {
-  @IsInt() factUnit!: number;
+  @IsIn([2, 3, 4]) @IsInt() factUnit!: number;
   @IsInt() modelSeq!: number;
   @IsInt() templateSeq!: number;
   @IsOptional() @IsString() @MaxLength(50) serialNo?: string;
