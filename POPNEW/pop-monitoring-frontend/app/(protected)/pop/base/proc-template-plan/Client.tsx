@@ -77,15 +77,25 @@ const SEARCH_CODEHELP_FIELD_REMAP: Record<string, string> = {
 
 type DetailMode = "schedule" | "actual";
 
-const EMPTY_SEARCH: Record<string, string> = {
-  FactUnit: "",
-  SrtDate: "",
-  EndDate: "",
-  ProdPlanNo: "",
-  ModelSeq: "",
-  ItemClassSeq: "",
-  TemplateSeq: "",
-};
+/** 검색 기간 기본값: 최근 90일 ~ +60일 — 무기간 전체 조회(9만행+)의 렌더 폭주 방지.
+ *  비우고 조회하면 서버가 전체 범위로 처리한다(2026-07-22 조회불가 결함 픽스). */
+function defaultSearch(): Record<string, string> {
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const now = new Date();
+  const from = new Date(now);
+  from.setDate(from.getDate() - 90);
+  const to = new Date(now);
+  to.setDate(to.getDate() + 60);
+  return {
+    FactUnit: "",
+    SrtDate: iso(from),
+    EndDate: iso(to),
+    ProdPlanNo: "",
+    ModelSeq: "",
+    ItemClassSeq: "",
+    TemplateSeq: "",
+  };
+}
 
 /** SP가 datetime을 ISO/문자열로 반환할 수 있어 <input type=date> 값(YYYY-MM-DD)만 취한다. */
 function toDateInputValue(v: unknown): string {
@@ -139,7 +149,7 @@ export default function Client() {
 
   const master = useCrudGrid("PoPProcSeq");
   const detail = useCrudGrid("_rowKey"); // 합성 유니크 키(위 withRowKey 참조) — PoPProcSerl 고정값 우회
-  const [search, setSearch] = useState<Record<string, string>>(EMPTY_SEARCH);
+  const [search, setSearch] = useState<Record<string, string>>(defaultSearch);
   const [lk, setLk] = useState<Lookups>({
     templates: [],
     procLocs: [],

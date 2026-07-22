@@ -33,12 +33,19 @@ export class ProcTemplatePlanService {
     private readonly config: ConfigService,
   ) {}
 
-  /** 마스터 후보(7파라미터, 전 optional). candidates는 ServiceSeq 2003098 override(registry). */
+  /** 마스터 후보(7파라미터, 전 optional). candidates는 ServiceSeq 2003098 override(registry).
+   *  ⚠ SP 원문(.206 실측 2026-07-22): 날짜만은 빈값 가드가 없다(`SrtDate <= @EndDate`) —
+   *  빈 종료일이면 무조건 0행. 웹 date 입력('YYYY-MM-DD')도 DB 포맷('YYYYMMDD')과 달라
+   *  정규화 필수. 빈값은 전체 범위로 치환(스펙 §2.1 "미지정 시 전체" 확정). */
   async candidates(q: CandidateQuery): Promise<Record<string, unknown>[]> {
+    const day = (v: string | undefined, fallback: string): string => {
+      const s = String(v ?? '').replace(/-/g, '').trim();
+      return /^\d{8}$/.test(s) ? s : fallback;
+    };
     return this.executor.execQuery(PROC_TEMPLATE_PLAN_REGISTRY, 'candidates', {
       FactUnit: q.factUnit ?? '',
-      SrtDate: q.srtDate ?? '',
-      EndDate: q.endDate ?? '',
+      SrtDate: day(q.srtDate, '19000101'),
+      EndDate: day(q.endDate, '29991231'),
       ProdPlanNo: q.prodPlanNo ?? '',
       ModelSeq: Number(q.modelSeq ?? 0),
       ItemClassSeq: Number(q.itemClassSeq ?? 0),
