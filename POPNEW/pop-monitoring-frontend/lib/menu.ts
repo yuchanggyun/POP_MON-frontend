@@ -52,6 +52,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     { label: '공정실적등록(N)', path: '/pop/work-entry' },
     { label: '발주등록', path: '/pop/order-entry' },
     { label: '가상지시 실적등록', path: '/pop/virt-work-entry' },
+    { label: '가상지시 계획연결(관리자)', path: '/pop/virt-plan-link' },
   ]},
   { fn: 'POP 공정흐름', links: [
     { label: '공정흐름 진행관리', path: '/pop/proc-flow-manage' },
