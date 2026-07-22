@@ -1,47 +1,58 @@
 import { validateItems, validateSchedule, versionedName } from './template-rules';
 
 describe('validateItems (R1)', () => {
+  // [2026-07-22 재정의] 자기참조=종단 정상 컨벤션(실측 228/228·40/40). 위반=미실존 참조·최종플래그 개수·최종 비자기참조.
   it('위반: 최종행(IsLastProc=1) 0개', () => {
     const violations = validateItems([
       { ProcNo: 1, ToProcNo: 2, IsLastProc: '0' },
-      { ProcNo: 2, ToProcNo: 0, IsLastProc: '0' },
+      { ProcNo: 2, ToProcNo: 2, IsLastProc: '0' },
     ]);
     expect(violations.some((v) => v.rule === 'R1' && /최종/.test(v.message))).toBe(true);
   });
 
   it('위반: 최종행(IsLastProc=1) 2개 이상', () => {
     const violations = validateItems([
-      { ProcNo: 1, ToProcNo: 2, IsLastProc: '1' },
-      { ProcNo: 2, ToProcNo: 0, IsLastProc: '1' },
+      { ProcNo: 1, ToProcNo: 1, IsLastProc: '1' },
+      { ProcNo: 2, ToProcNo: 2, IsLastProc: '1' },
     ]);
     expect(violations.filter((v) => v.rule === 'R1' && /최종/.test(v.message)).length).toBeGreaterThan(0);
   });
 
-  it('위반: ToProcNo가 실재하지 않는 ProcNo를 참조', () => {
+  it('위반: ToProcNo가 자기 자신도 아니고 집합 내 실재하지도 않는 ProcNo를 참조(댕글링)', () => {
     const violations = validateItems([
       { ProcNo: 1, ToProcNo: 99, IsLastProc: '0' },
-      { ProcNo: 2, ToProcNo: 0, IsLastProc: '1' },
+      { ProcNo: 2, ToProcNo: 2, IsLastProc: '1' },
     ]);
     expect(violations).toContainEqual(
       expect.objectContaining({ rule: 'R1', row: 1, message: expect.stringContaining('99') }),
     );
   });
 
-  it('위반: 자기참조(ToProcNo === 자신의 ProcNo)', () => {
+  it('위반: 최종행(IsLastProc=1)이 자기참조가 아니라 다른 공정을 가리킴', () => {
     const violations = validateItems([
-      { ProcNo: 1, ToProcNo: 1, IsLastProc: '0' },
-      { ProcNo: 2, ToProcNo: 0, IsLastProc: '1' },
+      { ProcNo: 1, ToProcNo: 2, IsLastProc: '0' },
+      { ProcNo: 2, ToProcNo: 1, IsLastProc: '1' },
     ]);
     expect(violations).toContainEqual(
-      expect.objectContaining({ rule: 'R1', row: 1, message: expect.stringContaining('자기참조') }),
+      expect.objectContaining({ rule: 'R1', row: 2, message: expect.stringContaining('최종공정') }),
     );
   });
 
-  it('통과: 정상 체인(최종 1개, ToProcNo 실재, 자기참조 없음)', () => {
+  it('통과: 비최종행의 자기참조는 위반이 아님(병렬 분기 종단 컨벤션)', () => {
     const violations = validateItems([
       { ProcNo: 1, ToProcNo: 2, IsLastProc: '0' },
       { ProcNo: 2, ToProcNo: 3, IsLastProc: '0' },
-      { ProcNo: 3, ToProcNo: 0, IsLastProc: '1' },
+      { ProcNo: 3, ToProcNo: 3, IsLastProc: '1' },
+      { ProcNo: 4, ToProcNo: 4, IsLastProc: '0' },
+    ]);
+    expect(violations).toEqual([]);
+  });
+
+  it('통과: 정상 체인(최종 1개는 자기참조, ToProcNo 실재)', () => {
+    const violations = validateItems([
+      { ProcNo: 1, ToProcNo: 2, IsLastProc: '0' },
+      { ProcNo: 2, ToProcNo: 3, IsLastProc: '0' },
+      { ProcNo: 3, ToProcNo: 3, IsLastProc: '1' },
     ]);
     expect(violations).toEqual([]);
   });
@@ -49,16 +60,27 @@ describe('validateItems (R1)', () => {
   it('통과: IsLastProc가 nchar(200) 패딩 공백을 포함해도 trim 비교로 인식', () => {
     const violations = validateItems([
       { ProcNo: 1, ToProcNo: 2, IsLastProc: '0' + ' '.repeat(199) },
-      { ProcNo: 2, ToProcNo: 0, IsLastProc: '1' + ' '.repeat(199) },
+      { ProcNo: 2, ToProcNo: 2, IsLastProc: '1' + ' '.repeat(199) },
     ]);
     expect(violations).toEqual([]);
   });
 
-  it('최종행은 ToProcNo=0 허용(비최종행은 0 불가)', () => {
+  it('통과: fan-in(여러 선행공정이 동일 ToProcNo를 가리킴)은 정상', () => {
+    const violations = validateItems([
+      { ProcNo: 1, ToProcNo: 3, IsLastProc: '0' },
+      { ProcNo: 2, ToProcNo: 3, IsLastProc: '0' },
+      { ProcNo: 3, ToProcNo: 3, IsLastProc: '1' },
+    ]);
+    expect(violations).toEqual([]);
+  });
+
+  it('위반: ToProcNo=0은 더 이상 최종행 특례가 아니며 집합 내 미실존이면 댕글링 위반', () => {
     const violations = validateItems([
       { ProcNo: 1, ToProcNo: 0, IsLastProc: '1' },
     ]);
-    expect(violations).toEqual([]);
+    expect(violations).toContainEqual(
+      expect.objectContaining({ rule: 'R1', row: 1, message: expect.stringContaining('0') }),
+    );
   });
 });
 

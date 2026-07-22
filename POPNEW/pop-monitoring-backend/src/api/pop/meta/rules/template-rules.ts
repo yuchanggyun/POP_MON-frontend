@@ -36,10 +36,21 @@ function isValidDayOffset(v: string): boolean {
 
 /**
  * R1: 공정 체인 무결성.
- * - IsLastProc='1'인 최종행이 정확히 1개
- * - 비최종행의 ToProcNo는 0보다 크고 항목 집합 내 실재하는 ProcNo를 참조
- * - 최종행의 ToProcNo는 0 허용(체인 종료)
- * - 어떤 행이든 ToProcNo가 자기 자신의 ProcNo와 같으면 자기참조 위반
+ * [2026-07-22 재정의 — 사용자 도메인 정정 + .206 전수 실측 근거]
+ * 실측(EVDM_TPDPOPProcTypeItem 700행 전량 + EVDM_TPDPOPTemplateItem 735행 전량):
+ *   - IsLastProc='1' 행은 228/228(ProcTypeItem)·40/40(TemplateItem 템플릿 단위) 전량 자기참조(ToProcNo=ProcNo).
+ *     즉 자기참조는 "체인 종료"를 표현하는 정상 컨벤션이며 최종행에서는 필수다.
+ *   - TemplateItem 비최종행에서도 자기참조 70건 존재 — 템플릿당 IsLastProc='1'은 정확히 1개만 허용되므로,
+ *     병렬 분기의 종단(더 이상 다음 공정이 없는 가지)은 비최종행이어도 자기참조로 "후속 없음"을 표현한다.
+ *     따라서 자기참조 자체는 어떤 행에서도 위반이 아니다.
+ *   - Fan-in(여러 선행공정이 동일 ToProcNo를 가리킴)은 30개 그룹에서 정상 관측 — 위반 아님(합류 지점).
+ *   - ToProcNo=0인 행은 0건 — "최종행은 0 허용" 컨벤션은 실측과 불일치하므로 폐기, 0도 일반 값으로 취급.
+ *   - 진짜 결함은 ToProcNo가 자기 자신도 아니고 집합 내 어떤 ProcNo도 아닌 "미실존 참조"(댕글링) 4건뿐.
+ *
+ * 규칙:
+ * - IsLastProc='1'인 최종행이 정확히 1개(0개/2개 이상 위반)
+ * - 모든 행의 ToProcNo는 (a) 자기 자신의 ProcNo(종단) 또는 (b) 항목 집합 내 실재하는 ProcNo(fan-in 포함, 정상) 중 하나여야 함
+ * - 최종행(IsLastProc='1')은 반드시 자기참조여야 함(실측 100% 일치) — 다른 곳을 가리키면 위반
  */
 export function validateItems(items: readonly TemplateItemRow[]): RuleViolation[] {
   const violations: RuleViolation[] = [];
@@ -51,28 +62,21 @@ export function validateItems(items: readonly TemplateItemRow[]): RuleViolation[
     const isFinal = isFinalRow(item.IsLastProc);
     if (isFinal) finalRowNumbers.push(row);
 
-    if (item.ToProcNo === item.ProcNo) {
+    const isSelfRef = item.ToProcNo === item.ProcNo;
+
+    if (!isSelfRef && !procNoSet.has(item.ToProcNo)) {
       violations.push({
         rule: 'R1',
         row,
-        message: `ToProcNo(${item.ToProcNo})가 자기 자신(ProcNo=${item.ProcNo})을 참조합니다 (자기참조 금지)`,
+        message: `후속공정순서(ToProcNo=${item.ToProcNo})가 존재하지 않는 공정순서를 참조합니다`,
       });
-      return;
     }
 
-    if (isFinal) {
-      if (item.ToProcNo !== 0 && !procNoSet.has(item.ToProcNo)) {
-        violations.push({
-          rule: 'R1',
-          row,
-          message: `ToProcNo(${item.ToProcNo})가 실재하는 ProcNo를 참조하지 않습니다`,
-        });
-      }
-    } else if (item.ToProcNo <= 0 || !procNoSet.has(item.ToProcNo)) {
+    if (isFinal && !isSelfRef) {
       violations.push({
         rule: 'R1',
         row,
-        message: `ToProcNo(${item.ToProcNo})가 실재하는 ProcNo를 참조하지 않습니다 (0 허용은 최종행만)`,
+        message: `최종공정은 후속공정이 자기 자신이어야 합니다 (ToProcNo=${item.ToProcNo} ≠ ProcNo=${item.ProcNo})`,
       });
     }
   });

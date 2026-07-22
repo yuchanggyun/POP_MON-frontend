@@ -102,11 +102,11 @@ describe('HubRepository', () => {
 
   describe('summary — violations 집계(템플릿 그룹별)', () => {
     it('validateItems/validateSchedule을 템플릿 그룹당 1회씩 호출하고, 위반 있는 그룹만 결과에 포함한다', async () => {
-      // TemplateSeq 10: 유효한 R1 체인(최종행 IsLastProc='1') → 위반 없음
+      // TemplateSeq 10: 유효한 R1 체인(최종행 IsLastProc='1', 자기참조=종단 정상 컨벤션) → 위반 없음
       // TemplateSeq 20: 최종행 없음(둘 다 IsLastProc='0') → R1 위반 2건
-      //   (row2 ToProcNo=0인데 비최종행이라 위반 + "최종 공정 없음" 위반)
+      //   (row2 ToProcNo=0인데 집합 내 미실존이라 댕글링 위반 + "최종 공정 없음" 위반)
       const items = [
-        { TemplateSeq: 10, ProcNo: 1, ToProcNo: 0, IsLastProc: '1' },
+        { TemplateSeq: 10, ProcNo: 1, ToProcNo: 1, IsLastProc: '1' },
         { TemplateSeq: 20, ProcNo: 1, ToProcNo: 2, IsLastProc: '0' },
         { TemplateSeq: 20, ProcNo: 2, ToProcNo: 0, IsLastProc: '0' },
       ];

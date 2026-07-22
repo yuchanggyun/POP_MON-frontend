@@ -38,9 +38,10 @@ function envConfig(env: Record<string, string | undefined>): ConfigService {
 }
 
 const MASTER_ROW = { TemplateSeq: 33, ClassSeq: 11, ClassName: 'C', TemplateName: '템플릿A', Remark: 'r' };
+// [2026-07-22] 최종행(IsLastProc='1')은 자기참조(ToProcNo=ProcNo)가 종단 정상 컨벤션(실측 근거) — R1 위반 없음.
 const ITEM_ROWS: Row[] = [
   { Serl: 1, ProcTypeSeq: 55, ProcTypeName: 'P1', ProcNo: 10, IsLastProc: '0', ToProcNo: 20 },
-  { Serl: 2, ProcTypeSeq: 56, ProcTypeName: 'P2', ProcNo: 20, IsLastProc: '1', ToProcNo: 0 },
+  { Serl: 2, ProcTypeSeq: 56, ProcTypeName: 'P2', ProcNo: 20, IsLastProc: '1', ToProcNo: 20 },
 ];
 const SCHEDULE_ROWS: Row[] = [
   {
