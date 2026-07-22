@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GroupBox } from "../../work-entry/_components/GroupBox";
 import { MessageDialog, type DialogState } from "../../work-entry/_components/MessageDialog";
 import { virtApi } from "../_lib/api";
@@ -151,6 +151,7 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [busy, setBusy] = useState(false);
+  const searchSeqRef = useRef(0);
 
   const showMessage = (message: string, title?: string) => setDialog({ title, message });
 
@@ -190,21 +191,30 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
     setFilterError(null);
     setCandidatesLoading(true);
     setCandidatesError(false);
+    const seq = ++searchSeqRef.current;
     const params: Record<string, unknown> = { virtOrderSeq: order.VirtOrderSeq, factUnit };
     if (fromDate.trim()) params.fromDate = fromDate.trim();
     if (toDate.trim()) params.toDate = toDate.trim();
     if (prodPlanNo.trim()) params.prodPlanNo = prodPlanNo.trim();
     return virtApi
       .mapCandidates(params)
-      .then((res) => setCandidates(res.candidates ?? []))
+      .then((res) => {
+        if (seq !== searchSeqRef.current) return;
+        setCandidates(res.candidates ?? []);
+      })
       .catch(() => {
+        if (seq !== searchSeqRef.current) return;
         setCandidatesError(true);
         setCandidates([]);
       })
-      .finally(() => setCandidatesLoading(false));
+      .finally(() => {
+        if (seq !== searchSeqRef.current) return;
+        setCandidatesLoading(false);
+      });
   };
 
   const onSelectOrder = (row: VirtOrderRow) => {
+    if (busy) return;
     setSelectedOrder(row);
     setSelectedCandidate(null);
     setCandidates([]);
@@ -221,12 +231,13 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
   };
 
   const onSelectCandidate = (row: MapCandidateRow) => {
+    if (busy) return;
     if (row.FullMatch !== 1) return;
     setSelectedCandidate(row);
   };
 
   const executeMap = async () => {
-    if (!selectedOrder || !selectedCandidate) return;
+    if (!selectedOrder || !selectedCandidate || busy) return;
     setBusy(true);
     try {
       const res = await virtApi.map({
