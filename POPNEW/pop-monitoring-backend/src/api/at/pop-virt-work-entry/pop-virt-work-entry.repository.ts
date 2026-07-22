@@ -7,6 +7,7 @@ import {
   ModelsQueryDto,
   MapCandidatesQueryDto,
 } from './dto/request/query.dto';
+import { VirtIssueDto, VirtCancelDto } from './dto/request/write.dto';
 
 export type Row = Record<string, unknown>;
 
@@ -21,4 +22,6 @@ export abstract class PopVirtWorkEntryRepository {
     candidates: Row[];
     virtProcs: Row[];
   }>;
+  abstract issueOrder(dto: VirtIssueDto, procs: Row[]): Promise<{ virtOrderSeq: number; virtOrderNo: string }>;
+  abstract cancelOrder(dto: VirtCancelDto): Promise<void>;
 }

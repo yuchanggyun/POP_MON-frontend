@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PopVirtWorkEntryRepository } from './pop-virt-work-entry.repository';
 import {
@@ -10,6 +14,7 @@ import {
   ModelsQueryDto,
   MapCandidatesQueryDto,
 } from './dto/request/query.dto';
+import { VirtIssueDto, VirtCancelDto } from './dto/request/write.dto';
 
 @Injectable()
 export class PopVirtWorkEntryService {
@@ -56,5 +61,19 @@ export class PopVirtWorkEntryService {
   }
   fetchMapCandidates(q: MapCandidatesQueryDto) {
     return this.repo.fetchMapCandidates(q);
+  }
+
+  async issue(dto: VirtIssueDto) {
+    this.assertWriteEnabled();
+    const procs = await this.repo.fetchTemplateProcs({ templateSeq: dto.templateSeq });
+    if (procs.length === 0) {
+      throw new BadRequestException('템플릿에 전개 가능한 공정이 없습니다.');
+    }
+    return this.repo.issueOrder(dto, procs);
+  }
+  async cancel(dto: VirtCancelDto) {
+    this.assertWriteEnabled();
+    await this.repo.cancelOrder(dto);
+    return { ok: true };
   }
 }

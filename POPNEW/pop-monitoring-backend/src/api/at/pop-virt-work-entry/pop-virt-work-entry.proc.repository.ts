@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import * as sql from 'mssql';
 import { PinoLogger } from 'nestjs-pino';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
@@ -9,7 +9,11 @@ import {
   PopVirtWhitelistedSp,
   assertVirtSpWhitelisted,
 } from './pop-virt-work-entry.sp.util';
-import { judgeProcMatch, ProcKey } from './pop-virt-work-entry.rules.util';
+import {
+  buildVirtOrderNo,
+  judgeProcMatch,
+  ProcKey,
+} from './pop-virt-work-entry.rules.util';
 import {
   PopVirtWorkEntryRepository,
   Row,
@@ -23,6 +27,7 @@ import {
   ModelsQueryDto,
   MapCandidatesQueryDto,
 } from './dto/request/query.dto';
+import { VirtIssueDto, VirtCancelDto } from './dto/request/write.dto';
 
 @Injectable()
 export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
@@ -228,5 +233,102 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
       }
     }
     return { candidates, virtProcs };
+  }
+
+  /** 발행 — VAT 채번 + 헤더 INSERT + 템플릿 전개행 INSERT (단일 트랜잭션) */
+  async issueOrder(
+    dto: VirtIssueDto,
+    procs: Row[], // fetchTemplateProcs 결과 (트랜잭션 밖 선조회 — SP exec는 tx 미포함)
+  ): Promise<{ virtOrderSeq: number; virtOrderNo: string }> {
+    const today = new Date();
+    const yyyymmdd = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0'),
+    ].join('');
+    const tx = new sql.Transaction(this.mssql.getPool());
+    await tx.begin();
+    try {
+      // 당일 순번 채번 (UPDLOCK+HOLDLOCK로 동시 발행 직렬화)
+      const seqReq = new sql.Request(tx);
+      seqReq.input('Prefix', sql.NVarChar(20), buildVirtOrderNo(dto.factUnit, yyyymmdd, 0).slice(0, -4) + '%');
+      const seqRes = await seqReq.query(`
+        SELECT ISNULL(MAX(CAST(RIGHT(VirtOrderNo, 4) AS INT)), 0) + 1 AS NextSeq
+        FROM EVDM_TPDPOPVirtWorkOrder WITH (UPDLOCK, HOLDLOCK)
+        WHERE VirtOrderNo LIKE @Prefix
+      `);
+      const virtOrderNo = buildVirtOrderNo(
+        dto.factUnit, yyyymmdd,
+        Number(seqRes.recordset[0]['NextSeq']),
+      );
+
+      const insReq = new sql.Request(tx);
+      insReq.input('VirtOrderNo', sql.NVarChar(20), virtOrderNo);
+      insReq.input('FactUnit', sql.Int, dto.factUnit);
+      insReq.input('ModelSeq', sql.Int, dto.modelSeq);
+      insReq.input('SerialNo', sql.NVarChar(50), dto.serialNo ?? null);
+      insReq.input('ItemSeq', sql.Int, dto.itemSeq ?? null);
+      insReq.input('TemplateSeq', sql.Int, dto.templateSeq);
+      insReq.input('PlannedQty', sql.Decimal(19, 5), dto.plannedQty ?? null);
+      insReq.input('SrtDate', sql.NChar(8), dto.srtDate ?? null);
+      insReq.input('EndDate', sql.NChar(8), dto.endDate ?? null);
+      insReq.input('Remark', sql.NVarChar(200), dto.remark ?? null);
+      insReq.input('UserSeq', sql.Int, dto.userSeq);
+      const insRes = await insReq.query(`
+        INSERT EVDM_TPDPOPVirtWorkOrder
+          (CompanySeq, VirtOrderNo, FactUnit, ModelSeq, SerialNo, ItemSeq,
+           TemplateSeq, PlannedQty, SrtDate, EndDate, Status, Remark, LastUserSeq)
+        OUTPUT INSERTED.VirtOrderSeq
+        VALUES (1, @VirtOrderNo, @FactUnit, @ModelSeq, @SerialNo, @ItemSeq,
+                @TemplateSeq, @PlannedQty, @SrtDate, @EndDate, 1, @Remark, @UserSeq)
+      `);
+      const virtOrderSeq = Number(insRes.recordset[0]['VirtOrderSeq']);
+
+      let serl = 0;
+      for (const p of procs) {
+        serl += 1;
+        const pReq = new sql.Request(tx);
+        pReq.input('VirtOrderSeq', sql.Int, virtOrderSeq);
+        pReq.input('VirtProcSerl', sql.Int, serl);
+        pReq.input('TemplateSeq', sql.Int, dto.templateSeq);
+        pReq.input('TemplatProcNo', sql.NVarChar(50), String(p['TemplatProcNo'] ?? ''));
+        pReq.input('ProcTypeSeq', sql.Int, Number(p['ProcTypeSeq'] ?? 0));
+        pReq.input('ProcTypeProcNo', sql.NVarChar(50), String(p['ProcTypeProcNo'] ?? ''));
+        pReq.input('ProcSeq', sql.Int, Number(p['ProcSeq'] ?? 0));
+        pReq.input('ProcLocSeq', sql.Int, Number(p['ProcLocSeq'] ?? 0));
+        pReq.input('UserSeq', sql.Int, dto.userSeq);
+        await pReq.query(`
+          INSERT EVDM_TPDPOPVirtPlanProc
+            (CompanySeq, VirtOrderSeq, VirtProcSerl, TemplateSeq, TemplatProcNo,
+             ProcTypeSeq, ProcTypeProcNo, ProcSeq, ProcLocSeq, LastUserSeq)
+          VALUES (1, @VirtOrderSeq, @VirtProcSerl, @TemplateSeq, @TemplatProcNo,
+                  @ProcTypeSeq, @ProcTypeProcNo, @ProcSeq, @ProcLocSeq, @UserSeq)
+        `);
+      }
+      await tx.commit();
+      return { virtOrderSeq, virtOrderNo };
+    } catch (e) {
+      await tx.rollback();
+      throw e;
+    }
+  }
+
+  /** 취소 — 실적 0건일 때만 Status=3 */
+  async cancelOrder(dto: VirtCancelDto): Promise<void> {
+    const req = this.mssql.request();
+    req.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
+    req.input('UserSeq', sql.Int, dto.userSeq);
+    const r = await req.query(`
+      UPDATE O SET Status = 3, LastUserSeq = @UserSeq, LastDateTime = GETDATE()
+      FROM EVDM_TPDPOPVirtWorkOrder O
+      WHERE O.CompanySeq = 1 AND O.VirtOrderSeq = @VirtOrderSeq AND O.Status = 1
+        AND NOT EXISTS (SELECT 1 FROM EVDM_TPDPOPVirtDailyWork W
+                        WHERE W.CompanySeq = 1 AND W.VirtOrderSeq = O.VirtOrderSeq)
+    `);
+    if ((r.rowsAffected[0] ?? 0) === 0) {
+      throw new BadRequestException(
+        '취소할 수 없습니다 — 실적이 존재하거나 이미 매핑/취소된 지시입니다.',
+      );
+    }
   }
 }

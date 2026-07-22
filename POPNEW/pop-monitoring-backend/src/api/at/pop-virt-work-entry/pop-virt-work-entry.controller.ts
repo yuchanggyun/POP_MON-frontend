@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PopVirtWorkEntryService } from './pop-virt-work-entry.service';
 import {
@@ -10,6 +10,7 @@ import {
   ModelsQueryDto,
   MapCandidatesQueryDto,
 } from './dto/request/query.dto';
+import { VirtIssueDto, VirtCancelDto } from './dto/request/write.dto';
 
 /**
  * POP 가상 작업지시 공정실적등록 + 생산계획 매핑 (웹 전용 신규 화면).
@@ -61,4 +62,12 @@ export class PopVirtWorkEntryController {
   fetchMapCandidates(@Query() q: MapCandidatesQueryDto) {
     return this.service.fetchMapCandidates(q);
   }
+
+  @Post('/issue')
+  @ApiOperation({ summary: '가상 작업지시 발행 (VAT 채번 + 템플릿 전개)' })
+  issue(@Body() dto: VirtIssueDto) { return this.service.issue(dto); }
+
+  @Post('/cancel')
+  @ApiOperation({ summary: '가상 작업지시 취소 (실적 0건일 때만)' })
+  cancel(@Body() dto: VirtCancelDto) { return this.service.cancel(dto); }
 }
