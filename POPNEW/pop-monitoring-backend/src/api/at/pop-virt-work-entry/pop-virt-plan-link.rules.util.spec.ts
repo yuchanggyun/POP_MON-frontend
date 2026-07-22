@@ -105,9 +105,12 @@ describe('buildMpsCheckRow', () => {
         'ProdPlanQty',
         'ProdPlanSrtDate',
         'ProdPlanEndDate',
+        'ProdPlanNo',
         'Remark',
       ].sort(),
     );
+    // 채번 센티널(.206 실측): 법인별 채번 커서는 ProdPlanNo=''인 행만 채번
+    expect(row['ProdPlanNo']).toBe('');
   });
 
   it('remark 미지정 시 빈 문자열(§C.2 Remark NOT NULL 대응)', () => {

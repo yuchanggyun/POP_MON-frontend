@@ -30,6 +30,8 @@ export interface PlanLinkInput {
  * - ProdPlanSrtDate: recon §C.1(6) — Save는 사용하지 않지만 Check 계약 컬럼이므로 참고용 전달.
  * - ProdPlanEndDate: recon §C.1(6)/§B.4 — Save가 실테이블 SrtDate·EndDate 둘 다 이 컬럼 하나로 세팅.
  * - Remark: recon §C.2 — 실테이블 NOT NULL이므로 미지정 시 빈 문자열로 채운다(발명값 아님, NULL 회피용 안전 기본값).
+ * - ProdPlanNo: '' 센티널 필수 — Check의 법인별 채번 커서가 `AND ProdPlanNo = ''`로
+ *   행을 고른다(.206 T5 라이브 실측: 필드 생략=NULL이면 채번 미발화 → Save NULL INSERT 크래시).
  */
 export function buildMpsCheckRow(
   input: PlanLinkInput,
@@ -42,6 +44,7 @@ export function buildMpsCheckRow(
     ProdPlanQty: input.prodQty,
     ProdPlanSrtDate: input.srtDate,
     ProdPlanEndDate: input.endDate,
+    ProdPlanNo: '',
     Remark: input.remark ?? '',
   };
 }
