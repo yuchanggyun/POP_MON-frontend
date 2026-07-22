@@ -426,7 +426,7 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
              WorkingSTDate, WorkingSTTime, ToTWorkerCNT, WorkStatus, EndYN, LastUserSeq)
           OUTPUT INSERTED.VirtWorkSeq
           VALUES (1, @VirtOrderSeq, @FactUnit, @ProcTypeSeq, @ProcSeq,
-                  @Ymd, @Hm, @Cnt, 2000278001, 'N', @UserSeq)
+                  @Ymd, @Hm, @Cnt, 2000278001, '0', @UserSeq)
         `);
         const virtWorkSeq = Number(wRes.recordset[0]['VirtWorkSeq']);
         let serl = 0;
@@ -441,10 +441,12 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
           kReq.input('UserSeq', sql.Int, dto.userSeq);
           await kReq.query(`
             INSERT EVDM_TPDPOPVirtDailyWorker
-              (CompanySeq, VirtWorkSeq, WorkSerl, EmpSeq, EmpSerl,
+              (CompanySeq, VirtWorkSeq, WorkSerl, EmpSeq, EmpSerl, DeptSeq,
                WorkingDate, WorkingHourFr, WorkStatus, ActualQty, ProcErrorYN, LastUserSeq)
             VALUES (1, @VirtWorkSeq, @WorkSerl, @EmpSeq, 1,
-                    @Ymd, @Hm, 2000278001, 0, 'N', @UserSeq)
+                    (SELECT TOP 1 DeptSeq FROM _fnAdmEmpOrdResidId(1, CONVERT(NVARCHAR, GETDATE(), 112))
+                     WHERE EmpSeq = @EmpSeq),
+                    @Ymd, @Hm, 2000278001, 0, '0', @UserSeq)
           `);
         }
         await tx.commit();
@@ -460,7 +462,8 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
         uReq.input('StopType', sql.Int, dto.stopType ?? null);
         uReq.input('Ymd', sql.NVarChar(8), ymd);
         uReq.input('Hm', sql.NVarChar(6), hm);
-        uReq.input('EndYN', sql.NChar(1), dto.action === 'end' ? 'Y' : 'N');
+        // 실데이터 관행(.206 실측): EndYN/ProcErrorYN/IsTrans는 'Y/N'이 아니라 '0'/'1'
+        uReq.input('EndYN', sql.NChar(1), dto.action === 'end' ? '1' : '0');
         uReq.input('UserSeq', sql.Int, dto.userSeq);
         const uRes = await uReq.query(`
           UPDATE EVDM_TPDPOPVirtDailyWork
@@ -687,10 +690,10 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
           INSERT EVDM_TPDPOPDailyWorker
             (CompanySeq, WorkSeq, WorkSerl, EmpSeq, EmpSerl, DeptSeq, WorkingDate,
              WorkingHourFr, WorkingHourTo, TotalWorkingHour, WorkingIssue, WorkStatus,
-             ActualQty, ProcErrorYN, Remark, PgmSeq, LastUserSeq, LastDateTime)
+             IsTrans, ActualQty, ProcErrorYN, Remark, PgmSeq, LastUserSeq, LastDateTime)
           SELECT CompanySeq, @WorkSeq, WorkSerl, EmpSeq, EmpSerl, DeptSeq, WorkingDate,
                  WorkingHourFr, WorkingHourTo, TotalWorkingHour, WorkingIssue, WorkStatus,
-                 ActualQty, ProcErrorYN, Remark, PgmSeq, @UserSeq, GETDATE()
+                 '0', ActualQty, ProcErrorYN, Remark, PgmSeq, @UserSeq, GETDATE()
           FROM EVDM_TPDPOPVirtDailyWorker
           WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq
         `);

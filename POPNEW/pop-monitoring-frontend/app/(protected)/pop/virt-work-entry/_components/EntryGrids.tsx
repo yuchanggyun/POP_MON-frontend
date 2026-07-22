@@ -230,7 +230,8 @@ export function VirtWorkerGrid({
         </thead>
         <tbody>
           {rows.map((r, i) => {
-            const hasError = (r.ProcErrorYN ?? "") !== "" && r.ProcErrorYN !== "N";
+            // 실데이터 관행: ProcErrorYN은 '0'/'1' 코드 ('Y/N' 아님 — .206 실측)
+            const hasError = (r.ProcErrorYN ?? "").trim() === "1";
             const fg = hasError ? ERP_COLORS.error : "#000000";
             const td = `${TD_BASE} text-[13px] font-bold`;
             return (
