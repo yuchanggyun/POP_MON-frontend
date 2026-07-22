@@ -99,9 +99,15 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
       FROM EVDM_TPDPOPVirtPlanProc P
       LEFT JOIN EVDM_TPDPOPBaseProcess BP
         ON BP.CompanySeq = P.CompanySeq AND BP.ProcSeq = P.ProcSeq
-      LEFT JOIN EVDM_TPDPOPVirtDailyWork W
-        ON W.CompanySeq = P.CompanySeq AND W.VirtOrderSeq = P.VirtOrderSeq
-       AND W.ProcTypeSeq = P.ProcTypeSeq AND W.ProcSeq = P.ProcSeq
+      -- 최신 작업행 1건만 (재시작 시 다중행 팬아웃 방지)
+      OUTER APPLY (
+        SELECT TOP 1 W0.VirtWorkSeq, W0.WorkStatus, W0.WorkingSTDate, W0.WorkingSTTime,
+               W0.WorkingENDDate, W0.WorkingENDTime, W0.EndYN, W0.ToTWorkerCNT
+        FROM EVDM_TPDPOPVirtDailyWork W0
+        WHERE W0.CompanySeq = P.CompanySeq AND W0.VirtOrderSeq = P.VirtOrderSeq
+          AND W0.ProcTypeSeq = P.ProcTypeSeq AND W0.ProcSeq = P.ProcSeq
+        ORDER BY W0.VirtWorkSeq DESC
+      ) W
       WHERE P.CompanySeq = 1 AND P.VirtOrderSeq = @VirtOrderSeq
       ORDER BY P.VirtProcSerl
     `);

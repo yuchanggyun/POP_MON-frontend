@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Matches } from 'class-validator';
+import { IsInt, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 const toInt = ({ value }: { value: unknown }) =>
   value === undefined || value === '' ? undefined : Number(value);
@@ -21,7 +21,7 @@ export class VirtWorkersQueryDto {
 
 export class TemplatesQueryDto {
   @Transform(toInt) @IsOptional() @IsInt() factUnit?: number;
-  @IsOptional() @IsString() keyword?: string;
+  @IsOptional() @IsString() @MaxLength(100) keyword?: string;
 }
 
 export class TemplateProcsQueryDto {
@@ -30,7 +30,7 @@ export class TemplateProcsQueryDto {
 
 export class ModelsQueryDto {
   @Transform(toInt) @IsOptional() @IsInt() factUnit?: number;
-  @IsOptional() @IsString() keyword?: string;
+  @IsOptional() @IsString() @MaxLength(100) keyword?: string;
 }
 
 export class MapCandidatesQueryDto {
@@ -38,5 +38,5 @@ export class MapCandidatesQueryDto {
   @Transform(toInt) @IsOptional() @IsInt() factUnit?: number;
   @IsOptional() @Matches(/^\d{8}$/) fromDate?: string;
   @IsOptional() @Matches(/^\d{8}$/) toDate?: string;
-  @IsOptional() @IsString() prodPlanNo?: string;
+  @IsOptional() @IsString() @MaxLength(50) prodPlanNo?: string;
 }
