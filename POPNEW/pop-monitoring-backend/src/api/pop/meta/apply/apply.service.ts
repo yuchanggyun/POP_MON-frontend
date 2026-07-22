@@ -32,6 +32,7 @@ import {
 const WRITE_GATE_ENV_KEY = 'POP_META_APPLY_WRITE_ENABLED';
 const DDL_NOT_READY_MESSAGE = 'DDL 백필 필요';
 const DIGITS_RE = /^[0-9]+$/;
+const SRT_DATE_RE = /^\d{8}$/;
 
 interface CurStep extends ClassifierCurrentStep {
   templateSeq: number;
@@ -444,6 +445,16 @@ export class ApplyService {
     if (unjoined.length > 0) {
       throw new BadRequestException(
         `기준일 역산 불가: 템플릿계획 조인 소실 행 ${unjoined.length}건 — 재적용 불가(실측 검증 도메인 밖)`,
+      );
+    }
+
+    // Task9 통합검증 발견 결함: 계획행 SrtDate(nchar(16) 우측패딩)가 'yyyyMMdd' 8자리가
+    // 아니면(빈값/공백/오염) deriveBaseDate→toUtc가 plain Error를 던져 전역 필터가 500(메시지
+    // 마스킹)으로 노출된다(실계획 848/551310). 날짜 산술 진입 전 선검증해 400으로 전환한다.
+    const badSrtDate = planRows.filter((r) => !SRT_DATE_RE.test((r.srtDate ?? '').trim()));
+    if (badSrtDate.length > 0) {
+      throw new BadRequestException(
+        `기준일 역산 불가: SrtDate 비정상 행 ${badSrtDate.length}건 — 재적용 불가`,
       );
     }
     const base = deriveBaseDate(

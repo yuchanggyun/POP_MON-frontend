@@ -298,6 +298,25 @@ describe('ApplyService.preview', () => {
     const p = await service.preview(DTO);
     expect(p.baseDate).toBe('20260706');
   });
+
+  // Task9 통합검증 발견 결함: 계획행 SrtDate가 'yyyyMMdd'(8자리 숫자)가 아니면
+  // deriveBaseDate→toUtc가 plain Error를 던져 전역 필터가 500(메시지 마스킹)으로 노출한다
+  // (실계획 848/551310). I-1과 동일한 가드 영역에서 500이 아닌 400으로 선차단해야 한다.
+  it('계획행 SrtDate가 8자리(yyyyMMdd)가 아니면(빈값/공백/오염) 400 — 500 노출 결함 봉합, 소실 행수 명시', async () => {
+    const { service, repo } = makeService();
+    repo.loadPlanSteps.mockResolvedValue(
+      CURRENT.map((r, i) => (i === 0 ? { ...r, SrtDate: '' } : { ...r })),
+    );
+    await expect(service.preview(DTO)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.preview(DTO)).rejects.toThrow(/SrtDate 비정상 행 1건/);
+  });
+
+  it('전 행 SrtDate가 정상(8자리)이면 신규 가드에 걸리지 않는다(무회귀)', async () => {
+    const { service } = makeService();
+    const p = await service.preview(DTO);
+    expect(p.baseDate).toBe('20260706');
+    expect(p.kept).toBe(1);
+  });
 });
 
 describe('ApplyService.execute — 게이트/가드', () => {
