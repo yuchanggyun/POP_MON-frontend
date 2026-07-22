@@ -15,6 +15,7 @@ import {
   VirtCancelDto,
   VirtWorkSaveDto,
   VirtWorkerSaveDto,
+  VirtMapDto,
 } from './dto/request/write.dto';
 
 /**
@@ -83,4 +84,8 @@ export class PopVirtWorkEntryController {
   @Post('/worker-save')
   @ApiOperation({ summary: '가상 실적 작업자 수량/시간 수정' })
   workerSave(@Body() dto: VirtWorkerSaveDto) { return this.service.workerSave(dto); }
+
+  @Post('/map')
+  @ApiOperation({ summary: '생산계획 매핑 — 가상 실적을 실테이블로 이관 (단일 트랜잭션)' })
+  map(@Body() dto: VirtMapDto) { return this.service.map(dto); }
 }

@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, MaxLength,
+  IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, MaxLength,
 } from 'class-validator';
 
 export class VirtIssueDto {
@@ -28,7 +28,7 @@ export class VirtWorkSaveDto {
   @IsOptional() @IsInt() procTypeSeq?: number; // start 필수
   @IsOptional() @IsInt() procSeq?: number;     // start 필수
   @IsOptional() @IsInt() stopType?: number;    // stop 시
-  @Type(() => Number) @IsOptional() empSeqs?: number[]; // start 시 투입 작업자
+  @IsOptional() @IsArray() @IsInt({ each: true }) @Type(() => Number) empSeqs?: number[]; // start 시 투입 작업자
   @IsOptional() @IsNumber() actualQty?: number; // end 시
   @IsInt() userSeq!: number;
 }

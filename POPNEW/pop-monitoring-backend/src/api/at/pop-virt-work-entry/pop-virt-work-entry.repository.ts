@@ -12,6 +12,7 @@ import {
   VirtCancelDto,
   VirtWorkSaveDto,
   VirtWorkerSaveDto,
+  VirtMapDto,
 } from './dto/request/write.dto';
 
 export type Row = Record<string, unknown>;
@@ -31,4 +32,5 @@ export abstract class PopVirtWorkEntryRepository {
   abstract cancelOrder(dto: VirtCancelDto): Promise<void>;
   abstract saveWork(dto: VirtWorkSaveDto): Promise<{ virtWorkSeq?: number }>;
   abstract saveWorker(dto: VirtWorkerSaveDto): Promise<void>;
+  abstract executeMap(dto: VirtMapDto): Promise<{ transferred: number }>;
 }

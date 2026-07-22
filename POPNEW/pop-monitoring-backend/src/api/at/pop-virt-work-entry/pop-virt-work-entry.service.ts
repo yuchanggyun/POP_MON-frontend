@@ -19,6 +19,7 @@ import {
   VirtCancelDto,
   VirtWorkSaveDto,
   VirtWorkerSaveDto,
+  VirtMapDto,
 } from './dto/request/write.dto';
 
 @Injectable()
@@ -90,5 +91,11 @@ export class PopVirtWorkEntryService {
     this.assertWriteEnabled();
     await this.repo.saveWorker(dto);
     return { ok: true };
+  }
+
+  async map(dto: VirtMapDto) {
+    this.assertMapEnabled();
+    const r = await this.repo.executeMap(dto);
+    return { ok: true, ...r };
   }
 }

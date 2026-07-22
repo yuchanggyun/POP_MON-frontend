@@ -33,6 +33,7 @@ import {
   VirtCancelDto,
   VirtWorkSaveDto,
   VirtWorkerSaveDto,
+  VirtMapDto,
 } from './dto/request/write.dto';
 
 @Injectable()
@@ -529,5 +530,151 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
         AND EmpSeq = @EmpSeq AND EmpSerl = @EmpSerl
     `);
     if ((r.rowsAffected[0] ?? 0) === 0) throw new BadRequestException('대상 작업자가 없습니다.');
+  }
+
+  /**
+   * 매핑 이관 — 스펙 §4. 실테이블 쓰기는 이 메서드가 유일 (리뷰 불변식).
+   * 전량 공정매칭 검증 → VirtDailyWork별 실 WorkSeq MAX+1 재채번 INSERT →
+   * Worker INSERT → 가상행 마킹 → 헤더 MAPPED. 단일 트랜잭션.
+   */
+  async executeMap(dto: VirtMapDto): Promise<{ transferred: number }> {
+    const tx = new sql.Transaction(this.mssql.getPool());
+    await tx.begin();
+    try {
+      // ① 헤더 잠금 + OPEN 검증
+      const hReq = new sql.Request(tx);
+      hReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
+      const hRes = await hReq.query(`
+        SELECT Status, FactUnit FROM EVDM_TPDPOPVirtWorkOrder WITH (UPDLOCK, HOLDLOCK)
+        WHERE CompanySeq = 1 AND VirtOrderSeq = @VirtOrderSeq
+      `);
+      if ((hRes.recordset ?? []).length === 0) throw new BadRequestException('가상지시가 없습니다.');
+      if (Number(hRes.recordset[0]['Status']) !== 1) {
+        throw new BadRequestException('이미 매핑되었거나 취소된 지시입니다.');
+      }
+
+      // ② 실계획 전개행 존재 + 공정 전량매칭 검증
+      const pReq = new sql.Request(tx);
+      pReq.input('PoPProcSeq', sql.Int, dto.popProcSeq);
+      pReq.input('ProdPlanSeq', sql.Int, dto.prodPlanSeq);
+      const pRes = await pReq.query(`
+        SELECT ProcTypeSeq, ProcSeq FROM EVDM_TPDPOPDailyProdPlan
+        WHERE CompanySeq = 1 AND PoPProcSeq = @PoPProcSeq AND ProdPlanSeq = @ProdPlanSeq
+      `);
+      const planProcs = (pRes.recordset ?? []) as ProcKey[];
+      if (planProcs.length === 0) {
+        throw new BadRequestException('대상 생산계획의 공정 전개행이 없습니다.');
+      }
+      const vReq = new sql.Request(tx);
+      vReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
+      const vRes = await vReq.query(`
+        SELECT VirtWorkSeq, FactUnit, ProcTypeSeq, ProcSeq, WorkType, WorkOutName,
+               WorkingSTDate, WorkingSTTime, WorkingENDDate, WorkingENDTime,
+               ToTWorkTime, ToTWorkerCNT, WorkStatus, EndYN, StopType
+        FROM EVDM_TPDPOPVirtDailyWork
+        WHERE CompanySeq = 1 AND VirtOrderSeq = @VirtOrderSeq
+          AND TransferredWorkSeq IS NULL
+        ORDER BY VirtWorkSeq
+      `);
+      const virtWorks = (vRes.recordset ?? []) as Row[];
+      const match = judgeProcMatch(
+        virtWorks.map((w) => ({
+          ProcTypeSeq: Number(w['ProcTypeSeq']),
+          ProcSeq: Number(w['ProcSeq']),
+        })),
+        planProcs,
+      );
+      if (!match.fullMatch) {
+        const miss = match.missing
+          .map((m) => `공정흐름${m.ProcTypeSeq}/공정${m.ProcSeq}`)
+          .join(', ');
+        throw new BadRequestException(`실계획에 없는 공정의 실적이 있습니다: ${miss}`);
+      }
+
+      // ③ 실 WorkSeq 재채번 + 이관 (행별. FactUnit 필수 — NULL INSERT 사고 전례)
+      let transferred = 0;
+      for (const w of virtWorks) {
+        const seqReq = new sql.Request(tx);
+        const seqRes = await seqReq.query(`
+          SELECT ISNULL(MAX(WorkSeq), 0) + 1 AS NextWorkSeq
+          FROM EVDM_TPDPOPDailyWork WITH (UPDLOCK, HOLDLOCK)
+          WHERE CompanySeq = 1
+        `);
+        const workSeq = Number(seqRes.recordset[0]['NextWorkSeq']);
+
+        const iReq = new sql.Request(tx);
+        iReq.input('WorkSeq', sql.Int, workSeq);
+        iReq.input('FactUnit', sql.Int, Number(w['FactUnit']));
+        iReq.input('ProdPlanSeq', sql.Int, dto.prodPlanSeq);
+        iReq.input('PoPProcSeq', sql.Int, dto.popProcSeq);
+        iReq.input('ProcTypeSeq', sql.Int, Number(w['ProcTypeSeq']));
+        iReq.input('ProcSeq', sql.Int, Number(w['ProcSeq']));
+        iReq.input('WorkType', sql.Int, (w['WorkType'] as number) ?? null);
+        iReq.input('WorkOutName', sql.NVarChar(100), (w['WorkOutName'] as string) ?? null);
+        iReq.input('STDate', sql.NVarChar(8), (w['WorkingSTDate'] as string) ?? null);
+        iReq.input('STTime', sql.NVarChar(6), (w['WorkingSTTime'] as string) ?? null);
+        iReq.input('ENDDate', sql.NVarChar(8), (w['WorkingENDDate'] as string) ?? null);
+        iReq.input('ENDTime', sql.NVarChar(6), (w['WorkingENDTime'] as string) ?? null);
+        iReq.input('ToTWorkTime', sql.NVarChar(20), (w['ToTWorkTime'] as string) ?? null);
+        iReq.input('ToTWorkerCNT', sql.Int, (w['ToTWorkerCNT'] as number) ?? null);
+        iReq.input('WorkStatus', sql.Int, (w['WorkStatus'] as number) ?? null);
+        iReq.input('EndYN', sql.NChar(1), (w['EndYN'] as string) ?? null);
+        iReq.input('StopType', sql.Int, (w['StopType'] as number) ?? null);
+        iReq.input('UserSeq', sql.Int, dto.userSeq);
+        await iReq.query(`
+          INSERT EVDM_TPDPOPDailyWork
+            (CompanySeq, WorkSeq, FactUnit, ProdPlanSeq, PoPProcSeq, ProcTypeSeq, ProcSeq,
+             WorkType, WorkOutName, WorkingSTDate, WorkingSTTime, WorkingENDDate, WorkingENDTime,
+             ToTWorkTime, ToTWorkerCNT, WorkStatus, EndYN, StopType, LastUserSeq, LastDateTime)
+          VALUES (1, @WorkSeq, @FactUnit, @ProdPlanSeq, @PoPProcSeq, @ProcTypeSeq, @ProcSeq,
+                  @WorkType, @WorkOutName, @STDate, @STTime, @ENDDate, @ENDTime,
+                  @ToTWorkTime, @ToTWorkerCNT, @WorkStatus, @EndYN, @StopType, @UserSeq, GETDATE())
+        `);
+
+        const kReq = new sql.Request(tx);
+        kReq.input('VirtWorkSeq', sql.Int, Number(w['VirtWorkSeq']));
+        kReq.input('WorkSeq', sql.Int, workSeq);
+        kReq.input('UserSeq', sql.Int, dto.userSeq);
+        await kReq.query(`
+          INSERT EVDM_TPDPOPDailyWorker
+            (CompanySeq, WorkSeq, WorkSerl, EmpSeq, EmpSerl, DeptSeq, WorkingDate,
+             WorkingHourFr, WorkingHourTo, TotalWorkingHour, WorkingIssue, WorkStatus,
+             ActualQty, ProcErrorYN, Remark, PgmSeq, LastUserSeq, LastDateTime)
+          SELECT CompanySeq, @WorkSeq, WorkSerl, EmpSeq, EmpSerl, DeptSeq, WorkingDate,
+                 WorkingHourFr, WorkingHourTo, TotalWorkingHour, WorkingIssue, WorkStatus,
+                 ActualQty, ProcErrorYN, Remark, PgmSeq, @UserSeq, GETDATE()
+          FROM EVDM_TPDPOPVirtDailyWorker
+          WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq
+        `);
+
+        const mReq = new sql.Request(tx);
+        mReq.input('VirtWorkSeq', sql.Int, Number(w['VirtWorkSeq']));
+        mReq.input('WorkSeq', sql.Int, workSeq);
+        await mReq.query(`
+          UPDATE EVDM_TPDPOPVirtDailyWork SET TransferredWorkSeq = @WorkSeq
+          WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq
+        `);
+        transferred += 1;
+      }
+
+      // ④ 헤더 MAPPED
+      const fReq = new sql.Request(tx);
+      fReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
+      fReq.input('ProdPlanSeq', sql.Int, dto.prodPlanSeq);
+      fReq.input('PoPProcSeq', sql.Int, dto.popProcSeq);
+      fReq.input('UserSeq', sql.Int, dto.userSeq);
+      await fReq.query(`
+        UPDATE EVDM_TPDPOPVirtWorkOrder
+        SET Status = 2, MappedProdPlanSeq = @ProdPlanSeq, MappedPoPProcSeq = @PoPProcSeq,
+            MappedDateTime = GETDATE(), MappedUserSeq = @UserSeq,
+            LastUserSeq = @UserSeq, LastDateTime = GETDATE()
+        WHERE CompanySeq = 1 AND VirtOrderSeq = @VirtOrderSeq
+      `);
+      await tx.commit();
+      return { transferred };
+    } catch (e) {
+      await tx.rollback();
+      throw e;
+    }
   }
 }
