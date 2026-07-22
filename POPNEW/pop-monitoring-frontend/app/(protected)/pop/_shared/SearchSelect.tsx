@@ -1,10 +1,13 @@
 // app/(protected)/pop/_shared/SearchSelect.tsx
 // 검색형 드롭다운 — 원화면 코드헬프 팝업 대체 (스펙 §0 사용자 결정).
 // 타이핑 필터 + 키보드 내비(↑↓/Enter/Esc) + ARIA(combobox/listbox), (전체) 해제, 외부 클릭 닫힘.
+// 리스트는 body 포털 + fixed 오버레이로 렌더 — 조회조건 박스/그리드 컨테이너의 overflow에 잘리지 않는다
+// (2026-07-22 사용자 요청: 화면6 조회조건에서 인라인 리스트가 컨테이너에 클리핑되는 실사고).
 
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { LookupItem } from "./procFlowApi";
 
 // 내비게이션 목록 선두 고정 옵션 — 선택 해제(seq 0 = 전체)
@@ -28,20 +31,51 @@ export function SearchSelect({
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  // 포털 리스트의 뷰포트 좌표 (fixed). openUp=아래 공간 부족 시 위로 전개.
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [openUp, setOpenUp] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const listboxId = useId();
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      const t = e.target as Node;
+      // 포털 리스트는 rootRef 밖(body)에 있으므로 양쪽 다 확인해야 리스트 내부 클릭이 닫히지 않는다.
+      if (rootRef.current?.contains(t) || listRef.current?.contains(t)) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
+
+  // 열려 있는 동안 트리거 위치 추적 — 컨테이너 스크롤/리사이즈에도 팝업이 따라간다.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const LIST_MAX = 260;
+    const update = () => {
+      const r = triggerRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const spaceBelow = window.innerHeight - r.bottom;
+      const openUp = spaceBelow < LIST_MAX + 16 && r.top > LIST_MAX + 16;
+      // openUp이면 top=트리거 상단, translateY(-100%)로 하단 앵커(실높이 무관 밀착).
+      setPos({
+        top: openUp ? r.top - 1 : r.bottom + 1,
+        left: r.left,
+        width: r.width,
+      });
+      setOpenUp(openUp);
+    };
+    update();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [open]);
 
   const selected = items.find((i) => i.seq === value) ?? null;
   const lowered = filter.trim().toLowerCase();
@@ -110,8 +144,18 @@ export function SearchSelect({
         </span>
         <span className="ml-auto text-[10px] text-[#5b6470]">▼</span>
       </button>
-      {open ? (
-        <div className="absolute left-0 top-[27px] z-30 max-h-[260px] w-full overflow-auto border border-[#8d949e] bg-white shadow-lg">
+      {open && pos
+        ? createPortal(
+        <div
+          ref={listRef}
+          style={{
+            position: "fixed",
+            top: pos.top,
+            left: pos.left,
+            width: pos.width,
+            transform: openUp ? "translateY(-100%)" : undefined,
+          }}
+          className="z-[100] max-h-[260px] overflow-auto border border-[#8d949e] bg-white shadow-lg">
           <input
             autoFocus
             role="combobox"
@@ -163,8 +207,10 @@ export function SearchSelect({
               </p>
             ) : null}
           </div>
-        </div>
-      ) : null}
+        </div>,
+        document.body,
+      )
+        : null}
     </div>
   );
 }
