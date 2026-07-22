@@ -16,6 +16,7 @@ const ORDER_BADGE_CLASS = {
   mixedWh: styles.badgeMixedWh,
   otherWh: styles.badgeOtherWh,
   hasNonStockLine: styles.badgeNotStockManaged,
+  hasDeliveryReq: styles.badgeHasDeliveryReq,
 };
 
 // 수주 헤더에 이미 표시되는 컬럼은 라인행에서 비운다

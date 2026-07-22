@@ -28,6 +28,10 @@
   display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px;
   background: #e8e8ee; color: #555a77;
 }
+.badgeHasDeliveryReq {
+  display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px;
+  background: #f0e8fb; color: #6a3fa0;
+}
 .runBar { margin: 8px 0; }
 .runBtn {
   padding: 6px 18px; border: 1px solid #4a7dc2; border-radius: 6px;
