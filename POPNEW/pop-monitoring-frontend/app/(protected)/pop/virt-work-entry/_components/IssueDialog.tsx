@@ -30,8 +30,9 @@ interface ModelOption {
 interface TemplateOption {
   TemplateSeq: number;
   TemplateName: string;
-  ModelSeq: number;
-  ModelName: string;
+  // 템플릿은 기종이 아닌 품목중분류 소속 (EVDM_TPDPOPTemplate.ClassSeq — .206 실측)
+  ItemClassSeq: number;
+  ItemClassName: string;
 }
 
 interface TemplateProcRow {
@@ -45,8 +46,8 @@ function toTemplateOption(row: Record<string, unknown>): TemplateOption {
   return {
     TemplateSeq: Number(row.TemplateSeq ?? 0),
     TemplateName: String(row.TemplateName ?? ""),
-    ModelSeq: Number(row.ModelSeq ?? 0),
-    ModelName: String(row.ModelName ?? ""),
+    ItemClassSeq: Number(row.ItemClassSeq ?? 0),
+    ItemClassName: String(row.ItemClassName ?? ""),
   };
 }
 
@@ -188,14 +189,8 @@ export function IssueDialog({
 
   if (!open) return null;
 
-  // ModelSeq 일치 템플릿 우선 정렬 — 기종 무관 템플릿도 목록에서 배제하지 않는다
-  const sortedTemplates = selectedModel
-    ? [...templates].sort((a, b) => {
-        const aMatch = a.ModelSeq === selectedModel.ModelSeq ? 0 : 1;
-        const bMatch = b.ModelSeq === selectedModel.ModelSeq ? 0 : 1;
-        return aMatch - bMatch;
-      })
-    : templates;
+  // 템플릿에는 기종 정보가 없음(품목중분류 소속) — 이름순 목록 그대로 사용
+  const sortedTemplates = templates;
 
   const onSelectModel = (m: ModelOption) => {
     setSelectedModel(m);
@@ -316,25 +311,20 @@ export function IssueDialog({
                 ) : sortedTemplates.length === 0 ? (
                   <p className="p-2 text-[12px] text-[#8a93a0]">검색 결과 없음</p>
                 ) : (
-                  sortedTemplates.map((t) => {
-                    const matched = selectedModel != null && t.ModelSeq === selectedModel.ModelSeq;
-                    return (
-                      <div
-                        key={t.TemplateSeq}
-                        onClick={() => setSelectedTemplate(t)}
-                        className={`${SEARCH_ROW_CLS} flex justify-between ${
-                          selectedTemplate?.TemplateSeq === t.TemplateSeq
-                            ? "bg-[#ffc4a5] font-bold"
-                            : "bg-white"
-                        }`}
-                      >
-                        <span>{t.TemplateName}</span>
-                        <span className={`text-[11px] ${matched ? "text-[#1e6ad4]" : "text-[#8a93a0]"}`}>
-                          {t.ModelName}
-                        </span>
-                      </div>
-                    );
-                  })
+                  sortedTemplates.map((t) => (
+                    <div
+                      key={t.TemplateSeq}
+                      onClick={() => setSelectedTemplate(t)}
+                      className={`${SEARCH_ROW_CLS} flex justify-between ${
+                        selectedTemplate?.TemplateSeq === t.TemplateSeq
+                          ? "bg-[#ffc4a5] font-bold"
+                          : "bg-white"
+                      }`}
+                    >
+                      <span>{t.TemplateName}</span>
+                      <span className="text-[11px] text-[#8a93a0]">{t.ItemClassName}</span>
+                    </div>
+                  ))
                 )}
               </div>
             </section>

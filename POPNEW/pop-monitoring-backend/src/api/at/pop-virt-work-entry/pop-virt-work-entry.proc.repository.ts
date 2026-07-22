@@ -144,11 +144,13 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
   async fetchTemplates(q: TemplatesQueryDto): Promise<Row[]> {
     const req = this.mssql.request();
     req.input('Keyword', sql.NVarChar(100), `%${q.keyword ?? ''}%`);
+    // 실컬럼: EVDM_TPDPOPTemplate(CompanySeq, ClassSeq, TemplateSeq, TemplateName…)
+    // — 템플릿은 기종이 아닌 품목중분류(ClassSeq) 소속 (2026-07-22 .206 실측)
     const r = await req.query(`
-      SELECT T.TemplateSeq, T.TemplateName, T.ItemClassSeq, T.ModelSeq,
-             ISNULL(M.MinorName, '') AS ModelName
+      SELECT T.TemplateSeq, T.TemplateName, T.ClassSeq AS ItemClassSeq,
+             ISNULL(M.MinorName, '') AS ItemClassName
       FROM EVDM_TPDPOPTemplate T
-      LEFT JOIN _TDAUMinor M ON M.CompanySeq = T.CompanySeq AND M.MinorSeq = T.ModelSeq
+      LEFT JOIN _TDAUMinor M ON M.CompanySeq = T.CompanySeq AND M.MinorSeq = T.ClassSeq
       WHERE T.CompanySeq = 1 AND T.TemplateName LIKE @Keyword
       ORDER BY T.TemplateName
     `);
@@ -166,14 +168,15 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
   }
 
   async fetchModels(q: ModelsQueryDto): Promise<Row[]> {
-    // 기종 목록: POP 템플릿이 존재하는 기종만 (발행 가능 대상으로 한정)
+    // 기종 목록: 템플릿 테이블에는 기종 컬럼이 없음(.206 실측 — ClassSeq만).
+    // POP 생산계획에 실사용된 기종을 소스로 함 (발행 대상으로 실질적)
     const req = this.mssql.request();
     req.input('Keyword', sql.NVarChar(100), `%${q.keyword ?? ''}%`);
     const r = await req.query(`
-      SELECT DISTINCT T.ModelSeq, ISNULL(M.MinorName, '') AS ModelName
-      FROM EVDM_TPDPOPTemplate T
-      JOIN _TDAUMinor M ON M.CompanySeq = T.CompanySeq AND M.MinorSeq = T.ModelSeq
-      WHERE T.CompanySeq = 1 AND M.MinorName LIKE @Keyword
+      SELECT DISTINCT P.ModelSeq, ISNULL(M.MinorName, '') AS ModelName
+      FROM EVDM_TPDPOPDailyProdPlan P
+      JOIN _TDAUMinor M ON M.CompanySeq = P.CompanySeq AND M.MinorSeq = P.ModelSeq
+      WHERE P.CompanySeq = 1 AND P.ModelSeq IS NOT NULL AND M.MinorName LIKE @Keyword
       ORDER BY ModelName
     `);
     return (r.recordset ?? []) as Row[];
