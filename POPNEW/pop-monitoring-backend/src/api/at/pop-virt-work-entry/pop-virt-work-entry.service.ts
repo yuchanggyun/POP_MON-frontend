@@ -117,9 +117,9 @@ export class PopVirtWorkEntryService {
     return { ok: true, ...r };
   }
 
-  /** 조회 전용 — 게이트 무관 */
+  /** 조회 전용 — 게이트 무관. itemSeq 지정 시 그 품목 기준으로 유도값 재산출 */
   linkPreview(q: PlanLinkPreviewQueryDto) {
-    return this.planLinkRepo.linkPreview(q.virtOrderSeq);
+    return this.planLinkRepo.linkPreview(q.virtOrderSeq, q.itemSeq);
   }
 
   /** 조회 전용 — 게이트 무관 */

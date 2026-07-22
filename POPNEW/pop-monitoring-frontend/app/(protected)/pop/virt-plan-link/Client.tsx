@@ -133,24 +133,33 @@ export default function VirtPlanLinkClient({ userSeq }: { userSeq: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [factUnit]);
 
-  const loadPreview = (virtOrderSeq: number) => {
+  // itemSeq 지정 시(품목 재선택) 그 품목 기준으로 유도값만 재조회(applyDefaults=false)하고
+  // 파라미터 입력값(수량/기간/비고)은 건드리지 않는다. 최초 order 선택 시(applyDefaults=true,
+  // 기본값)에는 preview.defaults로 전 파라미터를 채운다.
+  const loadPreview = (
+    virtOrderSeq: number,
+    opts?: { itemSeq?: number; applyDefaults?: boolean },
+  ) => {
+    const applyDefaults = opts?.applyDefaults ?? true;
     setPreviewLoading(true);
     setPreviewError(false);
     const seq = ++previewSeqRef.current;
     return planLinkApi
-      .preview(virtOrderSeq)
+      .preview(virtOrderSeq, opts?.itemSeq)
       .then((res) => {
         if (seq !== previewSeqRef.current) return;
         setPreview(res);
-        const d = res.defaults;
-        setItemSeq(d.itemSeq);
-        setItemNo(d.itemNo ?? "");
-        setItemName(d.itemName ?? "");
-        setItemKeyword(d.itemNo ? `${d.itemNo} ${d.itemName ?? ""}`.trim() : "");
-        setProdQty(d.prodQty != null ? String(d.prodQty) : "");
-        setSrtDate(d.srtDate ?? "");
-        setEndDate(d.endDate ?? "");
-        setRemark("");
+        if (applyDefaults) {
+          const d = res.defaults;
+          setItemSeq(d.itemSeq);
+          setItemNo(d.itemNo ?? "");
+          setItemName(d.itemName ?? "");
+          setItemKeyword(d.itemNo ? `${d.itemNo} ${d.itemName ?? ""}`.trim() : "");
+          setProdQty(d.prodQty != null ? String(d.prodQty) : "");
+          setSrtDate(d.srtDate ?? "");
+          setEndDate(d.endDate ?? "");
+          setRemark("");
+        }
       })
       .catch(() => {
         if (seq !== previewSeqRef.current) return;
@@ -204,6 +213,14 @@ export default function VirtPlanLinkClient({ userSeq }: { userSeq: number }) {
     setItemKeyword(`${row.ItemNo} ${row.ItemName}`);
     setItemDropdownOpen(false);
     setItemOptions([]);
+    // MEDIUM 리뷰 후속 — 품목 변경 시 유도값(deptSeq/bomRev/procRev/unitSeq)을 새 품목
+    // 기준으로 재산출(파라미터 입력값은 유지, applyDefaults=false).
+    if (selectedOrder) {
+      void loadPreview(selectedOrder.VirtOrderSeq, {
+        itemSeq: row.ItemSeq,
+        applyDefaults: false,
+      });
+    }
   };
 
   const executeLink = async () => {
@@ -410,16 +427,22 @@ export default function VirtPlanLinkClient({ userSeq }: { userSeq: number }) {
 
               <div className="border border-[#d7dbe0] bg-white px-3 py-2 text-[12px]">
                 <div className="mb-1 font-bold text-[#333c48]">유도값 (표준 Check/Save SP 계약)</div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[#1b2430]">
-                  <span>부서</span>
-                  <span className="text-right">{preview.defaults.deptSeq ?? "없음"}</span>
-                  <span>BOM차수</span>
-                  <span className="text-right">{preview.defaults.bomRev ?? "없음"}</span>
-                  <span>공정차수</span>
-                  <span className="text-right">{preview.defaults.procRev ?? "없음"}</span>
-                  <span>단위</span>
-                  <span className="text-right">{preview.defaults.unitSeq ?? "없음"}</span>
-                </div>
+                {preview.defaults.derivable === false ? (
+                  <div className="text-[#c22]">
+                    ⚠ 이 품목은 기존 생산계획이 없어 BOM/공정 차수를 유도할 수 없습니다 — 실행 시 반려됩니다.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[#1b2430]">
+                    <span>부서</span>
+                    <span className="text-right">{preview.defaults.deptSeq ?? "없음"}</span>
+                    <span>BOM차수</span>
+                    <span className="text-right">{preview.defaults.bomRev ?? "없음"}</span>
+                    <span>공정차수</span>
+                    <span className="text-right">{preview.defaults.procRev ?? "없음"}</span>
+                    <span>단위</span>
+                    <span className="text-right">{preview.defaults.unitSeq ?? "없음"}</span>
+                  </div>
+                )}
               </div>
 
               <div className="border border-[#e8b93a] bg-[#fff7e0] px-3 py-2 text-[12px] leading-relaxed text-[#7a5a00]">

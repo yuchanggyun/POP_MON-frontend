@@ -36,6 +36,13 @@ export interface PlanLinkPreviewDefaults {
   bomRev: string | null;
   procRev: string | null;
   unitSeq: number | null;
+  /**
+   * MEDIUM 리뷰 후속 — 유도값이 실제로 산출 가능했는지 여부. itemSeq가 없으면(아직 품목
+   * 미확정) true, itemSeq는 있으나 해당 품목의 기존 MPS 계획이 없어 deriveMpsDefaults가
+   * null을 반환하면 false. FE는 false일 때 "실행 시 반려됩니다" 경고를 표시한다
+   * (link-execute의 fail-loud REJECT와 동일 조건 — recon §C.1(3)).
+   */
+  derivable: boolean;
 }
 
 export interface PlanLinkPreviewResult {
@@ -186,8 +193,17 @@ export class PopVirtPlanLinkRepository {
     };
   }
 
-  /** GET /link-preview — 조회 전용, 게이트 무관 */
-  async linkPreview(virtOrderSeq: number): Promise<PlanLinkPreviewResult> {
+  /**
+   * GET /link-preview — 조회 전용, 게이트 무관.
+   * `overrideItemSeq`: 담당자가 품목 검색에서 주문 기본 품목과 다른 품목을 선택했을 때
+   * 그 품목 기준으로 유도값(deptSeq/bomRev/procRev/unitSeq)을 재산출한다(MEDIUM 리뷰 후속 —
+   * 원래는 order-select 시 기본 품목으로만 1회 계산되어 품목 변경 후에도 화면에 이전 값이
+   * 그대로 남아있었다).
+   */
+  async linkPreview(
+    virtOrderSeq: number,
+    overrideItemSeq?: number,
+  ): Promise<PlanLinkPreviewResult> {
     const oReq = this.mssql.request();
     oReq.input('VirtOrderSeq', sql.Int, virtOrderSeq);
     const oRes = await oReq.query(`
@@ -229,7 +245,10 @@ export class PopVirtPlanLinkRepository {
       yyyymmdd(new Date()),
     );
 
-    const itemSeq = order['ItemSeq'] != null ? Number(order['ItemSeq']) : null;
+    // overrideItemSeq(품목 재선택)가 있으면 그 품목 기준으로, 없으면 주문의 기본 품목 기준으로 유도.
+    const itemSeq =
+      overrideItemSeq ??
+      (order['ItemSeq'] != null ? Number(order['ItemSeq']) : null);
     let itemNo: string | null = null;
     let itemName: string | null = null;
     let unitSeqFromItem: number | null = null;
@@ -267,6 +286,7 @@ export class PopVirtPlanLinkRepository {
         bomRev: derived?.bomRev ?? null,
         procRev: derived?.procRev ?? null,
         unitSeq: derived?.unitSeq ?? unitSeqFromItem ?? null,
+        derivable: itemSeq == null ? true : derived !== null,
       },
     };
   }

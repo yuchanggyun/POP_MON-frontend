@@ -109,6 +109,8 @@ export interface PlanLinkPreviewDefaults {
   bomRev: string | null;
   procRev: string | null;
   unitSeq: number | null;
+  /** false면 해당 품목의 기존 MPS 계획이 없어 실행 시 반려됨(백엔드 deriveMpsDefaults 미유도) */
+  derivable: boolean;
 }
 
 /** GET /link-preview 응답 */
@@ -132,8 +134,9 @@ export const planLinkApi = {
   /** status=1(OPEN) 고정 — 계획연결 대상은 매핑 전 가상지시만 */
   orders: (factUnit: number) =>
     getVirt<VirtOrderRow[]>("/virt-orders", { factUnit, status: 1 }),
-  preview: (virtOrderSeq: number) =>
-    getVirt<PlanLinkPreviewResult>("/link-preview", { virtOrderSeq }),
+  /** itemSeq 지정 시(품목 재선택) 그 품목 기준으로 유도값을 재산출한다 */
+  preview: (virtOrderSeq: number, itemSeq?: number) =>
+    getVirt<PlanLinkPreviewResult>("/link-preview", { virtOrderSeq, itemSeq }),
   itemSearch: (keyword: string) =>
     getVirt<ItemSearchRow[]>("/item-search", { keyword }),
   execute: (body: {

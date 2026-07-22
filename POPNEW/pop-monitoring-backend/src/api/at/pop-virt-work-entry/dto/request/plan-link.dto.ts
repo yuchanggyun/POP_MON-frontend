@@ -15,6 +15,8 @@ const toInt = ({ value }: { value: unknown }) =>
 /** GET /link-preview — 가상지시 헤더 스냅샷 + 연결 기본값 미리보기 (조회 전용, 게이트 무관) */
 export class PlanLinkPreviewQueryDto {
   @Transform(toInt) @IsInt() virtOrderSeq!: number;
+  /** 담당자가 품목 검색에서 다른 품목을 선택했을 때 그 품목 기준으로 유도값을 재산출(옵션) */
+  @Transform(toInt) @IsOptional() @IsInt() itemSeq?: number;
 }
 
 /** GET /item-search — 품목 검색 (조회 전용, 게이트 무관) */
