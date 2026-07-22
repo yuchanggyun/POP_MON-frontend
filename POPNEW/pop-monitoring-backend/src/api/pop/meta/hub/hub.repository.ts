@@ -171,7 +171,7 @@ export class HubRepository {
 
   /** EVDM_TPDPOPTemplateVer 부재 시 빈 Map(→ usage.version/status 전부 null) — listAll() 미호출. */
   private async loadVerByTemplate(): Promise<Map<number, TemplateVerRow>> {
-    const exists = await this.templateVerTableExists();
+    const exists = await this.templateVer.tableExists();
     if (!exists) return new Map();
 
     const rows = await this.templateVer.listAll();
@@ -181,14 +181,6 @@ export class HubRepository {
       if (!current || row.Version > current.Version) map.set(row.TemplateSeq, row);
     }
     return map;
-  }
-
-  private async templateVerTableExists(): Promise<boolean> {
-    const r = await this.mssql
-      .request()
-      .query(`-- HUB_VER_EXISTS\nSELECT OBJECT_ID('EVDM_TPDPOPTemplateVer') AS oid`);
-    const oid = (r.recordset?.[0] as { oid: number | null } | undefined)?.oid;
-    return oid != null;
   }
 
   /** 템플릿별 R1(Item 체인)·R2(TemplatePlan 일정) 위반 집계 — Task 1 순수 함수 재사용, 그룹당 1회 호출. */

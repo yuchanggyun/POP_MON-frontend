@@ -1,5 +1,5 @@
 import * as sql from 'mssql';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TemplateVerRepository } from './template-ver.repository';
 import { TemplateVerRow } from './dto/template-ver.dto';
 
@@ -11,15 +11,15 @@ jest.mock('mssql', () => ({
   NVarChar: jest.fn((n: number) => `NVarChar(${n})`),
 }));
 
-function mockRequest(recordset: unknown[] = []) {
+function mockRequest(recordset: unknown[] = [], rowsAffected: number[] = [1]) {
   return {
     input: jest.fn().mockReturnThis(),
-    query: jest.fn().mockResolvedValue({ recordset }),
+    query: jest.fn().mockResolvedValue({ recordset, rowsAffected }),
   };
 }
 
-function mockMssql(recordset: unknown[] = []) {
-  const request = mockRequest(recordset);
+function mockMssql(recordset: unknown[] = [], rowsAffected: number[] = [1]) {
+  const request = mockRequest(recordset, rowsAffected);
   const mssql = { request: jest.fn(() => request), getPool: jest.fn() };
   return { mssql, request };
 }
@@ -131,6 +131,47 @@ describe('TemplateVerRepository', () => {
 
       await expect(repo.updateStatus(3001, 'R', 603)).resolves.toBeUndefined();
       expect(request.query).toHaveBeenCalledTimes(1);
+    });
+
+    it('대상 행이 없으면(rowsAffected 0) NotFoundException을 던진다(이전엔 무음 no-op)', async () => {
+      const { mssql } = mockMssql([], [0]);
+      const repo = new TemplateVerRepository(mssql as never);
+
+      await expect(repo.updateStatus(9999, 'A', 603)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('rowsAffected가 없는 응답이어도(방어) 0건 취급으로 NotFoundException을 던진다', async () => {
+      const request = {
+        input: jest.fn().mockReturnThis(),
+        query: jest.fn().mockResolvedValue({ recordset: [] }),
+      };
+      const mssql = { request: jest.fn(() => request), getPool: jest.fn() };
+      const repo = new TemplateVerRepository(mssql as never);
+
+      await expect(repo.updateStatus(9999, 'A', 603)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('tableExists', () => {
+    it('OBJECT_ID가 값을 반환하면 true', async () => {
+      const { mssql, request } = mockMssql([{ oid: 123456 }]);
+      const repo = new TemplateVerRepository(mssql as never);
+
+      await expect(repo.tableExists()).resolves.toBe(true);
+      expect(request.query).toHaveBeenCalledWith(
+        expect.stringContaining("OBJECT_ID('EVDM_TPDPOPTemplateVer')"),
+      );
+    });
+
+    it('OBJECT_ID가 null이면 false', async () => {
+      const { mssql } = mockMssql([{ oid: null }]);
+      const repo = new TemplateVerRepository(mssql as never);
+
+      await expect(repo.tableExists()).resolves.toBe(false);
     });
   });
 

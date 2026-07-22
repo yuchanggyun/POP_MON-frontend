@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
 import {
@@ -95,7 +99,7 @@ export class TemplateVerRepository {
     return Number(r.recordset[0].VerSeq);
   }
 
-  /** 상태 전이 — A(활성화)/R(폐기)만 허용. */
+  /** 상태 전이 — A(활성화)/R(폐기)만 허용. 대상 행이 없으면(0행 갱신) NotFoundException(이전엔 무음 no-op). */
   async updateStatus(
     templateSeq: number,
     status: TemplateVerUpdateStatus,
@@ -106,7 +110,7 @@ export class TemplateVerRepository {
         `updateStatus: status는 'A'|'R'만 허용 — 입력값: ${String(status)}`,
       );
     }
-    await this.mssql
+    const r = await this.mssql
       .request()
       .input('CompanySeq', sql.Int, this.DEFAULT_COMPANY_SEQ)
       .input('TemplateSeq', sql.Int, templateSeq)
@@ -117,6 +121,21 @@ export class TemplateVerRepository {
            SET Status = @Status, LastUserSeq = @UserSeq, LastDateTime = GETDATE()
          WHERE CompanySeq = @CompanySeq AND TemplateSeq = @TemplateSeq
       `);
+    const affected = Array.isArray(r.rowsAffected) ? Number(r.rowsAffected[0] ?? 0) : 0;
+    if (affected === 0) {
+      throw new NotFoundException(
+        `updateStatus: TemplateSeq=${templateSeq}에 해당하는 Ver 행이 없습니다`,
+      );
+    }
+  }
+
+  /** EVDM_TPDPOPTemplateVer 존재 여부 — DDL 백필 전(테이블 미생성)을 다른 repository가 조용히 폭발하지 않게 확인. */
+  async tableExists(): Promise<boolean> {
+    const r = await this.mssql
+      .request()
+      .query(`-- TEMPLATE_VER_EXISTS\nSELECT OBJECT_ID('EVDM_TPDPOPTemplateVer') AS oid`);
+    const oid = (r.recordset?.[0] as { oid: number | null } | undefined)?.oid;
+    return oid != null;
   }
 
   /**

@@ -42,20 +42,20 @@ describe('HubRepository', () => {
   });
 
   describe('summary — Ver 테이블 부재 경로', () => {
-    it('OBJECT_ID가 null이면 usage.version/status는 null이고 listAll()은 호출되지 않는다', async () => {
+    it('tableExists()가 false면 usage.version/status는 null이고 listAll()은 호출되지 않는다', async () => {
       const { mssql } = mockMssql([
         { marker: 'HUB_STEPS', recordset: [EMPTY_STEPS_ROW] },
         {
           marker: 'HUB_USAGE',
           recordset: [{ TemplateSeq: 33, TemplateName: '템플릿33', PlanCount: 5, StartedPlanCount: 2 }],
         },
-        { marker: 'HUB_VER_EXISTS', recordset: [{ oid: null }] },
         { marker: 'HUB_ITEMS', recordset: [] },
         { marker: 'HUB_SCHEDULES', recordset: [] },
         { marker: 'HUB_TEMPLATE_NAMES', recordset: [] },
       ]);
       const listAll = jest.fn();
-      const templateVer = { listAll } as unknown as TemplateVerRepository;
+      const tableExists = jest.fn().mockResolvedValue(false);
+      const templateVer = { listAll, tableExists } as unknown as TemplateVerRepository;
       const repo = new HubRepository(mssql as never, templateVer);
 
       const result = await repo.summary();
@@ -69,17 +69,17 @@ describe('HubRepository', () => {
         version: null,
         status: null,
       });
+      expect(tableExists).toHaveBeenCalledTimes(1);
       expect(listAll).not.toHaveBeenCalled();
     });
 
-    it('OBJECT_ID가 존재하면 listAll() 결과를 TemplateSeq로 조인해 version/status를 채운다', async () => {
+    it('tableExists()가 true면 listAll() 결과를 TemplateSeq로 조인해 version/status를 채운다', async () => {
       const { mssql } = mockMssql([
         { marker: 'HUB_STEPS', recordset: [EMPTY_STEPS_ROW] },
         {
           marker: 'HUB_USAGE',
           recordset: [{ TemplateSeq: 33, TemplateName: '템플릿33', PlanCount: 5, StartedPlanCount: 2 }],
         },
-        { marker: 'HUB_VER_EXISTS', recordset: [{ oid: 123456 }] },
         { marker: 'HUB_ITEMS', recordset: [] },
         { marker: 'HUB_SCHEDULES', recordset: [] },
         { marker: 'HUB_TEMPLATE_NAMES', recordset: [] },
@@ -88,7 +88,8 @@ describe('HubRepository', () => {
         VerSeq: 1, CompanySeq: 1, TemplateSeq: 33, RootSeq: 30, Version: 2, SourceSeq: 30, Status: 'A', RevisionNote: null,
       };
       const listAll = jest.fn().mockResolvedValue([verRow]);
-      const templateVer = { listAll } as unknown as TemplateVerRepository;
+      const tableExists = jest.fn().mockResolvedValue(true);
+      const templateVer = { listAll, tableExists } as unknown as TemplateVerRepository;
       const repo = new HubRepository(mssql as never, templateVer);
 
       const result = await repo.summary();
@@ -117,7 +118,6 @@ describe('HubRepository', () => {
       const { mssql } = mockMssql([
         { marker: 'HUB_STEPS', recordset: [EMPTY_STEPS_ROW] },
         { marker: 'HUB_USAGE', recordset: [] },
-        { marker: 'HUB_VER_EXISTS', recordset: [{ oid: null }] },
         { marker: 'HUB_ITEMS', recordset: items },
         { marker: 'HUB_SCHEDULES', recordset: schedules },
         {
@@ -128,7 +128,10 @@ describe('HubRepository', () => {
           ],
         },
       ]);
-      const templateVer = { listAll: jest.fn() } as unknown as TemplateVerRepository;
+      const templateVer = {
+        listAll: jest.fn(),
+        tableExists: jest.fn().mockResolvedValue(false),
+      } as unknown as TemplateVerRepository;
       const repo = new HubRepository(mssql as never, templateVer);
 
       const result = await repo.summary();
@@ -155,12 +158,14 @@ describe('HubRepository', () => {
           }],
         },
         { marker: 'HUB_USAGE', recordset: [] },
-        { marker: 'HUB_VER_EXISTS', recordset: [{ oid: null }] },
         { marker: 'HUB_ITEMS', recordset: [] },
         { marker: 'HUB_SCHEDULES', recordset: [] },
         { marker: 'HUB_TEMPLATE_NAMES', recordset: [] },
       ]);
-      const templateVer = { listAll: jest.fn() } as unknown as TemplateVerRepository;
+      const templateVer = {
+        listAll: jest.fn(),
+        tableExists: jest.fn().mockResolvedValue(false),
+      } as unknown as TemplateVerRepository;
       const repo = new HubRepository(mssql as never, templateVer);
 
       const result = await repo.summary();

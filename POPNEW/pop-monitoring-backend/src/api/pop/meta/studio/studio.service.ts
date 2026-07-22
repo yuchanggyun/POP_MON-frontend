@@ -1,0 +1,274 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { MetaCrudExecutor, WriteChainResult } from '../../meta-crud/meta-crud.executor';
+import { PROC_TEMPLATE_REGISTRY } from '../../proc-template/proc-template.registry';
+import { ProcTemplateService } from '../../proc-template/proc-template.service';
+import { ProcTemplatePlanService } from '../../proc-template-plan/proc-template-plan.service';
+import { HubRepository } from '../hub/hub.repository';
+import { TemplateVerRepository } from '../template-ver/template-ver.repository';
+import { RuleViolation, validateItems, validateSchedule, versionedName } from '../rules/template-rules';
+import {
+  ReviseDto,
+  StudioDetailResult,
+  StudioReviseResult,
+  StudioTemplateGroup,
+  StudioTemplateVersionEntry,
+  validateReviseDto,
+} from './dto/studio.dto';
+
+const WRITE_GATE_ENV_KEY = 'POP_META_STUDIO_WRITE_ENABLED';
+const DDL_NOT_READY_MESSAGE = 'DDL 백필 필요';
+
+/**
+ * POP 공정 템플릿 스튜디오 백엔드 — 개정(다음 버전 복제) 플로우.
+ * 마스터/Item은 화면5(ProcTemplateService), 스케줄은 화면6(ProcTemplatePlanService)의 기존 저장 경로를
+ * 그대로 재사용한다(신규 SP 없음). Ver 사이드카(TemplateVerRepository)로 계보/상태만 별도 관리.
+ */
+@Injectable()
+export class StudioService {
+  constructor(
+    private readonly executor: MetaCrudExecutor,
+    private readonly procTemplateService: ProcTemplateService,
+    private readonly procTemplatePlanService: ProcTemplatePlanService,
+    private readonly hub: HubRepository,
+    private readonly verRepo: TemplateVerRepository,
+    private readonly config: ConfigService,
+  ) {}
+
+  /** 계보(RootSeq) 그룹핑 목록 — 허브 usage(planCount 등) 재사용 + Ver(RootSeq/Version/Status) 조인. */
+  async templates(): Promise<StudioTemplateGroup[]> {
+    if (!(await this.verRepo.tableExists())) {
+      throw new BadRequestException(DDL_NOT_READY_MESSAGE);
+    }
+    const [hubSummary, verRows] = await Promise.all([
+      this.hub.summary(),
+      this.verRepo.listAll(),
+    ]);
+    const verByTemplateSeq = new Map(verRows.map((v) => [v.TemplateSeq, v]));
+    const groups = new Map<number, StudioTemplateVersionEntry[]>();
+
+    for (const usage of hubSummary.usage) {
+      const ver = verByTemplateSeq.get(usage.templateSeq);
+      const rootSeq = ver?.RootSeq ?? usage.templateSeq;
+      const entry: StudioTemplateVersionEntry = {
+        templateSeq: usage.templateSeq,
+        templateName: usage.templateName,
+        version: ver?.Version ?? 1,
+        status: ver?.Status ?? 'D',
+        sourceSeq: ver?.SourceSeq ?? null,
+        planCount: usage.planCount,
+        startedPlanCount: usage.startedPlanCount,
+      };
+      const list = groups.get(rootSeq);
+      if (list) list.push(entry);
+      else groups.set(rootSeq, [entry]);
+    }
+
+    return [...groups.entries()]
+      .map(([rootSeq, versions]) => {
+        const sorted = [...versions].sort((a, b) => b.version - a.version);
+        return { rootSeq, latestVersion: sorted[0]?.version ?? 0, versions: sorted };
+      })
+      .sort((a, b) => a.rootSeq - b.rootSeq);
+  }
+
+  /** Item(화면5 detail 재사용) + 스케줄(화면6 schedule 재사용) + R1/R2 위반 목록. */
+  async detail(templateSeq: number): Promise<StudioDetailResult> {
+    const [items, schedule] = await Promise.all([
+      this.procTemplateService.detail(templateSeq),
+      this.procTemplatePlanService.schedule(templateSeq),
+    ]);
+    const violations: RuleViolation[] = [
+      ...validateItems(
+        items.map((r) => ({
+          ProcNo: Number(r.ProcNo),
+          ToProcNo: Number(r.ToProcNo),
+          IsLastProc: String(r.IsLastProc ?? ''),
+        })),
+      ),
+      ...validateSchedule(
+        schedule.map((r) => ({
+          WorkStrDay: String(r.WorkStrDay ?? ''),
+          WorkEndDay: String(r.WorkEndDay ?? ''),
+          WorkerQty: r.WorkerQty == null ? null : Number(r.WorkerQty),
+        })),
+      ),
+    ];
+    return { items, schedule, violations };
+  }
+
+  /**
+   * 개정: 마스터 A복제(채번) → Item 전행 복제(화면5 save 재사용) → 스케줄 복제(화면6 save 재사용)
+   * → Ver INSERT(status='D') → predecessorAction 처리. Item/스케줄/Ver 중 하나라도 실패하면
+   * 신규 템플릿을 화면5 계단삭제(WorkingTag='D')로 보상하고 원 예외를 그대로 던진다.
+   */
+  async revise(templateSeq: number, body: unknown): Promise<StudioReviseResult> {
+    this.assertWriteEnabled();
+    const dto: ReviseDto = validateReviseDto(body);
+    const userSeq = this.writeUserSeq();
+
+    if (!(await this.verRepo.tableExists())) {
+      throw new BadRequestException(DDL_NOT_READY_MESSAGE);
+    }
+    const cur = await this.verRepo.findByTemplate(templateSeq);
+    if (!cur) {
+      throw new BadRequestException(DDL_NOT_READY_MESSAGE);
+    }
+
+    const masterRows = await this.executor.execQuery(
+      PROC_TEMPLATE_REGISTRY,
+      'masterList',
+      { TemplateName: '' },
+      userSeq,
+    );
+    const master = masterRows.find((r) => Number(r['TemplateSeq']) === templateSeq);
+    if (!master) throw new BadRequestException('template not found');
+
+    const newName = versionedName(String(master['TemplateName']), cur.Version + 1);
+
+    // ① 마스터 복제 — Check SP가 신규 TemplateSeq 채번(화면5 saveMaster 체인 그대로).
+    const mres = await this.executor.execWriteChain(
+      PROC_TEMPLATE_REGISTRY,
+      'saveMaster',
+      [
+        {
+          WorkingTag: 'A',
+          TemplateSeq: 0,
+          ClassSeq: master['ClassSeq'],
+          ClassName: master['ClassName'],
+          TemplateName: newName,
+          Remark: master['Remark'] ?? '',
+        },
+      ],
+      userSeq,
+    );
+    if (!mres.ok) {
+      throw new BadRequestException(`마스터 복제 실패: ${JSON.stringify(mres.rows)}`);
+    }
+    const newSeq = this.pickAssignedSeq(mres, 'TemplateSeq');
+
+    try {
+      // ② Item 복제 → ③ 스케줄 복제 → ④ Ver INSERT
+      await this.cloneItems(templateSeq, newSeq);
+      await this.cloneSchedule(templateSeq, newSeq);
+      await this.verRepo.insertVer({
+        templateSeq: newSeq,
+        rootSeq: cur.RootSeq,
+        version: cur.Version + 1,
+        sourceSeq: templateSeq,
+        status: 'D',
+        note: dto.note,
+        userSeq,
+      });
+    } catch (e) {
+      // 보상: 신규 템플릿 계단삭제(Save SP가 Item 계단삭제 내장 — 화면5 실측). insertVer는 미실행 상태 유지.
+      await this.executor.execWriteChain(
+        PROC_TEMPLATE_REGISTRY,
+        'saveMaster',
+        [
+          {
+            WorkingTag: 'D',
+            TemplateSeq: newSeq,
+            ClassSeq: 0,
+            ClassName: '',
+            TemplateName: '',
+            Remark: '',
+          },
+        ],
+        userSeq,
+      );
+      throw e;
+    }
+
+    if (dto.predecessorAction === 'retire') {
+      await this.verRepo.updateStatus(templateSeq, 'R', userSeq);
+    }
+
+    return { newTemplateSeq: newSeq, version: cur.Version + 1 };
+  }
+
+  /** A 승격 — 현재(신규 버전) Item/스케줄이 R1/R2를 통과해야만 status='A'로 전이한다. */
+  async activate(templateSeq: number): Promise<{ activated: true }> {
+    this.assertWriteEnabled();
+    const userSeq = this.writeUserSeq();
+    if (!(await this.verRepo.tableExists())) {
+      throw new BadRequestException(DDL_NOT_READY_MESSAGE);
+    }
+    const { violations } = await this.detail(templateSeq);
+    if (violations.length > 0) {
+      throw new BadRequestException({
+        message: 'R1/R2 위반이 있어 활성화할 수 없습니다',
+        violations,
+      });
+    }
+    await this.verRepo.updateStatus(templateSeq, 'A', userSeq);
+    return { activated: true };
+  }
+
+  /** Item 복제 — 화면5 detail 조회 결과를 전행 WorkingTag='A'로 재구성해 save()에 위임(selectedTemplateSeq=newSeq 시드). */
+  private async cloneItems(sourceSeq: number, newSeq: number): Promise<void> {
+    const items = await this.procTemplateService.detail(sourceSeq);
+    if (items.length === 0) return;
+    const detail = items.map((r) => ({
+      WorkingTag: 'A' as const,
+      Serl: 0,
+      ProcTypeSeq: Number(r['ProcTypeSeq']),
+      ProcTypeName: String(r['ProcTypeName'] ?? ''),
+      ProcNo: Number(r['ProcNo']),
+      IsLastProc: String(r['IsLastProc'] ?? '').trim() === '1' ? '1' : '0',
+      ToProcNo: Number(r['ToProcNo']),
+    }));
+    const res = await this.procTemplateService.save({
+      master: [],
+      detail,
+      selectedTemplateSeq: newSeq,
+    });
+    if (!res.ok) {
+      throw new Error(`Item 복제 실패: ${JSON.stringify(res.results)}`);
+    }
+  }
+
+  /** 스케줄 복제 — 화면6 schedule(TemplateSeq=구) 결과에서 ProcTypeSeq<=0 제외(silent-drop trap 선반영) 후 TemplateSeq만 newSeq로 치환. */
+  private async cloneSchedule(sourceSeq: number, newSeq: number): Promise<void> {
+    const rows = await this.procTemplatePlanService.schedule(sourceSeq);
+    const cloned = rows
+      .filter((r) => Number(r['ProcTypeSeq']) > 0)
+      .map((r) => ({
+        TemplateSeq: newSeq,
+        TemplatProcNo: String(r['TemplatProcNo'] ?? ''),
+        ProcTypeSeq: Number(r['ProcTypeSeq']),
+        ProcTypeProcNo: String(r['ProcTypeProcNo'] ?? ''),
+        ProcSeq: Number(r['ProcSeq']),
+        ProcLocSeq: Number(r['ProcLocSeq'] ?? 0),
+        WorkStrDay: String(r['WorkStrDay'] ?? ''),
+        WorkStrTime: String(r['WorkStrTime'] ?? ''),
+        WorkEndDay: String(r['WorkEndDay'] ?? ''),
+        WorkEndTime: String(r['WorkEndTime'] ?? ''),
+        WorkerQty: Number(r['WorkerQty'] ?? 0),
+      }));
+    if (cloned.length === 0) return;
+    const res = await this.procTemplatePlanService.save({ rows: cloned });
+    if (!res.ok) {
+      throw new Error('스케줄 복제 실패');
+    }
+  }
+
+  /** 출력행 중 WorkingTag==='A' && Number(field)>0 첫 행에서 채번 키를 뽑는다(파이프라인 extractScalar와 동형). */
+  private pickAssignedSeq(result: WriteChainResult, field: string): number {
+    const found = result.rows.find((r) => r.WorkingTag === 'A' && Number(r[field]) > 0);
+    if (!found) {
+      throw new BadRequestException(`마스터 복제 실패 — ${field} 채번 확인 불가`);
+    }
+    return Number(found[field]);
+  }
+
+  private assertWriteEnabled(): void {
+    if (this.config.get<string>(WRITE_GATE_ENV_KEY) !== 'true') {
+      throw new ForbiddenException(`쓰기 경로가 비활성화되어 있습니다 (${WRITE_GATE_ENV_KEY}).`);
+    }
+  }
+
+  private writeUserSeq(): number {
+    return Number(this.config.get<string>('POP_META_USER_SEQ') ?? 603);
+  }
+}
