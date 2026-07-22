@@ -466,6 +466,8 @@ export class PopVirtPlanLinkRepository {
           modelSeq: Number(order['ModelSeq']),
           serialNo: (order['SerialNo'] as string) ?? null,
           templateSeq,
+          srtDate: dto.srtDate,
+          endDate: dto.endDate,
         },
         procs,
       );

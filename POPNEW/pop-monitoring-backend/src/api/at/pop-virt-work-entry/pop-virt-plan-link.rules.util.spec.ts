@@ -131,7 +131,20 @@ describe('buildPopPlanRows', () => {
     modelSeq: 20012070,
     serialNo: 'T',
     templateSeq: 33,
+    srtDate: '20260722',
+    endDate: '20260723',
   };
+
+  it('공정별 SrtDate/EndDate — proc 미보유 시 계획기간 적용(.206 실측: SS6 기간필터 필수)', () => {
+    const rows = buildPopPlanRows(1510, 999999, header, [
+      { VirtProcSerl: 1, TemplatProcNo: '1', ProcTypeSeq: 254, ProcTypeProcNo: '1', ProcSeq: 329, ProcLocSeq: 36 },
+      { VirtProcSerl: 2, TemplatProcNo: '2', ProcTypeSeq: 255, ProcTypeProcNo: '2', ProcSeq: 330, ProcLocSeq: 37, SrtDate: '20260725', EndDate: '20260726' },
+    ]);
+    expect(rows[0]['SrtDate']).toBe('20260722');
+    expect(rows[0]['EndDate']).toBe('20260723');
+    expect(rows[1]['SrtDate']).toBe('20260725');
+    expect(rows[1]['EndDate']).toBe('20260726');
+  });
 
   it('전개행 수만큼, PoPProcSeq/ProdPlanSeq 공통·PoPProcSerl 승계', () => {
     const rows = buildPopPlanRows(1510, 999999, header, [

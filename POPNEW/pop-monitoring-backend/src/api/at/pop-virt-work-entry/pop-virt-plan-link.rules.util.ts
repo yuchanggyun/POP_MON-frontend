@@ -101,6 +101,9 @@ export interface PopPlanHeader {
   modelSeq: number;
   serialNo: string | null;
   templateSeq: number;
+  /** 계획기간 — 공정별 SrtDate/EndDate 기본값(.206 T5 실측: SS6가 SrtDate로 기간 필터, NULL=영구 미표시) */
+  srtDate: string;
+  endDate: string;
 }
 
 /**
@@ -137,10 +140,12 @@ export function buildPopPlanRows(
     ProcTypeToProcNo: proc['ProcTypeToProcNo'] ?? null,
     ProcSeq: proc['ProcSeq'] ?? null,
     ProcLocSeq: proc['ProcLocSeq'] ?? null,
-    // recon §D.4(3): SrtDate/SrtTime/EndDate/EndTime은 실테이블 NULL 허용 — proc이 보유하면 그대로 전달.
-    SrtDate: proc['SrtDate'] ?? null,
+    // 공정별 계획일: 실작업화면 SS6가 POP행 SrtDate로 기간 필터(.206 T5 실측 —
+    // NULL이면 영구 미표시). proc이 보유하면 그대로, 없으면 계획기간을 전 공정에
+    // 동일 적용(공정별 세분화는 화면8 표준 편집). 시간은 NULL 허용(§D.4(3), SS6 미사용).
+    SrtDate: proc['SrtDate'] ?? header.srtDate,
     SrtTime: proc['SrtTime'] ?? null,
-    EndDate: proc['EndDate'] ?? null,
+    EndDate: proc['EndDate'] ?? header.endDate,
     EndTime: proc['EndTime'] ?? null,
   }));
 }
