@@ -13,6 +13,7 @@ import { LeadTimeModule } from './lead-time/lead-time.module';
 import { UnitProgressModule } from './unit-progress/unit-progress.module';
 import { HubModule } from './meta/hub/hub.module';
 import { StudioModule } from './meta/studio/studio.module';
+import { ApplyModule } from './meta/apply/apply.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { StudioModule } from './meta/studio/studio.module';
     UnitProgressModule,
     HubModule,
     StudioModule,
+    ApplyModule,
   ],
 })
 export class PopModule {}
