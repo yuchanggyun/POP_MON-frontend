@@ -13,6 +13,7 @@ import { virtApi, fetchFactUnits, fetchWorkerPairs } from "./_lib/api";
 import type { VirtOrderRow, VirtProcRow, VirtWorkerRow, FactUnitRow, WorkerPairRow } from "./_lib/types";
 import { VirtOrderGrid, VirtProcGrid, VirtWorkerGrid, WorkerStartDialog } from "./_components/EntryGrids";
 import { IssueDialog } from "./_components/IssueDialog";
+import { MappingTab } from "./_components/MappingTab";
 
 const DEFAULT_FACT_UNIT = 4; // ATT 우선 (설계 스펙 §0 결정1)
 
@@ -317,9 +318,7 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
       </div>
 
       {tab === "mapping" ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center border border-[#b6bcc4] bg-white text-[13px] text-[#8a93a0]">
-          생산계획 매핑 탭은 Task 9에서 구현됩니다.
-        </div>
+        <MappingTab factUnit={factUnit} userSeq={userSeq} />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-1.5">
           {/* 툴바 */}
