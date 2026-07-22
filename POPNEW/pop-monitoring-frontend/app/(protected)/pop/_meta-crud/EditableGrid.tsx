@@ -1,4 +1,7 @@
 "use client";
+// "Steelworks Console" 그리드 — sticky 헤더, 32px 고밀도 행, 선택=페트롤 인셋 바,
+// 상태=아웃라인 칩, 숫자 tabular-nums. (2026-07-22 UI 전면 재정비)
+import "./meta-theme.css";
 import { SearchSelect } from "../_shared/SearchSelect";
 import { CrudRow } from "./useCrudGrid";
 import { ScreenColumn } from "./types";
@@ -19,9 +22,9 @@ interface Props {
 }
 
 const STATE_BADGE: Record<string, { label: string; cls: string }> = {
-  A: { label: "신규", cls: "bg-blue-100 text-blue-700" },
-  U: { label: "수정", cls: "bg-amber-100 text-amber-700" },
-  D: { label: "삭제", cls: "bg-red-100 text-red-700" },
+  A: { label: "신규", cls: "pmx-chip pmx-chip-new" },
+  U: { label: "수정", cls: "pmx-chip pmx-chip-mod" },
+  D: { label: "삭제", cls: "pmx-chip pmx-chip-del" },
 };
 
 // 일시 셀(CellType 6) 표시 포맷 — SP는 datetime/문자열 반환. YYYY-MM-DD HH:MM 로.
@@ -97,7 +100,7 @@ export default function EditableGrid({
       <input
         type={col.cellType === 1 ? "number" : "text"}
         maxLength={col.maxLength > 0 ? col.maxLength : undefined}
-        className="w-full rounded border border-blue-300 px-1 text-sm"
+        className="pmx-control h-[26px] w-full min-w-[70px] bg-[#fbfdfc]"
         value={String(value ?? "")}
         onClick={(e) => e.stopPropagation()}
         onChange={(e) => onCellChange(row.key, col.dataField, e.target.value)}
@@ -106,27 +109,25 @@ export default function EditableGrid({
   };
 
   return (
-    <div className="overflow-x-auto rounded border border-gray-200">
-      <table className="w-full border-collapse text-sm">
+    <div className="overflow-x-auto rounded-[4px] border border-[var(--pmx-line)]">
+      <table className="pmx-grid w-full border-collapse">
         <thead>
-          <tr className="sticky top-0 bg-gray-100 text-gray-700">
-            <th className="w-10 border-b border-gray-200 px-2 py-1.5">#</th>
-            <th className="w-14 border-b border-gray-200 px-2 py-1.5">상태</th>
+          <tr>
+            <th className="w-10 !text-center">#</th>
+            <th className="w-16 !text-center">상태</th>
             {visibleCols.map((c) => (
-              <th key={c.dataField} className="border-b border-gray-200 px-2 py-1.5 text-left">
-                {c.title}
-              </th>
+              <th key={c.dataField}>{c.title}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 && (
-            <tr>
+            <tr className="!cursor-default hover:!bg-transparent">
               <td
                 colSpan={visibleCols.length + 2}
-                className="px-2 py-8 text-center text-gray-400"
+                className="px-2 py-10 text-center text-[13px] text-[var(--pmx-faint)]"
               >
-                조회 결과가 없습니다
+                조회 결과가 없습니다 — 조회조건을 지정하고 조회하세요
               </td>
             </tr>
           )}
@@ -136,23 +137,22 @@ export default function EditableGrid({
               onClick={() => onSelect(row.key)}
               onDoubleClick={() => onRowDoubleClick(row.key)}
               className={[
-                "cursor-pointer border-b border-gray-100",
-                row.key === selectedKey ? "bg-blue-50" : "hover:bg-gray-50",
-                row.state === "D" ? "line-through opacity-50" : "",
+                row.key === selectedKey ? "pmx-selected" : "",
+                row.state === "D" ? "pmx-deleted" : "",
               ].join(" ")}
             >
-              <td className="px-2 py-1 text-center text-gray-400">{i + 1}</td>
-              <td className="px-2 py-1 text-center">
+              <td className="text-center font-mono text-[11px] tabular-nums text-[var(--pmx-faint)]">
+                {i + 1}
+              </td>
+              <td className="text-center">
                 {row.state && (
-                  <span className={`rounded px-1.5 py-0.5 text-xs ${STATE_BADGE[row.state].cls}`}>
+                  <span className={STATE_BADGE[row.state].cls}>
                     {STATE_BADGE[row.state].label}
                   </span>
                 )}
               </td>
               {visibleCols.map((c) => (
-                <td key={c.dataField} className="px-2 py-1">
-                  {renderCell(row, c)}
-                </td>
+                <td key={c.dataField}>{renderCell(row, c)}</td>
               ))}
             </tr>
           ))}

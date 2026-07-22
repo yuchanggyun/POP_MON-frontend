@@ -8,6 +8,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import "../_meta-crud/meta-theme.css";
 import type { LookupItem } from "./procFlowApi";
 
 // 내비게이션 목록 선두 고정 옵션 — 선택 해제(seq 0 = 전체)
@@ -137,12 +138,12 @@ export function SearchSelect({
             openList();
           }
         }}
-        className="flex h-[26px] w-full items-center border border-[#9aa3ae] bg-white px-1.5 text-[13px] disabled:bg-[#eceef1] disabled:text-[#9aa3ae]"
+        className="pmx-control flex w-full items-center text-left"
       >
-        <span className={`truncate ${selected ? "" : "text-[#8a93a0]"}`}>
+        <span className={`truncate ${selected ? "" : "text-[var(--pmx-faint)]"}`}>
           {selected ? selected.name : placeholder}
         </span>
-        <span className="ml-auto text-[10px] text-[#5b6470]">▼</span>
+        <span className="ml-auto pl-1 text-[9px] text-[var(--pmx-muted)]">▼</span>
       </button>
       {open && pos
         ? createPortal(
@@ -155,7 +156,7 @@ export function SearchSelect({
             width: pos.width,
             transform: openUp ? "translateY(-100%)" : undefined,
           }}
-          className="z-[100] max-h-[260px] overflow-auto border border-[#8d949e] bg-white shadow-lg">
+          className="z-[100] max-h-[260px] overflow-auto rounded-b-[4px] border border-[var(--pmx-line-strong)] border-t-2 border-t-[var(--pmx-primary)] bg-white shadow-[0_8px_24px_rgba(24,32,43,0.16)]">
           <input
             autoFocus
             role="combobox"
@@ -191,11 +192,11 @@ export function SearchSelect({
                   tabIndex={-1}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => commit(opt.seq)}
-                  className={`block w-full truncate px-1.5 py-1 text-left text-[12px] ${
-                    isAll ? "text-[#5b6470]" : ""
-                  } ${isActive ? "bg-[#eaf3fb]" : ""} ${
-                    isSelected ? "font-bold" : ""
-                  } ${isSelected && !isAll ? "bg-[#dce7f3]" : ""}`}
+                  className={`block w-full truncate px-2 py-[5px] text-left text-[12.5px] ${
+                    isAll ? "text-[var(--pmx-muted)]" : ""
+                  } ${isActive ? "bg-[var(--pmx-primary-soft)]" : ""} ${
+                    isSelected ? "font-bold text-[var(--pmx-primary-hi)]" : ""
+                  }`}
                 >
                   {opt.name}
                 </button>

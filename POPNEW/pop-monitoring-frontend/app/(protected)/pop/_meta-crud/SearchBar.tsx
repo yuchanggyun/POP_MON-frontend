@@ -1,5 +1,8 @@
 "use client";
-import { GroupBox } from "../work-entry/_components/GroupBox";
+// 조회조건 바 — "Steelworks Console" 재정비: 라벨 상단 고정, 30px 통일 컨트롤,
+// 페트롤 포커스 링, 조회 버튼 프라이머리. (2026-07-22 UI 전면 재정비)
+import "./meta-theme.css";
+import { MetaPanel } from "./MetaPanel";
 import { SearchSelect } from "../_shared/SearchSelect";
 import { SearchControl } from "./types";
 
@@ -21,17 +24,17 @@ export default function SearchBar({ controls, values, onChange, comboItems, onSu
     (c) => c.widget === "text" || c.widget === "codehelp" || c.widget === "date",
   );
   return (
-    <GroupBox title="조회조건">
+    <MetaPanel title="조회조건">
       <form
-        className="flex flex-wrap items-end gap-3 p-2"
+        className="flex flex-wrap items-end gap-x-4 gap-y-2"
         onSubmit={(e) => {
           e.preventDefault();
           onSubmit();
         }}
       >
         {visible.map((c) => (
-          <label key={c.name} className="flex flex-col gap-1 text-xs text-gray-600">
-            {c.caption}
+          <label key={c.name} className="flex flex-col gap-1">
+            <span className="pmx-label">{c.caption}</span>
             {c.widget === "codehelp" ? (
               // SearchSelect(원본): value:number(0=전체) / onChange(seq:number) / placeholder 필수.
               // 폼 값은 string 계약 유지 → seq 0(미선택)=빈 문자열로 왕복 매핑.
@@ -45,20 +48,19 @@ export default function SearchBar({ controls, values, onChange, comboItems, onSu
               <input
                 type={c.widget === "date" ? "date" : "text"}
                 maxLength={c.maxLength > 0 ? c.maxLength : undefined}
-                className="h-8 rounded border border-gray-300 px-2 text-sm"
+                className="pmx-control w-[160px]"
                 value={values[c.dataField] ?? ""}
                 onChange={(e) => onChange(c.dataField, e.target.value)}
               />
             )}
           </label>
         ))}
-        <button
-          type="submit"
-          className="h-8 rounded bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
-        >
+        <button type="submit" className="pmx-btn pmx-btn-primary px-4">
+          <span aria-hidden className="text-[14px] leading-none">⌕</span>
           조회
         </button>
+        <span className="pb-1 text-[11px] text-[var(--pmx-faint)]">Enter로도 조회됩니다</span>
       </form>
-    </GroupBox>
+    </MetaPanel>
   );
 }

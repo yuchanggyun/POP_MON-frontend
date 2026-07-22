@@ -1,0 +1,168 @@
+/* POP 공정 메타 화면군 디자인 토큰 — "Steelworks Console" (2026-07-22 전면 재정비)
+   산업 제어반 감성 라이트 테마: 페트롤 프라이머리 · 그래파이트 구조선 · 앰버 경고.
+   전역 :root 변수는 --pmx- 접두어로 격리(타 화면 무영향). */
+
+:root {
+  --pmx-bg: #f4f6f8;
+  --pmx-surface: #ffffff;
+  --pmx-ink: #18202b;
+  --pmx-muted: #5c6675;
+  --pmx-faint: #8b94a3;
+  --pmx-line: #d7dde5;
+  --pmx-line-strong: #aeb8c4;
+
+  --pmx-primary: #0e6e66;      /* 페트롤 */
+  --pmx-primary-hi: #0a5a53;
+  --pmx-primary-soft: #e6f2f0;
+  --pmx-primary-ring: rgba(14, 110, 102, 0.28);
+
+  --pmx-amber: #b45309;
+  --pmx-amber-soft: #fdf3e7;
+  --pmx-danger: #b3261e;
+  --pmx-danger-soft: #fbeeed;
+  --pmx-info: #1e5fa8;
+  --pmx-info-soft: #eaf2fb;
+}
+
+/* 컨트롤 공통 (input/date/콤보 트리거 통일 30px) */
+.pmx-control {
+  height: 30px;
+  border: 1px solid var(--pmx-line-strong);
+  border-radius: 3px;
+  background: var(--pmx-surface);
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--pmx-ink);
+  outline: none;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.pmx-control:hover:not(:disabled) {
+  border-color: var(--pmx-primary);
+}
+.pmx-control:focus,
+.pmx-control:focus-within {
+  border-color: var(--pmx-primary);
+  box-shadow: 0 0 0 2px var(--pmx-primary-ring);
+}
+.pmx-control:disabled {
+  background: #eef1f4;
+  color: var(--pmx-faint);
+}
+
+/* 필드 라벨 (조회조건·폼 공통) */
+.pmx-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--pmx-muted);
+}
+
+/* 섹션 라벨 (패널 헤더) */
+.pmx-section {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--pmx-ink);
+}
+.pmx-section::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--pmx-primary);
+}
+
+/* 버튼 */
+.pmx-btn {
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--pmx-line-strong);
+  border-radius: 3px;
+  background: var(--pmx-surface);
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pmx-ink);
+  transition: background 0.12s, border-color 0.12s;
+}
+.pmx-btn:hover:not(:disabled) {
+  background: var(--pmx-primary-soft);
+  border-color: var(--pmx-primary);
+  color: var(--pmx-primary-hi);
+}
+.pmx-btn:disabled {
+  opacity: 0.45;
+}
+.pmx-btn-primary {
+  border-color: var(--pmx-primary);
+  background: var(--pmx-primary);
+  color: #fff;
+  font-weight: 600;
+}
+.pmx-btn-primary:hover:not(:disabled) {
+  background: var(--pmx-primary-hi);
+  color: #fff;
+}
+
+/* 그리드 */
+.pmx-grid {
+  font-feature-settings: "tnum" 1;
+}
+.pmx-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #eef2f5;
+  border-bottom: 2px solid var(--pmx-line-strong);
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #46505e;
+  text-align: left;
+  white-space: nowrap;
+}
+.pmx-grid tbody td {
+  border-bottom: 1px solid #e8ecf1;
+  padding: 5px 10px;
+  font-size: 13px;
+  height: 32px;
+}
+.pmx-grid tbody tr {
+  cursor: pointer;
+  transition: background 0.08s;
+}
+.pmx-grid tbody tr:hover {
+  background: #f6f9fb;
+}
+.pmx-grid tbody tr.pmx-selected {
+  background: var(--pmx-primary-soft);
+  box-shadow: inset 3px 0 0 var(--pmx-primary);
+}
+.pmx-grid tbody tr.pmx-deleted {
+  background: var(--pmx-danger-soft);
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+/* 상태 칩 */
+.pmx-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  border: 1px solid;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pmx-chip-new    { color: var(--pmx-primary-hi); border-color: var(--pmx-primary);  background: var(--pmx-primary-soft); }
+.pmx-chip-mod    { color: var(--pmx-amber);      border-color: #d97706;             background: var(--pmx-amber-soft); }
+.pmx-chip-del    { color: var(--pmx-danger);     border-color: var(--pmx-danger);   background: var(--pmx-danger-soft); }

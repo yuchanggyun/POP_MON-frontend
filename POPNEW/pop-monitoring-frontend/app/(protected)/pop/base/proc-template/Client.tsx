@@ -251,7 +251,7 @@ export default function Client() {
 
   return (
     <main className="mx-auto flex max-w-[1600px] flex-col gap-4 p-6">
-      <h1 className="text-lg font-semibold">{screen.caption.replace("_evdm", "")}</h1>
+      <h1 className="text-[19px] font-bold tracking-tight text-[var(--pmx-ink)]">{screen.caption.replace("_evdm", "")}</h1>
       <SearchBar
         controls={searchControls}
         values={search}
@@ -263,7 +263,7 @@ export default function Client() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <section className="flex min-w-0 flex-col gap-2 lg:w-2/5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-gray-700">공정템플릿 (마스터)</h2>
+            <h2 className="pmx-section">공정템플릿 (마스터)</h2>
             <CrudToolbar
               onQuery={queryMaster}
               onAddRow={() =>
@@ -289,7 +289,7 @@ export default function Client() {
 
         <section className="flex min-w-0 flex-col gap-2 lg:w-3/5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-gray-700">
+            <h2 className="pmx-section">
               공정순서 (디테일)
               {selectedTemplateSeq > 0
                 ? ` — TemplateSeq ${selectedTemplateSeq}`

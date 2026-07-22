@@ -363,7 +363,7 @@ export default function Client() {
 
   return (
     <main className="mx-auto flex max-w-[1700px] flex-col gap-4 p-6">
-      <h1 className="text-lg font-semibold">{screen.caption.replace("_evdm", "")}</h1>
+      <h1 className="text-[19px] font-bold tracking-tight text-[var(--pmx-ink)]">{screen.caption.replace("_evdm", "")}</h1>
       <SearchBar
         controls={searchControls}
         values={search}
@@ -375,7 +375,7 @@ export default function Client() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <section className="flex min-w-0 flex-col gap-2 lg:w-2/5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-gray-700">생산계획 후보 (검색)</h2>
+            <h2 className="pmx-section">생산계획 후보 (검색)</h2>
           </div>
           {loading && <p className="text-sm text-gray-400">조회 중…</p>}
           <EditableGrid
@@ -391,7 +391,7 @@ export default function Client() {
 
         <section className="flex min-w-0 flex-col gap-2 lg:w-3/5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-medium text-gray-700">
+            <h2 className="pmx-section">
               공정 스케줄 {detailMode === "actual" ? "(실적 참고 · 읽기전용)" : "(편집)"}
               {scheduleTemplateSeq > 0 ? ` — TemplateSeq ${scheduleTemplateSeq}` : ""}
             </h2>

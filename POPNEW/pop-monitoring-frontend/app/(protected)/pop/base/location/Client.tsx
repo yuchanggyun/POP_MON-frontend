@@ -90,7 +90,7 @@ export default function Client() {
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-4 p-6">
-      <h1 className="text-lg font-semibold">{screen.caption.replace("_evdm", "")}</h1>
+      <h1 className="text-[19px] font-bold tracking-tight text-[var(--pmx-ink)]">{screen.caption.replace("_evdm", "")}</h1>
       <SearchBar
         controls={screen.searchControls}
         values={search}
