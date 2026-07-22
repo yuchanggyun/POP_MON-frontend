@@ -577,6 +577,11 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
         ORDER BY VirtWorkSeq
       `);
       const virtWorks = (vRes.recordset ?? []) as Row[];
+      if (virtWorks.length === 0) {
+        throw new BadRequestException(
+          '이관할 가상 실적이 없습니다 — 실적 등록 후 매핑하세요.',
+        );
+      }
       const match = judgeProcMatch(
         virtWorks.map((w) => ({
           ProcTypeSeq: Number(w['ProcTypeSeq']),
