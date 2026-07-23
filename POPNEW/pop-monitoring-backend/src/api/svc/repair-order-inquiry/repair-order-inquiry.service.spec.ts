@@ -22,7 +22,7 @@ const row = (over: Partial<RepairOrderRow> = {}): RepairOrderRow =>
     ItemNo: '',
     ItemName: '',
     LaborCost: 0,
-    IsFinish: 0,
+    IsFinish: '0',
     FinishDate: '',
     ChargeType: 0,
     CustSeq: 0,
@@ -91,13 +91,12 @@ describe('SvcRepairOrderInquiryService', () => {
     } as RepairOrderInquiryFilter);
   });
 
-  it('list: 빈 쿼리는 전부 기본값(문자열 빈값/숫자 0)으로 조회', async () => {
+  it('list: 빈 쿼리(무필터)는 완료일자(frDate/toDate)를 최근 90일로 강제, 나머지는 기본값(문자열 빈값/숫자 0)', async () => {
     const repo = repoWith([]);
     const svc = new SvcRepairOrderInquiryService(repo);
     await svc.list({});
-    expect(repo.query).toHaveBeenCalledWith({
-      frDate: '',
-      toDate: '',
+    const call = (repo.query as jest.Mock).mock.calls[0][0] as RepairOrderInquiryFilter;
+    expect(call).toMatchObject({
       custSeq: 0,
       itemNo: '',
       recvNo: '',
@@ -109,7 +108,18 @@ describe('SvcRepairOrderInquiryService', () => {
       costType: 0,
       lotNo: '',
       userSeq: 0,
-    } as RepairOrderInquiryFilter);
+    });
+    expect(call.frDate).toMatch(/^\d{8}$/);
+    expect(call.toDate).toMatch(/^\d{8}$/);
+  });
+
+  it('list: 무필터 가드 — 검색조건(예: recvNo)이 있으면 frDate/toDate를 임의로 채우지 않음', async () => {
+    const repo = repoWith([]);
+    const svc = new SvcRepairOrderInquiryService(repo);
+    await svc.list({ recvNo: 'RN001' });
+    const call = (repo.query as jest.Mock).mock.calls[0][0] as RepairOrderInquiryFilter;
+    expect(call.frDate).toBe('');
+    expect(call.toDate).toBe('');
   });
 
   it('list: total은 repository가 반환한 행 수, rows는 그대로 통과', async () => {

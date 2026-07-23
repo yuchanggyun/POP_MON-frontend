@@ -40,7 +40,8 @@ export interface RepairOrderRow {
   ItemNo: string;
   ItemName: string;
   LaborCost: number;
-  IsFinish: number;
+  /** 원천 EVDM_TSIASCustWorkOder.IsFinish nchar(2) — .206 sys.columns 실측(2026-07-24): 정수 아닌 문자 '0'/'1'(trim 처리). */
+  IsFinish: string;
   FinishDate: string;
   ChargeType: number;
   CustSeq: number;
@@ -104,6 +105,9 @@ export class SvcRepairOrderInquiryRepository {
       .input('PgmSeq', sql.Int, PGM_SEQ)
       .execute('evdm_SSIASCustWorkOrderListQuery');
 
-    return (rs.recordset ?? []) as RepairOrderRow[];
+    const rows = (rs.recordset ?? []) as RepairOrderRow[];
+    // IsFinish는 nchar(2) 고정폭 — trim 없이 넘기면 프론트 zod string 검증에서
+    // 후행 공백 불일치가 생길 수 있어 여기서 trim 처리.
+    return rows.map((r) => ({ ...r, IsFinish: (r.IsFinish ?? '').trim() }));
   }
 }

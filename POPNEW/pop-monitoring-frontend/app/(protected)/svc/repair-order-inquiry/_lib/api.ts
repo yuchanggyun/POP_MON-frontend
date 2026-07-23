@@ -21,7 +21,8 @@ export const repairOrderRowSchema = z
     ItemNo: z.string(),
     ItemName: z.string(),
     LaborCost: z.number(),
-    IsFinish: z.number(),
+    /** 원천 EVDM_TSIASCustWorkOder.IsFinish nchar(2) — .206 sys.columns 실측(2026-07-24): 문자열 '0'/'1'(백엔드 trim 처리). */
+    IsFinish: z.string(),
     FinishDate: z.string(),
     ChargeType: z.number(),
     CustSeq: z.number(),
