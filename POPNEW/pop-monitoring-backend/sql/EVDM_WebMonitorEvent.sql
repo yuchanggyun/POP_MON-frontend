@@ -14,7 +14,7 @@ BEGIN
     ErrCode    NVARCHAR(100)  NULL,
     ErrMessage NVARCHAR(2000) NULL,
     RequestId  NVARCHAR(64)   NULL,
-    CreatedAt  DATETIME       NOT NULL CONSTRAINT DF_WebMonitor_CreatedAt DEFAULT (GETDATE())
+    CreatedAt  DATETIME       NOT NULL CONSTRAINT DF_WebMonitor_CreatedAt DEFAULT (GETUTCDATE())  -- UTC (insertBatch도 GETUTCDATE 명시). 조회는 .toISOString() UTC와 일치.
   );
   CREATE INDEX IX_WebMonitor_CreatedAt ON dbo.EVDM_WebMonitorEvent (CreatedAt);
   CREATE INDEX IX_WebMonitor_Route     ON dbo.EVDM_WebMonitorEvent (Route, CreatedAt);

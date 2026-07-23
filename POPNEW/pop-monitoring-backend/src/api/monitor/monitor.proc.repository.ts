@@ -24,11 +24,11 @@ export class MonitorProcRepository extends MonitorRepository {
         req.input(`c${j}`, sql.NVarChar(100), e.errCode ? e.errCode.slice(0, 100) : null);
         req.input(`g${j}`, sql.NVarChar(2000), e.errMessage ? e.errMessage.slice(0, 2000) : null);
         req.input(`q${j}`, sql.NVarChar(64), e.requestId ? e.requestId.slice(0, 64) : null);
-        return `(@t${j},@m${j},@p${j},@r${j},@s${j},@l${j},@c${j},@g${j},@q${j})`;
+        return `(@t${j},@m${j},@p${j},@r${j},@s${j},@l${j},@c${j},@g${j},@q${j},GETUTCDATE())`;
       });
       await req.query(
         `INSERT INTO EVDM_WebMonitorEvent
-           (EventType, Method, Path, Route, StatusCode, LatencyMs, ErrCode, ErrMessage, RequestId)
+           (EventType, Method, Path, Route, StatusCode, LatencyMs, ErrCode, ErrMessage, RequestId, CreatedAt)
          VALUES ${rows.join(',')}`,
       );
     }
