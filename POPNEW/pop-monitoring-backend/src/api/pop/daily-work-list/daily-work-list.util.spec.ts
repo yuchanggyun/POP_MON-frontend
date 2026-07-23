@@ -7,6 +7,10 @@ import {
   RawColumnRow,
   RawFixedRow,
 } from './daily-work-list.util';
+import {
+  assertTab2FilterRequired,
+  DailyWorkListTab2QueryDto,
+} from './dto/request';
 
 describe('daily-work-list.util', () => {
   it('whitelist에 저장/체크 SP가 없다 (GET 전용 계약)', () => {
@@ -125,6 +129,46 @@ describe('daily-work-list.util', () => {
         cellRows,
       );
       expect(rows[0].cells['0']).toBe('나중');
+    });
+  });
+
+  describe('assertTab2FilterRequired (게이트 ②)', () => {
+    const base = { factUnit: 4 } as DailyWorkListTab2QueryDto;
+
+    it('modelSeq/serialNo 둘 다 부재 → 400 throw', () => {
+      expect(() => assertTab2FilterRequired({ ...base })).toThrow(
+        '기종 또는 호기를 지정하세요.',
+      );
+    });
+
+    it('modelSeq=0, serialNo=undefined → 400 throw', () => {
+      expect(() =>
+        assertTab2FilterRequired({ ...base, modelSeq: 0 }),
+      ).toThrow('기종 또는 호기를 지정하세요.');
+    });
+
+    it('modelSeq=undefined, serialNo=빈 문자열 → 400 throw', () => {
+      expect(() =>
+        assertTab2FilterRequired({ ...base, serialNo: '' }),
+      ).toThrow('기종 또는 호기를 지정하세요.');
+    });
+
+    it('serialNo가 공백뿐 → 400 throw (trim 처리 확인)', () => {
+      expect(() =>
+        assertTab2FilterRequired({ ...base, serialNo: '   ' }),
+      ).toThrow('기종 또는 호기를 지정하세요.');
+    });
+
+    it('modelSeq>0만 있으면 통과', () => {
+      expect(() =>
+        assertTab2FilterRequired({ ...base, modelSeq: 20012260 }),
+      ).not.toThrow();
+    });
+
+    it('serialNo 비공백만 있으면 통과', () => {
+      expect(() =>
+        assertTab2FilterRequired({ ...base, serialNo: '0000' }),
+      ).not.toThrow();
     });
   });
 });
