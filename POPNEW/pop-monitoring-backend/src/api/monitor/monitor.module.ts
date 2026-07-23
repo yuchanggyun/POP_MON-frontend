@@ -1,11 +1,18 @@
-import { Module } from '@nestjs/common';
-import { AtMonitoringModule } from '../at/assembly/monitoring/at-monitoring.module';
-import { MonitorWaitingController } from './waiting/monitor-waiting.controller';
-import { MonitorWaitingService } from './waiting/monitor-waiting.service';
+import { Global, Module } from '@nestjs/common';
+import { MssqlModule } from 'src/infra/mssql/mssql.module';
+import { MonitorController } from './monitor.controller';
+import { MonitorService } from './monitor.service';
+import { MonitorRepository } from './monitor.repository';
+import { MonitorProcRepository } from './monitor.proc.repository';
 
+@Global()
 @Module({
-  imports: [AtMonitoringModule],
-  controllers: [MonitorWaitingController],
-  providers: [MonitorWaitingService],
+  imports: [MssqlModule],
+  controllers: [MonitorController],
+  providers: [
+    MonitorService,
+    { provide: MonitorRepository, useClass: MonitorProcRepository },
+  ],
+  exports: [MonitorService],
 })
 export class MonitorModule {}

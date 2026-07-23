@@ -4,6 +4,7 @@ import { ApiModule } from './api/api.module';
 import { RequestContextMiddleware } from './common/middlewares/request-context.middleware';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { AppLoggerModule } from './common/logger/logger.module';
+import { MonitorModule } from './api/monitor/monitor.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { AppLoggerModule } from './common/logger/logger.module';
       envFilePath: '.env',
     }),
     AppLoggerModule,
+    MonitorModule,
     ApiModule,
   ],
   controllers: [],
