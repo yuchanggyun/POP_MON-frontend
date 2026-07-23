@@ -7,11 +7,12 @@ function make(rows: Record<string, unknown>[]) {
 }
 
 describe('SvcReceptionInquiryService', () => {
-  it('빈 쿼리 → 기본값(CompanySeq=1, 날짜 SP 기본값 19990101~99991231, 나머지 0/빈문자열)으로 repo.query 호출', async () => {
+  it('빈 쿼리(무필터) → recvDateFr/To를 최근 90일로 강제, 그 외는 0/빈문자열, reqDate는 SP 기본값 유지', async () => {
     const { svc, repo } = make([]);
     const r = await svc.list({});
     expect(r).toEqual({ total: 0, rows: [] });
-    const expected: ReceptionInquiryFilter = {
+    const call = repo.query.mock.calls[0][0] as ReceptionInquiryFilter;
+    const expectedWithoutDates: Omit<ReceptionInquiryFilter, 'recvDateFr' | 'recvDateTo'> = {
       companySeq: 1,
       custSeq: 0,
       recvDeptSeq: 0,
@@ -31,12 +32,22 @@ describe('SvcReceptionInquiryService', () => {
       serialNo: '',
       itemNo: '',
       suffName: '',
-      recvDateFr: '19990101',
-      recvDateTo: '99991231',
       reqDateFr: '19990101',
       reqDateTo: '99991231',
     };
-    expect(repo.query).toHaveBeenCalledWith(expected);
+    expect(call).toMatchObject(expectedWithoutDates);
+    expect(call.recvDateFr).toMatch(/^\d{8}$/);
+    expect(call.recvDateTo).toMatch(/^\d{8}$/);
+    expect(call.recvDateFr).not.toBe('19990101');
+    expect(call.recvDateTo).not.toBe('99991231');
+  });
+
+  it('무필터 가드: 필터가 1개라도 있으면(custSeq) recvDate는 SP 원 기본값(19990101~99991231) 유지', async () => {
+    const { svc, repo } = make([]);
+    await svc.list({ custSeq: '113730' });
+    const call = repo.query.mock.calls[0][0] as ReceptionInquiryFilter;
+    expect(call.recvDateFr).toBe('19990101');
+    expect(call.recvDateTo).toBe('99991231');
   });
 
   it('날짜 파라미터 YYYY-MM-DD → YYYYMMDD 정규화, 문자열/숫자 필터 트림·변환', async () => {
