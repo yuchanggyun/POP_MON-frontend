@@ -1,5 +1,11 @@
 // app/(protected)/pop/work-matout/_lib/api.ts
 // 백엔드 /api/pop/work-matout/* 호출 + zod 경계 검증
+//
+// 백엔드 전역 ResponseInterceptor가 {success,data,meta} 봉투로 응답을 감싸고, 오류는
+// GlobalExceptionFilter가 {success:false,error:{code,message},meta}로 반환한다
+// (pop-monitoring-backend main.ts + common/interceptors/response.interceptor.ts +
+// common/filters/global-exception.filter.ts). zod 실패는 조용히 0건이 되지 않도록
+// 반드시 throw — Client가 배너로 표시한다.
 import { z } from "zod";
 
 // 브리프 C표 15컬럼(camelCase). 날짜/계산식 컬럼은 문자열 그대로 유지.
@@ -34,14 +40,18 @@ function apiUrl(): string {
   return process.env.NEXT_PUBLIC_API_URL || "";
 }
 
-async function readErrorMessage(response: Response): Promise<string> {
-  const body = (await response.json().catch(() => null)) as
-    | { message?: string | string[] }
-    | null;
-  const msg = Array.isArray(body?.message)
-    ? body.message.join(", ")
-    : body?.message;
-  return msg || `HTTP ${response.status}`;
+interface Envelope<T> {
+  success: boolean;
+  data?: T;
+  error?: { code?: string; message?: string };
+}
+
+async function readEnvelope(res: Response): Promise<unknown> {
+  const body = (await res.json().catch(() => null)) as Envelope<unknown> | null;
+  if (!res.ok) {
+    throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
+  }
+  return body?.data;
 }
 
 export interface WorkMatoutQuery {
@@ -63,24 +73,21 @@ export async function fetchRows(query: WorkMatoutQuery): Promise<Row[]> {
     `${apiUrl()}/api/pop/work-matout/rows?${params.toString()}`,
     { cache: "no-store" },
   );
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  const parsed = rowsSchema.safeParse(await response.json());
+  const data = await readEnvelope(response);
+  const parsed = rowsSchema.safeParse(data);
   if (!parsed.success) {
     throw new Error(`응답 형식 불일치: ${parsed.error.issues[0]?.path.join(".")}`);
   }
   return parsed.data;
 }
 
+/** 생산사업장 콤보 — proc-type-work/fact-units 로직 복제 (READ 참조, cross-import 아님) */
 export async function fetchFactUnits(): Promise<FactUnitRow[]> {
   const response = await fetch(`${apiUrl()}/api/pop/work-matout/fact-units`, {
     cache: "no-store",
   });
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
-  }
-  const parsed = factUnitsSchema.safeParse(await response.json());
+  const data = await readEnvelope(response);
+  const parsed = factUnitsSchema.safeParse(data);
   if (!parsed.success) {
     throw new Error(`응답 형식 불일치: ${parsed.error.issues[0]?.path.join(".")}`);
   }
