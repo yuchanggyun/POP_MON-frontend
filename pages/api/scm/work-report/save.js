@@ -1,4 +1,7 @@
 // POST /api/scm/work-report/save — 화면 2002609 저장(m2 Save) 실배선.
+// ⚠ 게이트(SCM_WR_WRITE_ENABLED) 개방 전 docs/scm-web/probes/wr_control_plan.md §5.2 BLOCKED 2건
+//   (2909 헤더 19 NOT NULL 필드 소싱 · _SLGInOutDailyBatch BizUnit 소스) 해결 필수 — 미해결 개방 시
+//   NOT NULL 위반으로 안전 실패(rollback)하나 통제 1건을 허비한다.
 // GET /api/scm/work-report/save — 게이트 상태 조회 {writeEnabled}.
 // 순서 고정(scm-wr2-task-3-brief.md Step2): sameOrigin(403) → 세션(401) → resolveCustScope(401) →
 //   입력 키 파싱(400, DB 미접촉) → 소유 선검증(queryOrderDetail 1행 이상, 아니면 404) →
