@@ -1,0 +1,137 @@
+// app/(protected)/pop/daily-work-list/_components/PivotGrid.tsx
+// SSNew/SSNew2 재현: 2행 헤더(고정 2컬럼 rowspan + '제N 공정흐름유형' colspan 그룹) +
+// 기종 세로 병합(브리프 E: Lua MergeColumns {ModelName,0}) +
+// Tab2 멀티라인 셀(StatusValue의 CHAR(13) 개행, 브리프 E ActiveColumnStyle Height=150)
+"use client";
+
+import type { CSSProperties } from "react";
+import type { PivotColumn, PivotRow } from "../_lib/api";
+
+const BORDER = "border border-[#c3c9d1]";
+const HEADER_CLS =
+  "border border-[#aab4c0] bg-[#dce7f3] px-1 py-1 text-center text-[12px] font-bold text-[#1b2430]";
+const MODEL_W = 110;
+const SERIAL_W = 92;
+
+/** 기종(ModelName) 세로 병합 — 연속 동일값 구간의 시작 행에만 rowSpan 부여 */
+function modelSpans(rows: PivotRow[]): number[] {
+  const spans = rows.map(() => 0);
+  let start = 0;
+  for (let i = 1; i <= rows.length; i++) {
+    if (i === rows.length || rows[i].modelName !== rows[start].modelName) {
+      spans[start] = i - start;
+      start = i;
+    }
+  }
+  return spans;
+}
+
+export default function PivotGrid({
+  columns,
+  rows,
+  loading,
+  queried,
+  multiline = false,
+}: {
+  columns: PivotColumn[];
+  rows: PivotRow[];
+  loading: boolean;
+  queried: boolean;
+  /** Tab2 셀은 CHAR(13) 개행으로 여러 값이 이어붙을 수 있음(브리프 E) */
+  multiline?: boolean;
+}) {
+  const groups: { titleSeq: number; groupTitle: string; cols: PivotColumn[] }[] = [];
+  for (const col of columns) {
+    const last = groups[groups.length - 1];
+    if (last && last.titleSeq === col.titleSeq) last.cols.push(col);
+    else groups.push({ titleSeq: col.titleSeq, groupTitle: col.groupTitle, cols: [col] });
+  }
+  const spans = modelSpans(rows);
+
+  const stickyLeft = (left: number, width: number): CSSProperties => ({
+    position: "sticky",
+    left,
+    minWidth: width,
+    maxWidth: width,
+  });
+
+  return (
+    <div className="h-full overflow-auto bg-white">
+      <table className="border-collapse" style={{ minWidth: "100%" }}>
+        <thead className="sticky top-0 z-20">
+          <tr>
+            <th
+              rowSpan={2}
+              className={HEADER_CLS}
+              style={{ ...stickyLeft(0, MODEL_W), zIndex: 30 }}
+            >
+              기종
+            </th>
+            <th
+              rowSpan={2}
+              className={HEADER_CLS}
+              style={{ ...stickyLeft(MODEL_W, SERIAL_W), zIndex: 30 }}
+            >
+              호기
+            </th>
+            {groups.map((g) => (
+              <th key={g.titleSeq} colSpan={g.cols.length} className={HEADER_CLS}>
+                {g.groupTitle}
+              </th>
+            ))}
+          </tr>
+          <tr>
+            {columns.map((c) => (
+              <th key={c.colIdx} className={HEADER_CLS} style={{ minWidth: 130 }}>
+                {c.subTitle}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={r.rowIdx} style={{ height: multiline ? 150 : 32 }}>
+              {spans[i] > 0 ? (
+                <td
+                  rowSpan={spans[i]}
+                  className={`${BORDER} bg-white px-1 text-center text-[13px] font-bold text-[#0000FF]`}
+                  style={stickyLeft(0, MODEL_W)}
+                >
+                  {r.modelName}
+                </td>
+              ) : null}
+              <td
+                className={`${BORDER} bg-white px-1 text-center text-[13px] font-bold text-[#0000FF]`}
+                style={stickyLeft(MODEL_W, SERIAL_W)}
+              >
+                {r.serialNo}
+              </td>
+              {columns.map((c) => (
+                <td
+                  key={c.colIdx}
+                  className={`${BORDER} px-2 text-[12px] ${
+                    multiline ? "align-top whitespace-pre-line" : "text-center"
+                  }`}
+                >
+                  {r.cells[String(c.colIdx)] ?? ""}
+                </td>
+              ))}
+            </tr>
+          ))}
+          {!loading && rows.length === 0 ? (
+            <tr>
+              <td
+                colSpan={2 + columns.length}
+                className="px-2 py-6 text-center text-[12px] text-[#8a93a0]"
+              >
+                {queried
+                  ? "조회 결과가 없습니다."
+                  : "조회 조건을 입력하고 [조회]를 누르세요."}
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}
