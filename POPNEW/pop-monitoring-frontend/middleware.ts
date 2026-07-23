@@ -12,6 +12,11 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  if (pathname === '/svc/login') {
+    if (session) return NextResponse.redirect(new URL('/svc', req.url));
+    return NextResponse.next();
+  }
+
   // 그 외 매칭 경로: 세션 없으면 로그인으로
   if (!session) {
     const url = new URL('/login', req.url);
