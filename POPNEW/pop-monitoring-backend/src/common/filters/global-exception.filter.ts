@@ -15,7 +15,7 @@ import { normalizeRoute } from 'src/api/monitor/monitor.util';
 export class GlobalExceptionFilter implements ExceptionFilter {
   constructor(
     private readonly logger: Logger,
-    private readonly monitor: MonitorService,
+    private readonly monitor?: MonitorService,
   ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -35,7 +35,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       method: request.method,
       route: this.resolveRoute(request),
     };
-    this.monitor.record({
+    this.monitor?.record({
       type: 'ERR',
       method: request.method,
       path: request.url,

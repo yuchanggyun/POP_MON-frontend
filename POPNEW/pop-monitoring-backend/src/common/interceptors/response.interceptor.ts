@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   Injectable,
   NestInterceptor,
+  Optional,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
@@ -17,7 +18,7 @@ import { normalizeRoute } from 'src/api/monitor/monitor.util';
 export class ResponseInterceptor implements NestInterceptor {
   constructor(
     private readonly logger: PinoLogger,
-    private readonly monitor: MonitorService,
+    @Optional() private readonly monitor?: MonitorService,
   ) {
     this.logger.setContext(ResponseInterceptor.name);
   }
@@ -61,7 +62,7 @@ export class ResponseInterceptor implements NestInterceptor {
         }
 
         this.logger.info(logData, 'http request');
-        this.monitor.record({
+        this.monitor?.record({
           type: 'REQ',
           method: request.method,
           path: request.url,
