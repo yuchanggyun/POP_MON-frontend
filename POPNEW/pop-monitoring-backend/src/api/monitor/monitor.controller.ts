@@ -3,9 +3,17 @@ import { ApiTags } from '@nestjs/swagger';
 import { MonitorRepository } from './monitor.repository';
 
 function range(from?: string, to?: string): { from: string; to: string } {
-  const toDate = to ? new Date(to) : new Date();
-  const fromDate = from ? new Date(from) : new Date(toDate.getTime() - 24 * 60 * 60 * 1000);
+  const parse = (s: string | undefined, fallbackMs: number): Date => {
+    if (s) { const d = new Date(s); if (!Number.isNaN(d.getTime())) return d; }
+    return new Date(fallbackMs);
+  };
+  const toDate = parse(to, Date.now());
+  const fromDate = parse(from, toDate.getTime() - 24 * 60 * 60 * 1000);
   return { from: fromDate.toISOString(), to: toDate.toISOString() };
+}
+function toLimit(limit: string | undefined): number {
+  const n = Number(limit);
+  return Number.isFinite(n) && n > 0 ? n : 100;
 }
 
 @ApiTags('Web Monitor')
@@ -19,11 +27,11 @@ export class MonitorController {
   }
   @Get('/by-route')
   byRoute(@Query('from') from?: string, @Query('to') to?: string, @Query('limit') limit?: string) {
-    const r = range(from, to); return this.repo.byRoute(r.from, r.to, Number(limit ?? 100));
+    const r = range(from, to); return this.repo.byRoute(r.from, r.to, toLimit(limit));
   }
   @Get('/errors')
   errors(@Query('from') from?: string, @Query('to') to?: string, @Query('limit') limit?: string) {
-    const r = range(from, to); return this.repo.errors(r.from, r.to, Number(limit ?? 100));
+    const r = range(from, to); return this.repo.errors(r.from, r.to, toLimit(limit));
   }
   @Get('/timeseries')
   timeseries(@Query('from') from?: string, @Query('to') to?: string, @Query('bucket') bucket?: string) {

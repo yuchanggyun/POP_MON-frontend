@@ -67,7 +67,7 @@ export class MonitorProcRepository extends MonitorRepository {
           MAX(CreatedAt) AS LastAt
         FROM EVDM_WebMonitorEvent
         WHERE CreatedAt >= @from AND CreatedAt < @to
-        GROUP BY Route ORDER BY ReqCount DESC`);
+        GROUP BY Route ORDER BY (SUM(CASE WHEN EventType='REQ' THEN 1 ELSE 0 END) + SUM(CASE WHEN EventType='ERR' THEN 1 ELSE 0 END)) DESC`);
     return (r.recordset as Record<string, unknown>[]).map((x) => ({
       route: String(x.Route), reqCount: Number(x.ReqCount ?? 0), errCount: Number(x.ErrCount ?? 0),
       avgLatency: Math.round(Number(x.AvgLatency ?? 0)), maxLatency: Number(x.MaxLatency ?? 0),

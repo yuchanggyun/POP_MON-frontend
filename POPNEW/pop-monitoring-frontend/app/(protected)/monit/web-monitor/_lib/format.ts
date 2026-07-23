@@ -1,6 +1,6 @@
-export function fmtErrRate(req: number, err: number): string {
-  if (req <= 0) return "0.0%";
-  return ((err / req) * 100).toFixed(1) + "%";
+export function fmtErrRate(total: number, err: number): string {
+  if (total <= 0) return "0.0%";
+  return ((err / total) * 100).toFixed(1) + "%";
 }
 
 export function fmtMs(n: number): string {
