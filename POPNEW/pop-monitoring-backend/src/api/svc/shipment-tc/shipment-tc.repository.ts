@@ -36,6 +36,34 @@ const SHIPMENT_TC_PGM_SEQ = 2003324;
 /** SP 소스 말미 실사용 예시(EXEC 주석)의 @ServiceSeq 값 — SP 본문에서는 실질 미사용이나 프로덕션 값 그대로 전달 */
 const SHIPMENT_TC_SERVICE_SEQ = 2000155;
 
+/**
+ * F4 — IsDelvCfm 정규화. .206 EVDM_SSLInvoiceItemInfoQuery2 소스 실측(2026-07-24) 결과
+ * WHERE 절은 `(@IsDelvCfm = '0' OR (@IsDelvCfm = '1' AND A.IsDelvCfm = '0' OR A.IsDelvCfm = ''))`
+ * — 진리표로 확정(.tmp 검증):
+ *   @IsDelvCfm='0'        → 무조건 TRUE(전체, 필터 무효화)
+ *   @IsDelvCfm='1'        → A.IsDelvCfm IN ('0','') 만(미확정만) — sibling shipment DTO 문서
+ *                            ("'0'=전체(기본), '1'=미확정만")와 일치
+ *   @IsDelvCfm='' 등 기타  → A.IsDelvCfm='' 인 행만(실측: _TSLInvoice.IsDelvCfm은 '0'/'1'만 존재,
+ *                            공백 0건) → 사실상 0건(죽은 값 — "전체"를 의도해도 0건 반환되는 함정)
+ * 즉 이 SP는 EXEC 대상 컴파일드 SP라 WHERE절 자체를 생략할 수 없다 — "필터 생략(전체)"의 유일한
+ * 실현 방법은 '0'을 명시적으로 보내는 것. '1'(미확정 전용)일 때만 그대로 전달하고 그 외(미지정/
+ * 빈문자열/알수없는 값)는 전부 '0'으로 정규화해 "전체"가 항상 실제 전체가 되도록 한다.
+ */
+function normalizeIsDelvCfm(v: string | undefined): '0' | '1' {
+  return v === '1' ? '1' : '0';
+}
+
+function ymdCompact(d: Date): string {
+  return d.toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+/** 무필터 전체스캔 방지: 최근 90일(오늘 기준) YYYYMMDD 범위 (process-cost-inquiry normalizeQuery 패턴). */
+function recentDays90(): { fr: string; to: string } {
+  const to = new Date();
+  const fr = new Date(to.getTime() - 90 * 86400000);
+  return { fr: ymdCompact(fr), to: ymdCompact(to) };
+}
+
 @Injectable()
 export class SvcShipmentTcRepository {
   constructor(private readonly mssql: MssqlService) {}
@@ -43,11 +71,27 @@ export class SvcShipmentTcRepository {
   async query(
     params: Record<string, string>,
   ): Promise<Record<string, unknown>[]> {
+    // 안전장치: 원 SP는 InvoiceDateFr가 공백이면 하한 제약이 없다(To만 '' → 99991231로 보정).
+    // 검색조건(사업부문/거래명세서번호/거래처/품번/호기/출고구분/거래명세서일자)이 전혀 없으면
+    // InvoiceDate를 최근 90일로 강제해 대량행 조회를 방지한다.
+    const hasFilter = Boolean(
+      (params.bizUnit && params.bizUnit !== '0') ||
+        params.invoiceNo ||
+        (params.custSeq && params.custSeq !== '0') ||
+        params.custNo ||
+        params.itemNo ||
+        params.serialNo ||
+        (params.umOutKind && params.umOutKind !== '0') ||
+        params.invoiceDateFr ||
+        params.invoiceDateTo,
+    );
+    const dateFallback = hasFilter ? { fr: '', to: '' } : recentDays90();
+
     const xml =
       `<ROOT><DataBlock1>` +
       `<BizUnit>${escapeXml(params.bizUnit ?? '0')}</BizUnit>` +
-      `<InvoiceDateFr>${escapeXml(params.invoiceDateFr ?? '')}</InvoiceDateFr>` +
-      `<InvoiceDateTo>${escapeXml(params.invoiceDateTo ?? '')}</InvoiceDateTo>` +
+      `<InvoiceDateFr>${escapeXml(params.invoiceDateFr || dateFallback.fr)}</InvoiceDateFr>` +
+      `<InvoiceDateTo>${escapeXml(params.invoiceDateTo || dateFallback.to)}</InvoiceDateTo>` +
       `<UMOutKind>${escapeXml(params.umOutKind ?? '0')}</UMOutKind>` +
       `<InvoiceNo>${escapeXml(params.invoiceNo ?? '')}</InvoiceNo>` +
       `<DeptSeq>0</DeptSeq>` +
@@ -65,7 +109,7 @@ export class SvcShipmentTcRepository {
       `<SourceNo></SourceNo>` +
       `<SourceRefNo></SourceRefNo>` +
       `<SMExpKind>0</SMExpKind>` +
-      `<IsDelvCfm>${escapeXml(params.isDelvCfm ?? '0')}</IsDelvCfm>` +
+      `<IsDelvCfm>${escapeXml(normalizeIsDelvCfm(params.isDelvCfm))}</IsDelvCfm>` +
       `<WHSeq>0</WHSeq>` +
       `<ItemClassName></ItemClassName>` +
       `<Owner></Owner>` +

@@ -93,4 +93,88 @@ describe('SvcShipmentTcRepository', () => {
 
     expect(inputByName(request).UserSeq).toBe(0);
   });
+
+  describe('F2 무필터 가드', () => {
+    it('검색조건이 전혀 없으면 InvoiceDateFr/To를 최근 90일로 강제', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new SvcShipmentTcRepository(mssql as never);
+
+      await repo.query({});
+
+      const xml = inputByName(request).xmlDocument as string;
+      const fr = /<InvoiceDateFr>(\d{8})<\/InvoiceDateFr>/.exec(xml)?.[1];
+      const to = /<InvoiceDateTo>(\d{8})<\/InvoiceDateTo>/.exec(xml)?.[1];
+      expect(fr).toMatch(/^\d{8}$/);
+      expect(to).toMatch(/^\d{8}$/);
+    });
+
+    it('custNo 등 검색조건이 있으면 InvoiceDateFr/To를 임의로 채우지 않음(원 SP 기본 동작 유지)', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new SvcShipmentTcRepository(mssql as never);
+
+      await repo.query({ custNo: 'CUST01' });
+
+      const xml = inputByName(request).xmlDocument as string;
+      expect(xml).toContain('<InvoiceDateFr></InvoiceDateFr>');
+      expect(xml).toContain('<InvoiceDateTo></InvoiceDateTo>');
+    });
+
+    it('invoiceDateFr/To를 명시하면 그 값을 그대로 사용(가드 미개입)', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new SvcShipmentTcRepository(mssql as never);
+
+      await repo.query({ invoiceDateFr: '20260601', invoiceDateTo: '20260701' });
+
+      const xml = inputByName(request).xmlDocument as string;
+      expect(xml).toContain('<InvoiceDateFr>20260601</InvoiceDateFr>');
+      expect(xml).toContain('<InvoiceDateTo>20260701</InvoiceDateTo>');
+    });
+  });
+
+  describe('F4 IsDelvCfm 정규화 (죽은 "전체" 필터)', () => {
+    it('isDelvCfm 미지정 시 "0"(전체)으로 정규화한다 — SP 실측: "0"=무조건 전체', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new SvcShipmentTcRepository(mssql as never);
+
+      await repo.query({});
+
+      expect(inputByName(request).xmlDocument as string).toContain('<IsDelvCfm>0</IsDelvCfm>');
+    });
+
+    it('isDelvCfm="" (빈 문자열)도 "0"(전체)으로 정규화한다 — 그대로 보내면 SP가 0건 반환하는 함정 값', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new SvcShipmentTcRepository(mssql as never);
+
+      await repo.query({ isDelvCfm: '' });
+
+      expect(inputByName(request).xmlDocument as string).toContain('<IsDelvCfm>0</IsDelvCfm>');
+    });
+
+    it('isDelvCfm="1"은 그대로 전달한다(미확정만) — SP 실측 + sibling shipment DTO 문서와 일치', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new SvcShipmentTcRepository(mssql as never);
+
+      await repo.query({ isDelvCfm: '1' });
+
+      expect(inputByName(request).xmlDocument as string).toContain('<IsDelvCfm>1</IsDelvCfm>');
+    });
+
+    it('isDelvCfm="0"은 그대로 "0"(전체)으로 전달한다', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new SvcShipmentTcRepository(mssql as never);
+
+      await repo.query({ isDelvCfm: '0' });
+
+      expect(inputByName(request).xmlDocument as string).toContain('<IsDelvCfm>0</IsDelvCfm>');
+    });
+
+    it('isDelvCfm에 알 수 없는 값이 오면 안전하게 "0"(전체)으로 정규화한다', async () => {
+      const { mssql, request } = mockMssql([]);
+      const repo = new SvcShipmentTcRepository(mssql as never);
+
+      await repo.query({ isDelvCfm: 'garbage' });
+
+      expect(inputByName(request).xmlDocument as string).toContain('<IsDelvCfm>0</IsDelvCfm>');
+    });
+  });
 });
