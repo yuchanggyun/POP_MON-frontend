@@ -10,10 +10,15 @@ import { PinoLogger } from 'nestjs-pino';
 import { BaseMeta, StandardResponse } from 'src/common/types/response.types';
 import type { Request, Response } from 'express';
 import type { IncomingHttpHeaders } from 'http';
+import { MonitorService } from 'src/api/monitor/monitor.service';
+import { normalizeRoute } from 'src/api/monitor/monitor.util';
 
 @Injectable()
 export class ResponseInterceptor implements NestInterceptor {
-  constructor(private readonly logger: PinoLogger) {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly monitor: MonitorService,
+  ) {
     this.logger.setContext(ResponseInterceptor.name);
   }
 
@@ -56,6 +61,14 @@ export class ResponseInterceptor implements NestInterceptor {
         }
 
         this.logger.info(logData, 'http request');
+        this.monitor.record({
+          type: 'REQ',
+          method: request.method,
+          path: request.url,
+          route: normalizeRoute(route),
+          statusCode: response.statusCode,
+          latencyMs: baseMeta.duration ?? 0,
+        });
 
         const query = this.sanitizeQuery(request.query);
         if (query) {

@@ -8,10 +8,15 @@ import {
 import { Request, Response } from 'express';
 import { ErrorResponse } from 'src/common/types/response.types';
 import { Logger } from 'nestjs-pino';
+import { MonitorService } from 'src/api/monitor/monitor.service';
+import { normalizeRoute } from 'src/api/monitor/monitor.util';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
-  constructor(private readonly logger: Logger) {}
+  constructor(
+    private readonly logger: Logger,
+    private readonly monitor: MonitorService,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -30,6 +35,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       method: request.method,
       route: this.resolveRoute(request),
     };
+    this.monitor.record({
+      type: 'ERR',
+      method: request.method,
+      path: request.url,
+      route: normalizeRoute(this.resolveRoute(request)),
+      statusCode: status,
+      latencyMs: 0,
+      errCode: code,
+      errMessage: message,
+      requestId,
+    });
     const error = exception instanceof Error ? exception : undefined;
     const isServerError = status >= Number(HttpStatus.INTERNAL_SERVER_ERROR);
 

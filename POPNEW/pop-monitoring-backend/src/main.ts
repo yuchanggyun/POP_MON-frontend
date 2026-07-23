@@ -8,6 +8,7 @@ import { ResponseInterceptor } from './common/interceptors/response.interceptor'
 import { getRequiredNumber } from './common/utils/config.util';
 import { Logger } from 'nestjs-pino';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { MonitorService } from './api/monitor/monitor.service';
 
 class Bootstrap {}
 
@@ -32,7 +33,8 @@ async function bootstrap() {
 
   app.useLogger(appLogger);
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
-  app.useGlobalFilters(new GlobalExceptionFilter(appLogger));
+  const monitor = app.get(MonitorService);
+  app.useGlobalFilters(new GlobalExceptionFilter(appLogger, monitor));
   app.useGlobalInterceptors(app.get(ResponseInterceptor));
 
   const swaggerConfig = new DocumentBuilder()
