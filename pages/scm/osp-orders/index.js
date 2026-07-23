@@ -1,7 +1,12 @@
 // /scm/osp-orders — 외주발주조회(SCM) 웹 전환 (원화면 2000080). 데이터는 fetch만.
 import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import styles from '../Scm.module.css';
+
+// work-report(실적등록) 점프 계약 키 — 단일 선택이라 keys는 항상 1건.
+// 값 shape: { keys: [{ workOrderSeq, workOrderSerl }], savedAt } — work-report/index.js parseJumpKeys와 대응.
+const JUMP_WORK_REPORT_KEY = 'scm.ospOrders.jump.workReport';
 
 function ymd(d) {
   const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -31,6 +36,8 @@ export default function ScmOspOrdersPage() {
   const [scope, setScope] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [selectedIdx, setSelectedIdx] = useState(null); // 실적등록 점프용 단일 선택 행 인덱스
+  const router = useRouter();
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -39,7 +46,7 @@ export default function ScmOspOrdersPage() {
       const r = await fetch(`/api/scm/osp-orders/list?${qs}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-      setRows(j.rows); setScope(j.scope);
+      setRows(j.rows); setScope(j.scope); setSelectedIdx(null); // 재조회 시 이전 선택 무효화
     } catch (e) {
       setError(e.message); setRows(null);
     } finally {
@@ -49,6 +56,18 @@ export default function ScmOspOrdersPage() {
 
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k) => (e) => setFilters((f) => ({ ...f, [k]: e.target.value }));
+
+  // 선택 행의 키를 계약 payload로 저장하고 실적등록 페이지로 점프.
+  const jumpToWorkReport = () => {
+    if (selectedIdx === null || !rows || !rows[selectedIdx]) return;
+    const row = rows[selectedIdx];
+    const payload = {
+      keys: [{ workOrderSeq: row.WorkOrderSeq, workOrderSerl: row.WorkOrderSerl }],
+      savedAt: Date.now(),
+    };
+    try { sessionStorage.setItem(JUMP_WORK_REPORT_KEY, JSON.stringify(payload)); } catch { /* ignore */ }
+    router.push('/scm/work-report');
+  };
 
   return (
     <div className={styles.page}>
@@ -73,6 +92,7 @@ export default function ScmOspOrdersPage() {
         <div className={styles.field}><label>작업지시번호</label>
           <input className={styles.input} value={filters.workOrderNo} onChange={set('workOrderNo')} /></div>
         <button className={styles.btn} onClick={load} disabled={loading}>{loading ? '조회 중…' : '조회'}</button>
+        <button className={styles.btn} onClick={jumpToWorkReport} disabled={selectedIdx === null}>실적등록</button>
       </div>
       {error && <div className={styles.error}>{error}</div>}
       {rows && (
@@ -80,10 +100,13 @@ export default function ScmOspOrdersPage() {
           <div className={styles.count}>{rows.length.toLocaleString()}건</div>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
-              <thead><tr>{COLS.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+              <thead><tr><th className={styles.radioCol}></th>{COLS.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i}>
+                    <td className={styles.radioCol}>
+                      <input type="radio" name="ospOrderSelect" checked={selectedIdx === i} onChange={() => setSelectedIdx(i)} />
+                    </td>
                     {COLS.map((c) => (
                       <td key={c.key} className={c.num ? styles.num : undefined}>
                         {c.num && typeof r[c.key] === 'number' ? r[c.key].toLocaleString() : String(r[c.key] ?? '')}
