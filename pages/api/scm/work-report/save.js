@@ -3,7 +3,11 @@
 // 순서 고정(scm-wr2-task-3-brief.md Step2): sameOrigin(403) → 세션(401) → resolveCustScope(401) →
 //   입력 키 파싱(400, DB 미접촉) → 소유 선검증(queryOrderDetail 1행 이상, 아니면 404) →
 //   isWrWriteEnabled() false면 403 GATE_OFF(현행 문구 유지) → (개방 시) buildSaveRows 검증(400) →
-//   execWrWriteChain(pool,'save',rows,userSeq) → {ok:true, rows} 또는 Check 실패 400.
+//   execWrSaveChain(pool,initialRow,userSeq) → {ok:true, rows} 또는 Check 실패 400.
+// [T3b] execWrWriteChain(pool,'save',rows,userSeq)(제네릭 _runChain, echo 전파)에서 execWrSaveChain(전용
+//   실행기, 스텝별 buildStepEnvelope)로 교체 — 제네릭 echo로는 스텝마다 다른 DataBlock 계약(2639/2909/
+//   4422/3181/2619)이 살아남지 못함이 T3 리뷰로 확정됐다(ksXmlWrite.mjs WR 섹션 주석 참조).
+//   buildSaveRows는 여전히 행 1건 배열을 반환하므로 그 [0]을 initialRow로 넘긴다.
 // deps.getPool 오버라이드는 테스트 전용(운영 호출 handler(req,res)는 항상 기본 getPool 사용) —
 //   poisoned pool로 "게이트 ON인데 실제 DB 쓰기는 없음"을 증명하는 테스트가 이 자리로 주입한다.
 import { getPool } from '../../../../lib/db.mjs';
@@ -16,7 +20,7 @@ import {
   KeyValidationError,
   SaveValidationError,
 } from '../../../../lib/scm/workReport.mjs';
-import { execWrWriteChain, isWrWriteEnabled, firstErrorMessage } from '../../../../lib/ksXmlWrite.mjs';
+import { execWrSaveChain, isWrWriteEnabled, firstErrorMessage } from '../../../../lib/ksXmlWrite.mjs';
 
 export default async function handler(req, res, deps = {}) {
   if (req.method === 'GET') {
@@ -67,15 +71,15 @@ export default async function handler(req, res, deps = {}) {
       });
     }
 
-    let rows;
+    let initialRow;
     try {
-      rows = buildSaveRows(body, ownerRows[0], session, scope);
+      initialRow = buildSaveRows(body, ownerRows[0], session, scope)[0];
     } catch (e) {
       if (e instanceof SaveValidationError) return res.status(400).json({ error: e.message });
       throw e;
     }
 
-    const result = await execWrWriteChain(pool, 'save', rows, session.userSeq);
+    const result = await execWrSaveChain(pool, initialRow, session.userSeq);
     if (!result.ok) {
       return res.status(400).json({ error: firstErrorMessage(result.rows) });
     }
