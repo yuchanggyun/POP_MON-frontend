@@ -5,7 +5,7 @@ export function resolveGate(pathname: string, hasSession: boolean): Gate {
   if (pathname === '/svc/login') {
     return hasSession ? { redirect: '/svc' } : { next: true };
   }
-  if (pathname.startsWith('/svc')) {
+  if (pathname === '/svc' || pathname.startsWith('/svc/')) {
     if (!hasSession) return { redirect: `/svc/login?next=${encodeURIComponent(pathname)}` };
     return { next: true };
   }
