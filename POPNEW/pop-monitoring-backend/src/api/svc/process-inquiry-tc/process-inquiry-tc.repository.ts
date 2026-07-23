@@ -66,6 +66,17 @@ export type ProcessInquiryTcQuery = {
 
 const toDateKey = (v?: string): string => (v ?? '').replace(/-/g, '').trim();
 
+function ymdCompact(d: Date): string {
+  return d.toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+/** 무필터 전체스캔 방지: 최근 90일(오늘 기준) YYYYMMDD 범위 (process-cost-inquiry normalizeQuery 패턴). */
+function recentDays90(): { fr: string; to: string } {
+  const to = new Date();
+  const fr = new Date(to.getTime() - 90 * 86400000);
+  return { fr: ymdCompact(fr), to: ymdCompact(to) };
+}
+
 const QUERY = `
 SELECT
   A.ProcSeq, A.ProcNo, A.ProcDate, A.ProcState,
@@ -191,6 +202,22 @@ export class SvcProcessInquiryTcRepository {
     };
     const str = (v: string | undefined): string => (v ?? '').trim();
 
+    // 안전장치: 원 SP는 조회조건이 전부 공백이면 전체기간(19990101~99991231)을 스캔한다.
+    // 웹에서는 검색조건(처리번호/접수번호/일련번호/품번/품명/LotNo/거래처/처리일자 등)이
+    // 전혀 없으면 최근 90일로 강제 제한해 대량행 조회를 방지한다(process-inquiry와 동일 가드).
+    const hasFilter = Boolean(
+      num(raw.procSeq, 0) ||
+        str(raw.recvNo) ||
+        str(raw.procNo) ||
+        str(raw.serialNo) ||
+        str(raw.itemNo) ||
+        str(raw.itemName) ||
+        str(raw.lotNo) ||
+        num(raw.custSeq, 0) ||
+        toDateKey(raw.procDateFrom),
+    );
+    const dateFallback = hasFilter ? { fr: '19990101', to: '99991231' } : recentDays90();
+
     return {
       companySeq: num(raw.companySeq, 1),
       userSeq: num(raw.userSeq, 0),
@@ -201,8 +228,8 @@ export class SvcProcessInquiryTcRepository {
       itemNo: str(raw.itemNo),
       recvNo: str(raw.recvNo),
       lotNo: str(raw.lotNo),
-      procDateFrom: toDateKey(raw.procDateFrom) || '19990101',
-      procDateTo: toDateKey(raw.procDateTo) || '99991231',
+      procDateFrom: toDateKey(raw.procDateFrom) || dateFallback.fr,
+      procDateTo: toDateKey(raw.procDateTo) || dateFallback.to,
       custSeq: num(raw.custSeq, 0),
       procState: num(raw.procState, 0),
       procDeptSeq: num(raw.procDeptSeq, 0),
