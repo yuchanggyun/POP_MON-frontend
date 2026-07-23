@@ -6,9 +6,13 @@ import {
 import type { Request, Response } from 'express';
 import { Logger } from 'nestjs-pino';
 import { GlobalExceptionFilter } from './global-exception.filter';
+import { MonitorService } from '../../api/monitor/monitor.service';
 
 const loggerStub = () =>
   ({ error: jest.fn(), warn: jest.fn(), log: jest.fn() }) as unknown as Logger;
+
+const monitorStub = () =>
+  ({ record: jest.fn() }) as unknown as MonitorService;
 
 const makeRes = () => {
   const res = { headersSent: false } as unknown as Response & {
@@ -39,7 +43,7 @@ const makeHost = (req: Request, res: Response): ArgumentsHost =>
 describe('GlobalExceptionFilter — 5xx 정보 노출 차단', () => {
   it('non-HttpException(500): raw 오류 message를 응답에 노출하지 않고 generic 마스킹, 로그엔 원문 보존', () => {
     const logger = loggerStub();
-    const filter = new GlobalExceptionFilter(logger);
+    const filter = new GlobalExceptionFilter(logger, monitorStub());
     const res = makeRes();
     const secret = 'DB error: server=172.18.100.206;pwd=hunter2;table _TCAUser';
 
@@ -69,7 +73,7 @@ describe('GlobalExceptionFilter — 5xx 정보 노출 차단', () => {
   });
 
   it('5xx HttpException(InternalServerError)도 클라이언트 message 마스킹', () => {
-    const filter = new GlobalExceptionFilter(loggerStub());
+    const filter = new GlobalExceptionFilter(loggerStub(), monitorStub());
     const res = makeRes();
 
     filter.catch(
@@ -85,7 +89,7 @@ describe('GlobalExceptionFilter — 5xx 정보 노출 차단', () => {
   });
 
   it('4xx: 의도된 클라이언트 메시지는 그대로 보존(회귀 가드)', () => {
-    const filter = new GlobalExceptionFilter(loggerStub());
+    const filter = new GlobalExceptionFilter(loggerStub(), monitorStub());
     const res = makeRes();
 
     filter.catch(
