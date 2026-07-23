@@ -80,6 +80,7 @@ export default function VirtPlanLinkClient({ userSeq }: { userSeq: number }) {
 
   const previewSeqRef = useRef(0);
   const itemSearchSeqRef = useRef(0);
+  const ordersSeqRef = useRef(0);
 
   const showMessage = (message: string, title?: string) => setDialog({ title, message });
 
@@ -112,17 +113,24 @@ export default function VirtPlanLinkClient({ userSeq }: { userSeq: number }) {
   const reloadOrders = () => {
     setOrdersLoading(true);
     setOrdersError(false);
+    // 응답 순서 가드(preview/itemSearch와 동일) — 사업부 빠른 전환 시 늦게 온 이전 응답이 현재 목록 덮어쓰기 방지
+    const seq = ++ordersSeqRef.current;
     return planLinkApi
       .orders(factUnit)
       .then((rows) => {
+        if (seq !== ordersSeqRef.current) return [] as VirtOrderRow[];
         setOrders(rows ?? []);
         return rows ?? [];
       })
       .catch(() => {
+        if (seq !== ordersSeqRef.current) return [] as VirtOrderRow[];
         setOrdersError(true);
         return [] as VirtOrderRow[];
       })
-      .finally(() => setOrdersLoading(false));
+      .finally(() => {
+        if (seq !== ordersSeqRef.current) return;
+        setOrdersLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -183,6 +191,11 @@ export default function VirtPlanLinkClient({ userSeq }: { userSeq: number }) {
   const onItemKeywordChange = (v: string) => {
     setItemKeyword(v);
     setItemDropdownOpen(true);
+    // 검색어를 직접 편집하면 이전 확정 선택(itemSeq)은 무효 — 표시 품목 ≠ 전송 품목 괴리 방지.
+    // 드롭다운에서 다시 선택해야 실행 가능(canExecute=itemSeq!=null).
+    setItemSeq(null);
+    setItemNo("");
+    setItemName("");
     const kw = v.trim();
     if (kw.length < 2) {
       setItemOptions([]);

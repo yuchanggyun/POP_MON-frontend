@@ -3,6 +3,7 @@ import {
   buildMpsCheckRow,
   buildPopPlanRows,
   derivePlanDates,
+  validatePlanDates,
 } from './pop-virt-plan-link.rules.util';
 
 describe('derivePlanDates', () => {
@@ -292,5 +293,29 @@ describe('buildPopPlanRows', () => {
 
   it('procs 0건이면 빈 배열', () => {
     expect(buildPopPlanRows(1510, 999999, header, [])).toEqual([]);
+  });
+});
+
+describe('validatePlanDates', () => {
+  it('유효 범위 → null (통과)', () => {
+    expect(validatePlanDates('20260722', '20260725')).toBeNull();
+  });
+  it('시작=종료 동일 → null (허용)', () => {
+    expect(validatePlanDates('20260722', '20260722')).toBeNull();
+  });
+  it('실존하지 않는 월(13) → 시작일 오류', () => {
+    expect(validatePlanDates('20261301', '20261305')).toMatch(/시작일/);
+  });
+  it('말일 초과(2월 30일) → 시작일 오류', () => {
+    expect(validatePlanDates('20260230', '20260305')).toMatch(/시작일/);
+  });
+  it('종료일 비실존(1399) → 종료일 오류', () => {
+    expect(validatePlanDates('20260722', '20261399')).toMatch(/종료일/);
+  });
+  it('종료일 < 시작일 → 순서 오류', () => {
+    expect(validatePlanDates('20260725', '20260722')).toMatch(/이후여야/);
+  });
+  it('8자리 아님 → 시작일 오류', () => {
+    expect(validatePlanDates('2026072', '20260725')).toMatch(/시작일/);
   });
 });

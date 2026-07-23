@@ -3,6 +3,7 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
   Matches,
   MaxLength,
@@ -29,11 +30,13 @@ export class ItemSearchQueryDto {
  * 게이트: assertPlanLinkEnabled (service 첫 줄, POP_VIRT_PLANLINK_WRITE_ENABLED).
  */
 export class PlanLinkExecuteDto {
-  @IsInt() virtOrderSeq!: number;
-  @IsInt() itemSeq!: number;
-  @IsNumber() prodQty!: number;
+  @IsInt() @IsPositive() virtOrderSeq!: number;
+  @IsInt() @IsPositive() itemSeq!: number;
+  // prodQty>0 강제 — UI 우회 직접호출 방어(FE validationMessage와 동일 경계, 서버측 재검증)
+  @IsNumber() @IsPositive() prodQty!: number;
+  // 구조는 8자리, 실존 캘린더·종료≥시작은 service의 validatePlanDates가 별도 차단
   @Matches(/^\d{8}$/) srtDate!: string;
   @Matches(/^\d{8}$/) endDate!: string;
   @IsOptional() @IsString() @MaxLength(200) remark?: string;
-  @IsInt() userSeq!: number;
+  @IsInt() @IsPositive() userSeq!: number;
 }

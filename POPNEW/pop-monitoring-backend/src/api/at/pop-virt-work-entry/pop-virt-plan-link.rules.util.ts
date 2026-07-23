@@ -94,6 +94,34 @@ export function derivePlanDates(
 }
 
 /**
+ * link-execute 서버 경계 검증 — YYYYMMDD 구조는 DTO @Matches가 이미 통과시키지만
+ * (a)실존 캘린더 날짜(20261399·20260230 거부)와 (b)종료일≥시작일 순서는 DTO로 표현 불가하므로
+ * 서버에서 별도 차단한다(UI 우회 직접호출 방어 — golden #6 경계검증). 반환: 오류메시지 or null.
+ */
+export function validatePlanDates(
+  srtDate: string,
+  endDate: string,
+): string | null {
+  const parse = (s: string): boolean => {
+    if (!/^\d{8}$/.test(s)) return false;
+    const y = Number(s.slice(0, 4));
+    const m = Number(s.slice(4, 6));
+    const d = Number(s.slice(6, 8));
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    // 로컬 Date 왕복 대조로 말일 초과(2월 30일 등) 거부
+    const dt = new Date(y, m - 1, d);
+    return (
+      dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d
+    );
+  };
+  if (!parse(srtDate)) return '시작일이 올바른 날짜가 아닙니다 (YYYYMMDD).';
+  if (!parse(endDate)) return '종료일이 올바른 날짜가 아닙니다 (YYYYMMDD).';
+  // 유효 YYYYMMDD는 사전식 비교가 날짜 순서와 동일.
+  if (endDate < srtDate) return '종료일은 시작일 이후여야 합니다.';
+  return null;
+}
+
+/**
  * buildPopPlanRows 공통 헤더 — recon §D.3 DataBlock2 스키마 중 전개행 전체에 공통인 필드.
  */
 export interface PopPlanHeader {
