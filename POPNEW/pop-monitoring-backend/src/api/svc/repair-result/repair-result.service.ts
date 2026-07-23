@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { SvcRepairResultRepository } from './repair-result.repository';
+import { RepairResultQueryDto } from './dto/repair-result-query.dto';
+import { RepairResultRow, SvcRepairResultRepository } from './repair-result.repository';
 
 @Injectable()
 export class SvcRepairResultService {
   constructor(private readonly repo: SvcRepairResultRepository) {}
-  async list(params: Record<string, string>): Promise<{ total: number; rows: Record<string, unknown>[] }> {
-    const rows = await this.repo.query(params);
+
+  async list(query: RepairResultQueryDto): Promise<{ total: number; rows: RepairResultRow[] }> {
+    const rows = await this.repo.query({ recvSeq: query.recvSeq, userSeq: query.userSeq });
     return { total: rows.length, rows };
   }
 }

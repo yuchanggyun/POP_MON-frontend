@@ -1,9 +1,307 @@
 'use client';
+// app/(protected)/svc/repair-result/Client.tsx
+// 서비스정비처리결과 (원화면 FrmSIASCustRepairResult_evdm, PgmSeq 2003316)
+// 조회: evdm_SSIASCustWorkOrderResultQuery EXEC 직결 (RecvSeq 단일 필터).
+// 처리결과 입력: UI만 제공 — 제출은 백엔드 쓰기 게이트(SVC_WRITE_ENABLED 미설정)로 항상 차단됨.
+//   채번(WorkProgressSeq) 소스 미확인 — discovery §11, 게이트 개방 전 별도 규명 필요.
+
+import { useCallback, useState } from 'react';
+import { fetchRepairResult, submitRepairResult, type RepairResultRow } from './_lib/api';
+
+function money(n: number): string {
+  return n.toLocaleString();
+}
+
+const td: React.CSSProperties = {
+  padding: '5px 8px',
+  borderBottom: '1px solid #eee',
+  whiteSpace: 'nowrap',
+};
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  boxSizing: 'border-box',
+  padding: '4px 6px',
+  fontSize: 12,
+  border: '1px solid #ccc',
+  borderRadius: 3,
+};
+
+const fieldLabelStyle: React.CSSProperties = {
+  fontSize: 11,
+  color: '#666',
+  display: 'block',
+  marginBottom: 2,
+};
+
+type DraftEntry = {
+  workOrderDate: string;
+  empSeq: string;
+  itemSeq: string;
+  laborCost: string;
+  isFinish: string;
+  finishDate: string;
+  custSeq: string;
+  workOrder: string;
+  remark: string;
+  workFrDate: string;
+  workToDate: string;
+  workProgress: string;
+  workResult: string;
+  workDueDate: string;
+};
+
+const emptyDraft: DraftEntry = {
+  workOrderDate: '',
+  empSeq: '',
+  itemSeq: '',
+  laborCost: '',
+  isFinish: '0',
+  finishDate: '',
+  custSeq: '',
+  workOrder: '',
+  remark: '',
+  workFrDate: '',
+  workToDate: '',
+  workProgress: '',
+  workResult: '',
+  workDueDate: '',
+};
+
 export default function Client() {
+  const [recvSeqInput, setRecvSeqInput] = useState('');
+  const [rows, setRows] = useState<RepairResultRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [searched, setSearched] = useState(false);
+  const [appliedRecvSeq, setAppliedRecvSeq] = useState<number | null>(null);
+
+  const [draft, setDraft] = useState<DraftEntry>(emptyDraft);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    const recvSeq = Number(recvSeqInput);
+    if (!recvSeqInput.trim() || !Number.isInteger(recvSeq) || recvSeq < 1) {
+      setError('접수번호(RecvSeq)를 1 이상의 정수로 입력하세요.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await fetchRepairResult(recvSeq);
+      setRows(result.rows);
+      setAppliedRecvSeq(recvSeq);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '조회 실패');
+      setRows([]);
+    } finally {
+      setLoading(false);
+      setSearched(true);
+    }
+  }, [recvSeqInput]);
+
+  const onSave = useCallback(async () => {
+    if (appliedRecvSeq == null) {
+      setSaveError('먼저 접수번호로 조회한 뒤 처리결과를 입력하세요.');
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await submitRepairResult({
+        recvSeq: appliedRecvSeq,
+        workOrderDate: draft.workOrderDate.replace(/-/g, ''),
+        empSeq: Number(draft.empSeq) || 0,
+        itemSeq: Number(draft.itemSeq) || 0,
+        laborCost: Number(draft.laborCost) || 0,
+        isFinish: draft.isFinish,
+        finishDate: draft.finishDate.replace(/-/g, ''),
+        custSeq: Number(draft.custSeq) || 0,
+        workOrder: draft.workOrder,
+        remark: draft.remark,
+        workFrDate: draft.workFrDate.replace(/-/g, ''),
+        workToDate: draft.workToDate.replace(/-/g, ''),
+        workProgress: draft.workProgress,
+        workResult: draft.workResult,
+        workDueDate: draft.workDueDate.replace(/-/g, ''),
+      });
+      // submitRepairResult는 항상 throw 하도록 배선되어 있어 이 지점에 도달하지 않는다.
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : '저장 실패');
+    } finally {
+      setSaving(false);
+    }
+  }, [appliedRecvSeq, draft]);
+
+  const setDraftField = (key: keyof DraftEntry) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setDraft((d) => ({ ...d, [key]: e.target.value }));
+  };
+
   return (
-    <div className="p-8">
-      <h1 className="text-lg font-bold text-zinc-900">서비스정비처리결과</h1>
-      <p className="mt-2 text-sm text-zinc-500">화면 준비 중입니다.</p>
+    <div style={{ padding: 16, fontFamily: 'Bahnschrift, system-ui, sans-serif' }}>
+      <h1 style={{ fontSize: 18, fontWeight: 700, marginBottom: 4 }}>서비스정비처리결과</h1>
+      <p style={{ fontSize: 12, color: '#888', marginBottom: 12 }}>
+        AS 정비지시 처리결과 조회 및 입력 (접수번호 기준)
+      </p>
+
+      {/* 검색조건 */}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+        <label style={{ fontSize: 12, color: '#555' }}>
+          접수번호(RecvSeq)
+          <input
+            type="number"
+            value={recvSeqInput}
+            onChange={(e) => setRecvSeqInput(e.target.value)}
+            placeholder="필수 입력"
+            style={{ width: 120, marginLeft: 4 }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void load();
+            }}
+          />
+        </label>
+        <button onClick={() => void load()} disabled={loading}>
+          {loading ? '조회중…' : '조회'}
+        </button>
+      </div>
+
+      {error && <div style={{ color: '#c00', marginBottom: 8 }}>⚠ {error}</div>}
+
+      {/* 결과 그리드 */}
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginBottom: 20 }}>
+        <thead>
+          <tr style={{ background: '#f3f3f7', textAlign: 'left' }}>
+            {[
+              '접수번호',
+              '고객명',
+              '품번',
+              '품명',
+              '작업지시일',
+              '작업기간',
+              '완료일',
+              '완료여부',
+              '담당자',
+              '확정',
+              '진행현황',
+              '작업결과',
+              '공임',
+              '부품금액',
+              '비고',
+            ].map((h) => (
+              <th key={h} style={{ padding: '6px 8px', borderBottom: '1px solid #ddd' }}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.workProgressSeq}>
+              <td style={td}>{r.recvNo}</td>
+              <td style={td}>{r.custName || r.custNameTxt}</td>
+              <td style={td}>{r.itemNo}</td>
+              <td style={td}>{r.itemName}</td>
+              <td style={td}>{r.workOrderDate}</td>
+              <td style={td}>
+                {r.workFrDate}
+                {r.workToDate ? ` ~ ${r.workToDate}` : ''}
+              </td>
+              <td style={td}>{r.finishDate}</td>
+              <td style={td}>{r.isFinish === '1' ? '완료' : '미완료'}</td>
+              <td style={td}>{r.empName}</td>
+              <td style={{ ...td, color: r.confirm === '1' ? '#177245' : undefined }}>
+                {r.confirm === '1' ? '확정' : ''}
+              </td>
+              <td style={td}>{r.workProgress}</td>
+              <td style={td}>{r.workResult}</td>
+              <td style={{ ...td, textAlign: 'right' }}>{money(r.laborCost)}</td>
+              <td style={{ ...td, textAlign: 'right' }}>{money(r.partAmt)}</td>
+              <td style={td}>{r.remark}</td>
+            </tr>
+          ))}
+          {!rows.length && !loading && (
+            <tr>
+              <td colSpan={15} style={{ ...td, textAlign: 'center', color: '#888' }}>
+                {searched ? '데이터 없음' : '접수번호를 입력하고 조회 버튼을 누르세요'}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+
+      {/* 처리결과 입력 — UI만 제공, 제출은 백엔드 쓰기 게이트로 항상 차단됨 */}
+      <div style={{ border: '1px solid #e2e2ea', borderRadius: 6, padding: 14, maxWidth: 720 }}>
+        <h2 style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>처리결과 입력</h2>
+        <p style={{ fontSize: 11, color: '#a15c00', marginBottom: 10 }}>
+          ⚠ 쓰기 게이트 비활성 상태입니다. 저장을 시도하면 서버가 403으로 거부합니다
+          (채번 소스 미확인 — 게이트 개방 전 별도 규명 필요).
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <label>
+            <span style={fieldLabelStyle}>작업지시일</span>
+            <input type="date" style={inputStyle} value={draft.workOrderDate} onChange={setDraftField('workOrderDate')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>담당자(EmpSeq)</span>
+            <input type="number" style={inputStyle} value={draft.empSeq} onChange={setDraftField('empSeq')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>품목(ItemSeq)</span>
+            <input type="number" style={inputStyle} value={draft.itemSeq} onChange={setDraftField('itemSeq')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>공임(LaborCost)</span>
+            <input type="number" style={inputStyle} value={draft.laborCost} onChange={setDraftField('laborCost')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>완료여부</span>
+            <select style={inputStyle} value={draft.isFinish} onChange={setDraftField('isFinish')}>
+              <option value="0">미완료</option>
+              <option value="1">완료</option>
+            </select>
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>완료일</span>
+            <input type="date" style={inputStyle} value={draft.finishDate} onChange={setDraftField('finishDate')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>고객(CustSeq)</span>
+            <input type="number" style={inputStyle} value={draft.custSeq} onChange={setDraftField('custSeq')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>작업기간(시작)</span>
+            <input type="date" style={inputStyle} value={draft.workFrDate} onChange={setDraftField('workFrDate')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>작업기간(종료)</span>
+            <input type="date" style={inputStyle} value={draft.workToDate} onChange={setDraftField('workToDate')} />
+          </label>
+          <label style={{ gridColumn: 'span 3' }}>
+            <span style={fieldLabelStyle}>정비내역(WorkOrder)</span>
+            <input type="text" style={inputStyle} value={draft.workOrder} onChange={setDraftField('workOrder')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>진행현황</span>
+            <input type="text" style={inputStyle} value={draft.workProgress} onChange={setDraftField('workProgress')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>처리결과</span>
+            <input type="text" style={inputStyle} value={draft.workResult} onChange={setDraftField('workResult')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>완료예정일</span>
+            <input type="date" style={inputStyle} value={draft.workDueDate} onChange={setDraftField('workDueDate')} />
+          </label>
+          <label style={{ gridColumn: 'span 3' }}>
+            <span style={fieldLabelStyle}>비고</span>
+            <input type="text" style={inputStyle} value={draft.remark} onChange={setDraftField('remark')} />
+          </label>
+        </div>
+        {saveError && <div style={{ color: '#c00', marginTop: 10, fontSize: 12 }}>⚠ {saveError}</div>}
+        <button style={{ marginTop: 10 }} onClick={() => void onSave()} disabled={saving}>
+          {saving ? '저장 시도중…' : '저장'}
+        </button>
+      </div>
     </div>
   );
 }
