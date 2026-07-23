@@ -17,11 +17,18 @@ describe('MonitorService', () => {
     svc.onModuleDestroy();
   });
 
-  it('record는 repo가 throw해도 예외를 전파하지 않는다 (요청 경로 격리)', () => {
-    const repo = makeRepo(jest.fn().mockRejectedValue(new Error('db down')));
-    const svc = new MonitorService(repo);
+  it('record는 repo가 reject해도 unhandledRejection 없이 삼킨다 (요청 경로 격리)', async () => {
+    const rejections: unknown[] = [];
+    const onRej = (e: unknown) => rejections.push(e);
+    process.on('unhandledRejection', onRej);
+    const insertBatch = jest.fn().mockRejectedValue(new Error('db down'));
+    const svc = new MonitorService(makeRepo(insertBatch));
     expect(() => { for (let i = 0; i < 50; i++) svc.record(ev()); }).not.toThrow();
-    svc.onModuleDestroy();
+    await svc.onModuleDestroy();               // triggers/awaits flush → insertBatch rejects
+    await new Promise((r) => setImmediate(r));  // let any escaped rejection surface
+    process.off('unhandledRejection', onRej);
+    expect(insertBatch).toHaveBeenCalled();     // flush actually attempted the write
+    expect(rejections).toHaveLength(0);         // rejection swallowed — none escaped
   });
 
   it('onModuleDestroy가 잔여 버퍼를 flush', async () => {
