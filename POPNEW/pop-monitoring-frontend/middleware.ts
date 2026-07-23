@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifySession, SESSION_COOKIE } from './lib/auth/session';
+import { resolveGate } from './lib/svc/next-path';
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
@@ -12,8 +13,9 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname === '/svc/login') {
-    if (session) return NextResponse.redirect(new URL('/svc', req.url));
+  if (pathname.startsWith('/svc')) {
+    const gate = resolveGate(pathname, !!session);
+    if ('redirect' in gate) return NextResponse.redirect(new URL(gate.redirect, req.url));
     return NextResponse.next();
   }
 

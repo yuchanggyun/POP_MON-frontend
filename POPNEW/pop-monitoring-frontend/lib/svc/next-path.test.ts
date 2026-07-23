@@ -14,4 +14,7 @@ describe('resolveGate', () => {
   it('세션 없이 /login(기존) 접근 → 통과(기존 동작 보존)', () => {
     expect(resolveGate('/login', false)).toEqual({ next: true });
   });
+  it('세션 없이 /svc/reception 딥링크 → next 인코딩 보존', () => {
+    expect(resolveGate('/svc/reception', false)).toEqual({ redirect: '/svc/login?next=%2Fsvc%2Freception' });
+  });
 });
