@@ -1,5 +1,11 @@
 // app/(protected)/pop/plan-result/_lib/api.ts
 // 백엔드 /api/pop/plan-result/* 호출 + zod 경계 검증
+//
+// 백엔드 전역 ResponseInterceptor가 {success,data,meta} 봉투로 응답을 감싸고, 오류는
+// GlobalExceptionFilter가 {success:false,error:{code,message},meta}로 반환한다
+// (pop-monitoring-backend main.ts + common/interceptors/response.interceptor.ts +
+// common/filters/global-exception.filter.ts — daily-work-list/work-okqty _lib/api.ts 참조).
+// zod 실패는 조용히 0건이 되지 않도록 반드시 throw — Client가 배너로 표시한다.
 import { z } from "zod";
 
 // 브리프 C-1표 컬럼(camelCase). 날짜/시각류는 문자열.
@@ -70,25 +76,27 @@ function apiUrl(): string {
   return process.env.NEXT_PUBLIC_API_URL || "";
 }
 
-async function getJson(path: string): Promise<unknown> {
-  const response = await fetch(`${apiUrl()}${path}`, { cache: "no-store" });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as
-      | { message?: string | string[] }
-      | null;
-    const msg = Array.isArray(body?.message)
-      ? body.message.join(", ")
-      : body?.message;
-    throw new Error(msg || `HTTP ${response.status}`);
+interface Envelope<T> {
+  success: boolean;
+  data?: T;
+  error?: { code?: string; message?: string };
+}
+
+async function readEnvelope(res: Response): Promise<unknown> {
+  const body = (await res.json().catch(() => null)) as Envelope<unknown> | null;
+  if (!res.ok) {
+    throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
   }
-  return response.json();
+  return body?.data;
 }
 
 /** 생산사업장 콤보 — 코드헬프 60001 */
 export async function fetchFactUnits(): Promise<FactUnit[]> {
-  const parsed = factUnitsSchema.safeParse(
-    await getJson(`/api/pop/plan-result/fact-units`),
-  );
+  const response = await fetch(`${apiUrl()}/api/pop/plan-result/fact-units`, {
+    cache: "no-store",
+  });
+  const data = await readEnvelope(response);
+  const parsed = factUnitsSchema.safeParse(data);
   if (!parsed.success) {
     throw new Error(`응답 형식 불일치: ${parsed.error.issues[0]?.path.join(".")}`);
   }
@@ -97,9 +105,12 @@ export async function fetchFactUnits(): Promise<FactUnit[]> {
 
 /** zod 실패는 조용히 0건이 되지 않도록 반드시 throw — Client가 배너로 표시 */
 export async function fetchRows(params: URLSearchParams): Promise<Row[]> {
-  const parsed = rowsSchema.safeParse(
-    await getJson(`/api/pop/plan-result/rows?${params.toString()}`),
+  const response = await fetch(
+    `${apiUrl()}/api/pop/plan-result/rows?${params.toString()}`,
+    { cache: "no-store" },
   );
+  const data = await readEnvelope(response);
+  const parsed = rowsSchema.safeParse(data);
   if (!parsed.success) {
     throw new Error(`응답 형식 불일치: ${parsed.error.issues[0]?.path.join(".")}`);
   }
@@ -108,9 +119,12 @@ export async function fetchRows(params: URLSearchParams): Promise<Row[]> {
 
 /** 보조조회 — GridCanvasC16 (실렌더 여부 미확정, 하단 접이식 섹션 전용) */
 export async function fetchAuxRows(params: URLSearchParams): Promise<AuxRow[]> {
-  const parsed = auxRowsSchema.safeParse(
-    await getJson(`/api/pop/plan-result/aux-rows?${params.toString()}`),
+  const response = await fetch(
+    `${apiUrl()}/api/pop/plan-result/aux-rows?${params.toString()}`,
+    { cache: "no-store" },
   );
+  const data = await readEnvelope(response);
+  const parsed = auxRowsSchema.safeParse(data);
   if (!parsed.success) {
     throw new Error(`응답 형식 불일치: ${parsed.error.issues[0]?.path.join(".")}`);
   }
