@@ -21,15 +21,23 @@ import {
 } from "./_lib/format";
 import { SummaryGrid } from "./_components/SummaryGrid";
 import { EnhancedGrid, buildGroups } from "./_components/EnhancedGrid";
+import {
+  BTN_PRI,
+  CARD_CLS,
+  FLD_LABEL_CLS,
+  SEG_WRAP_CLS,
+  SEL_CLS,
+  segCls,
+} from "./_lib/ui";
 
 type ViewMode = "enhanced" | "erp";
 
 /** 원화면 기본 선택: 특장(3) — SP 개발자 테스트 exec 실측 */
 const DEFAULT_FACT_UNIT = 3;
 
-const LABEL_CLS = "shrink-0 text-[12px] font-bold";
-const INPUT_CLS =
-  "h-[26px] rounded-none border border-[#9db6cf] bg-[#eef6fd] px-1.5 text-[12px] text-[#1b2430] outline-none focus:border-[#1e6ad4]";
+const TILE_CLS = `${CARD_CLS} min-w-[150px] flex-1 px-3.5 py-2.5`;
+const TILE_LABEL_CLS = "text-[10.5px] font-bold text-[#8a93a3]";
+const TILE_VALUE_CLS = "mt-1 text-[15px] font-extrabold text-[#26324a]";
 
 function currentYearMonth(): string {
   const now = new Date();
@@ -190,277 +198,245 @@ export default function ProcTypeWorkClient() {
   }, [factUnit, specSeq, modelSeq, serialNo, yearMonth]);
 
   return (
-    <div
-      className="flex h-screen flex-col gap-1.5 bg-[#eceef1] p-1.5"
-      style={{
-        fontFamily:
-          "'돋움', Dotum, '굴림', Gulim, 'Malgun Gothic', sans-serif",
-      }}
-    >
-      {/* 상단 타이틀 바 */}
-      <div className="flex shrink-0 items-center gap-3 border border-[#b6bcc4] bg-[#2e4a6b] px-3 py-1.5">
-        <h1 className="text-[15px] font-bold text-white">
-          POP 공정흐름별 공수집계_evdm
-        </h1>
-        <span className="ml-auto text-[11px] text-[#c8d6e8]">
-          {loading ? "조회중…" : "조회 전용"}
-        </span>
-      </div>
-
-      {/* 툴바 — ERP [🔍 조회] + 뷰 토글/범례 */}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border border-[#b6bcc4] bg-white px-2 py-1">
-        <button
-          type="button"
-          onClick={onQuery}
-          disabled={loading}
-          className="flex items-center gap-1 border border-[#8fa3b8] bg-[#f2f6fa] px-3 py-0.5 text-[13px] font-bold text-[#1b2430] hover:bg-[#e2ecf5] disabled:opacity-50"
-        >
-          <span aria-hidden>🔍</span> 조회
-        </button>
-
-        {/* 뷰 모드 세그먼트 */}
-        <div className="flex overflow-hidden rounded-sm border border-[#8fa3b8] text-[12px] font-bold">
-          <button
-            type="button"
-            onClick={() => setViewMode("enhanced")}
-            className={
-              viewMode === "enhanced"
-                ? "bg-[#2e4a6b] px-2.5 py-0.5 text-white"
-                : "bg-white px-2.5 py-0.5 text-[#4d5d70] hover:bg-[#eef3f9]"
-            }
-          >
-            식별 개선
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("erp")}
-            className={
-              viewMode === "erp"
-                ? "bg-[#2e4a6b] px-2.5 py-0.5 text-white"
-                : "bg-white px-2.5 py-0.5 text-[#4d5d70] hover:bg-[#eef3f9]"
-            }
-          >
-            ERP 원형
-          </button>
+    <div className="flex h-screen flex-col bg-[#f4f6fa] p-4">
+      <div className="mx-auto flex h-full w-full max-w-[1600px] min-w-0 flex-col gap-3">
+        {/* 상단 타이틀 */}
+        <div className="flex shrink-0 items-center gap-3">
+          <h1 className="text-[17px] font-extrabold text-[#26324a]">
+            POP 공정흐름별 공수집계
+          </h1>
+          <span className="text-[11.5px] font-bold text-[#98a3b3]">
+            {loading ? "조회중…" : "조회 전용"}
+          </span>
         </div>
 
-        {viewMode === "enhanced" ? (
-          <>
-            {/* 정렬 세그먼트: ERP 순서 ↔ 공수순 (수용성 보존 — 기본 ERP 순서) */}
-            <div className="flex overflow-hidden rounded-sm border border-[#b6c2cf] text-[11.5px] font-bold">
-              <button
-                type="button"
-                onClick={() => setSortByHours(false)}
-                className={
-                  !sortByHours
-                    ? "bg-[#4d6480] px-2 py-0.5 text-white"
-                    : "bg-white px-2 py-0.5 text-[#4d5d70] hover:bg-[#eef3f9]"
-                }
-              >
-                ERP 순서
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortByHours(true)}
-                className={
-                  sortByHours
-                    ? "bg-[#4d6480] px-2 py-0.5 text-white"
-                    : "bg-white px-2 py-0.5 text-[#4d5d70] hover:bg-[#eef3f9]"
-                }
-              >
-                공수순
-              </button>
-            </div>
+        {/* 조회조건 카드 */}
+        <section
+          className={`${CARD_CLS} flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5`}
+        >
+          <label className={FLD_LABEL_CLS}>생산사업장</label>
+          <select
+            value={factUnit}
+            onChange={(e) => onChangeFactUnit(Number(e.target.value))}
+            className={SEL_CLS}
+          >
+            {factUnits.map((f) => (
+              <option key={f.factUnit} value={f.factUnit}>
+                {f.factUnitName}
+              </option>
+            ))}
+          </select>
+          <label className={FLD_LABEL_CLS}>사양구조</label>
+          <select
+            value={specSeq}
+            onChange={(e) => onChangeSpecSeq(Number(e.target.value))}
+            className={SEL_CLS}
+          >
+            <option value={0}>전체</option>
+            {specs.map((s) => (
+              <option key={s.specSeq} value={s.specSeq}>
+                {s.specName}
+              </option>
+            ))}
+          </select>
+          <label className={FLD_LABEL_CLS}>기종</label>
+          <select
+            value={modelSeq}
+            onChange={(e) => setModelSeq(Number(e.target.value))}
+            disabled={specSeq <= 0}
+            className={SEL_CLS}
+            title={specSeq <= 0 ? "사양구조를 먼저 선택하세요 (ERP 코드헬프 동일)" : undefined}
+          >
+            <option value={0}>전체</option>
+            {models.map((m) => (
+              <option key={m.modelSeq} value={m.modelSeq}>
+                {m.modelName}
+              </option>
+            ))}
+          </select>
+          <label className={FLD_LABEL_CLS}>호기</label>
+          <input
+            type="text"
+            value={serialNo}
+            placeholder="호기번호"
+            onChange={(e) => setSerialNo(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") onQuery();
+            }}
+            className={`${SEL_CLS} w-24`}
+          />
+          <label className={FLD_LABEL_CLS}>지정년월</label>
+          <input
+            type="month"
+            value={yearMonth}
+            onChange={(e) => setYearMonth(e.target.value)}
+            className={SEL_CLS}
+          />
+          <button
+            type="button"
+            onClick={onQuery}
+            disabled={loading}
+            className={`${BTN_PRI} ml-auto`}
+          >
+            {loading ? "조회 중…" : "조회"}
+          </button>
+        </section>
 
-            {/* 범례: 바 스케일 / 빈 셀 / 상위 3 글리프 */}
-            <div className="flex items-center gap-2.5 text-[11px] text-[#4d5d70]">
-              <span className="flex items-center gap-1">
-                <span
-                  aria-hidden
-                  className="inline-block h-[3px] w-6 rounded-sm bg-[#3987e5]"
+        {/* 툴바 카드 — 뷰 토글 / 정렬 / 범례 */}
+        <div
+          className={`${CARD_CLS} flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2`}
+        >
+          {/* 뷰 모드 세그먼트 */}
+          <div className={SEG_WRAP_CLS}>
+            <button
+              type="button"
+              onClick={() => setViewMode("enhanced")}
+              className={segCls(viewMode === "enhanced")}
+            >
+              식별 개선
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("erp")}
+              className={segCls(viewMode === "erp")}
+            >
+              ERP 원형
+            </button>
+          </div>
+
+          {viewMode === "enhanced" ? (
+            <>
+              {/* 정렬 세그먼트: ERP 순서 ↔ 공수순 (수용성 보존 — 기본 ERP 순서) */}
+              <div className={SEG_WRAP_CLS}>
+                <button
+                  type="button"
+                  onClick={() => setSortByHours(false)}
+                  className={segCls(!sortByHours)}
+                >
+                  ERP 순서
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSortByHours(true)}
+                  className={segCls(sortByHours)}
+                >
+                  공수순
+                </button>
+              </div>
+
+              {/* 범례: 바 스케일 / 빈 셀 / 상위 3 글리프 */}
+              <div className="flex items-center gap-2.5 text-[11px] font-bold text-[#8a93a3]">
+                <span className="flex items-center gap-1">
+                  <span
+                    aria-hidden
+                    className="inline-block h-[3px] w-6 rounded-full bg-[#3b82f6]"
+                  />
+                  바 = 단일 최대 대비
+                </span>
+                <span>– 실적 없음</span>
+                <span className="text-[#e0592e]">①②③ 월 상위 3</span>
+              </div>
+              <label className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#8a93a3]">
+                <input
+                  type="checkbox"
+                  checked={showEmpty}
+                  onChange={(e) => setShowEmpty(e.target.checked)}
                 />
-                바 = 단일 최대 대비
-              </span>
-              <span>– 실적 없음</span>
-              <span className="font-bold text-[#c7402d]">①②③ 월 상위 3</span>
-            </div>
-            <label className="flex items-center gap-1 text-[11.5px] text-[#4d5d70]">
-              <input
-                type="checkbox"
-                checked={showEmpty}
-                onChange={(e) => setShowEmpty(e.target.checked)}
-              />
-              공수 없는 유형 표시
-              {groupStats && !showEmpty && groupStats.hidden > 0
-                ? ` (${groupStats.hidden}개 숨김)`
-                : null}
-            </label>
-            {groupStats ? (
-              <span className="rounded-sm bg-[#eef3f9] px-1.5 py-0.5 text-[11px] font-bold text-[#334155]">
-                공수 있는 유형 {groupStats.used}/{groupStats.total}
-              </span>
-            ) : null}
-          </>
-        ) : null}
+                공수 없는 유형 표시
+                {groupStats && !showEmpty && groupStats.hidden > 0
+                  ? ` (${groupStats.hidden}개 숨김)`
+                  : null}
+              </label>
+              {groupStats ? (
+                <span className="rounded-full bg-[#eef1f5] px-2.5 py-1 text-[11px] font-extrabold text-[#44546b]">
+                  공수 있는 유형 {groupStats.used}/{groupStats.total}
+                </span>
+              ) : null}
+            </>
+          ) : null}
+        </div>
 
         {error ? (
-          <span className="text-[12px] font-bold text-[#c62828]">{error}</span>
+          <div className="shrink-0 rounded-lg border border-[#f3c1c1] bg-[#fdeaea] px-3 py-2 text-[12px] font-bold text-[#c22525]">
+            {error}
+          </div>
+        ) : null}
+
+        {/* KPI 타일 — 표 읽기 전 결론 (시안 심사 3렌즈 공통 이식 요소) */}
+        {viewMode === "enhanced" && kpi ? (
+          <div className="flex shrink-0 flex-wrap gap-3">
+            <div className={TILE_CLS}>
+              <div className={TILE_LABEL_CLS}>대상 호기</div>
+              <div className={TILE_VALUE_CLS}>{kpi.rowCount}대</div>
+            </div>
+            <div className={TILE_CLS}>
+              <div className={TILE_LABEL_CLS}>월 총공수</div>
+              <div className={TILE_VALUE_CLS}>{formatMinKorean(kpi.grandMin)}</div>
+            </div>
+            {groupStats ? (
+              <div className={TILE_CLS}>
+                <div className={TILE_LABEL_CLS}>공수 발생 유형</div>
+                <div className={TILE_VALUE_CLS}>
+                  {groupStats.used}
+                  <span className="text-[12.5px] font-bold text-[#98a3b3]">
+                    /{groupStats.total}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+            {kpi.maxCell ? (
+              <div className={TILE_CLS}>
+                <div className={TILE_LABEL_CLS}>단일 최대</div>
+                <div className="mt-1 text-[15px] font-extrabold text-[#e0592e]">
+                  {formatMinHMM(kpi.maxCell.min)}
+                </div>
+                <div className="mt-0.5 truncate text-[10.5px] text-[#98a3b3]">
+                  {kpi.maxCell.model} #{kpi.maxCell.serial}
+                  {kpi.maxCell.typeName ? ` · ${kpi.maxCell.typeName}` : ""}
+                </div>
+              </div>
+            ) : null}
+            {kpi.maxGroup ? (
+              <div className={TILE_CLS}>
+                <div className={TILE_LABEL_CLS}>최대 투입 유형</div>
+                <div className={TILE_VALUE_CLS}>제{kpi.maxGroup.titleSeq}</div>
+                <div className="mt-0.5 text-[10.5px] text-[#98a3b3]">
+                  {formatMinHMM(kpi.maxGroup.sumMin)}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* 그리드 */}
+        <div className={`${CARD_CLS} min-h-0 flex-1 overflow-hidden`}>
+          {viewMode === "enhanced" ? (
+            <EnhancedGrid
+              columns={data?.columns ?? []}
+              rows={data?.rows ?? []}
+              loading={loading}
+              queried={queried}
+              showEmpty={showEmpty}
+              sortByHours={sortByHours}
+            />
+          ) : (
+            <SummaryGrid
+              columns={data?.columns ?? []}
+              rows={data?.rows ?? []}
+              loading={loading}
+              queried={queried}
+            />
+          )}
+        </div>
+
+        {/* 각주 (개선 뷰) */}
+        {viewMode === "enhanced" && data && data.rows.length > 0 ? (
+          <div className="shrink-0 px-1 text-[11px] text-[#98a3b3]">
+            제N 순번은 ERP 원형(제1~제{groupStats?.total ?? 35})과 동일 · 셀 유형명은
+            헤더 대표 유형과 다른 경우에만 표기 · 소계/합계는 표시 중인 유형 열의 합
+          </div>
         ) : null}
       </div>
-
-      {/* 조회조건 그룹박스 */}
-      <section className="shrink-0 border border-[#b6bcc4] bg-white">
-        <header className="flex items-center gap-1.5 border-b border-[#d7dbe0] bg-[#fbfcfd] px-2 py-1">
-          <span
-            aria-hidden
-            className="inline-block h-2.5 w-2.5 rounded-full border-[3px] border-[#1e6ad4]"
-          />
-          <h2 className="text-[13px] font-bold text-[#1b2430]">조회조건</h2>
-        </header>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2">
-          <label className="flex items-center gap-1.5">
-            <span className={`${LABEL_CLS} text-[#e8641b]`}>생산사업장</span>
-            <select
-              value={factUnit}
-              onChange={(e) => onChangeFactUnit(Number(e.target.value))}
-              className={`${INPUT_CLS} w-[110px]`}
-            >
-              {factUnits.map((f) => (
-                <option key={f.factUnit} value={f.factUnit}>
-                  {f.factUnitName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className={LABEL_CLS}>사양구조</span>
-            <select
-              value={specSeq}
-              onChange={(e) => onChangeSpecSeq(Number(e.target.value))}
-              className={`${INPUT_CLS} w-[130px]`}
-            >
-              <option value={0}>전체</option>
-              {specs.map((s) => (
-                <option key={s.specSeq} value={s.specSeq}>
-                  {s.specName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className={LABEL_CLS}>기종</span>
-            <select
-              value={modelSeq}
-              onChange={(e) => setModelSeq(Number(e.target.value))}
-              disabled={specSeq <= 0}
-              className={`${INPUT_CLS} w-[130px] disabled:bg-[#f3f4f6]`}
-              title={specSeq <= 0 ? "사양구조를 먼저 선택하세요 (ERP 코드헬프 동일)" : undefined}
-            >
-              <option value={0}>전체</option>
-              {models.map((m) => (
-                <option key={m.modelSeq} value={m.modelSeq}>
-                  {m.modelName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className={LABEL_CLS}>호기</span>
-            <input
-              type="text"
-              value={serialNo}
-              onChange={(e) => setSerialNo(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") onQuery();
-              }}
-              className={`${INPUT_CLS} w-[100px]`}
-            />
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className={LABEL_CLS}>지정년월</span>
-            <input
-              type="month"
-              value={yearMonth}
-              onChange={(e) => setYearMonth(e.target.value)}
-              className={`${INPUT_CLS} w-[130px]`}
-            />
-          </label>
-        </div>
-      </section>
-
-      {/* KPI 스트립 — 표 읽기 전 결론 (시안 심사 3렌즈 공통 이식 요소) */}
-      {viewMode === "enhanced" && kpi ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border border-[#b6bcc4] bg-[#f8fafc] px-3 py-1.5 text-[12px] text-[#334155]">
-          <span>
-            대상 호기 <b className="text-[13px] text-[#16233a]">{kpi.rowCount}대</b>
-          </span>
-          <span>
-            월 총공수{" "}
-            <b className="text-[13px] text-[#16233a]">
-              {formatMinKorean(kpi.grandMin)}
-            </b>
-          </span>
-          {groupStats ? (
-            <span>
-              공수 발생 유형{" "}
-              <b className="text-[13px] text-[#16233a]">
-                {groupStats.used}
-                <span className="font-normal text-[#64748b]">/{groupStats.total}</span>
-              </b>
-            </span>
-          ) : null}
-          {kpi.maxCell ? (
-            <span>
-              단일 최대{" "}
-              <b className="text-[13px] text-[#c7402d]">
-                {formatMinHMM(kpi.maxCell.min)}
-              </b>{" "}
-              <span className="text-[#4d5d70]">
-                {kpi.maxCell.model} #{kpi.maxCell.serial}
-                {kpi.maxCell.typeName ? ` · ${kpi.maxCell.typeName}` : ""}
-              </span>
-            </span>
-          ) : null}
-          {kpi.maxGroup ? (
-            <span>
-              최대 투입 유형{" "}
-              <b className="text-[13px] text-[#16233a]">제{kpi.maxGroup.titleSeq}</b>{" "}
-              <span className="text-[#4d5d70]">
-                {formatMinHMM(kpi.maxGroup.sumMin)}
-              </span>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* 그리드 */}
-      <div className="min-h-0 flex-1 border border-[#b6bcc4]">
-        {viewMode === "enhanced" ? (
-          <EnhancedGrid
-            columns={data?.columns ?? []}
-            rows={data?.rows ?? []}
-            loading={loading}
-            queried={queried}
-            showEmpty={showEmpty}
-            sortByHours={sortByHours}
-          />
-        ) : (
-          <SummaryGrid
-            columns={data?.columns ?? []}
-            rows={data?.rows ?? []}
-            loading={loading}
-            queried={queried}
-          />
-        )}
-      </div>
-
-      {/* 각주 (개선 뷰) */}
-      {viewMode === "enhanced" && data && data.rows.length > 0 ? (
-        <div className="shrink-0 px-1 text-[11px] text-[#64748b]">
-          제N 순번은 ERP 원형(제1~제{groupStats?.total ?? 35})과 동일 · 셀 유형명은
-          헤더 대표 유형과 다른 경우에만 표기 · 소계/합계는 표시 중인 유형 열의 합
-        </div>
-      ) : null}
     </div>
   );
 }

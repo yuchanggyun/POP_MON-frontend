@@ -18,19 +18,20 @@ import {
   parseKoreanHoursToMin,
 } from "../_lib/format";
 
-const INK = "#1b2430";
-const SUB = "#5a6577";
-const EMPTY_INK = "#a7b0bb";
-const ACCENT = "#c7402d"; // 버밀리언 — 월 상위 3 전용 단일 액센트
-const BAR_FILL = "#3987e5";
-const BAR_TRACK = "#e7edf4";
-const BORDER = "border border-[#d4dbe3]";
+// 색/보더는 A안(소프트 카드) 계열 — unit-progress/_lib/ui.ts와 동일 팔레트
+const INK = "#26324a";
+const SUB = "#8a93a3";
+const EMPTY_INK = "#b8c2cf";
+const ACCENT = "#e0592e"; // 월 상위 3 전용 단일 액센트
+const BAR_FILL = "#3b82f6";
+const BAR_TRACK = "#eef1f5";
+const BORDER = "border border-[#f0f3f7]";
 const HEADER_CLS =
-  "border border-[#aab4c0] bg-[#eef3f9] px-1.5 py-1 text-center align-middle";
-const BLOCK_BG = ["#ffffff", "#f6f9fc"];
-const HOVER_BG = "#fdf2e4";
-const SUBTOTAL_BG = "#eef3f8";
-const TOTAL_BG = "#e6edf6";
+  "border border-[#e9edf3] bg-[#f0f6ff] px-1.5 py-1.5 text-center align-middle";
+const BLOCK_BG = ["#ffffff", "#fafbfd"];
+const HOVER_BG = "#f7f9fc";
+const SUBTOTAL_BG = "#f4f6fa";
+const TOTAL_BG = "#eef1f5";
 
 const RANK_GLYPH = ["①", "②", "③"];
 
@@ -283,7 +284,7 @@ export function EnhancedGrid({
   const bodyRows: ReactNode[] = [];
   orderedRows.forEach((r, i) => {
     const isBlockFirst = spanOfRow.has(i);
-    const topCls = !sortByHours && isBlockFirst && i > 0 ? "border-t-2 border-t-[#9fb0c2]" : "";
+    const topCls = !sortByHours && isBlockFirst && i > 0 ? "border-t-2 border-t-[#dbe2ec]" : "";
     const blockBg = sortByHours
       ? "#ffffff"
       : BLOCK_BG[(blockIndexOfRow.get(i) ?? 0) % 2];
@@ -310,7 +311,7 @@ export function EnhancedGrid({
             style={{
               ...sticky(LEFT.model, W.model, 10),
               backgroundColor: sortByHours ? bg : blockBg,
-              color: "#16233a",
+              color: INK,
             }}
           >
             {r.modelName}
@@ -318,13 +319,13 @@ export function EnhancedGrid({
         ) : null}
         <td
           className={`${BORDER} ${topCls} px-1 text-center text-[13px] font-bold`}
-          style={{ ...sticky(LEFT.serial, W.serial, 10), backgroundColor: bg, color: "#16233a" }}
+          style={{ ...sticky(LEFT.serial, W.serial, 10), backgroundColor: bg, color: INK }}
         >
           {r.serialNo}
         </td>
         <td
           className={`${BORDER} ${topCls} px-2 text-right text-[12px] tabular-nums`}
-          style={{ ...sticky(LEFT.planNo, W.planNo, 10), backgroundColor: bg, color: "#3d4c5e" }}
+          style={{ ...sticky(LEFT.planNo, W.planNo, 10), backgroundColor: bg, color: "#44546b" }}
         >
           {r.prodPlanNo}
         </td>
@@ -448,16 +449,16 @@ export function EnhancedGrid({
           <tr>
             <th className={HEADER_CLS} style={sticky(LEFT.rowNum, W.rowNum, 30)} />
             <th className={HEADER_CLS} style={sticky(LEFT.model, W.model, 30)}>
-              <span className="text-[12px] font-bold text-[#334155]">기종</span>
+              <span className="text-[12px] font-bold text-[#26324a]">기종</span>
             </th>
             <th className={HEADER_CLS} style={sticky(LEFT.serial, W.serial, 30)}>
-              <span className="text-[12px] font-bold text-[#334155]">호기</span>
+              <span className="text-[12px] font-bold text-[#26324a]">호기</span>
             </th>
             <th className={HEADER_CLS} style={sticky(LEFT.planNo, W.planNo, 30)}>
-              <span className="text-[12px] font-bold text-[#334155]">생산계획번호</span>
+              <span className="text-[12px] font-bold text-[#26324a]">생산계획번호</span>
             </th>
             <th className={HEADER_CLS} style={sticky(LEFT.totWork, W.totWork, 30)}>
-              <span className="text-[12px] font-bold text-[#334155]">총공수</span>
+              <span className="text-[12px] font-bold text-[#26324a]">총공수</span>
             </th>
             {visibleGroups.map((g) => {
               const dominant = stats.get(g.titleSeq)?.dominantType ?? "";
@@ -468,11 +469,11 @@ export function EnhancedGrid({
                   style={{ minWidth: W.group, maxWidth: W.group }}
                   title={`제${g.titleSeq} 공정흐름유형${dominant ? `\n${dominant}` : ""}`}
                 >
-                  <div className="text-[11px] font-bold text-[#16233a]">
-                    제{g.titleSeq} <span className="font-normal text-[#64748b]">유형</span>
+                  <div className="text-[11px] font-bold text-[#26324a]">
+                    제{g.titleSeq} <span className="font-normal text-[#8a93a3]">유형</span>
                   </div>
                   {dominant ? (
-                    <div className="truncate text-[10.5px] font-normal text-[#4d5d70]">
+                    <div className="truncate text-[10.5px] font-normal text-[#8a93a3]">
                       {dominant}
                     </div>
                   ) : null}
@@ -487,7 +488,7 @@ export function EnhancedGrid({
             <tr>
               <td
                 colSpan={5 + visibleGroups.length}
-                className="px-2 py-6 text-center text-[12px] text-[#8a93a0]"
+                className="px-2 py-6 text-center text-[12px] text-[#98a3b3]"
               >
                 {queried ? "조회 결과가 없습니다." : "조회 조건을 선택하고 [조회]를 누르세요."}
               </td>
@@ -506,7 +507,7 @@ export function EnhancedGrid({
               },
               TOTAL_BG,
               true,
-              "border-t-2 border-t-[#8fa3b8]",
+              "border-t-2 border-t-[#dbe2ec]",
             )}
           </tfoot>
         ) : null}
