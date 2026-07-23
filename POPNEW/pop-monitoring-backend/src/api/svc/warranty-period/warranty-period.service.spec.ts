@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { SvcWarrantyPeriodService } from './warranty-period.service';
 
 function makeService(query = jest.fn()) {
@@ -20,10 +21,26 @@ describe('SvcWarrantyPeriodService', () => {
     expect(query).toHaveBeenCalledWith({ itemNo: 'ITM', serialNo: 'SN-1' });
   });
 
-  it('list: 빈 결과는 total 0', async () => {
+  it('list: 빈 결과는 total 0 (필터 있음)', async () => {
     const svc = makeService(jest.fn().mockResolvedValue([]));
-    const result = await svc.list({});
+    const result = await svc.list({ custSeq: '113730' });
     expect(result).toEqual({ total: 0, rows: [] });
+  });
+
+  it('list: 무필터 가드 — 검색조건이 전혀 없으면 400 (SP 일자필터가 INSERT 단계에 적용 안 돼 90일 강제가 무의미)', async () => {
+    const query = jest.fn();
+    const svc = makeService(query);
+    await expect(svc.list({})).rejects.toThrow(BadRequestException);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('list: 무필터 가드 — 필터값이 전부 "0"/빈문자열이면(SP상 "전체" 의미) 400', async () => {
+    const query = jest.fn();
+    const svc = makeService(query);
+    await expect(svc.list({ custSeq: '0', itemNo: '', bizUnit: '0' })).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(query).not.toHaveBeenCalled();
   });
 
   it('update: 쓰기 게이트 개방 전까지 미구현 — 항상 reject', async () => {
