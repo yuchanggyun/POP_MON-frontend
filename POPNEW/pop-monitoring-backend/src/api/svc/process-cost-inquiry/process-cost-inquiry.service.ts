@@ -1,11 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { SvcProcessCostInquiryRepository } from './process-cost-inquiry.repository';
+import {
+  RawProcessCostRow,
+  SvcProcessCostInquiryRepository,
+} from './process-cost-inquiry.repository';
+import {
+  ProcessCostInquiryQuery,
+  normalizeQuery,
+} from './process-cost-inquiry.util';
 
 @Injectable()
 export class SvcProcessCostInquiryService {
   constructor(private readonly repo: SvcProcessCostInquiryRepository) {}
-  async list(params: Record<string, string>): Promise<{ total: number; rows: Record<string, unknown>[] }> {
-    const rows = await this.repo.query(params);
+
+  async list(
+    query: ProcessCostInquiryQuery,
+  ): Promise<{ total: number; rows: RawProcessCostRow[] }> {
+    const filter = normalizeQuery(query);
+    const rows = await this.repo.query(filter);
     return { total: rows.length, rows };
   }
 }
