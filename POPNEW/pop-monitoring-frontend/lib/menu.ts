@@ -59,6 +59,13 @@ export const MENU_GROUPS: MenuGroup[] = [
     { label: '공정흐름별 완료확인', path: '/pop/proc-flow-status' },
     { label: '공정이상 대시보드', path: '/pop/proc-error' },
   ]},
+  { fn: 'POP 계획·공수 조회', links: [
+    { label: '공정계획결과조회', path: '/pop/plan-result' },
+    { label: '공정일정조회', path: '/pop/daily-work-list' },
+    { label: '자재출고 작업지시 공수', path: '/pop/work-matout' },
+    { label: '공수(양품수량) 조회', path: '/pop/work-okqty' },
+    { label: '기종호기별 작업공수', path: '/pop/std-worktime' },
+  ]},
   { fn: 'POP 기초정보(메타 CRUD)', links: [
     { label: '공정로케이션(화면1)', path: '/pop/base/location' },
     { label: '생산로케이션작업공정(화면2)', path: '/pop/base/location-proc-type' },
