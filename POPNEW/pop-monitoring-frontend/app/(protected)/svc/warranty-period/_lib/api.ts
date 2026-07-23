@@ -1,8 +1,128 @@
-const base = process.env.NEXT_PUBLIC_API_URL ?? '';
-export async function fetchRows(params: Record<string, string> = {}): Promise<{ total: number; rows: Record<string, unknown>[] }> {
-  const qs = new URLSearchParams(params).toString();
-  const r = await fetch(`${base}/api/svc/warranty-period${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
-  if (!r.ok) throw new Error(`조회 실패 (${r.status})`);
-  const j = await r.json();
-  return j.data ?? { total: 0, rows: [] };
+// app/(protected)/svc/warranty-period/_lib/api.ts
+// 판매보증기간관리 (PgmSeq 2002688) — 백엔드 /api/svc/warranty-period 호출 + zod 경계 검증.
+// 조회 SP evdm_SSIASAssureQuery 최종 SELECT * FROM #EVDM_TSIASAssure (23열) 원본 컬럼명 그대로.
+
+import { z } from 'zod';
+
+const strN = z.string().nullable().optional();
+const numN = z.number().nullable().optional();
+
+/** 조회 SP #EVDM_TSIASAssure 완전 23열 (docs/superpowers/specs/_discovery/2026-07-23-svc-pgmseq.md §1) */
+export const warrantyRowSchema = z
+  .object({
+    AssureSeq: z.number(),
+    InOutDate: strN,
+    InOutNo: strN,
+    SourceKeySeq: numN,
+    SourceKeySerl: strN,
+    UMInOutType: numN,
+    UMInOutTypeName: strN,
+    ItemSeq: numN,
+    ItemName: strN,
+    ItemNo: strN,
+    AssureDateFr: strN,
+    AssureDateTo: strN,
+    LotNo: strN,
+    SerialNo: strN,
+    Remark: strN,
+    CustSeq: numN,
+    CustName: strN,
+    LastUserSeq: numN,
+    LastDateTime: strN,
+    BuyerSellDate: strN,
+    BuyerCustName: strN,
+    BuyerCustSeq: numN,
+    BizUnit: numN,
+  })
+  .passthrough();
+export type WarrantyRow = z.infer<typeof warrantyRowSchema>;
+
+const listResponseSchema = z.object({
+  data: z.object({
+    total: z.number(),
+    rows: z.array(warrantyRowSchema),
+  }),
+});
+
+function apiUrl(apiBaseOverride: string | null): string {
+  return apiBaseOverride || process.env.NEXT_PUBLIC_API_URL || '';
+}
+
+/** 검색조건 (SP OPENXML DataBlock1 필드 실측) — 전부 선택, 비우면 SP가 전체조회로 동작 */
+export type WarrantyQuery = {
+  umInOutType?: number;
+  inOutNo?: string;
+  inOutDateFr?: string;
+  inOutDateTo?: string;
+  custSeq?: number;
+  itemSeq?: number;
+  itemNo?: string;
+  lotNo?: string;
+  serialNo?: string;
+  assureDateFr?: string;
+  assureDateTo?: string;
+  bizUnit?: number;
+};
+
+export async function fetchWarrantyRows(
+  query: WarrantyQuery,
+  apiBase: string | null,
+): Promise<{ total: number; rows: WarrantyRow[] }> {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) {
+    if (v === undefined || v === '' || v === 0) continue;
+    qs.set(k, String(v));
+  }
+  const response = await fetch(
+    `${apiUrl(apiBase)}/api/svc/warranty-period${qs.size ? `?${qs.toString()}` : ''}`,
+    { cache: 'no-store' },
+  );
+  if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
+  const body: unknown = await response.json();
+  return listResponseSchema.parse(body).data;
+}
+
+/** 수정 폼 필드 — evdm_SSIASAssureSave UPDATE 분기가 실제로 갱신하는 5개 컬럼만 (SP 소스 실측) */
+export type WarrantyUpdateInput = {
+  assureDateFr?: string;
+  assureDateTo?: string;
+  remark?: string;
+  buyerSellDate?: string;
+  buyerCustSeq?: string;
+};
+
+/**
+ * 보증기간 수정 저장 — 백엔드 쓰기 게이트(SVC_WRITE_ENABLED) OFF 상태라 항상 403이 온다.
+ * Phase 2에서는 입력 UI만 제공하고 실제 반영은 하지 않는다(레시피 STEP D).
+ */
+export async function saveWarrantyUpdate(
+  assureSeq: number,
+  body: WarrantyUpdateInput,
+  apiBase: string | null,
+): Promise<void> {
+  const response = await fetch(`${apiUrl(apiBase)}/api/svc/warranty-period/${assureSeq}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    if (response.status === 403) throw new Error('쓰기 비활성 — 이 화면은 현재 조회 전용입니다');
+    throw new Error(`저장 실패 (HTTP ${response.status})`);
+  }
+}
+
+/**
+ * 보증기간 행 삭제 — 백엔드 쓰기 게이트 OFF 상태라 항상 403이 온다(레시피 STEP D).
+ */
+export async function deleteWarrantyRow(
+  assureSeq: number,
+  apiBase: string | null,
+): Promise<void> {
+  const response = await fetch(`${apiUrl(apiBase)}/api/svc/warranty-period/${assureSeq}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) {
+    if (response.status === 403) throw new Error('쓰기 비활성 — 이 화면은 현재 조회 전용입니다');
+    throw new Error(`삭제 실패 (HTTP ${response.status})`);
+  }
 }

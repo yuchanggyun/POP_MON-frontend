@@ -1,8 +1,111 @@
-const base = process.env.NEXT_PUBLIC_API_URL ?? '';
-export async function fetchRows(params: Record<string, string> = {}): Promise<{ total: number; rows: Record<string, unknown>[] }> {
-  const qs = new URLSearchParams(params).toString();
-  const r = await fetch(`${base}/api/svc/process-inquiry-tc${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
-  if (!r.ok) throw new Error(`조회 실패 (${r.status})`);
-  const j = await r.json();
-  return j.data ?? { total: 0, rows: [] };
+// app/(protected)/svc/process-inquiry-tc/_lib/api.ts
+// 백엔드 /api/svc/process-inquiry-tc 호출 + zod 경계 검증 (in-rate 관용구)
+// 원 SP EVDM_SSIASCustProcQuery2(process-inquiry(2002639)와 동일) 이식 —
+// 상세: process-inquiry-tc.repository.ts 헤더 주석 참고 (B-2 포트-SELECT, 부분 이식)
+
+import { z } from "zod";
+
+const strN = z.string().nullable().optional();
+const numN = z.number().nullable().optional();
+
+export const processInquiryTcRowSchema = z
+  .object({
+    ProcSeq: z.number(),
+    ProcNo: strN,
+    ProcDate: strN,
+    ProcState: numN,
+    ProcStateName: strN,
+    CustSeq: numN,
+    CustName: strN,
+    RecvSeq: numN,
+    RecvNo: strN,
+    RecvName: strN,
+    RecvDate: strN,
+    RecvTime: strN,
+    ReqDate: strN,
+    ReqTime: strN,
+    ReqName: strN,
+    ReqCall: strN,
+    ItemSeq: numN,
+    ItemNo: strN,
+    ItemName: strN,
+    Spec: strN,
+    SerialNo: strN,
+    LotNo: strN,
+    ProcDeptSeq: numN,
+    ProcDeptName: strN,
+    ProcEmpSeq: numN,
+    ProcEmpName: strN,
+    RecvDeptName: strN,
+    RecvEmpName: strN,
+    PJTSeq: numN,
+    PJTName: strN,
+    BizUnit: numN,
+    BizUnitName: strN,
+    ASState: strN,
+    ASCause: strN,
+    ASMeasure: strN,
+    ASWorkList: strN,
+    Remark: strN,
+    SMExpKind: numN,
+    SMExpKindName: strN,
+    UMGuarantType: numN,
+    UMGuarantTypeName: strN,
+    ASProcCd: numN,
+    ASProcName: strN,
+    UMCostType: numN,
+    UMCostTypeName: strN,
+  })
+  .passthrough();
+export type ProcessInquiryTcRow = z.infer<typeof processInquiryTcRowSchema>;
+
+const responseSchema = z.object({
+  data: z.object({
+    total: z.number(),
+    rows: z.array(processInquiryTcRowSchema),
+  }),
+});
+
+export type ProcessInquiryTcQuery = {
+  procNo?: string;
+  serialNo?: string;
+  itemName?: string;
+  itemNo?: string;
+  recvNo?: string;
+  lotNo?: string;
+  /** 'YYYY-MM-DD' */
+  procDateFrom?: string;
+  /** 'YYYY-MM-DD' */
+  procDateTo?: string;
+  custSeq?: string;
+  procDeptSeq?: string;
+  procEmpSeq?: string;
+  pjtSeq?: string;
+  bizUnit?: string;
+  smExpKind?: string;
+  umGuarantType?: string;
+  asProcCd?: string;
+};
+
+function apiUrl(apiBaseOverride: string | null): string {
+  return apiBaseOverride || process.env.NEXT_PUBLIC_API_URL || "";
+}
+
+export async function fetchProcessInquiryTc(
+  query: ProcessInquiryTcQuery,
+  apiBase: string | null = null,
+): Promise<{ total: number; rows: ProcessInquiryTcRow[] }> {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) {
+    if (v !== undefined && v !== null && String(v).trim() !== "") {
+      qs.set(k, String(v).trim());
+    }
+  }
+  const response = await fetch(
+    `${apiUrl(apiBase)}/api/svc/process-inquiry-tc${qs.toString() ? `?${qs.toString()}` : ""}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
+  const body: unknown = await response.json();
+  return responseSchema.parse(body).data;
 }
