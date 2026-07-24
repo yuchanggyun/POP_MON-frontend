@@ -25,7 +25,7 @@ export function assertPlanResultSpWhitelisted(
   spName: string,
 ): asserts spName is PlanResultWhitelistedSp {
   if (!(spName in PLAN_RESULT_SP_WHITELIST)) {
-    throw new Error(`SP not whitelisted: ${spName}`);
+    throw new Error(`SP not whitelisted (read-only gate): ${spName}`);
   }
 }
 

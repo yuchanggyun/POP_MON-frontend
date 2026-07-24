@@ -24,13 +24,14 @@ export default function WorkOkqtyClient() {
   const [error, setError] = useState<string | null>(null);
 
   // 생산사업장 콤보 로드 (proc-type-work/fact-units 로직 복제)
+  // DTO·SP는 FactUnit=0을 "전체"로 지원(BE 무변경) — 기본 선택도 전체로 맞춘다.
   useEffect(() => {
     let cancelled = false;
     fetchFactUnits()
       .then((list) => {
         if (cancelled) return;
         setFactUnits(list);
-        if (list.length > 0) setFactUnit(list[0].factUnit);
+        setFactUnit(0);
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(`생산사업장 조회 실패: ${e instanceof Error ? e.message : String(e)}`);
@@ -69,6 +70,7 @@ export default function WorkOkqtyClient() {
             value={factUnit}
             onChange={(e) => setFactUnit(e.target.value === "" ? "" : Number(e.target.value))}
           >
+            <option value={0}>전체</option>
             {factUnits.map((f) => (
               <option key={f.factUnit} value={f.factUnit}>
                 {f.factUnitName}

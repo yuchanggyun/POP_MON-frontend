@@ -29,10 +29,12 @@ export default function DailyWorkListClient() {
   const [loading, setLoading] = useState(false);
   const [queried, setQueried] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [factUnitsError, setFactUnitsError] = useState<string | null>(null);
 
-  // 생산사업장 콤보 로드
-  useEffect(() => {
+  // 생산사업장 콤보 로드 (실패는 메인 error와 분리된 자체 배너+자체 재시도 — std-worktime/Client.tsx 패턴)
+  const loadFactUnits = useCallback(() => {
     let cancelled = false;
+    setFactUnitsError(null);
     fetchFactUnits()
       .then((rows) => {
         if (cancelled) return;
@@ -41,13 +43,18 @@ export default function DailyWorkListClient() {
       })
       .catch((e: unknown) => {
         if (!cancelled) {
-          setError(`생산사업장 조회 실패: ${e instanceof Error ? e.message : String(e)}`);
+          setFactUnitsError(e instanceof Error ? e.message : String(e));
         }
       });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const cancel = loadFactUnits();
+    return cancel;
+  }, [loadFactUnits]);
 
   // 탭 전환 시 이전 결과 초기화 (Tab1/Tab2 독립 조회 — 브리프 E)
   const onChangeTab = useCallback((next: TabKey) => {
@@ -180,6 +187,15 @@ export default function DailyWorkListClient() {
             {loading ? "조회 중…" : "조회"}
           </button>
         </section>
+
+        {factUnitsError ? (
+          <div className="flex shrink-0 items-center gap-2 rounded-lg border border-[#f3d9a0] bg-[#fdf3e0] px-3 py-2 text-[12px] font-bold text-[#a3690f]">
+            <span>생산사업장 조회 실패: {factUnitsError}</span>
+            <button type="button" onClick={loadFactUnits} className="underline">
+              재시도
+            </button>
+          </div>
+        ) : null}
 
         {error ? (
           <div className="flex shrink-0 items-center gap-2 rounded-lg border border-[#f3c1c1] bg-[#fdeaea] px-3 py-2 text-[12px] font-bold text-[#c22525]">
