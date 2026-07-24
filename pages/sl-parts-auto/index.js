@@ -8,7 +8,6 @@ import styles from './SlPartsAuto.module.css';
 // 이 값은 항상 Step1(명세서) 결과 그대로다(하위호환) — O=성공, F=실패(사유는 reason),
 // S=SKIP(재조회 시점 판정 변경), R=RESUME(백로그 소진·이미 처리됨 또는 Step2 재개 시도).
 // 단계별(명세서/출고) 상세는 아래 결과 표(steps[] 기반, buildResultRows)에서 별도 렌더한다.
-const RUN_STATUS_LABEL = { O: '성공', F: '실패', S: 'SKIP(판정변경)', R: 'RESUME(이미처리)' };
 
 // ─── [Phase 3 Task 5] steps[] → 수주×단계(명세서/출고) 표시용 순수 뷰모델 ─────────────────
 // 이 화면(index.js) 전용 로컬 헬퍼 — 경로한정 커밋 범위(pages/sl-parts-auto/ +
