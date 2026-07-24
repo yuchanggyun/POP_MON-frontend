@@ -1,9 +1,14 @@
-// POST /api/sl-parts-auto/run — 부품판매 자동 파이프라인 [일괄 진행] 실행(명세서 단계).
-// 게이트: SL_PARTS_AUTO_WRITE_INVOICE !== 'true' → 403 GATE_OFF (기본 미설정=OFF).
+// POST /api/sl-parts-auto/run — 부품판매 자동 파이프라인 [일괄 진행] 실행(명세서 Step1 + 출고확정 Step2).
+// 게이트: [Phase 3 Task 4] 단계별 독립 게이트로 확장 — SL_PARTS_AUTO_WRITE_INVOICE(Step1)와
+//   SL_PARTS_AUTO_WRITE_DELV(Step2) 중 **둘 다** !== 'true'일 때만 403 GATE_OFF(기본 미설정=OFF).
+//   어느 한쪽이라도 ON이면 통과시키고, 실제 스텝별 판정은 runInvoiceStep(lib/slPartsAutoRun.mjs)
+//   내부에서 수주 단위로 다시 이뤄진다(부분 개방 지원 — 예: DELV만 ON이면 resume 대상 수주의
+//   Step2만 진행되고 신규 Step1은 전부 'S' 스킵된다).
 //   ⚠ 엔진 게이트 INVOICE_WRITE_ENABLED(ksXmlWrite.mjs)는 /sl-invoice용으로 이미 운영 개방
 //   상태(2026-07-20)라 방어층으로 세지 않는다 — 이 라우트의 실방어는 아래 게이트다(플랜 Task5).
-// 실방어 3중 = 버튼 disabled(UI, Task6) + 이 API의 403 GATE_OFF + 이력 0행(게이트 OFF에서
-//   runInvoiceStep 자체가 호출되지 않으므로 EVDM_TSLPartsAutoRun*에 아무 행도 안 생긴다).
+// 실방어 3중 = 버튼 disabled(UI, Task6) + 이 API의 403 GATE_OFF(양쪽 다 OFF일 때) + 이력 0행
+//   (양쪽 다 OFF면 runInvoiceStep 자체가 호출되지 않으므로 EVDM_TSLPartsAutoRun*에 아무 행도
+//   안 생긴다 — 게이트 체크가 세션/본문 파싱보다 먼저라 DB 접촉 자체가 없다).
 // 선례 계약(순서: POST→sameOrigin→게이트→세션→body): pages/api/bom-hub-prep/save-item.ts
 import type { NextApiRequest, NextApiResponse } from 'next';
 // @ts-ignore — ESM .mjs 공통 모듈
@@ -13,7 +18,7 @@ import { requireSession } from '../../../lib/erp/reqSession.mjs';
 // @ts-ignore
 import { sameOrigin } from '../../../lib/erp/guard.mjs';
 // @ts-ignore
-import { runInvoiceStep, isPartsAutoInvoiceWriteEnabled } from '../../../lib/slPartsAutoRun.mjs';
+import { runInvoiceStep, isPartsAutoInvoiceWriteEnabled, isPartsAutoDelvWriteEnabled } from '../../../lib/slPartsAutoRun.mjs';
 
 type Ok = { ok: true; data: { runSeq: number; results: any[] } };
 type Err = { ok: false; error: string; code: string };
@@ -36,10 +41,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
   if (!sameOrigin(req)) {
     return res.status(403).json({ ok: false, error: 'origin', code: 'ORIGIN' });
   }
-  // 게이트 최우선(세션/본문 파싱보다 먼저) — 기본 OFF, 미설정/'true' 외 값 전부 403.
-  if (!isPartsAutoInvoiceWriteEnabled()) {
+  // 게이트 최우선(세션/본문 파싱보다 먼저) — [Phase 3 Task 4] 두 게이트 다 OFF일 때만 403.
+  // 어느 한쪽이라도 'true'면 통과 — 실제 스텝별(Step1/Step2) 판정은 runInvoiceStep이 수주 단위로 한다.
+  if (!isPartsAutoInvoiceWriteEnabled() && !isPartsAutoDelvWriteEnabled()) {
     return res.status(403).json({
-      ok: false, error: '쓰기 경로가 비활성화되어 있습니다 (SL_PARTS_AUTO_WRITE_INVOICE)', code: 'GATE_OFF',
+      ok: false,
+      error: '쓰기 경로가 비활성화되어 있습니다 (SL_PARTS_AUTO_WRITE_INVOICE / SL_PARTS_AUTO_WRITE_DELV)',
+      code: 'GATE_OFF',
     });
   }
   const sess = requireSession(req);
