@@ -71,7 +71,13 @@ export default function ScmWorkReportPage() {
   const [workOrderNoInput, setWorkOrderNoInput] = useState('');
 
   // 저장(입력) 폼
-  const [formData, setFormData] = useState(() => ({ workDate: todayYmd(), okQty: '', badQty: '', lotNo: '', remark: '' }));
+  // workHour/procHour/serialNoFrom — Task 6(wr_field_sourcing.md §1-4 BLOCKED 해소, T5 리뷰 확정):
+  // 2909.DataBlock1 NOT NULL 필드 중 광역 다값(단위 불명 등)이라 ownerRow/파생 유도가 불가능해
+  // 서비스 계약 필수 입력필드로 확정됐다 — 기본값은 빈 문자열(사용자가 반드시 입력해야 검증 통과).
+  const [formData, setFormData] = useState(() => ({
+    workDate: todayYmd(), okQty: '', badQty: '', lotNo: '', remark: '',
+    workHour: '', procHour: '', serialNoFrom: '',
+  }));
   const [writeEnabled, setWriteEnabled] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveBanner, setSaveBanner] = useState(null);
@@ -177,6 +183,9 @@ export default function ScmWorkReportPage() {
           badQty: formData.badQty,
           lotNo: formData.lotNo,
           remark: formData.remark,
+          workHour: formData.workHour,
+          procHour: formData.procHour,
+          serialNoFrom: formData.serialNoFrom,
         }),
       });
       const j = await r.json().catch(() => ({}));
@@ -273,22 +282,40 @@ export default function ScmWorkReportPage() {
 
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>실적 입력</h2>
-        {saveBanner && <div className={`${styles.banner} ${styles.bannerWarn}`}>{saveBanner}</div>}
-        <div className={styles.form}>
-          <div className={styles.field}><label>작업일 (YYYYMMDD)</label>
-            <input className={styles.input} value={formData.workDate} onChange={setForm('workDate')} /></div>
-          <div className={styles.field}><label>양품수량</label>
-            <input className={styles.input} value={formData.okQty} onChange={setForm('okQty')} /></div>
-          <div className={styles.field}><label>불량수량</label>
-            <input className={styles.input} value={formData.badQty} onChange={setForm('badQty')} /></div>
-          <div className={styles.field}><label>LotNo</label>
-            <input className={styles.input} value={formData.lotNo} onChange={setForm('lotNo')} /></div>
-          <div className={styles.field}><label>비고</label>
-            <input className={styles.input} value={formData.remark} onChange={setForm('remark')} /></div>
-          <button className={styles.btn} onClick={doSave} disabled={saveBusy}>
-            {saveBusy ? '저장 중…' : `저장${writeEnabled ? '' : ' (개방 전)'}`}
-          </button>
-        </div>
+        {mode === 'jump' ? (
+          <>
+            {saveBanner && <div className={`${styles.banner} ${styles.bannerWarn}`}>{saveBanner}</div>}
+            <div className={styles.form}>
+              <div className={styles.field}><label>작업일 (YYYYMMDD)</label>
+                <input className={styles.input} value={formData.workDate} onChange={setForm('workDate')} /></div>
+              <div className={styles.field}><label>양품수량</label>
+                <input className={styles.input} value={formData.okQty} onChange={setForm('okQty')} /></div>
+              <div className={styles.field}><label>불량수량</label>
+                <input className={styles.input} value={formData.badQty} onChange={setForm('badQty')} /></div>
+              <div className={styles.field}><label>LotNo</label>
+                <input className={styles.input} value={formData.lotNo} onChange={setForm('lotNo')} /></div>
+              <div className={styles.field}><label>비고</label>
+                <input className={styles.input} value={formData.remark} onChange={setForm('remark')} /></div>
+              {/* Task 6(wr_field_sourcing.md §1-4) — 서비스 계약 필수 입력필드. WorkHour 단위(시/분)는
+                  미확증(§1-4: 8 vs 480 동시 최빈값) — 라벨에 단위를 표기하지 않고 원화면 참조를 안내한다. */}
+              <div className={styles.field}><label>작업시간</label>
+                <input className={styles.input} value={formData.workHour} onChange={setForm('workHour')}
+                  placeholder="원화면과 동일 단위로 입력" /></div>
+              <div className={styles.field}><label>실작업시간(공수)</label>
+                <input className={styles.input} value={formData.procHour} onChange={setForm('procHour')}
+                  placeholder="원화면과 동일 단위로 입력" /></div>
+              <div className={styles.field}><label>시작 Serial(선택)</label>
+                <input className={styles.input} value={formData.serialNoFrom} onChange={setForm('serialNoFrom')} /></div>
+              <button className={styles.btn} onClick={doSave} disabled={saveBusy}>
+                {saveBusy ? '저장 중…' : `저장${writeEnabled ? '' : ' (개방 전)'}`}
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className={`${styles.banner} ${styles.bannerInfo}`}>
+            실적 입력은 외주발주조회에서 지시를 선택해 진입하세요
+          </div>
+        )}
       </div>
     </div>
   );
