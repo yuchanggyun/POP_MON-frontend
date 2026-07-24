@@ -3,15 +3,16 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { getPool } from '../../../lib/db.mjs';
 // @ts-ignore — .mjs 모듈
 import { queryTargets } from '../../../lib/slPartsAuto.mjs';
-// @ts-ignore — .mjs 모듈. Task 5가 이미 만든 게이트 판독 헬퍼를 재사용 —
-//   run.ts와 같은 진실 공급원(SL_PARTS_AUTO_WRITE_INVOICE)에서 읽어 드리프트를 막는다.
-//   여기서 읽는 값은 표시/버튼활성 판단용일 뿐 — 실집행 차단은 run.ts의 게이트가 재차 수행한다.
-import { isPartsAutoInvoiceWriteEnabled } from '../../../lib/slPartsAutoRun.mjs';
+// @ts-ignore — .mjs 모듈. Task 5(Phase 3)가 이미 만든 게이트 판독 헬퍼 2종을 재사용 —
+//   run.ts와 같은 진실 공급원(SL_PARTS_AUTO_WRITE_INVOICE/SL_PARTS_AUTO_WRITE_DELV)에서 읽어
+//   드리프트를 막는다. 여기서 읽는 값은 표시/버튼활성 판단용일 뿐 — 실집행 차단은 run.ts의
+//   게이트(및 runInvoiceStep 내부 스텝별 재확인)가 재차 수행한다.
+import { isPartsAutoInvoiceWriteEnabled, isPartsAutoDelvWriteEnabled } from '../../../lib/slPartsAutoRun.mjs';
 
 type Ok = {
   ok: true;
   data: { rows: any[] };
-  meta: { elapsedMs: number; rowCount: number; gates: { invoice: boolean } };
+  meta: { elapsedMs: number; rowCount: number; gates: { invoice: boolean; delv: boolean } };
 };
 type Err = { ok: false; error: string; code: string };
 
@@ -44,7 +45,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
       meta: {
         elapsedMs: Date.now() - t0,
         rowCount: rows.length,
-        gates: { invoice: isPartsAutoInvoiceWriteEnabled() },
+        gates: { invoice: isPartsAutoInvoiceWriteEnabled(), delv: isPartsAutoDelvWriteEnabled() },
       },
     });
   } catch (e: any) {

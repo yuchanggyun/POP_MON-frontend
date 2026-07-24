@@ -41,3 +41,20 @@
   border-color: #b6c2d2; background: #f4f6f9; color: #8a94a6; cursor: not-allowed;
 }
 .runResult { margin: 8px 0 16px; }
+
+/* [Phase 3 Task 5] 게이트 상태 표시줄 — 명세서/출고확정 게이트를 버튼 옆에 명시(툴팁 호버 불필요). */
+.gateStatus { margin: 0 0 8px; font-size: 12px; color: #666; }
+.gateOn { color: #1e7a1e; font-weight: 700; }
+.gateOff { color: #b3261e; font-weight: 700; }
+
+/* [Phase 3 Task 5] 단계별(steps[].status) 배지 — 기존 배지 규약(badgeOk 등, radius 3px/11px)과
+   동형이되 이 화면 결과표 전용 톤으로 4색(O/F/S/R) 정의. TargetGrid의 badgeOk/badgeShort 재사용 대신
+   별도 클래스인 이유: 저 클래스들은 재고판정(target/short 등) 의미라 여기(파이프라인 진행상태)에
+   재사용하면 두 서로 다른 개념이 같은 색으로 겹쳐 혼동된다. */
+.stepBadge { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: 11px; border: 1px solid transparent; }
+.stepO { background: #e6f3e6; color: #1e7a1e; border-color: #bfe0bf; }
+.stepF { background: #fdecea; color: #b3261e; border-color: #f2c2bc; font-weight: 700; }
+.stepS { background: #e8eef8; color: #2f4f9e; border-color: #c6d4ee; }
+.stepR { background: #f0e8fb; color: #6a3fa0; border-color: #ddc9f2; }
+.stepNone { background: #f4f4f4; color: #999; border-color: #e3e3e3; }
+.stepInvoiceNo { margin-left: 6px; color: #556; font-size: 11px; font-variant-numeric: tabular-nums; }
