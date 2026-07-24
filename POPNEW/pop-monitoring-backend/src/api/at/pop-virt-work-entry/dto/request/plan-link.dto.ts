@@ -38,5 +38,5 @@ export class PlanLinkExecuteDto {
   @Matches(/^\d{8}$/) srtDate!: string;
   @Matches(/^\d{8}$/) endDate!: string;
   @IsOptional() @IsString() @MaxLength(200) remark?: string;
-  @IsInt() @IsPositive() userSeq!: number;
+  // userSeq는 body가 아니라 PopSessionGuard가 세션에서 주입한다(감사 위조 방지) — DTO에서 제거.
 }

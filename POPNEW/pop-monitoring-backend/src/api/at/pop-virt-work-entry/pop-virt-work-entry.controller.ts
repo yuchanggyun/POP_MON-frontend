@@ -1,5 +1,7 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
+import { SessionUserSeq } from '../../../common/auth/session-user.decorator';
 import { PopVirtWorkEntryService } from './pop-virt-work-entry.service';
 import {
   VirtOrdersQueryDto,
@@ -121,11 +123,15 @@ export class PopVirtWorkEntryController {
   }
 
   @Post('/link-execute')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({
     summary:
       '가상지시 계획연결 원클릭 체인 (Check→Save→표적승인→POP계획→매핑, 단일 트랜잭션)',
   })
-  linkExecute(@Body() dto: PlanLinkExecuteDto) {
-    return this.service.linkExecute(dto);
+  linkExecute(
+    @Body() dto: PlanLinkExecuteDto,
+    @SessionUserSeq() userSeq: number,
+  ) {
+    return this.service.linkExecute(dto, userSeq);
   }
 }

@@ -128,12 +128,13 @@ export class PopVirtWorkEntryService {
     return this.planLinkRepo.itemSearch(q.keyword);
   }
 
-  async linkExecute(dto: PlanLinkExecuteDto) {
+  async linkExecute(dto: PlanLinkExecuteDto, userSeq: number) {
     this.assertPlanLinkEnabled();
     // 서버 경계 검증 — DTO @Matches(8자리) 이후 실존 캘린더·종료≥시작 차단(UI 우회 직접호출 방어)
     const dateErr = validatePlanDates(dto.srtDate, dto.endDate);
     if (dateErr) throw new BadRequestException(dateErr);
-    const r = await this.planLinkRepo.linkExecute(dto);
+    // userSeq는 PopSessionGuard가 세션에서 주입(body 미신뢰)
+    const r = await this.planLinkRepo.linkExecute(dto, userSeq);
     return { ok: true, ...r };
   }
 }

@@ -308,7 +308,10 @@ export class PopVirtPlanLinkRepository {
    * POST /link-execute — 원클릭 체인: Check → Save → 표적 승인 → POP 계획 → 매핑.
    * 단일 트랜잭션. 게이트(assertPlanLinkEnabled)는 service 레이어에서 먼저 검증됨.
    */
-  async linkExecute(dto: PlanLinkExecuteDto): Promise<PlanLinkResult> {
+  async linkExecute(
+    dto: PlanLinkExecuteDto,
+    userSeq: number,
+  ): Promise<PlanLinkResult> {
     // 트랜잭션 밖 선조회: 가상지시 헤더(OPEN 검증) + VirtPlanProc 전개본 + 템플릿 ClassSeq
     const oReq = this.mssql.request();
     oReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);
@@ -380,7 +383,7 @@ export class PopVirtPlanLinkRepository {
         tx,
         '_SPDMPSProdPlanCheck',
         checkXml,
-        dto.userSeq,
+        userSeq,
       );
       const checkRows = (checkResult.recordset ?? []) as PopWriteResultRow[];
       if (hasErrorRows(checkRows)) {
@@ -406,7 +409,7 @@ export class PopVirtPlanLinkRepository {
         tx,
         '_SPDMPSProdPlanSave',
         saveXml,
-        dto.userSeq,
+        userSeq,
       );
       const saveRows = (saveResult.recordset ?? []) as PopWriteResultRow[];
       if (hasErrorRows(saveRows)) {
@@ -428,7 +431,7 @@ export class PopVirtPlanLinkRepository {
       //    오승인 위험). _TPDMPSDailyConfirm 일자행 무접촉(recon §E).
       const cReq = new sql.Request(tx);
       cReq.input('ProdPlanSeq', sql.Int, prodPlanSeq);
-      cReq.input('UserSeq', sql.Int, dto.userSeq);
+      cReq.input('UserSeq', sql.Int, userSeq);
       const cRes = await cReq.query(`
         UPDATE _TPDMPSDailyProdPlan
         SET IsCfm = '1', CfmEmpSeq = @UserSeq, CfmDate = CONVERT(NCHAR(8), GETDATE(), 112),
@@ -476,7 +479,7 @@ export class PopVirtPlanLinkRepository {
         tx,
         'evdm_SPDPOPProcPlanSave',
         popXml,
-        dto.userSeq,
+        userSeq,
       );
       const popResultRows = (popResult.recordset ?? []) as PopWriteResultRow[];
       if (hasErrorRows(popResultRows)) {
@@ -491,7 +494,7 @@ export class PopVirtPlanLinkRepository {
         virtOrderSeq: dto.virtOrderSeq,
         prodPlanSeq,
         popProcSeq,
-        userSeq: dto.userSeq,
+        userSeq: userSeq,
       });
 
       await tx.commit();
