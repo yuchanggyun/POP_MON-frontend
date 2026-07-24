@@ -56,6 +56,7 @@ async function postJson<T>(
   const res = await fetch(`${API_BASE}${base}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include", // pop_sess 쿠키 전송 → 백엔드 PopSessionGuard가 userSeq 유도
     body: JSON.stringify(body),
   });
   return readEnvelope<T>(res);
@@ -146,7 +147,6 @@ export const planLinkApi = {
     srtDate: string;
     endDate: string;
     remark?: string;
-    userSeq: number;
   }) => postVirt<PlanLinkResult>("/link-execute", body),
 };
 

@@ -49,7 +49,7 @@ function validationMessage(params: {
   return null;
 }
 
-export default function VirtPlanLinkClient({ userSeq }: { userSeq: number }) {
+export default function VirtPlanLinkClient() {
   const [factUnit, setFactUnit] = useState<number>(DEFAULT_FACT_UNIT);
   const [factUnits, setFactUnits] = useState<FactUnitRow[]>([]);
 
@@ -252,7 +252,6 @@ export default function VirtPlanLinkClient({ userSeq }: { userSeq: number }) {
         srtDate: srtDate.trim(),
         endDate: endDate.trim(),
         remark: remark.trim() || undefined,
-        userSeq,
       });
       showMessage(
         `생산계획이 생성·연결되었습니다.\n계획번호: ${res.prodPlanNo}\n이관 실적: ${res.transferred}건`,
