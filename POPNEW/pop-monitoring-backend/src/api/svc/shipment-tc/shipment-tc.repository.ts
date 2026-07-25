@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from '../../../infra/mssql/mssql.service';
 import { escapeXml } from '../../../common/utils/xml.util';
+import { recentDays90 } from '../_shared/date-guard';
 
 /**
  * 제품출하내역TC (PgmSeq 2003324, FrmSLInvoiceItemInfoTC_evdm) 조회 리포지토리.
@@ -51,17 +52,6 @@ const SHIPMENT_TC_SERVICE_SEQ = 2000155;
  */
 function normalizeIsDelvCfm(v: string | undefined): '0' | '1' {
   return v === '1' ? '1' : '0';
-}
-
-function ymdCompact(d: Date): string {
-  return d.toISOString().slice(0, 10).replace(/-/g, '');
-}
-
-/** 무필터 전체스캔 방지: 최근 90일(오늘 기준) YYYYMMDD 범위 (process-cost-inquiry normalizeQuery 패턴). */
-function recentDays90(): { fr: string; to: string } {
-  const to = new Date();
-  const fr = new Date(to.getTime() - 90 * 86400000);
-  return { fr: ymdCompact(fr), to: ymdCompact(to) };
 }
 
 @Injectable()

@@ -4,6 +4,7 @@ import {
   RepairOrderRow,
   SvcRepairOrderInquiryRepository,
 } from './repair-order-inquiry.repository';
+import { recentDays90 } from '../_shared/date-guard';
 
 function toInt(v: string | undefined, fallback = 0): number {
   if (v === undefined || v.trim() === '') return fallback;
@@ -18,17 +19,6 @@ function toStr(v: string | undefined): string {
 /** 'YYYY-MM-DD' → 'YYYYMMDD' (하이픈 없으면 그대로) */
 function toYmd(v: string | undefined): string {
   return toStr(v).replace(/-/g, '');
-}
-
-function ymdCompact(d: Date): string {
-  return d.toISOString().slice(0, 10).replace(/-/g, '');
-}
-
-/** 무필터 전체스캔 방지: 최근 90일(오늘 기준) YYYYMMDD 범위. */
-function recentDays90(): { fr: string; to: string } {
-  const to = new Date();
-  const fr = new Date(to.getTime() - 90 * 86400000);
-  return { fr: ymdCompact(fr), to: ymdCompact(to) };
 }
 
 @Injectable()

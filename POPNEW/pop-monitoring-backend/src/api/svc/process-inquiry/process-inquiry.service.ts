@@ -4,15 +4,12 @@ import {
   ProcessInquiryRow,
   SvcProcessInquiryRepository,
 } from './process-inquiry.repository';
+import { recentDays90 } from '../_shared/date-guard';
 
 function numOrUndef(v: string | undefined): number | undefined {
   if (v === undefined || v === '') return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;
-}
-
-function ymdCompact(d: Date): string {
-  return d.toISOString().slice(0, 10).replace(/-/g, '');
 }
 
 @Injectable()
@@ -54,10 +51,9 @@ export class SvcProcessInquiryService {
         q.procDateFrom,
     );
     if (!hasFilter) {
-      const to = new Date();
-      const from = new Date(to.getTime() - 90 * 86400000);
-      q.procDateFrom = ymdCompact(from);
-      q.procDateTo = ymdCompact(to);
+      const { fr, to } = recentDays90();
+      q.procDateFrom = fr;
+      q.procDateTo = to;
     }
 
     const rows = await this.repo.query(q);

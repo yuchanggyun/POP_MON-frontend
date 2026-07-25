@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from '../../../infra/mssql/mssql.service';
+import { recentDays90 } from '../_shared/date-guard';
 
 /**
  * 서비스처리조회TC (PgmSeq 2003325) 조회 이식.
@@ -65,17 +66,6 @@ export type ProcessInquiryTcQuery = {
 };
 
 const toDateKey = (v?: string): string => (v ?? '').replace(/-/g, '').trim();
-
-function ymdCompact(d: Date): string {
-  return d.toISOString().slice(0, 10).replace(/-/g, '');
-}
-
-/** 무필터 전체스캔 방지: 최근 90일(오늘 기준) YYYYMMDD 범위 (process-cost-inquiry normalizeQuery 패턴). */
-function recentDays90(): { fr: string; to: string } {
-  const to = new Date();
-  const fr = new Date(to.getTime() - 90 * 86400000);
-  return { fr: ymdCompact(fr), to: ymdCompact(to) };
-}
 
 const QUERY = `
 SELECT

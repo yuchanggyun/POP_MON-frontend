@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ReceptionInquiryFilter, SvcReceptionInquiryRepository } from './reception-inquiry.repository';
+import { recentDays90 } from '../_shared/date-guard';
 
 const toInt = (v: string | undefined): number => {
   const n = Number(v);
@@ -11,17 +12,6 @@ const toYmd = (v: string | undefined, fallback: string): string => {
   const s = toStr(v).replace(/-/g, '');
   return s || fallback;
 };
-
-function ymdCompact(d: Date): string {
-  return d.toISOString().slice(0, 10).replace(/-/g, '');
-}
-
-/** 무필터 전체스캔 방지: 최근 90일(오늘 기준) YYYYMMDD 범위. */
-function recentDays90(): { fr: string; to: string } {
-  const to = new Date();
-  const fr = new Date(to.getTime() - 90 * 86400000);
-  return { fr: ymdCompact(fr), to: ymdCompact(to) };
-}
 
 @Injectable()
 export class SvcReceptionInquiryService {

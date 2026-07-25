@@ -4,17 +4,7 @@ import {
   SvcRepairResultInquiryRepository,
 } from './repair-result-inquiry.repository';
 import { RepairResultInquiryQueryDto } from './dto/request';
-
-function ymdCompact(d: Date): string {
-  return d.toISOString().slice(0, 10).replace(/-/g, '');
-}
-
-/** 무필터 전체스캔 방지: 최근 90일(오늘 기준) YYYYMMDD 범위 (process-cost-inquiry normalizeQuery 패턴). */
-function recentDays90(): { fr: string; to: string } {
-  const to = new Date();
-  const fr = new Date(to.getTime() - 90 * 86400000);
-  return { fr: ymdCompact(fr), to: ymdCompact(to) };
-}
+import { recentDays90 } from '../_shared/date-guard';
 
 @Injectable()
 export class SvcRepairResultInquiryService {
