@@ -70,78 +70,6 @@
   ],
   "grids": [
     {
-      "name": "SSNew2",
-      "addRowsCount": 0,
-      "columns": [
-        {
-          "col": 1,
-          "title": "사업부문",
-          "dataField": "BizUnit",
-          "cellType": 1,
-          "hidden": true,
-          "readOnly": true,
-          "codeHelpConst": 0,
-          "maxLength": 0,
-          "decLength": 0
-        },
-        {
-          "col": 2,
-          "title": "사양그룹코드",
-          "dataField": "SpecSeq",
-          "cellType": 1,
-          "hidden": true,
-          "readOnly": true,
-          "codeHelpConst": 0,
-          "maxLength": 0,
-          "decLength": 0
-        },
-        {
-          "col": 3,
-          "title": "템플릿내부순번",
-          "dataField": "TemplateSeq",
-          "cellType": 1,
-          "hidden": true,
-          "readOnly": true,
-          "codeHelpConst": 0,
-          "maxLength": 0,
-          "decLength": 0
-        },
-        {
-          "col": 4,
-          "title": "공정흐름내부코드",
-          "dataField": "ProcTypeSeq",
-          "cellType": 1,
-          "hidden": true,
-          "readOnly": true,
-          "codeHelpConst": 0,
-          "maxLength": 0,
-          "decLength": 0
-        },
-        {
-          "col": 5,
-          "title": "공정흐름명",
-          "dataField": "ProcTypeName",
-          "cellType": 0,
-          "hidden": false,
-          "readOnly": true,
-          "codeHelpConst": 0,
-          "maxLength": 0,
-          "decLength": 0
-        },
-        {
-          "col": 6,
-          "title": "작업일",
-          "dataField": "MINDATE",
-          "cellType": 0,
-          "hidden": true,
-          "readOnly": true,
-          "codeHelpConst": 0,
-          "maxLength": 0,
-          "decLength": 0
-        }
-      ]
-    },
-    {
       "name": "SSNew",
       "addRowsCount": 0,
       "columns": [
@@ -205,6 +133,78 @@
           "title": "템플릿내부순번",
           "dataField": "TemplateSeq",
           "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
+      "name": "SSNew2",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "사업부문",
+          "dataField": "BizUnit",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "사양그룹코드",
+          "dataField": "SpecSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "템플릿내부순번",
+          "dataField": "TemplateSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "공정흐름내부코드",
+          "dataField": "ProcTypeSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "공정흐름명",
+          "dataField": "ProcTypeName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "작업일",
+          "dataField": "MINDATE",
+          "cellType": 0,
           "hidden": true,
           "readOnly": true,
           "codeHelpConst": 0,
