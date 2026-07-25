@@ -1,0 +1,4 @@
+# Task 0.4 — EVDM_SPDSpecOrderInfoResult_AT 라이브 델타-0 트랜스크립트 (독립 검증용)
+[2026-07-26 manual/ksystem_cli] conn=ksystem_cli db=EVDMDEV sp=EVDM_SPDSpecOrderInfoResult_AT key={"BizUnit":1,"SpecSeq":2002057} evdm_TPDSpecBomOrderBuyReq: before=9328 after(3EXEC)=9328 delta=0 rows=28/28/28 verdict=PASS(direct)
+[2026-07-25T17:34:47.602Z] conn=frontend/172.18.100.206 db=evdm sp=EVDM_SPDSpecOrderInfoResult_AT key={"BizUnit":33,"SpecSeq":2002240} evdm_TPDSpecBomOrderBuyReq: before=2937574 after(3EXEC)=2937574 delta=0 rows=28/28/28 verdict=PASS(direct)
+[2026-07-25T17:35:12.707Z] conn=frontend/172.18.100.206 db=evdm sp=EVDM_SPDSpecOrderInfoResult_AT key={"BizUnit":33,"SpecSeq":2002240} evdm_TPDSpecBomOrderBuyReq: before=2937574 after(3EXEC)=2937574 delta=0 rows=28/28/28 verdict=PASS(direct)
