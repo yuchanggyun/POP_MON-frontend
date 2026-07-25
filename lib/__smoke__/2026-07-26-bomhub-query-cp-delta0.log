@@ -1,0 +1,4 @@
+# Task 0.1 — CP 주조회 SP EVDM_SPDGroupStructure_CP_PBOMQuery 라이브 델타-0 트랜스크립트
+# 독립 검증용 원장. 각 행 = 1회 감사 실행(3 EXEC 연속 후 rowcount 델타).
+[2026-07-26 manual/ksystem_cli] conn=ksystem_cli db=EVDMDEV sp=EVDM_SPDGroupStructure_CP_PBOMQuery key={"BizUnit":1,"SpecSeq":2002057,"SpecSerl":9,"OrderInfoSeq":129} evdm_TPDSpecBomOrderBuyReq: before=9328 after(3EXEC)=9328 delta=0 rows=18/18/18 verdict=PASS(readOnly:true)
+[2026-07-25T17:06:37.831Z] conn=frontend/172.18.100.206 db=evdm sp=EVDM_SPDGroupStructure_CP_PBOMQuery key={"BizUnit":33,"SpecSeq":2002240,"SpecSerl":13,"OrderInfoSeq":1354} evdm_TPDSpecBomOrderBuyReq: before=2937574 after(3EXEC)=2937574 delta=0 rows=1/1/1 verdict=PASS(readOnly:true)
