@@ -10,6 +10,10 @@
 //   (양쪽 다 OFF면 runInvoiceStep 자체가 호출되지 않으므로 EVDM_TSLPartsAutoRun*에 아무 행도
 //   안 생긴다 — 게이트 체크가 세션/본문 파싱보다 먼저라 DB 접촉 자체가 없다).
 // 선례 계약(순서: POST→sameOrigin→게이트→세션→body): pages/api/bom-hub-prep/save-item.ts
+// [Phase 3 최종리뷰 Important I-1] 동시 실행 가드 — 게이트/세션/body 검증을 모두 통과한 뒤,
+//   실제 실행(getPool/runInvoiceStep) 직전에 모듈 스코프 in-flight 락을 건다. 이미 실행
+//   중이면 409 BUSY로 즉시 응답(락 획득도 하지 않는다) — 동시 2요청이 같은 대상을 실행해
+//   명세서 2건(서로 다른 InvoiceSeq)이 생성되고 재고가 이중 차감되는 사고를 막는다.
 import type { NextApiRequest, NextApiResponse } from 'next';
 // @ts-ignore — ESM .mjs 공통 모듈
 import { getPool } from '../../../lib/db.mjs';
@@ -18,7 +22,10 @@ import { requireSession } from '../../../lib/erp/reqSession.mjs';
 // @ts-ignore
 import { sameOrigin } from '../../../lib/erp/guard.mjs';
 // @ts-ignore
-import { runInvoiceStep, isPartsAutoInvoiceWriteEnabled, isPartsAutoDelvWriteEnabled } from '../../../lib/slPartsAutoRun.mjs';
+import {
+  runInvoiceStep, isPartsAutoInvoiceWriteEnabled, isPartsAutoDelvWriteEnabled,
+  tryAcquireRunLock, releaseRunLock,
+} from '../../../lib/slPartsAutoRun.mjs';
 
 type Ok = { ok: true; data: { runSeq: number; results: any[] } };
 type Err = { ok: false; error: string; code: string };
@@ -89,6 +96,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
     months = n;
   }
 
+  // [Phase 3 최종리뷰 Important I-1] 동시 실행 가드 — 두 요청이 동시에 같은 대상을 실행하면
+  // 서로 다른 InvoiceSeq로 거래명세서 2건이 생성되어 재고가 이중 차감될 위험이 있다. 모듈
+  // 스코프 in-flight 락(lib/slPartsAutoRun.mjs `tryAcquireRunLock`/`releaseRunLock`)으로
+  // 막는다 — Next.js가 단일 프로세스로 이 API를 서빙하는 구조에서 유효하다. 락은 runInvoiceStep
+  // 자신이 아니라 이 API 레이어에서만 건다(스모크/하네스 경로는 runInvoiceStep을 직접 호출해
+  // 이 락을 거치지 않는다 — 그쪽은 이미 절차상 단일 실행이 통제되므로 영향 없음).
+  if (!tryAcquireRunLock()) {
+    return res.status(409).json({
+      ok: false,
+      error: '다른 일괄 진행이 실행 중입니다',
+      code: 'BUSY',
+    });
+  }
   try {
     const pool = await getPool();
     const out = await runInvoiceStep(
@@ -98,5 +118,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
   } catch (e: any) {
     console.error('[sl-parts-auto/run]', e);
     return res.status(500).json({ ok: false, error: '일괄 진행 실행 실패', code: 'DB_ERROR' });
+  } finally {
+    releaseRunLock();
   }
 }
