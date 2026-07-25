@@ -200,9 +200,8 @@ export default function ShipmentTcClient() {
               value={isDelvCfm}
               onChange={(e) => setIsDelvCfm(e.target.value)}
             >
-              <option value="0">미확정</option>
-              <option value="1">확정</option>
-              <option value="">전체(원본기본)</option>
+              <option value="0">전체</option>
+              <option value="1">미확정만</option>
             </select>
           </label>
           <button
