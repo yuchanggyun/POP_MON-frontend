@@ -2,8 +2,9 @@
 // Phase 3 STEP 0 확정 드릴: 사양(SpecSeq) → 주문(OrderInfoSeq, 기존 order-info 재사용, 필수) →
 // 관리그룹(SpecSerl, Evdm_TPDSpecD 신규) → PBOM. 근거: lib/__smoke__/bomHubQueryPhase3DrillModel.probe.mjs
 // (2026-07-27) — OrderInfoSeq=0 호출 시 0행(주문 무관 뷰 불가), 실 OrderInfoSeq+정합 SpecSerl 조합만 데이터 반환.
-// 사업부 셀렉터는 CP·클램프 활성 — 일반은 아직 DIVISION_SP[key].pending===true(준비중, 주 SP 미확정).
-// 클램프는 web-copy 전략(strategy==='web-copy')이라 "이미 생성된 PBOM만 표시"(자동 생성 없음) 배너를 노출한다.
+// 사업부 셀렉터는 3종(일반/CP/클램프) 전부 활성 — DIVISION_SP[key].pending 파생(cfg 없음|sp 없음|pending true)이라
+// 준비중 상태가 새로 생겨도 자동으로 반영된다. 클램프·일반은 web-copy 전략(strategy==='web-copy')이라
+// "이미 생성된 PBOM만 표시"(자동 생성 없음) 배너를 노출한다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
 import styles from './BomHubQuery.module.css';
