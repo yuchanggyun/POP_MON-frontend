@@ -1,10 +1,14 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { SvcWarrantyPeriodRepository, WarrantyPeriodFilter } from './warranty-period.repository';
+import { WarrantyWriteRepository } from './warranty-period.write.repository';
 import { UpdateWarrantyDto } from './dto/update-warranty.dto';
 
 @Injectable()
 export class SvcWarrantyPeriodService {
-  constructor(private readonly repo: SvcWarrantyPeriodRepository) {}
+  constructor(
+    private readonly repo: SvcWarrantyPeriodRepository,
+    private readonly writeRepo: WarrantyWriteRepository,
+  ) {}
 
   async list(params: Record<string, string>): Promise<{ total: number; rows: Record<string, unknown>[] }> {
     // 안전장치: 원 SP(evdm_SSIASAssureQuery)는 6개 원천(거래명세서/기타출고/수출Invoice/
@@ -23,22 +27,29 @@ export class SvcWarrantyPeriodService {
   }
 
   /**
-   * Phase 2 쓰기 게이트 OFF — 컨트롤러가 항상 먼저 403을 반환하므로 이 메서드는 게이트
-   * 개방 전까지 호출되지 않는다. evdm_SSIASAssureSave UPDATE 분기 이식은 별도 태스크.
-   * (svc-phase2-recipe.md STEP D)
+   * evdm_SSIASAssureCheck→Save(UPDATE 분기) EXEC 위임 — Task B1.
+   * 게이트는 컨트롤러가 담당(SVC_WRITE_ENABLED 미설정 시 컨트롤러에서 먼저 403, 이 메서드
+   * 도달 자체가 차단됨). dto의 5필드(AssureDateFr/To·Remark·BuyerSellDate·BuyerCustSeq)는
+   * SP가 무조건 덮어쓰는 전체 대체 semantics이므로 호출측(프론트 수정 패널)이 항상
+   * 현재값+수정값을 전부 채워 보내야 한다(WarrantyWriteRepository 주석 참조).
    */
-  async update(assureSeq: number, _dto: UpdateWarrantyDto): Promise<never> {
-    throw new Error(
-      `미구현: 쓰기 게이트 개방 시 evdm_SSIASAssureSave UPDATE 분기 이식 필요 (AssureSeq=${assureSeq})`,
-    );
+  async update(assureSeq: number, dto: UpdateWarrantyDto): Promise<{ ok: boolean }> {
+    return this.writeRepo.write({
+      mode: 'update',
+      assureSeq,
+      assureDateFr: dto.assureDateFr,
+      assureDateTo: dto.assureDateTo,
+      remark: dto.remark,
+      buyerSellDate: dto.buyerSellDate,
+      buyerCustSeq: dto.buyerCustSeq,
+    });
   }
 
   /**
-   * Phase 2 쓰기 게이트 OFF — 위와 동일. evdm_SSIASAssureSave DELETE 분기 대응.
+   * evdm_SSIASAssureCheck→Save(DELETE 분기) EXEC 위임 — Task B1. 위 update와 동일하게
+   * 게이트는 컨트롤러 담당.
    */
-  async remove(assureSeq: number): Promise<never> {
-    throw new Error(
-      `미구현: 쓰기 게이트 개방 시 evdm_SSIASAssureSave DELETE 분기 이식 필요 (AssureSeq=${assureSeq})`,
-    );
+  async remove(assureSeq: number): Promise<{ ok: boolean }> {
+    return this.writeRepo.write({ mode: 'delete', assureSeq });
   }
 }

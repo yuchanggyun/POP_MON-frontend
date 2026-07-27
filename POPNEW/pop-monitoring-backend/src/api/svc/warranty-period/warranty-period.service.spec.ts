@@ -1,9 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { SvcWarrantyPeriodService } from './warranty-period.service';
 
-function makeService(query = jest.fn()) {
+function makeService(query = jest.fn(), write = jest.fn().mockResolvedValue({ ok: true })) {
   const repo = { query };
-  return new SvcWarrantyPeriodService(repo as never);
+  const writeRepo = { write };
+  return new SvcWarrantyPeriodService(repo as never, writeRepo as never);
 }
 
 describe('SvcWarrantyPeriodService', () => {
@@ -43,15 +44,38 @@ describe('SvcWarrantyPeriodService', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it('update: 쓰기 게이트 개방 전까지 미구현 — 항상 reject', async () => {
-    const svc = makeService();
-    await expect(
-      svc.update(123, { remark: 'x' }),
-    ).rejects.toThrow(/미구현/);
+  it('update: writeRepo.write를 mode=update·전체 5필드로 위임한다', async () => {
+    const write = jest.fn().mockResolvedValue({ ok: true });
+    const svc = makeService(jest.fn(), write);
+    const dto = {
+      assureDateFr: '20260101',
+      assureDateTo: '20261231',
+      remark: 'x',
+      buyerSellDate: '20260102',
+      buyerCustSeq: '40131',
+    };
+
+    const result = await svc.update(123, dto);
+
+    expect(result).toEqual({ ok: true });
+    expect(write).toHaveBeenCalledWith({
+      mode: 'update',
+      assureSeq: 123,
+      assureDateFr: '20260101',
+      assureDateTo: '20261231',
+      remark: 'x',
+      buyerSellDate: '20260102',
+      buyerCustSeq: '40131',
+    });
   });
 
-  it('remove: 쓰기 게이트 개방 전까지 미구현 — 항상 reject', async () => {
-    const svc = makeService();
-    await expect(svc.remove(123)).rejects.toThrow(/미구현/);
+  it('remove: writeRepo.write를 mode=delete로 위임한다', async () => {
+    const write = jest.fn().mockResolvedValue({ ok: true });
+    const svc = makeService(jest.fn(), write);
+
+    const result = await svc.remove(123);
+
+    expect(result).toEqual({ ok: true });
+    expect(write).toHaveBeenCalledWith({ mode: 'delete', assureSeq: 123 });
   });
 });
