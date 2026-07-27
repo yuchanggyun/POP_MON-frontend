@@ -58,7 +58,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse<
   try {
     const t0 = Date.now();
     const pool = await getPool();
-    const rows = await queryDivisionPbom(pool, division, {
+    // division은 위에서 DIVISIONS 화이트리스트로 검증됨 — queryDivisionPbom의 내부 buildPbomFields 호출부
+    // JSDoc('general'|'cp'|'clamp')로부터 TS가 역추론한 매개변수 타입에 맞춰 캐스트(빌드 차단 사전수정).
+    const rows = await queryDivisionPbom(pool, division as 'general' | 'cp' | 'clamp', {
       companySeq, bizUnit, specSeq, specSerl, orderInfoSeq,
     });
     return res.status(200).json({
