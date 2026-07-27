@@ -71,7 +71,7 @@ const emptyDraft: DraftEntry = {
   workDueDate: '',
 };
 
-export default function Client() {
+export default function Client({ userSeq }: { userSeq: number }) {
   const [recvSeqInput, setRecvSeqInput] = useState('');
   const [rows, setRows] = useState<RepairResultRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -118,27 +118,30 @@ export default function Client() {
     setSaveError(null);
     setSaveOk(null);
     try {
-      const result = await submitRepairResult({
-        header: {
-          workingTag: 'A',
-          recvSeq: appliedRecvSeq,
-          workOrderDate: draft.workOrderDate.replace(/-/g, ''),
-          empSeq: Number(draft.empSeq) || 0,
-          itemSeq: Number(draft.itemSeq) || 0,
-          laborCost: Number(draft.laborCost) || 0,
-          isFinish: draft.isFinish,
-          finishDate: draft.finishDate.replace(/-/g, ''),
-          chargeType: Number(draft.chargeType) || 0,
-          custSeq: Number(draft.custSeq) || 0,
-          workOrder: draft.workOrder || undefined,
-          remark: draft.remark || undefined,
-          workFrDate: draft.workFrDate.replace(/-/g, '') || undefined,
-          workToDate: draft.workToDate.replace(/-/g, '') || undefined,
-          workProgress: draft.workProgress || undefined,
-          workResult: draft.workResult || undefined,
-          workDueDate: draft.workDueDate.replace(/-/g, '') || undefined,
+      const result = await submitRepairResult(
+        {
+          header: {
+            workingTag: 'A',
+            recvSeq: appliedRecvSeq,
+            workOrderDate: draft.workOrderDate.replace(/-/g, ''),
+            empSeq: Number(draft.empSeq) || 0,
+            itemSeq: Number(draft.itemSeq) || 0,
+            laborCost: Number(draft.laborCost) || 0,
+            isFinish: draft.isFinish,
+            finishDate: draft.finishDate.replace(/-/g, ''),
+            chargeType: Number(draft.chargeType) || 0,
+            custSeq: Number(draft.custSeq) || 0,
+            workOrder: draft.workOrder || undefined,
+            remark: draft.remark || undefined,
+            workFrDate: draft.workFrDate.replace(/-/g, '') || undefined,
+            workToDate: draft.workToDate.replace(/-/g, '') || undefined,
+            workProgress: draft.workProgress || undefined,
+            workResult: draft.workResult || undefined,
+            workDueDate: draft.workDueDate.replace(/-/g, '') || undefined,
+          },
         },
-      });
+        userSeq,
+      );
       setSaveOk(`저장되었습니다 (WorkProgressSeq=${result.workProgressSeq})`);
       setDraft(emptyDraft);
       void load();
@@ -147,7 +150,7 @@ export default function Client() {
     } finally {
       setSaving(false);
     }
-  }, [appliedRecvSeq, draft, load]);
+  }, [appliedRecvSeq, draft, load, userSeq]);
 
   const setDraftField = (key: keyof DraftEntry) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setDraft((d) => ({ ...d, [key]: e.target.value }));

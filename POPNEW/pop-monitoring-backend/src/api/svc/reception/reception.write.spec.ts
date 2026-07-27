@@ -85,6 +85,32 @@ describe('ReceptionWriteRepository.write', () => {
     expect(execSp).toHaveBeenCalledTimes(1);
   });
 
+  // E2 개방 전 수정 FIX2(감사 귀속) — 세션 userSeq를 stdIn UserSeq에 반영.
+  it('userSeq 지정 시 stdIn의 UserSeq에 반영, 미지정 시 0(기존 동작)', async () => {
+    const fakeTx: any = {
+      begin: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      request: () => ({}),
+    };
+    const execSp = jest
+      .fn()
+      .mockResolvedValue({ recordsets: [[{ RecvSeq: 999, RecvNo: 'SI-999', Result: null }]] });
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, {
+      execSp,
+      _mkTx: () => fakeTx,
+    });
+
+    await repo.write({ ...baseInput, userSeq: 4321 }, { rollbackOnly: true });
+    const userSeqCheck = execSp.mock.calls[0][2].find((i: any) => i.name === 'UserSeq').value;
+    expect(userSeqCheck).toBe(4321);
+
+    execSp.mockClear();
+    await repo.write(baseInput, { rollbackOnly: true });
+    const userSeqDefault = execSp.mock.calls[0][2].find((i: any) => i.name === 'UserSeq').value;
+    expect(userSeqDefault).toBe(0);
+  });
+
   it('필수 필드(custSeq) 누락 시 트랜잭션 진입 전 즉시 throw, execSp 미호출', async () => {
     const fakeTx: any = {
       begin: async () => {},

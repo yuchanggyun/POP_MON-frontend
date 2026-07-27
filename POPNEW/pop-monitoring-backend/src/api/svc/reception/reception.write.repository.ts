@@ -117,6 +117,8 @@ export interface ReceptionWriteInput {
   toolSeq?: number;
   dvPlaceSeq?: number;
   address?: string;
+  /** 세션 사용자(감사 귀속) — E2 개방 전 수정 FIX2. 미지정 시 0(기존 동작과 동일, 안전 기본값). */
+  userSeq?: number;
 }
 
 @Injectable()
@@ -187,7 +189,7 @@ export class ReceptionWriteRepository {
           { name: 'WorkingTag', type: sql.NVarChar(20), value: 'A' },
           { name: 'CompanySeq', type: sql.Int(), value: COMPANY_SEQ },
           { name: 'LanguageSeq', type: sql.Int(), value: 1 },
-          { name: 'UserSeq', type: sql.Int(), value: 0 },
+          { name: 'UserSeq', type: sql.Int(), value: input.userSeq ?? 0 },
           { name: 'PgmSeq', type: sql.Int(), value: PGM_SEQ },
         ];
 

@@ -154,7 +154,7 @@ const REQUIRED_DRAFT_FIELDS: { key: keyof ReceptionDraft; label: string }[] = [
   { key: "lotNo", label: "LotNo (트리거 NOT NULL — 필수)" },
 ];
 
-export default function ReceptionClient() {
+export default function ReceptionClient({ userSeq }: { userSeq: number }) {
   const [recvSeqInput, setRecvSeqInput] = useState("");
   const [master, setMaster] = useState<ReceptionMaster | null>(null);
   const [items, setItems] = useState<ReceptionItem[]>([]);
@@ -205,7 +205,7 @@ export default function ReceptionClient() {
         lotNo: draft.lotNo,
         ...(draft.remark.trim() ? { remark: draft.remark.trim() } : {}),
       };
-      const result = await saveReception(payload);
+      const result = await saveReception(payload, userSeq);
       setSaveOk(`저장되었습니다 (RecvSeq=${result.recvSeq}, RecvNo=${result.recvNo})`);
       setDraft(emptyDraft);
     } catch (e: unknown) {
@@ -213,7 +213,7 @@ export default function ReceptionClient() {
     } finally {
       setSaving(false);
     }
-  }, [draft]);
+  }, [draft, userSeq]);
 
   const search = useCallback(async () => {
     if (!recvSeqInput.trim()) {

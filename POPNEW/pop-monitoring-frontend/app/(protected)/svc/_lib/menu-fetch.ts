@@ -28,6 +28,19 @@ export function parseMenuResponse(raw: unknown): PermittedMenu {
   };
 }
 
+/**
+ * 서버 컴포넌트 전용: 세션 쿠키(pop_sess)에서 userSeq만 뽑아온다 — 3 write 화면
+ * (reception/warranty-period/repair-result)의 page.tsx가 감사 귀속(FIX2)용으로 재사용.
+ * :3003은 무인증(LAN 신뢰)이라 브라우저가 HttpOnly 쿠키를 못 읽으므로, 세션을 읽을 수 있는
+ * 서버 컴포넌트가 값을 얻어 Client에 prop으로 내려준다. 세션 없음/검증 실패 시 0(안전 기본값
+ * — write repository가 미지정과 동일하게 처리).
+ */
+export async function getSessionUserSeq(): Promise<number> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const session = await verifySession(token);
+  return session?.userSeq ?? 0;
+}
+
 // 서버 컴포넌트 전용: 세션 → /api/svc/menu → 권한 메뉴.
 export async function getPermittedMenu(): Promise<PermittedMenu & { userName: string }> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;

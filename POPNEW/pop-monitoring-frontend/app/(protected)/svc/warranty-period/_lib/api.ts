@@ -94,16 +94,19 @@ export type WarrantyUpdateInput = {
 /**
  * 보증기간 수정 저장 — 백엔드 화면별 쓰기 게이트(SVC_WRITE_ENABLED_WARRANTY) OFF 상태라 항상 403이 온다.
  * Phase 2에서는 입력 UI만 제공하고 실제 반영은 하지 않는다(레시피 STEP D).
+ * userSeq(감사 귀속, E2 개방 전 수정 FIX2) — page.tsx가 세션에서 읽어 Client → 여기까지 내려온다.
+ * :3003은 무인증(LAN 신뢰)이라 body로 전달한다.
  */
 export async function saveWarrantyUpdate(
   assureSeq: number,
   body: WarrantyUpdateInput,
+  userSeq: number,
   apiBase: string | null,
 ): Promise<void> {
   const response = await fetch(`${apiUrl(apiBase)}/api/svc/warranty-period/${assureSeq}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, userSeq }),
   });
   if (!response.ok) {
     if (response.status === 403) throw new Error('쓰기 비활성 — 이 화면은 현재 조회 전용입니다');
@@ -113,14 +116,18 @@ export async function saveWarrantyUpdate(
 
 /**
  * 보증기간 행 삭제 — 백엔드 쓰기 게이트 OFF 상태라 항상 403이 온다(레시피 STEP D).
+ * userSeq(감사 귀속, FIX2) — DELETE는 이 화면 관례상 바디를 안 쓰므로 쿼리파라미터로 전달
+ * (백엔드 컨트롤러가 `?userSeq=`를 받음).
  */
 export async function deleteWarrantyRow(
   assureSeq: number,
+  userSeq: number,
   apiBase: string | null,
 ): Promise<void> {
-  const response = await fetch(`${apiUrl(apiBase)}/api/svc/warranty-period/${assureSeq}`, {
-    method: 'DELETE',
-  });
+  const response = await fetch(
+    `${apiUrl(apiBase)}/api/svc/warranty-period/${assureSeq}?userSeq=${userSeq}`,
+    { method: 'DELETE' },
+  );
   if (!response.ok) {
     if (response.status === 403) throw new Error('쓰기 비활성 — 이 화면은 현재 조회 전용입니다');
     throw new Error(`삭제 실패 (HTTP ${response.status})`);

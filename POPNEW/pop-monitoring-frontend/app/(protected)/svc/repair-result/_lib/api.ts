@@ -127,15 +127,17 @@ async function extractErrorMessage(r: Response): Promise<string> {
 /**
  * 처리결과 저장 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_REPAIR_RESULT, 백엔드 Task E1)가
  * OFF인 동안은 항상 403이 온다. 게이트가 열리면(별도 태스크 E2) workProgressSeq/items를
- * 반환한다.
+ * 반환한다. userSeq(감사 귀속, FIX2) — page.tsx가 세션에서 읽어 Client → 여기까지 내려온다.
+ * :3003은 무인증(LAN 신뢰)이라 body로 전달한다.
  */
 export async function submitRepairResult(
   body: RepairResultSaveInput,
+  userSeq: number,
 ): Promise<{ workProgressSeq: number; items: { workProgressSerl: number }[] }> {
   const r = await fetch(`${apiUrl()}/api/svc/repair-result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, userSeq }),
   });
   if (!r.ok) {
     throw new Error(await extractErrorMessage(r));

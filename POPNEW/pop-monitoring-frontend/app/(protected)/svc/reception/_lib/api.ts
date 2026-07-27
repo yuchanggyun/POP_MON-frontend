@@ -165,15 +165,18 @@ async function extractErrorMessage(response: Response): Promise<string> {
 /**
  * 서비스접수 저장 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_RECEPTION, 백엔드 Task E1)가 OFF인
  * 동안은 항상 403이 온다. 게이트가 열리면(별도 태스크 E2) 정상적으로 recvSeq/recvNo를 반환한다.
+ * userSeq(감사 귀속, E2 개방 전 수정 FIX2) — page.tsx가 세션에서 읽어 Client → 여기까지
+ * 내려온다. :3003은 무인증(LAN 신뢰)이라 body로 전달한다.
  */
 export async function saveReception(
   payload: ReceptionSaveInput,
+  userSeq: number,
   apiBase: string | null = null,
 ): Promise<{ recvSeq: number; recvNo: string }> {
   const response = await fetch(`${apiUrl(apiBase)}/api/svc/reception/save`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, userSeq }),
     cache: "no-store",
   });
   if (!response.ok) {

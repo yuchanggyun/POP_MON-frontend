@@ -37,7 +37,7 @@ function hasFilter(q: WarrantyQuery): boolean {
   return Object.values(q).some((v) => v !== undefined && v !== '' && v !== 0);
 }
 
-export default function Client() {
+export default function Client({ userSeq }: { userSeq: number }) {
   const [apiBase] = useState<string | null>(() =>
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('apiBase')
@@ -277,6 +277,7 @@ export default function Client() {
             key={selected.AssureSeq}
             row={selected}
             apiBase={apiBase}
+            userSeq={userSeq}
             onClose={() => setSelected(null)}
           />
         )}
@@ -288,10 +289,12 @@ export default function Client() {
 function EditPanel({
   row,
   apiBase,
+  userSeq,
   onClose,
 }: {
   row: WarrantyRow;
   apiBase: string | null;
+  userSeq: number;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -305,7 +308,7 @@ function EditPanel({
   const [notice, setNotice] = useState<string | null>(null);
 
   const updateM = useMutation({
-    mutationFn: () => saveWarrantyUpdate(row.AssureSeq, form, apiBase),
+    mutationFn: () => saveWarrantyUpdate(row.AssureSeq, form, userSeq, apiBase),
     onSuccess: () => {
       setNotice('저장되었습니다');
       void qc.invalidateQueries({ queryKey: ['svcWarrantyPeriod'] });
@@ -313,7 +316,7 @@ function EditPanel({
     onError: (e: Error) => setNotice(e.message),
   });
   const deleteM = useMutation({
-    mutationFn: () => deleteWarrantyRow(row.AssureSeq, apiBase),
+    mutationFn: () => deleteWarrantyRow(row.AssureSeq, userSeq, apiBase),
     onSuccess: () => {
       setNotice('삭제되었습니다');
       void qc.invalidateQueries({ queryKey: ['svcWarrantyPeriod'] });
