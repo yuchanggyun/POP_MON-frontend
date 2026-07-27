@@ -1,7 +1,7 @@
 // app/(protected)/svc/warranty-period/Client.tsx
 // 판매보증기간관리_evdm (PgmSeq 2002688) — 조회 + 수정 UI (쓰기 게이트 OFF, Phase 2)
 // 조회 SP evdm_SSIASAssureQuery. 수정/삭제는 evdm_SSIASAssureSave 대응 예정이나
-// 백엔드가 SVC_WRITE_ENABLED 없이는 항상 403을 반환한다 — 제출해도 실제 반영되지 않는다.
+// 백엔드가 화면별 게이트(SVC_WRITE_ENABLED_WARRANTY) 없이는 항상 403을 반환한다 — 제출해도 실제 반영되지 않는다.
 
 'use client';
 

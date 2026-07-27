@@ -2,7 +2,8 @@
 // 백엔드 /api/svc/reception 호출 + zod 경계 검증.
 // 조회 SP evdm_SSIASCustRecvQuery(마스터)/evdm_SSIASCustRecvItemQuery(시트) 원본 PascalCase
 // 컬럼을 그대로 통과시킨다(백엔드가 EXEC 결과를 매핑 없이 반환 — recipe STEP B-1).
-// 쓰기(저장)는 svc-phase2-recipe STEP D 게이트로 실제 미구현 — saveReception은 항상 403을 던진다.
+// 쓰기(저장)는 화면별 게이트(SVC_WRITE_ENABLED_RECEPTION, Task E1)로 배선되어 있으나 이
+// 태스크에서는 게이트를 켜지 않는다(env 미설정 유지) — 호출하면 항상 403이 온다.
 
 import { z } from "zod";
 
@@ -112,19 +113,72 @@ export async function fetchReception(
 }
 
 /**
- * 서비스접수 저장 — 쓰기 게이트 OFF (svc-phase2-recipe STEP D).
- * 백엔드가 항상 403을 반환한다(NET-ZERO 검증 후 별도 개방 예정). 프론트에서도 호출 전
- * 버튼을 비활성화해 실제 호출이 발생하지 않도록 한다 — 이 함수는 향후 개방 대비 스텁이다.
+ * 신규 서비스접수 저장 입력 — ReceptionWriteRepository(백엔드, Task C1)의
+ * ReceptionWriteInput과 1:1 대응. lotNo는 evdm_Tr_TSIASCustRecv 트리거가
+ * evdm_TSIASAssure(LotNo NOT NULL)에 그대로 복사하므로 필수(누락 시 트랜잭션 전체 실패).
+ */
+export type ReceptionSaveInput = {
+  custSeq: number;
+  ashClass: number;
+  asmClass: number;
+  aslClass: number;
+  recvDate: string;
+  recvTime: string;
+  recvDeptSeq: number;
+  recvEmpSeq: number;
+  reqDate: string;
+  reqTime: string;
+  reqName: string;
+  reqCall: string;
+  deptSeq: number;
+  empSeq: number;
+  chargeType: number;
+  itemSeq: number;
+  serialNo: string;
+  asState: string;
+  bizUnit: number;
+  lotNo: string;
+  remark?: string;
+};
+
+const saveResponseSchema = z.object({
+  data: z.object({
+    recvSeq: z.number(),
+    recvNo: z.string(),
+  }),
+});
+
+async function extractErrorMessage(response: Response): Promise<string> {
+  if (response.status === 403) return "쓰기 비활성 — 이 화면은 현재 조회 전용입니다";
+  const body: unknown = await response.json().catch(() => null);
+  if (
+    body !== null &&
+    typeof body === "object" &&
+    "message" in body &&
+    typeof (body as { message: unknown }).message === "string"
+  ) {
+    return (body as { message: string }).message;
+  }
+  return `저장 실패 (HTTP ${response.status})`;
+}
+
+/**
+ * 서비스접수 저장 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_RECEPTION, 백엔드 Task E1)가 OFF인
+ * 동안은 항상 403이 온다. 게이트가 열리면(별도 태스크 E2) 정상적으로 recvSeq/recvNo를 반환한다.
  */
 export async function saveReception(
-  payload: Record<string, unknown>,
+  payload: ReceptionSaveInput,
   apiBase: string | null = null,
-): Promise<never> {
+): Promise<{ recvSeq: number; recvNo: string }> {
   const response = await fetch(`${apiUrl(apiBase)}/api/svc/reception/save`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     cache: "no-store",
   });
-  throw new Error(`저장 비활성 (HTTP ${response.status})`);
+  if (!response.ok) {
+    throw new Error(await extractErrorMessage(response));
+  }
+  const body: unknown = await response.json();
+  return saveResponseSchema.parse(body).data;
 }

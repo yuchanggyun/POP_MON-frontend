@@ -2,8 +2,9 @@
 // app/(protected)/svc/repair-result/Client.tsx
 // 서비스정비처리결과 (원화면 FrmSIASCustRepairResult_evdm, PgmSeq 2003316)
 // 조회: evdm_SSIASCustWorkOrderResultQuery EXEC 직결 (RecvSeq 단일 필터).
-// 처리결과 입력: UI만 제공 — 제출은 백엔드 쓰기 게이트(SVC_WRITE_ENABLED 미설정)로 항상 차단됨.
-//   채번(WorkProgressSeq) 소스 미확인 — discovery §11, 게이트 개방 전 별도 규명 필요.
+// 처리결과 입력: 화면별 쓰기 게이트(SVC_WRITE_ENABLED_REPAIR_RESULT, 백엔드 Task E1)가 OFF인
+//   동안은 제출 시 항상 403. 이 화면은 신규 등록(workingTag='A')만 지원한다(백엔드가 그 외는
+//   400으로 거부 — D1 리뷰: 품목 U분기 SP 결함).
 
 import { useCallback, useState } from 'react';
 import { fetchRepairResult, submitRepairResult, type RepairResultRow } from './_lib/api';
@@ -42,6 +43,7 @@ type DraftEntry = {
   isFinish: string;
   finishDate: string;
   custSeq: string;
+  chargeType: string;
   workOrder: string;
   remark: string;
   workFrDate: string;
@@ -59,6 +61,7 @@ const emptyDraft: DraftEntry = {
   isFinish: '0',
   finishDate: '',
   custSeq: '',
+  chargeType: '',
   workOrder: '',
   remark: '',
   workFrDate: '',
@@ -78,6 +81,7 @@ export default function Client() {
 
   const [draft, setDraft] = useState<DraftEntry>(emptyDraft);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveOk, setSaveOk] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -106,33 +110,44 @@ export default function Client() {
       setSaveError('먼저 접수번호로 조회한 뒤 처리결과를 입력하세요.');
       return;
     }
+    if (!draft.workOrderDate || !draft.finishDate || !draft.chargeType) {
+      setSaveError('필수 입력 누락: 작업지시일 / 완료일 / 처리구분');
+      return;
+    }
     setSaving(true);
     setSaveError(null);
+    setSaveOk(null);
     try {
-      await submitRepairResult({
-        recvSeq: appliedRecvSeq,
-        workOrderDate: draft.workOrderDate.replace(/-/g, ''),
-        empSeq: Number(draft.empSeq) || 0,
-        itemSeq: Number(draft.itemSeq) || 0,
-        laborCost: Number(draft.laborCost) || 0,
-        isFinish: draft.isFinish,
-        finishDate: draft.finishDate.replace(/-/g, ''),
-        custSeq: Number(draft.custSeq) || 0,
-        workOrder: draft.workOrder,
-        remark: draft.remark,
-        workFrDate: draft.workFrDate.replace(/-/g, ''),
-        workToDate: draft.workToDate.replace(/-/g, ''),
-        workProgress: draft.workProgress,
-        workResult: draft.workResult,
-        workDueDate: draft.workDueDate.replace(/-/g, ''),
+      const result = await submitRepairResult({
+        header: {
+          workingTag: 'A',
+          recvSeq: appliedRecvSeq,
+          workOrderDate: draft.workOrderDate.replace(/-/g, ''),
+          empSeq: Number(draft.empSeq) || 0,
+          itemSeq: Number(draft.itemSeq) || 0,
+          laborCost: Number(draft.laborCost) || 0,
+          isFinish: draft.isFinish,
+          finishDate: draft.finishDate.replace(/-/g, ''),
+          chargeType: Number(draft.chargeType) || 0,
+          custSeq: Number(draft.custSeq) || 0,
+          workOrder: draft.workOrder || undefined,
+          remark: draft.remark || undefined,
+          workFrDate: draft.workFrDate.replace(/-/g, '') || undefined,
+          workToDate: draft.workToDate.replace(/-/g, '') || undefined,
+          workProgress: draft.workProgress || undefined,
+          workResult: draft.workResult || undefined,
+          workDueDate: draft.workDueDate.replace(/-/g, '') || undefined,
+        },
       });
-      // submitRepairResult는 항상 throw 하도록 배선되어 있어 이 지점에 도달하지 않는다.
+      setSaveOk(`저장되었습니다 (WorkProgressSeq=${result.workProgressSeq})`);
+      setDraft(emptyDraft);
+      void load();
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : '저장 실패');
     } finally {
       setSaving(false);
     }
-  }, [appliedRecvSeq, draft]);
+  }, [appliedRecvSeq, draft, load]);
 
   const setDraftField = (key: keyof DraftEntry) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setDraft((d) => ({ ...d, [key]: e.target.value }));
@@ -229,16 +244,17 @@ export default function Client() {
         </tbody>
       </table>
 
-      {/* 처리결과 입력 — UI만 제공, 제출은 백엔드 쓰기 게이트로 항상 차단됨 */}
+      {/* 처리결과 입력 — 신규 등록(workingTag='A') 고정. 화면별 쓰기 게이트가 OFF인 동안은
+          제출 시 서버가 항상 403으로 거부한다. */}
       <div style={{ border: '1px solid #e2e2ea', borderRadius: 6, padding: 14, maxWidth: 720 }}>
-        <h2 style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>처리결과 입력</h2>
+        <h2 style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>처리결과 입력 (신규 등록)</h2>
         <p style={{ fontSize: 11, color: '#a15c00', marginBottom: 10 }}>
-          ⚠ 쓰기 게이트 비활성 상태입니다. 저장을 시도하면 서버가 403으로 거부합니다
-          (채번 소스 미확인 — 게이트 개방 전 별도 규명 필요).
+          ⚠ 서버 쓰기 게이트(SVC_WRITE_ENABLED_REPAIR_RESULT)가 꺼져 있는 동안은 저장을 시도하면
+          항상 403으로 거부됩니다. 이 화면은 신규 등록만 지원합니다(수정/삭제 미지원).
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
           <label>
-            <span style={fieldLabelStyle}>작업지시일</span>
+            <span style={fieldLabelStyle}>작업지시일 *</span>
             <input type="date" style={inputStyle} value={draft.workOrderDate} onChange={setDraftField('workOrderDate')} />
           </label>
           <label>
@@ -261,12 +277,16 @@ export default function Client() {
             </select>
           </label>
           <label>
-            <span style={fieldLabelStyle}>완료일</span>
+            <span style={fieldLabelStyle}>완료일 *</span>
             <input type="date" style={inputStyle} value={draft.finishDate} onChange={setDraftField('finishDate')} />
           </label>
           <label>
             <span style={fieldLabelStyle}>고객(CustSeq)</span>
             <input type="number" style={inputStyle} value={draft.custSeq} onChange={setDraftField('custSeq')} />
+          </label>
+          <label>
+            <span style={fieldLabelStyle}>처리구분(ChargeType) *</span>
+            <input type="number" style={inputStyle} value={draft.chargeType} onChange={setDraftField('chargeType')} />
           </label>
           <label>
             <span style={fieldLabelStyle}>작업기간(시작)</span>
@@ -298,6 +318,7 @@ export default function Client() {
           </label>
         </div>
         {saveError && <div style={{ color: '#c00', marginTop: 10, fontSize: 12 }}>⚠ {saveError}</div>}
+        {saveOk && <div style={{ color: '#177245', marginTop: 10, fontSize: 12 }}>{saveOk}</div>}
         <button style={{ marginTop: 10 }} onClick={() => void onSave()} disabled={saving}>
           {saving ? '저장 시도중…' : '저장'}
         </button>

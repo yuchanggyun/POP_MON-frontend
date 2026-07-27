@@ -92,7 +92,7 @@ export type WarrantyUpdateInput = {
 };
 
 /**
- * 보증기간 수정 저장 — 백엔드 쓰기 게이트(SVC_WRITE_ENABLED) OFF 상태라 항상 403이 온다.
+ * 보증기간 수정 저장 — 백엔드 화면별 쓰기 게이트(SVC_WRITE_ENABLED_WARRANTY) OFF 상태라 항상 403이 온다.
  * Phase 2에서는 입력 UI만 제공하고 실제 반영은 하지 않는다(레시피 STEP D).
  */
 export async function saveWarrantyUpdate(

@@ -66,21 +66,80 @@ export async function fetchRepairResult(
 }
 
 /**
- * 처리결과 저장 시도 — STEP D 쓰기 게이트.
- * 백엔드가 항상 403(ForbiddenException)을 던지도록 배선되어 있다
- * (SVC_WRITE_ENABLED 미설정 + 채번 소스 미확인, discovery §11).
- * 이 함수는 게이트 배선을 프론트에서 실증하기 위한 것 — 성공 응답을 기대하지 않는다.
+ * 헤더 입력 — RepairResultWriteRepository(백엔드, Task D1)의 RepairResultHeaderInput과
+ * 1:1 대응. workingTag는 이 화면에서 'A'(신규)로 고정한다 — D1 리뷰: 품목 ItemSave의
+ * UPDATE 분기('U')는 DataBlock3에 없는 컬럼을 참조해 SQL 에러 위험이 있어 백엔드
+ * 컨트롤러가 'A' 외에는 400으로 거부한다.
  */
-export async function submitRepairResult(body: Record<string, unknown>): Promise<never> {
-  const r = await fetch(`${apiUrl()}/api/svc/repair-result`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+export type RepairResultHeaderInput = {
+  workingTag: 'A';
+  recvSeq: number;
+  workOrderDate: string;
+  empSeq: number;
+  itemSeq: number;
+  laborCost: number;
+  isFinish: string;
+  finishDate: string;
+  chargeType: number;
+  custSeq: number;
+  workOrder?: string;
+  remark?: string;
+  workFrDate?: string;
+  workToDate?: string;
+  workProgress?: string;
+  workResult?: string;
+  workDueDate?: string;
+};
+
+export type RepairResultItemInput = {
+  workingTag: 'A';
+  itemSeq: number;
+  qty: number;
+  price: number;
+  curAmt: number;
+  curVat: number;
+  totalAmt: number;
+  umOutType: number;
+};
+
+export type RepairResultSaveInput = {
+  header: RepairResultHeaderInput;
+  items?: RepairResultItemInput[];
+};
+
+const saveResponseSchema = z.object({
+  data: z.object({
+    workProgressSeq: z.number(),
+    items: z.array(z.object({ workProgressSerl: z.number() })),
+  }),
+});
+
+async function extractErrorMessage(r: Response): Promise<string> {
+  if (r.status === 403) return '쓰기 비활성 — 이 화면은 현재 조회 전용입니다';
   const j: unknown = await r.json().catch(() => ({}));
   const message =
     typeof j === 'object' && j !== null && 'message' in j && typeof j.message === 'string'
       ? j.message
       : `저장 실패 (HTTP ${r.status})`;
-  throw new Error(message);
+  return message;
+}
+
+/**
+ * 처리결과 저장 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_REPAIR_RESULT, 백엔드 Task E1)가
+ * OFF인 동안은 항상 403이 온다. 게이트가 열리면(별도 태스크 E2) workProgressSeq/items를
+ * 반환한다.
+ */
+export async function submitRepairResult(
+  body: RepairResultSaveInput,
+): Promise<{ workProgressSeq: number; items: { workProgressSerl: number }[] }> {
+  const r = await fetch(`${apiUrl()}/api/svc/repair-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) {
+    throw new Error(await extractErrorMessage(r));
+  }
+  const j: unknown = await r.json();
+  return saveResponseSchema.parse(j).data;
 }
