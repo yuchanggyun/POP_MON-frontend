@@ -1,0 +1,18 @@
+/* frontend/pages/bom-hub-order-result/BomHubOrderResult.module.css — 소형 단일 그리드 화면(경량, ERP method 5/control 10) */
+.layout { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 24px); padding: 12px; }
+.filterBar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 10px; border: 1px solid #d9dee5; border-radius: 6px; background: #f7f9fb; }
+.filterBar button { border: 1px solid #1660c9; background: #1660c9; color: #fff; border-radius: 4px; padding: 6px 16px; font-weight: 700; cursor: pointer; }
+.filterBar button:disabled { background: #aab2bd; border-color: #aab2bd; cursor: not-allowed; }
+.metaBar { font-size: 13px; color: #556; }
+.gridWrap { flex: 1; overflow: auto; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; }
+.grid { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+.grid th { position: sticky; top: 0; background: #eef2f6; border: 1px solid #d9dee5; padding: 4px 8px; white-space: nowrap; }
+.grid th:first-child, .grid td:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
+.grid th:first-child { background: #eef2f6; z-index: 2; }
+.grid td { border: 1px solid #e6eaef; padding: 3px 8px; white-space: nowrap; }
+.num { text-align: right; }
+.loading { padding: 24px; text-align: center; color: #556; }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid #d9dee5; border-top-color: #1660c9; border-radius: 50%; animation: bhorspin 0.9s linear infinite; margin-right: 8px; vertical-align: -4px; }
+@keyframes bhorspin { to { transform: rotate(360deg); } }
+.error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
+.empty { padding: 24px; text-align: center; color: #889; }
