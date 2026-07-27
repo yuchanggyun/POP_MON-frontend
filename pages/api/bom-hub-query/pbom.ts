@@ -1,8 +1,9 @@
 // GET /api/bom-hub-query/pbom?division=&companySeq=&bizUnit=&specSeq=&specSerl=&orderInfoSeq= — 사업부별 PBOM
 // 소요자재 그리드 조회. READ-ONLY. 무캐시(항상 최신).
-// Phase 2 scope: division=cp만 실호출 가능(read-only 확정, discovery doc §CP). general(tbd)/clamp(web-copy pending)는
-// lib(DIVISION_SP)에서 아직 웹 호출 불가로 표시돼 있고, 이 라우트는 그 상태를 EXEC 이전에 미리 확인해 500이 아닌
-// 409 DIVISION_PENDING으로 명확히 응답한다(원본 SP로 폴백하거나 다른 SP를 지어내 호출하지 않는다).
+// Phase 2 scope: division=cp만 실호출 가능(read-only 확정, discovery doc §CP).
+// Phase 3(clamp 활성화, 2026-07-27): clamp도 _WEB 배포+검증 완료로 실호출 가능(pending=false).
+// general(tbd)만 lib(DIVISION_SP)에서 아직 웹 호출 불가로 표시돼 있고, 이 라우트는 그 상태를 EXEC 이전에 미리 확인해
+// 500이 아닌 409 DIVISION_PENDING으로 명확히 응답한다(원본 SP로 폴백하거나 다른 SP를 지어내 호출하지 않는다).
 //
 // ⚠ SpecSerl 핸드오프: CP의 주 SP(EVDM_SPDGroupStructure_CP_PBOMQuery)는 serial-based 5필드
 // (CompanySeq/BizUnit/SpecSeq/SpecSerl/OrderInfoSeq)를 요구한다. 2026-07-26 실측(probe:

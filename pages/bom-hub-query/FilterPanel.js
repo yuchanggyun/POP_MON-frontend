@@ -1,5 +1,6 @@
 // 사업부 셀렉터(DivisionBar) + 좌측 패널(사업부문/차종/생산계획/관리그룹). 조회 전용.
 // 원본 bom-hub/FilterPanel.js 복사·확장 — 관리그룹(SpecSerl) 리스트 섹션 추가(Phase 3 STEP 0 확정 드릴).
+// 버튼 disabled는 DIVISION_SP[key].pending(=cfg 없음|sp 없음|pending true)에서 파생 — 클램프는 _WEB 배포 완료로 자동 활성화됨.
 // ⚠ CP 주 SP(EVDM_SPDGroupStructure_CP_PBOMQuery)는 PO필터(구매대상/구매중단제외/누적조회/구매진행상황)를
 // 입력으로 받지 않는다(discovery doc·bomHubQueryCodes.mjs 실측) — 원본 bom-hub의 FilterBar는 이식하지 않는다.
 import styles from './BomHubQuery.module.css';

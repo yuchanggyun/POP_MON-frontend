@@ -2,7 +2,8 @@
 // Phase 3 STEP 0 확정 드릴: 사양(SpecSeq) → 주문(OrderInfoSeq, 기존 order-info 재사용, 필수) →
 // 관리그룹(SpecSerl, Evdm_TPDSpecD 신규) → PBOM. 근거: lib/__smoke__/bomHubQueryPhase3DrillModel.probe.mjs
 // (2026-07-27) — OrderInfoSeq=0 호출 시 0행(주문 무관 뷰 불가), 실 OrderInfoSeq+정합 SpecSerl 조합만 데이터 반환.
-// 사업부 셀렉터는 CP만 활성 — 나머지는 DIVISION_SP[key].pending===true(준비중, _WEB 배포 대기).
+// 사업부 셀렉터는 CP·클램프 활성 — 일반은 아직 DIVISION_SP[key].pending===true(준비중, 주 SP 미확정).
+// 클램프는 web-copy 전략(strategy==='web-copy')이라 "이미 생성된 PBOM만 표시"(자동 생성 없음) 배너를 노출한다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
 import styles from './BomHubQuery.module.css';
@@ -165,6 +166,11 @@ export default function BomHubQueryPage() {
             groups={groups} selectedGroup={selectedGroup} onGroup={onGroup} />
         </div>
         <div className={styles.rightPane}>
+          {DIVISION_SP[division]?.strategy === 'web-copy' && (
+            <div className={styles.webCopyNotice}>
+              이미 생성된 PBOM만 표시됩니다 (조회 시 자동 생성하지 않음)
+            </div>
+          )}
           {meta && bomRows && !loading && !error && (
             <div>총 {meta.rowCount.toLocaleString()}행 · 조회 {Math.round(meta.elapsedMs / 100) / 10}s
               {selectedOrder ? ` · ${selectedOrder.ModelName}/${selectedOrder.SerialNo}` : ''}
