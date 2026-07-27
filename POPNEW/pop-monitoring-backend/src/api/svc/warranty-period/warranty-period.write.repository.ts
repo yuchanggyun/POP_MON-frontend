@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
 import { runInTx, execSp as realExecSp } from '../_shared/write-tx';
@@ -61,6 +61,26 @@ export class WarrantyWriteRepository {
     input: WarrantyWriteInput,
     opts: { rollbackOnly?: boolean } = {},
   ): Promise<{ ok: boolean }> {
+    // 가드(리뷰 반영): Save SP의 UPDATE는 전체-대체(부분 PATCH 아님) — 5필드 중 하나라도
+    // 생략(undefined)되면 write() 아래 로직이 `?? ''`/`?? '0'`으로 조용히 기본값을 채워
+    // 실 데이터를 blank/NULL로 손상시킬 수 있다(실측 확인, report §STEP0 발견4). 트랜잭션을
+    // 열기 전에 즉시 거부한다. 빈 문자열('')은 사용자가 명시적으로 비운 것이므로 허용 —
+    // undefined(누락)만 거부한다.
+    if (input.mode === 'update') {
+      const required: [string, string | undefined][] = [
+        ['assureDateFr', input.assureDateFr],
+        ['assureDateTo', input.assureDateTo],
+        ['remark', input.remark],
+        ['buyerSellDate', input.buyerSellDate],
+        ['buyerCustSeq', input.buyerCustSeq],
+      ];
+      const missing = required.filter(([, v]) => v === undefined).map(([k]) => k);
+      if (missing.length > 0) {
+        throw new BadRequestException(
+          `update는 전체 필드 필수: assureDateFr,assureDateTo,remark,buyerSellDate,buyerCustSeq (누락: ${missing.join(',')})`,
+        );
+      }
+    }
     const execSp = this.deps.execSp ?? realExecSp;
     return runInTx(
       this.mssql,
