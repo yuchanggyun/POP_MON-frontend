@@ -1,7 +1,7 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ProcSpecService } from './proc-spec.service';
+import type { SaveBody } from './proc-spec.service';
 
-// GET 전용(Task 2). 저장 @Post('/save')는 Task 3에서 추가.
 @Controller('/api/pop/base/proc-spec')
 export class ProcSpecController {
   constructor(private readonly service: ProcSpecService) {}
@@ -22,4 +22,7 @@ export class ProcSpecController {
   lookups() { return this.service.lookups(); }
   @Get('/spec-detail')
   specDetail(@Query('specSeq') specSeq = '0') { return this.service.specDetail(Number(specSeq)); }
+
+  @Post('/save')
+  save(@Body() body: SaveBody) { return this.service.save(body); }
 }

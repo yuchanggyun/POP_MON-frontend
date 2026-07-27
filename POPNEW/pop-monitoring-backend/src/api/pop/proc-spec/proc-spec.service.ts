@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { MetaCrudExecutor, WriteChainResult } from '../meta-crud/meta-crud.executor';
 import { PROC_SPEC_REGISTRY } from './proc-spec.registry';
 import { ProcSpecRepository, LookupRow, SpecDetailRow } from './proc-spec.repository';
+import { validateSaveRows } from './dto/save.dto';
 
-// SaveBody/SaveResult/save()는 Task 3에서 추가(dto/save.dto.ts 생성 후).
 export interface SaveBody { rows?: unknown; }
 export interface SaveResult { ok: boolean; result: WriteChainResult | null; }
 
@@ -47,7 +47,18 @@ export class ProcSpecService {
     return specSeq > 0 ? this.repo.listSpecDetail(specSeq) : [];
   }
 
-  // save()는 Task 3에서 추가.
+  /** SP evdm_SPDPOPTempSpecSave — per-row WorkingTag(A/U/D)로 D/U/A 판단. */
+  async save(body: SaveBody): Promise<SaveResult> {
+    this.assertWriteEnabled(); // 403 선차단
+    const rows = validateSaveRows(body?.rows ?? []); // 경계검증 + 빈행/중복 제거
+    const userSeq = this.writeUserSeq();
+    if (rows.length === 0) return { ok: true, result: null }; // 저장할 유효행 없음
+    const result = await this.executor.execWriteChain(
+      PROC_SPEC_REGISTRY, 'save',
+      rows as unknown as Record<string, unknown>[], userSeq,
+    );
+    return { ok: result.ok, result };
+  }
 
   private assertWriteEnabled(): void {
     if (this.config.get<string>(PROC_SPEC_REGISTRY.writeGateEnvKey) !== 'true') {
