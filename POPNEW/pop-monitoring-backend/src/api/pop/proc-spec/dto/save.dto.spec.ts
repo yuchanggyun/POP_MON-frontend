@@ -9,4 +9,5 @@ describe('validateSaveRows', () => {
   it('4키 중복 거부', () => { expect(() => validateSaveRows([base, { ...base, ControlNo: '8' }])).toThrow(); });
   it('WorkingTag 불허값 거부', () => { expect(() => validateSaveRows([{ ...base, WorkingTag: 'X' }])).toThrow(); });
   it('D행은 키만으로 통과(ControlNo 0이어도)', () => { expect(validateSaveRows([{ ...base, WorkingTag: 'D', ControlNo: '0' }])).toHaveLength(1); });
+  it('MINDATE 입력값이 출력행에 유지됨', () => { expect(validateSaveRows([{ ...base, MINDATE: '20250101' }])[0].MINDATE).toBe('20250101'); });
 });

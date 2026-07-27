@@ -142,7 +142,7 @@ export default function Client() {
     const p = procType.rows.find((r) => r.key === procSel); if (!p) return;
     detail.addRow({
       TemplateSeq: p.data.TemplateSeq, ProcTypeSeq: p.data.ProcTypeSeq, SpecSeq: p.data.SpecSeq,
-      BizUnit: p.data.BizUnit, ProcTypeName: p.data.ProcTypeName, MinDate: p.data.MINDATE ?? "",
+      BizUnit: p.data.BizUnit, ProcTypeName: p.data.ProcTypeName, MINDATE: p.data.MINDATE ?? "",
       SpecSerl: 0, ControlNo: "0", SpecDetailName: "", SpecDetailNameK: "", CHK_YN: "0", Remark: "",
     });
   };
@@ -164,7 +164,7 @@ export default function Client() {
         TemplateSeq: Number(r.data.TemplateSeq ?? 0), ProcTypeSeq: Number(r.data.ProcTypeSeq ?? 0),
         SpecSeq: Number(r.data.SpecSeq ?? 0), SpecSerl: Number(r.data.SpecSerl ?? 0),
         BizUnit: Number(r.data.BizUnit ?? 0), ControlNo: String(r.data.ControlNo ?? ""),
-        MinDate: String(r.data.MinDate ?? r.data.MINDATE ?? ""), ProcTypeName: String(r.data.ProcTypeName ?? ""),
+        MINDATE: String(r.data.MINDATE ?? r.data.MinDate ?? ""), ProcTypeName: String(r.data.ProcTypeName ?? ""),
         SpecDetailName: String(r.data.SpecDetailName ?? ""), SpecDetailNameK: String(r.data.SpecDetailNameK ?? ""),
         CHK_YN: String(r.data.CHK_YN ?? "0"), Remark: String(r.data.Remark ?? ""),
       }));

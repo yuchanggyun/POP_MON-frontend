@@ -5,7 +5,7 @@ import { BadRequestException } from '@nestjs/common';
 export interface SaveRow {
   WorkingTag: 'A' | 'U' | 'D';
   TemplateSeq: number; ProcTypeSeq: number; SpecSeq: number; SpecSerl: number;
-  BizUnit: number; ControlNo: string; MinDate: string; ProcTypeName: string;
+  BizUnit: number; ControlNo: string; MINDATE: string; ProcTypeName: string;
   SpecDetailName: string; SpecDetailNameK: string; CHK_YN: string; Remark: string;
 }
 const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -36,7 +36,7 @@ export function validateSaveRows(input: unknown): SaveRow[] {
     out.push({
       WorkingTag: tag as 'A' | 'U' | 'D',
       TemplateSeq: templateSeq, ProcTypeSeq: procTypeSeq, SpecSeq: specSeq, SpecSerl: specSerl,
-      BizUnit: num(r.BizUnit), ControlNo: text(r.ControlNo), MinDate: text(r.MinDate),
+      BizUnit: num(r.BizUnit), ControlNo: text(r.ControlNo), MINDATE: text(r.MINDATE ?? r.MinDate),
       ProcTypeName: text(r.ProcTypeName), SpecDetailName: text(r.SpecDetailName),
       SpecDetailNameK: text(r.SpecDetailNameK), CHK_YN: text(r.CHK_YN), Remark: text(r.Remark),
     });
