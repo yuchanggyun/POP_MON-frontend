@@ -1,6 +1,7 @@
 import { Body, Controller, ForbiddenException, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SvcReceptionService } from './reception.service';
+import type { ReceptionWriteInput } from './reception.write.repository';
 
 @ApiTags('SVC reception')
 @Controller('/api/svc/reception')
@@ -15,16 +16,17 @@ export class SvcReceptionController {
   }
 
   /**
-   * 서비스접수 저장 — 쓰기 게이트 OFF (svc-phase2-recipe STEP D).
-   * NET-ZERO 검증 전까지 실제 INSERT/UPDATE 구현·실행 금지. 게이트 활성화 전에는 항상 403.
+   * 서비스접수 저장 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_RECEPTION). 미설정 시 403(현행 유지,
+   * Task E1). 통과 시 service.save → ReceptionWriteRepository(Task C1, Check→Save 2단 EXEC,
+   * evdm_Tr_TSIASCustRecv 트리거로 보증기간행 연쇄 생성)로 위임. ⚠이 태스크에서는 게이트를
+   * 켜지 않는다(env 미설정 유지) — 실 개방은 별도 태스크(E2, 사용자 재확인) 소관.
    */
   @Post('/save')
-  @ApiOperation({ summary: '서비스접수 저장 (쓰기 게이트 OFF — 미구현)' })
-  save(@Body() _dto: Record<string, unknown>) {
-    if (!process.env.SVC_WRITE_ENABLED) {
-      throw new ForbiddenException('쓰기 비활성');
+  @ApiOperation({ summary: '서비스접수 저장 (화면별 쓰기 게이트)' })
+  save(@Body() body: ReceptionWriteInput) {
+    if (!process.env.SVC_WRITE_ENABLED_RECEPTION) {
+      throw new ForbiddenException('서비스접수 쓰기 비활성');
     }
-    // NET-ZERO 검증 후 별도 개방 — 실제 저장 로직은 여기 구현하지 않는다.
-    throw new ForbiddenException('쓰기 비활성');
+    return this.service.save(body);
   }
 }

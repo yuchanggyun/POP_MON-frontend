@@ -24,28 +24,30 @@ export class SvcWarrantyPeriodController {
   }
 
   /**
-   * 보증기간 수정 — Phase 2 쓰기 게이트 OFF. evdm_SSIASAssureSave의 UPDATE 분기
-   * (AssureDateFr/To, Remark, BuyerSellDate, BuyerCustSeq)에 대응 예정.
-   * 실제 UPDATE는 구현·실행하지 않는다 — 게이트 개방은 NET-ZERO 검증 후 별도 태스크.
+   * 보증기간 수정 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_WARRANTY, Task E1). 미설정 시
+   * 403(현행 유지). 통과 시 service.update(Task B1, evdm_SSIASAssureSave UPDATE 분기)로
+   * 위임 — dto 5필드(AssureDateFr/To·Remark·BuyerSellDate·BuyerCustSeq)는 전체-대체
+   * semantics이므로 write repository가 누락 필드를 400으로 거부한다. ⚠이 태스크에서는
+   * 게이트를 켜지 않는다(env 미설정 유지).
    */
   @Put(':assureSeq')
   update(
     @Param('assureSeq', ParseIntPipe) assureSeq: number,
     @Body() body: UpdateWarrantyDto,
   ) {
-    if (!process.env.SVC_WRITE_ENABLED) {
+    if (!process.env.SVC_WRITE_ENABLED_WARRANTY) {
       throw new ForbiddenException('쓰기 비활성');
     }
     return this.service.update(assureSeq, body);
   }
 
   /**
-   * 보증기간 행 삭제 — Phase 2 쓰기 게이트 OFF. evdm_SSIASAssureSave의 DELETE 분기 대응 예정.
-   * 실제 DELETE는 구현·실행하지 않는다.
+   * 보증기간 행 삭제 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_WARRANTY, Task E1). 통과 시
+   * service.remove(Task B1, evdm_SSIASAssureSave DELETE 분기)로 위임.
    */
   @Delete(':assureSeq')
   remove(@Param('assureSeq', ParseIntPipe) assureSeq: number) {
-    if (!process.env.SVC_WRITE_ENABLED) {
+    if (!process.env.SVC_WRITE_ENABLED_WARRANTY) {
       throw new ForbiddenException('쓰기 비활성');
     }
     return this.service.remove(assureSeq);
