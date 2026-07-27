@@ -1,9 +1,10 @@
 import { SvcRepairResultService } from './repair-result.service';
 import { RepairResultRow } from './repair-result.repository';
 
-function makeService(query = jest.fn()) {
+function makeService(query = jest.fn(), write = jest.fn()) {
   const repo = { query };
-  return new SvcRepairResultService(repo as never);
+  const writeRepo = { write };
+  return new SvcRepairResultService(repo as never, writeRepo as never);
 }
 
 const sampleRow: RepairResultRow = {
@@ -57,5 +58,16 @@ describe('SvcRepairResultService', () => {
     const result = await svc.list({ recvSeq: 999999 });
 
     expect(result).toEqual({ total: 0, rows: [] });
+  });
+
+  it('save: writeRepo.write에 그대로 위임(Task D1)', async () => {
+    const write = jest.fn().mockResolvedValue({ workProgressSeq: 15, items: [] });
+    const svc = makeService(jest.fn(), write);
+    const input = { header: { workingTag: 'A' as const, recvSeq: 1 } } as never;
+
+    const result = await svc.save(input);
+
+    expect(write).toHaveBeenCalledWith(input);
+    expect(result).toEqual({ workProgressSeq: 15, items: [] });
   });
 });
