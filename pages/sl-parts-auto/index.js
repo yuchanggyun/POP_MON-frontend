@@ -7,14 +7,16 @@ import styles from './SlPartsAuto.module.css';
 // run API 결과 최상위 status 코드 → 표시 라벨(run.ts/slPartsAutoRun.mjs runInvoiceStep 정본).
 // 이 값은 항상 Step1(명세서) 결과 그대로다(하위호환) — O=성공, F=실패(사유는 reason),
 // S=SKIP(재조회 시점 판정 변경), R=RESUME(백로그 소진·이미 처리됨 또는 Step2 재개 시도).
-// 단계별(명세서/출고) 상세는 아래 결과 표(steps[] 기반, buildResultRows)에서 별도 렌더한다.
+// 단계별(명세서/출고/계산서) 상세는 아래 결과 표(steps[] 기반, buildResultRows)에서 별도 렌더한다.
 
-// ─── [Phase 3 Task 5] steps[] → 수주×단계(명세서/출고) 표시용 순수 뷰모델 ─────────────────
+// ─── [Phase 3 Task 5, Phase 4 Task 5 확장] steps[] → 수주×단계(명세서/출고/계산서) 표시용
+//   순수 뷰모델 ─────────────────────────────────────────────────────────────────
 // 이 화면(index.js) 전용 로컬 헬퍼 — 경로한정 커밋 범위(pages/sl-parts-auto/ +
 // pages/api/sl-parts-auto/targets.ts만) 때문에 lib/에 별도 모듈로 분리하지 않고 인라인한다.
-// 정본(shape): lib/slPartsAutoRun.mjs `runInvoiceStep` JSDoc — results[].steps는
-//   `{step:1|2, status:('O'|'F'|'S'|'R'), invoiceSeq?, invoiceNo?, reason?}` 배열이고, 이 수주에서
-//   "실제 시도된" 스텝만 담는다(Step1 실패/스킵이면 Step2 항목 자체가 없음 — steps.length===1).
+// 정본(shape): lib/slPartsAutoRun.mjs `runInvoiceStep`/`attemptStep3` JSDoc — results[].steps는
+//   `{step:1|2|3, status:('O'|'F'|'S'|'R'), invoiceSeq?, invoiceNo?, billSeq?, billNo?, reason?}`
+//   배열이고, 이 수주에서 "실제 시도된" 스텝만 담는다(Step1 실패/스킵이면 Step2/Step3 항목 자체가
+//   없음 — steps.length===1).
 // 이 순수 변환 로직은 아래 조합으로 유닛 검증 완료(개발 중 임시 node:test로 O/F/S/R × 시도유무
 // 전 조합 확인 — 결과 렌더 함수를 실행 API에 fake 데이터로 태우지 않는다는 브리프 제약을 지키기
 // 위해 임시 스크립트로 격리 검증했다. 커밋 대상은 아래 최종본뿐이다).
@@ -36,7 +38,7 @@ function pickStep(steps, stepNo) {
 function buildStepCell(stepEntry) {
   if (!stepEntry) {
     return {
-      attempted: false, statusCode: null, label: '—', invoiceNo: null, reason: null,
+      attempted: false, statusCode: null, label: '—', invoiceNo: null, billNo: null, reason: null,
     };
   }
   return {
@@ -44,14 +46,17 @@ function buildStepCell(stepEntry) {
     statusCode: stepEntry.status ?? null,
     label: stepStatusLabel(stepEntry.status),
     invoiceNo: stepEntry.invoiceNo ?? null,
+    // [Phase 4 Task 5] Step3(계산서) 성공 시 attemptStep3가 담아주는 billNo — 담당자가 ERP에서
+    // 바로 조회할 수 있도록 명세서번호(invoiceNo)와 동형으로 노출한다.
+    billNo: stepEntry.billNo ?? null,
     reason: stepEntry.reason ?? null,
   };
 }
 
 /**
  * run API 결과 1건(steps 포함, handleRun이 orderNo를 이미 병합한 형태) → 표 렌더용 뷰모델.
- * Step1(명세서)/Step2(출고확정)이 각각 시도되지 않았으면(steps에 항목 없음) attempted:false로
- * 표시한다(라벨 '—') — 시도조차 안 된 것과 시도 후 SKIP('S')은 의미가 다르다.
+ * Step1(명세서)/Step2(출고확정)/Step3(계산서)이 각각 시도되지 않았으면(steps에 항목 없음)
+ * attempted:false로 표시한다(라벨 '—') — 시도조차 안 된 것과 시도 후 SKIP('S')은 의미가 다르다.
  */
 function buildResultRow(result) {
   const r = result ?? {};
@@ -60,6 +65,7 @@ function buildResultRow(result) {
     orderNo: r.orderNo ?? r.orderSeq,
     invoice: buildStepCell(pickStep(r.steps, 1)),
     delv: buildStepCell(pickStep(r.steps, 2)),
+    bill: buildStepCell(pickStep(r.steps, 3)),
   };
 }
 
@@ -68,12 +74,24 @@ function buildResultRows(results) {
   return Array.isArray(results) ? results.map(buildResultRow) : [];
 }
 
-/** 게이트 조합 → [일괄 진행] 버튼 라벨/툴팁에 표기할 "개방 단계" 문구. */
-function gateScopeLabel({ invoice, delv } = {}) {
-  if (invoice && delv) return '명세서+출고';
-  if (invoice) return '명세서까지';
-  if (delv) return '출고만(재개 대상)';
-  return '없음';
+/**
+ * 게이트 조합 → [일괄 진행] 버튼 라벨/툴팁에 표기할 "개방 단계" 문구.
+ * [Phase 4 Task 5] bill(계산서) 게이트 추가 — invoice와 함께 열려있으면 이름을 이어붙이고
+ * (예: '명세서+출고+계산서'), invoice가 닫혀있는데 delv/bill만 열려있으면 재개 대상 문구로
+ * 표기한다(delv 단독 케이스는 기존 문구 '출고만(재개 대상)'을 그대로 보존).
+ */
+function gateScopeLabel({ invoice, delv, bill } = {}) {
+  const nonInvoiceOpen = [];
+  if (delv) nonInvoiceOpen.push('출고');
+  if (bill) nonInvoiceOpen.push('계산서');
+
+  if (invoice) {
+    if (nonInvoiceOpen.length === 0) return '명세서까지';
+    return ['명세서', ...nonInvoiceOpen].join('+');
+  }
+  if (nonInvoiceOpen.length === 0) return '없음';
+  if (nonInvoiceOpen.length === 1) return `${nonInvoiceOpen[0]}만(재개 대상)`;
+  return `${nonInvoiceOpen.join('+')}(재개 대상)`;
 }
 
 // 단계별(steps[].status) 배지 색상 — TargetGrid의 배지 3색 규약(styles.badgeOk 등)과 동형,
@@ -126,18 +144,25 @@ export default function SlPartsAutoPage() {
   // 브리프 지시대로 변경하지 않는다.
   const gateInvoice = !!meta?.gates?.invoice;
   const gateDelv = !!meta?.gates?.delv;
+  // [Phase 4 Task 5] bill(계산서) 게이트 표시 추가 — 표시/툴팁 전용, 버튼 활성화 조건은
+  // 브리프 지시대로 그대로(명세서 게이트 기준) 둔다.
+  const gateBill = !!meta?.gates?.bill;
   const gateOpen = gateInvoice;
   const runDisabled = selected.size === 0 || !gateOpen || running;
-  const scopeLabel = gateScopeLabel({ invoice: gateInvoice, delv: gateDelv });
+  const scopeLabel = gateScopeLabel({ invoice: gateInvoice, delv: gateDelv, bill: gateBill });
 
   let runBtnTitle = '';
   if (running) runBtnTitle = '처리 중입니다…';
   else if (!gateOpen) {
-    // [Phase 3 Task 5] 명세서 게이트 OFF일 때도 출고 게이트 상태를 함께 알려준다 — delv만 켜져
-    // 있으면(부분 개방) 이 화면에서 선택 가능한 신규 수주는 진행되지 않고, 이미 존재하는 미출고
-    // 명세서의 재개(resume)만 서버 배치에서 처리된다는 뜻이라 사용자가 혼동하지 않도록 명시한다.
-    runBtnTitle = gateDelv
-      ? '명세서 게이트(SL_PARTS_AUTO_WRITE_INVOICE) OFF — 신규 명세서 생성은 비활성입니다. 출고확정 게이트만 열려 있어 재개 대상(기존 미출고 명세서)만 자동 처리됩니다.'
+    // [Phase 3 Task 5, Phase 4 Task 5 확장] 명세서 게이트 OFF일 때도 출고/계산서 게이트 상태를
+    // 함께 알려준다 — delv/bill만 켜져 있으면(부분 개방) 이 화면에서 선택 가능한 신규 수주는
+    // 진행되지 않고, 이미 존재하는 재개 대상만 서버 배치에서 처리된다는 뜻이라 사용자가 혼동하지
+    // 않도록 명시한다.
+    const resumeOpen = [];
+    if (gateDelv) resumeOpen.push('출고확정');
+    if (gateBill) resumeOpen.push('계산서');
+    runBtnTitle = resumeOpen.length > 0
+      ? `명세서 게이트(SL_PARTS_AUTO_WRITE_INVOICE) OFF — 신규 명세서 생성은 비활성입니다. ${resumeOpen.join('/')} 게이트만 열려 있어 재개 대상(기존 처리 건)만 자동 처리됩니다.`
       : '쓰기 게이트 OFF — 일괄 진행은 Phase 2(거래명세서 실행기)에서 활성화됩니다';
   } else if (selected.size === 0) runBtnTitle = '진행할 수주를 먼저 선택하세요';
   else runBtnTitle = `개방 단계: ${scopeLabel} — 선택한 ${selected.size}건을 진행합니다`;
@@ -192,13 +217,16 @@ export default function SlPartsAutoPage() {
       )}
 
       {meta?.gates && (
-        // [Phase 3 Task 5] 게이트 상태를 화면에 명시 노출 — 버튼 disabled 이유를 툴팁 호버 없이도
-        // 바로 확인할 수 있게 한다(meta.gates.delv는 이번 태스크에서 targets.ts에 신규 추가).
+        // [Phase 3 Task 5, Phase 4 Task 5 확장] 게이트 상태를 화면에 명시 노출 — 버튼 disabled
+        // 이유를 툴팁 호버 없이도 바로 확인할 수 있게 한다(meta.gates.bill은 이번 태스크에서
+        // targets.ts에 신규 추가, isPartsAutoBillWriteEnabled 재사용).
         <p className={styles.gateStatus}>
           게이트 — 명세서:{' '}
           <span className={gateInvoice ? styles.gateOn : styles.gateOff}>{gateInvoice ? '열림' : '닫힘'}</span>
           {' '}· 출고확정:{' '}
           <span className={gateDelv ? styles.gateOn : styles.gateOff}>{gateDelv ? '열림' : '닫힘'}</span>
+          {' '}· 계산서:{' '}
+          <span className={gateBill ? styles.gateOn : styles.gateOff}>{gateBill ? '열림' : '닫힘'}</span>
         </p>
       )}
 
@@ -228,9 +256,11 @@ export default function SlPartsAutoPage() {
                 {' '}· 실패 {runResult.results.filter((r) => r.status === 'F').length}건
                 {' '}· SKIP {runResult.results.filter((r) => r.status === 'S' || r.status === 'R').length}건
               </p>
-              {/* [Phase 3 Task 5] 수주×단계(명세서/출고) 표 — buildResultRows가 steps[]에서
-                  각 스텝이 "실제 시도됐는지"까지 구분해 뷰모델을 만든다(미시도='—', 시도 후 결과는
-                  한국어 라벨). 최상위 요약 카운트(위 줄)는 기존처럼 Step1 기준 status 그대로 유지. */}
+              {/* [Phase 3 Task 5, Phase 4 Task 5 확장] 수주×단계(명세서/출고/계산서) 표 —
+                  buildResultRows가 steps[]에서 각 스텝이 "실제 시도됐는지"까지 구분해 뷰모델을
+                  만든다(미시도='—', 시도 후 결과는 한국어 라벨). Step3 성공 시 billNo를 함께
+                  노출해 담당자가 ERP에서 바로 찾을 수 있게 한다. 최상위 요약 카운트(위 줄)는
+                  기존처럼 Step1 기준 status 그대로 유지. */}
               <table className={styles.grid}>
                 <thead>
                   <tr>
@@ -239,6 +269,8 @@ export default function SlPartsAutoPage() {
                     <th>명세서 사유</th>
                     <th>출고확정</th>
                     <th>출고 사유</th>
+                    <th>계산서</th>
+                    <th>계산서 사유</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -258,6 +290,13 @@ export default function SlPartsAutoPage() {
                         </span>
                       </td>
                       <td>{row.delv.reason ?? ''}</td>
+                      <td>
+                        <span className={`${styles.stepBadge} ${STEP_BADGE_CLASS[row.bill.statusCode] ?? styles.stepNone}`}>
+                          {row.bill.label}
+                        </span>
+                        {row.bill.billNo && <span className={styles.stepInvoiceNo}>{row.bill.billNo}</span>}
+                      </td>
+                      <td>{row.bill.reason ?? ''}</td>
                     </tr>
                   ))}
                 </tbody>
