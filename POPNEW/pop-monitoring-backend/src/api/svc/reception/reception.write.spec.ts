@@ -1,0 +1,105 @@
+import { ReceptionWriteRepository, ReceptionWriteInput } from './reception.write.repository';
+
+/**
+ * ⚠ 브리프(svcw-task-C1-brief.md) STEP1 골격은 Check→Save→ItemSave 3단 EXEC를 가정했으나,
+ * STEP0 실측(db206)으로 확정 반박됨: `_TCAServiceMethodKWF`(ServiceSeq=2000059,MethodSeq=2)의
+ * ItemSave 단계(OrderSeq=3)는 `NotUse=1`이고, 런타임 캐시 생성 SP
+ * `_SCAServiceMethodKWFMakeCache`가 `WHERE ... AND NotUse <> 1`로 이 단계를 캐시에서
+ * 제외한다 — 즉 실제 화면 저장 버튼은 Check→Save 2단만 실행한다(ItemSave는 절대 호출 안 됨,
+ * PgmMethodItem 직결 바인딩도 없음). 이 테스트는 실측된 실제 동작(2단)을 검증한다.
+ * 상세 근거는 reception.write.repository.ts 클래스 상단 주석 + report §STEP0 참조.
+ */
+const baseInput: ReceptionWriteInput = {
+  custSeq: 127933,
+  ashClass: 0,
+  asmClass: 0,
+  aslClass: 0,
+  recvDate: '20260728',
+  recvTime: '0900',
+  recvDeptSeq: 885,
+  recvEmpSeq: 140,
+  reqDate: '20260728',
+  reqTime: '0900',
+  reqName: '홍길동',
+  reqCall: '010-0000-0000',
+  deptSeq: 885,
+  empSeq: 140,
+  chargeType: 0,
+  itemSeq: 1032226,
+  serialNo: '0017',
+  asState: '테스트 접수',
+  bizUnit: 1,
+  // evdm_Tr_TSIASCustRecv 트리거가 evdm_TSIASAssure(LotNo NOT NULL)에 그대로 복사하므로 필수
+  // (STEP3 db206 실검증 중 발견, 클래스 상단 주석 참조).
+  lotNo: 'LP15000HPN',
+};
+
+describe('ReceptionWriteRepository.write', () => {
+  it('Check→Save 순차, Check 채번(RecvSeq/RecvNo)을 Save에 반영, rollbackOnly', async () => {
+    const seq: string[] = [];
+    const fakeTx: any = {
+      begin: async () => {},
+      commit: async () => seq.push('commit'),
+      rollback: async () => seq.push('rollback'),
+      request: () => ({}),
+    };
+    const execSp = jest
+      .fn()
+      .mockResolvedValueOnce({ recordsets: [[{ RecvSeq: 999, RecvNo: 'SI-999', Result: null }]] })
+      .mockResolvedValueOnce({ recordsets: [[]] });
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, {
+      execSp,
+      _mkTx: () => fakeTx,
+    });
+
+    const r = await repo.write(baseInput, { rollbackOnly: true });
+
+    expect(execSp.mock.calls.map((c: any) => c[1])).toEqual([
+      'evdm_SSIASCustRecvCheck',
+      'evdm_SSIASCustRecvSave',
+    ]);
+    // Save EXEC에 실린 xmlDocument에 Check가 채번한 RecvSeq/RecvNo가 반영됐는지 확인
+    const saveXml = execSp.mock.calls[1][2].find((i: any) => i.name === 'xmlDocument').value;
+    expect(saveXml).toContain('<RecvSeq>999</RecvSeq>');
+    expect(saveXml).toContain('<RecvNo>SI-999</RecvNo>');
+    expect(r).toEqual({ recvSeq: 999, recvNo: 'SI-999' });
+    expect(seq).toEqual(['rollback']);
+  });
+
+  it('Check 차단(Result에 실제 검증 메시지)이면 Save 호출 없이 throw', async () => {
+    const fakeTx: any = {
+      begin: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      request: () => ({}),
+    };
+    const execSp = jest.fn().mockResolvedValueOnce({
+      recordsets: [[{ RecvSeq: 0, RecvNo: '', Result: '필수입력 항목을 입력하지 않았습니다.' }]],
+    });
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, {
+      execSp,
+      _mkTx: () => fakeTx,
+    });
+
+    await expect(repo.write(baseInput, {})).rejects.toThrow(/검증 실패/);
+    expect(execSp).toHaveBeenCalledTimes(1);
+  });
+
+  it('필수 필드(custSeq) 누락 시 트랜잭션 진입 전 즉시 throw, execSp 미호출', async () => {
+    const fakeTx: any = {
+      begin: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      request: () => ({}),
+    };
+    const execSp = jest.fn();
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, {
+      execSp,
+      _mkTx: () => fakeTx,
+    });
+    const { custSeq, ...rest } = baseInput;
+
+    await expect(repo.write(rest as any, {})).rejects.toThrow(/필수 필드 누락/);
+    expect(execSp).not.toHaveBeenCalled();
+  });
+});
