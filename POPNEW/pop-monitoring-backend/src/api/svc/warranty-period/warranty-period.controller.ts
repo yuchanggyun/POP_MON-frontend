@@ -43,13 +43,18 @@ export class SvcWarrantyPeriodController {
 
   /**
    * 보증기간 행 삭제 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_WARRANTY, Task E1). 통과 시
-   * service.remove(Task B1, evdm_SSIASAssureSave DELETE 분기)로 위임.
+   * service.remove(Task B1, evdm_SSIASAssureSave DELETE 분기)로 위임. userSeq(감사 귀속,
+   * FIX2)는 DELETE에 바디를 안 쓰는 이 화면 관례상 쿼리파라미터로 받는다(선택, 미지정 시 0).
    */
   @Delete(':assureSeq')
-  remove(@Param('assureSeq', ParseIntPipe) assureSeq: number) {
+  remove(
+    @Param('assureSeq', ParseIntPipe) assureSeq: number,
+    @Query('userSeq') userSeqRaw?: string,
+  ) {
     if (!process.env.SVC_WRITE_ENABLED_WARRANTY) {
       throw new ForbiddenException('쓰기 비활성');
     }
-    return this.service.remove(assureSeq);
+    const userSeq = userSeqRaw !== undefined ? Number(userSeqRaw) : undefined;
+    return this.service.remove(assureSeq, Number.isFinite(userSeq) ? userSeq : undefined);
   }
 }

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
 import { runInTx, execSp as realExecSp } from '../_shared/write-tx';
-import { buildRootXml } from '../_shared/write-xml';
+import { buildRootXml, parseCheckOut } from '../_shared/write-xml';
 
 const PGM_SEQ = 2002688;
 
@@ -48,6 +48,8 @@ export interface WarrantyWriteInput {
    */
   buyerSellDate?: string;
   buyerCustSeq?: string;
+  /** 세션 사용자(감사 귀속) — E2 개방 전 수정 FIX2. 미지정 시 0(기존 동작과 동일, 안전 기본값). */
+  userSeq?: number;
 }
 
 @Injectable()
@@ -103,19 +105,53 @@ export class WarrantyWriteRepository {
           row.BuyerSellDate = input.buyerSellDate ?? '';
           row.BuyerCustSeq = input.buyerCustSeq ?? '0';
         }
-        const xml = buildRootXml({ DataBlock1: [row] });
-        const stdIn = [
+        const mkStdIn = (xml: string) => [
           { name: 'xmlDocument', type: sql.NVarChar(sql.MAX), value: xml },
           { name: 'xmlFlags', type: sql.Int(), value: XML_FLAGS },
           { name: 'ServiceSeq', type: sql.Int(), value: SERVICE_SEQ },
           { name: 'WorkingTag', type: sql.NVarChar(20), value: workingTag },
           { name: 'CompanySeq', type: sql.Int(), value: COMPANY_SEQ },
           { name: 'LanguageSeq', type: sql.Int(), value: 1 },
-          { name: 'UserSeq', type: sql.Int(), value: 0 },
+          { name: 'UserSeq', type: sql.Int(), value: input.userSeq ?? 0 },
           { name: 'PgmSeq', type: sql.Int(), value: PGM_SEQ },
         ];
-        await execSp(tx, 'evdm_SSIASAssureCheck', stdIn);
-        await execSp(tx, 'evdm_SSIASAssureSave', stdIn);
+
+        // (1) Check 先 EXEC — 실측(db206, SP 전문 소스, 무커밋 확인·E2-prep FIX1 STEP1):
+        // ① `WHERE AssureDateFr > AssureDateTo AND WorkingTag IN ('A','U') AND Status = 0`이면
+        //    `#EVDM_TSIASAssure.Result`에 메시지31 텍스트를 UPDATE(SP 자체엔 별도 차단 RETURN이
+        //    없고 Result 필드에 기록만 함 — reception과 동일하게 호출측이 파싱해 차단해야 함).
+        // ② `ISNULL(BuyerSellDate,'') <> ''`이면 같은 임시테이블에
+        //    `AssureDateFr = BuyerSellDate`를 무조건 재기록하고, `AssureDateTo`는
+        //    `ISNULL(InOutDate,'') <> ''`일 때만(BizUnit별 12/18개월 규칙) 재계산한다 — 이 리포지토리는
+        //    InOutDate를 보내지 않으므로(웹 미지원 범위, 아래 참조) AssureDateTo 재계산 경로는
+        //    타지 않지만 AssureDateFr 강제 재기록은 InOutDate와 무관하게 항상 발생한다.
+        // ③ 두 UPDATE 모두 SP 마지막 줄 `SELECT * FROM #EVDM_TSIASAssure`(recordsets[0][0])보다
+        //    앞서 실행되므로 Result·(변환된) AssureDateFr/AssureDateTo가 전부 출력에 실려 나온다
+        //    (Check/Save가 별도 Request라 #temp 자체는 공유 안 되지만, 출력 recordset을 통해
+        //    다음 Save 요청에 명시적으로 실어 보내면 원본 SP와 동일한 최종 값을 재현할 수 있다).
+        // 결론: Result 비어있지 않으면 차단(reception 대칭). BuyerSellDate 자동계산(AssureDateTo,
+        // BizUnit/InOutDate 필요)은 웹 미지원 범위 유지(프론트가 InOutDate를 안 보냄) — 그러나
+        // Check가 반환한 AssureDateFr(BuyerSellDate 입력 시 항상 강제 재기록됨)는 정확성을 위해
+        // Save XML에 반영한다(단순 문서화만으로는 실제 저장값이 SP의 실제 동작과 어긋남).
+        const checkXml = buildRootXml({ DataBlock1: [row] });
+        const checkResult = await execSp(tx, 'evdm_SSIASAssureCheck', mkStdIn(checkXml));
+        const checkOut = parseCheckOut(checkResult, ['Result', 'AssureDateFr', 'AssureDateTo']);
+
+        const resultMsg = checkOut.Result != null ? String(checkOut.Result).trim() : '';
+        if (resultMsg !== '') {
+          throw new BadRequestException(`판매보증기간 검증 실패: ${resultMsg}`);
+        }
+
+        // (2) Save EXEC — update 모드는 Check 출력의 AssureDateFr/AssureDateTo로 대체해
+        // ERP 실제 저장값과 일치시킨다(②③ 근거). delete 모드는 이 두 필드를 애초에 안 보내므로
+        // 영향 없음.
+        const saveRow: Record<string, unknown> = { ...row };
+        if (input.mode === 'update') {
+          if (checkOut.AssureDateFr != null) saveRow.AssureDateFr = String(checkOut.AssureDateFr).trim();
+          if (checkOut.AssureDateTo != null) saveRow.AssureDateTo = String(checkOut.AssureDateTo).trim();
+        }
+        const saveXml = buildRootXml({ DataBlock1: [saveRow] });
+        await execSp(tx, 'evdm_SSIASAssureSave', mkStdIn(saveXml));
         return { ok: true };
       },
       { ...opts, _mkTx: this.deps._mkTx },

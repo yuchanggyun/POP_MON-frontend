@@ -42,14 +42,15 @@ export class SvcWarrantyPeriodService {
       remark: dto.remark,
       buyerSellDate: dto.buyerSellDate,
       buyerCustSeq: dto.buyerCustSeq,
+      userSeq: dto.userSeq,
     });
   }
 
   /**
    * evdm_SSIASAssureCheck→Save(DELETE 분기) EXEC 위임 — Task B1. 위 update와 동일하게
-   * 게이트는 컨트롤러 담당.
+   * 게이트는 컨트롤러 담당. userSeq(감사 귀속, FIX2)는 컨트롤러가 쿼리파라미터로 받아 전달.
    */
-  async remove(assureSeq: number): Promise<{ ok: boolean }> {
-    return this.writeRepo.write({ mode: 'delete', assureSeq });
+  async remove(assureSeq: number, userSeq?: number): Promise<{ ok: boolean }> {
+    return this.writeRepo.write({ mode: 'delete', assureSeq, userSeq });
   }
 }

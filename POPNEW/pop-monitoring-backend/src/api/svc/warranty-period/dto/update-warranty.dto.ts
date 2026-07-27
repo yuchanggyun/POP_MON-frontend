@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, Matches, Min, MaxLength } from 'class-validator';
 
 const trim = () =>
   Transform(({ value }: { value: unknown }) =>
@@ -44,4 +44,12 @@ export class UpdateWarrantyDto {
   @trim()
   @Matches(/^\d+$/)
   buyerCustSeq?: string;
+
+  /** 세션 사용자(감사 귀속) — E2 개방 전 수정 FIX2. 프론트가 서버 컴포넌트에서 세션을 읽어
+   * 채운다. 미지정 시 리포지토리가 0으로 기본 처리(기존 동작과 동일, 안전 기본값). */
+  @ApiPropertyOptional({ description: '세션 사용자 UserSeq (감사 귀속)' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  userSeq?: number;
 }

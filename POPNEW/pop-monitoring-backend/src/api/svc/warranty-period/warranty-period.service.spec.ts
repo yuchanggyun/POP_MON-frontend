@@ -76,6 +76,33 @@ describe('SvcWarrantyPeriodService', () => {
     const result = await svc.remove(123);
 
     expect(result).toEqual({ ok: true });
-    expect(write).toHaveBeenCalledWith({ mode: 'delete', assureSeq: 123 });
+    expect(write).toHaveBeenCalledWith({ mode: 'delete', assureSeq: 123, userSeq: undefined });
+  });
+
+  // E2 개방 전 수정 FIX2(감사 귀속) — dto/파라미터의 userSeq가 writeRepo.write 호출까지 전달돼야 한다.
+  it('update: dto.userSeq를 writeRepo.write 호출에 포함한다', async () => {
+    const write = jest.fn().mockResolvedValue({ ok: true });
+    const svc = makeService(jest.fn(), write);
+    const dto = {
+      assureDateFr: '20260101',
+      assureDateTo: '20261231',
+      remark: 'x',
+      buyerSellDate: '20260102',
+      buyerCustSeq: '40131',
+      userSeq: 4321,
+    };
+
+    await svc.update(123, dto);
+
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({ userSeq: 4321 }));
+  });
+
+  it('remove: userSeq 인자를 writeRepo.write 호출에 포함한다', async () => {
+    const write = jest.fn().mockResolvedValue({ ok: true });
+    const svc = makeService(jest.fn(), write);
+
+    await svc.remove(123, 4321);
+
+    expect(write).toHaveBeenCalledWith({ mode: 'delete', assureSeq: 123, userSeq: 4321 });
   });
 });
