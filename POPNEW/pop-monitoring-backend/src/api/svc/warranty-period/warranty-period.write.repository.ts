@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
 import { runInTx, execSp as realExecSp } from '../_shared/write-tx';
@@ -54,7 +54,7 @@ export interface WarrantyWriteInput {
 export class WarrantyWriteRepository {
   constructor(
     private readonly mssql: MssqlService,
-    private readonly deps: { execSp?: typeof realExecSp; _mkTx?: any } = {},
+    @Optional() private readonly deps: { execSp?: typeof realExecSp; _mkTx?: any } = {},
   ) {}
 
   async write(

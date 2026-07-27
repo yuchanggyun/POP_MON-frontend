@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
 import { runInTx, execSp as realExecSp } from '../_shared/write-tx';
@@ -181,6 +181,7 @@ async function realGetApplock(tx: sql.Transaction): Promise<void> {
 export class RepairResultWriteRepository {
   constructor(
     private readonly mssql: MssqlService,
+    @Optional()
     private readonly deps: {
       execSp?: typeof realExecSp;
       getApplock?: typeof realGetApplock;
