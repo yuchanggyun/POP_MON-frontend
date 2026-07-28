@@ -182,6 +182,29 @@ describe('envelope.util', () => {
     expect(hasErrorRows([{ Status: 0 }])).toBe(false);
     expect(hasErrorRows([{}])).toBe(false);
   });
+
+  // ★ ARCH-02 이슈2 — 재완화 봉쇄.
+  //   Status는 `_TCAMessage.MessageClass`(71001=정보/71002=오류/71003=경고)다.
+  //   "경고(71003)는 통과시켜야 원본과 같다"는 완화 요구가 반복해서 나올 자리인데,
+  //   원본 K-WF가 Check·Save 모두 NextProcessType=135002(중단)이라 **전건 중단이 원본 동등**이다.
+  //   또한 이 함수는 채번 봉인 역할도 겸한다(Status!=0 A행이 섞인 요청을 통째로 롤백).
+  //   누가 클래스별 분기를 넣으면 아래가 깨진다.
+  it('hasErrorRows: 경고(71003)도 오류(71002)도 정보(71001)도 전부 중단이다', () => {
+    expect(hasErrorRows([{ Status: 71001 }])).toBe(true); // 삭제거부/전표거부 실측값
+    expect(hasErrorRows([{ Status: 71002 }])).toBe(true);
+    expect(hasErrorRows([{ Status: 71003 }])).toBe(true); // 중복 공정명 실측값
+  });
+
+  it('hasErrorRows: 정상행에 경고행이 하나만 섞여도 중단 (부분 커밋 금지)', () => {
+    expect(
+      hasErrorRows([{ Status: 0 }, { Status: 0 }, { Status: 71003 }]),
+    ).toBe(true);
+  });
+
+  it('hasErrorRows: Status가 문자열로 와도 숫자로 판정한다', () => {
+    expect(hasErrorRows([{ Status: '71003' }])).toBe(true);
+    expect(hasErrorRows([{ Status: '0' }])).toBe(false);
+  });
 });
 
 describe('meta-crud.types', () => {

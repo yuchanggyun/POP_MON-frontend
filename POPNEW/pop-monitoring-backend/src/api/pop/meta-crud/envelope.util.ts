@@ -97,6 +97,30 @@ export function recordsToRows(
   });
 }
 
+/**
+ * Check SP 출력행에 실패가 섞였는지 판정한다. `true`면 executor가 트랜잭션을 롤백한다.
+ *
+ * ★ **`Status !== 0` 전건 롤백은 의도된 계약이다. 완화하지 마라.** (ARCH-02 이슈2, 2026-07-28)
+ *
+ * `Status`는 `_SCOMMessage`가 `_TCAMessage.MessageClass`를 OUTPUT해 Check SP가 스탬프한 값이다.
+ * `_TCAMinor` MajorSeq=71 실측: **71001=정보 / 71002=오류 / 71003=경고**.
+ * 값이 갈리므로 "71003(경고)은 통과시켜야 원본과 같다"는 완화 요구가 나오기 쉬운데, **틀렸다**:
+ *
+ *  1. 클래스는 **메시지박스 아이콘 등급이지 흐름제어가 아니다.** 71003 안에
+ *     "사용중인 데이타는 삭제할수 없습니다"(차단)와 "계속 진행하시겠습니까?"(확인)가 공존하고,
+ *     71002에도 확인 문구가, 71001에도 차단 문구가 있다. 클래스로 분기하는 SP는 EVDM 전역 0건.
+ *  2. 원본 K-WF가 **중단으로 박혀 있다** — `_TCAServiceMethodKWF` svc 3049/Method2의
+ *     Check·Save 두 스텝 모두 `NextProcessType=135002(중단)`.
+ *  3. **분기 필드가 스키마에 없다** — 원본 엔진은 "특정 Status만 통과"를 표현할 수 없다.
+ *
+ * 게다가 이 함수는 오류 처리기이면서 동시에 **채번 봉인**이다.
+ * `_SCOMCreateSeq`는 `@Count = COUNT(A행 AND Status=0)`만 예약하는데 봉투의 DataSeq는
+ * Status를 모른 채 매겨진다. Status!=0 행이 섞인 요청을 여기서 통째로 롤백하기 때문에
+ * 예약 범위를 벗어난 키가 커밋에 도달하지 못한다. 완화하는 순간 그 갭이 라이브가 된다.
+ *
+ * → 사용자에게 사유를 알리는 일은 흐름이 아니라 **전달**에서 해결한다:
+ *   `rows[].Result`를 그대로 노출하고, 프론트는 Status를 아이콘 등급으로만 쓴다.
+ */
 export function hasErrorRows(
   rows: readonly Record<string, unknown>[],
 ): boolean {
