@@ -7,7 +7,7 @@ import {
   hasErrorRows,
   recordsToRows,
 } from './envelope.util';
-import { MetaCrudRegistry, spWhitelist } from './meta-crud.types';
+import { MetaCrudRegistry } from './meta-crud.types';
 import { assertNoMixedNewAndExisting } from './write-tag-guard';
 
 interface StandardParams {
@@ -65,7 +65,11 @@ export class MetaCrudExecutor {
       screenKey: reg.screenKey,
       chainKey,
     });
-    const whitelist = spWhitelist(reg);
+    // ※ 과거 여기서 `spWhitelist(reg)`로 step.sp를 검사했으나 **항진명제**라 제거했다
+    //   (QA R02-11 / ARCH-02 이슈3). whitelist가 검사 대상과 같은 출처(reg.chains)라
+    //   항상 통과하면서 "방어되고 있다"는 착각만 만들었다.
+    //   실제 방어는 "registry가 코드 내 리터럴"이라는 불변식 + 빌드타임 드리프트 테스트다.
+    //   상세·조건부 트리거는 `meta-crud.types.ts`의 spWhitelist 주석 참조.
     const chainBlock = reg.chainDataBlocks?.[chainKey] ?? reg.dataBlock;
     const tx = new sql.Transaction(this.mssql.getPool());
     await tx.begin();
@@ -75,9 +79,6 @@ export class MetaCrudExecutor {
       let lastRows: Record<string, unknown>[] = [];
       let executed = false;
       for (const step of chain) {
-        if (!whitelist.has(step.sp)) {
-          throw new Error(`화이트리스트 밖 SP: ${step.sp}`);
-        }
         // K-WF 후속생략(work-entry proc.repository.ts:247-248 선례): 직전 단계가 실행됐고
         // 그 출력이 0행이면, 직전출력을 입력으로 받는(previous) 단계는 건너뛴다.
         // executed 플래그로 '첫 단계가 previous'인 경우의 오발화를 막는다(첫 단계는 초기 rows로 실행).
