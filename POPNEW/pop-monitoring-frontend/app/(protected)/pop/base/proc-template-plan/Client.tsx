@@ -5,7 +5,7 @@ import config from "../../../../../screen-config/pop-meta/base-proc-template-pla
 import { MessageDialog, DialogState } from "../../work-entry/_components/MessageDialog";
 import EditableGrid from "../../_meta-crud/EditableGrid";
 import SearchBar from "../../_meta-crud/SearchBar";
-import { apiBase, getJson, getObject } from "../../_meta-crud/api";
+import { getJson, getObject, postRaw } from "../../_meta-crud/api";
 import { LookupRow, ScreenConfig } from "../../_meta-crud/types";
 import { useCrudGrid } from "../../_meta-crud/useCrudGrid";
 import {
@@ -39,20 +39,11 @@ const saveResponseSchema = z.object({
 });
 type SaveResult = { ok: boolean; result: unknown };
 
+// 전송은 엔진 postRaw에 위임한다 — credentials:"include"(pop_sess 쿠키)를 화면마다 흩어 두지
+// 않기 위함. 이 엔드포인트에는 백엔드 PopSessionGuard가 걸려 있으므로 여기서 fetch를 직접
+// 부르면(=쿠키 미전송) 저장이 401로 죽는다.
 async function postSave(body: unknown): Promise<SaveResult> {
-  const res = await fetch(`${apiBase()}/api/pop/base/proc-template-plan/save`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const raw: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const msg =
-      (raw as { message?: string; error?: { message?: string } } | null)?.error?.message ??
-      (raw as { message?: string } | null)?.message ??
-      `HTTP ${res.status}`;
-    throw new Error(msg);
-  }
+  const raw = await postRaw("/api/pop/base/proc-template-plan/save", body);
   return saveResponseSchema.parse(raw).data ?? { ok: false, result: null };
 }
 

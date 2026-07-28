@@ -6,7 +6,7 @@ import { MessageDialog } from "../../work-entry/_components/MessageDialog";
 import CrudToolbar from "../../_meta-crud/CrudToolbar";
 import EditableGrid from "../../_meta-crud/EditableGrid";
 import SearchBar from "../../_meta-crud/SearchBar";
-import { apiBase, getJson, getObject } from "../../_meta-crud/api";
+import { getJson, getObject, postRaw } from "../../_meta-crud/api";
 import { LookupRow, ScreenColumn, ScreenConfig } from "../../_meta-crud/types";
 import { useCrudGrid } from "../../_meta-crud/useCrudGrid";
 import {
@@ -34,6 +34,8 @@ const lookupsSchema = z.object({
 // 화면4의 { ok, results:{ saveMaster, saveItem, saveSub } }(3체인)와 다르다(saveSub 없음).
 // 엔진을 수정하지 않고 화면 로컬 POST 유틸로 이 계약만 언랩한다(이스케이프 해치). 분기 흐름에 따라
 // 일부 체인 키가 부재할 수 있으므로 optional·nullable.
+// 단 전송 자체는 엔진 postRaw에 위임한다 — credentials:"include"(pop_sess 쿠키)를 화면마다
+// 흩어 두지 않기 위함. 여기서 fetch를 직접 부르면 저장이 401로 죽는다.
 const chainResult = z.object({
   ok: z.boolean(),
   rows: z.array(z.record(z.string(), z.unknown())),
@@ -53,19 +55,7 @@ const saveResponseSchema = z.object({
 type SaveResult = NonNullable<z.infer<typeof saveResponseSchema>["data"]>;
 
 async function postSave(body: unknown): Promise<SaveResult> {
-  const res = await fetch(`${apiBase()}/api/pop/base/proc-template/save`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const raw: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const msg =
-      (raw as { message?: string; error?: { message?: string } } | null)?.error?.message ??
-      (raw as { message?: string } | null)?.message ??
-      `HTTP ${res.status}`;
-    throw new Error(msg);
-  }
+  const raw = await postRaw("/api/pop/base/proc-template/save", body);
   return saveResponseSchema.parse(raw).data ?? { ok: false, results: {} };
 }
 

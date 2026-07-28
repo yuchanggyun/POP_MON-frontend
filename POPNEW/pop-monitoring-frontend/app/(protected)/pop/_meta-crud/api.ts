@@ -43,10 +43,26 @@ const writeResponseSchema = z.object({
     .nullable(),
 });
 
-export async function postJson(path: string, body: unknown): Promise<WriteResult> {
+/**
+ * 쓰기 전송층 — 이 엔진을 쓰는 모든 저장 호출의 단일 통로.
+ *
+ * ★ `credentials: "include"`가 여기 한 곳에만 있어야 한다.
+ *   NEXT_PUBLIC_API_URL이 절대 URL(http://172.18.100.155:3003)이라 저장 요청은 **교차 출처**이고,
+ *   fetch 기본값 `same-origin`으로는 `pop_sess` 쿠키가 전송되지 않는다. 쿠키가 없으면 백엔드
+ *   PopSessionGuard가 401을 던져 [저장]이 죽는다. 백엔드 CORS(main.ts: credentials:true +
+ *   origin 화이트리스트 반사)는 이미 준비돼 있어 프론트는 이 옵션 하나면 된다.
+ *   → 화면 로컬에 fetch를 새로 만들지 말고 반드시 이 함수를 경유하라. 같은 한 줄을 화면마다
+ *     흩어 두면 새 화면에서 또 누락된다(2026-07-29 8회차에 실제로 5화면 전부 누락).
+ *
+ * 저장 응답 계약은 화면마다 다르다(단일 {ok,rows} / 2체인 {ok,master,detail} /
+ * {ok,results:{...}} / {ok,result}). 그래서 파싱은 호출자에게 남기고 raw만 반환한다.
+ * 공통인 것은 전송 옵션과 에러 메시지 추출 두 가지뿐이며, 그 둘만 여기서 책임진다.
+ */
+export async function postRaw(path: string, body: unknown): Promise<unknown> {
   const res = await fetch(`${apiBase()}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include", // pop_sess 쿠키 전송 → PopSessionGuard 통과 (교차 출처 필수)
     body: JSON.stringify(body),
   });
   const raw: unknown = await res.json().catch(() => null);
@@ -57,5 +73,9 @@ export async function postJson(path: string, body: unknown): Promise<WriteResult
       `HTTP ${res.status}`;
     throw new Error(msg);
   }
-  return writeResponseSchema.parse(raw).data ?? { ok: false, rows: [] };
+  return raw;
+}
+
+export async function postJson(path: string, body: unknown): Promise<WriteResult> {
+  return writeResponseSchema.parse(await postRaw(path, body)).data ?? { ok: false, rows: [] };
 }
