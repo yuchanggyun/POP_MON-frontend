@@ -20,7 +20,8 @@ const COLS = [
   { key: 'ItemNo', label: '품번' },
   { key: 'ItemName', label: '품명' },
   { key: 'SerialNo', label: 'SerialNo' },
-  { key: 'SCMInvoiceSeq', label: '명세서순번', num: true },
+  // 순번이므로 천단위 구분자를 붙이지 않는다(num 지정 시 2,576,525 처럼 표시됨 — 렌더 육안검증 지적)
+  { key: 'SCMInvoiceSeq', label: '명세서순번' },
 ];
 
 const LARGE_HINT = 10000;
