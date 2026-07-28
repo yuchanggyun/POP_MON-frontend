@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { validateMasterRows, validateDetailRows } from './save.dto';
 
 describe('validateMasterRows', () => {
@@ -74,5 +75,104 @@ describe('validateDetailRows', () => {
   });
   it('IsDefault 1/0 정규화', () => {
     expect(validateDetailRows([{ ...v, IsDefault: 1 }])[0].IsDefault).toBe('1');
+  });
+});
+
+/**
+ * G1-6 — 마스터 EVDM_TPDPOPBaseProcess(ProcSeq/FileSeq) · 디테일 EVDM_TPDPOPLocationProc
+ * (ProcLocSeq/ProcTypeSeq/LocSeq) 전부 int(precision 10)
+ * (2026-07-28 15:58 ERP-DB-MAIN/EVDM 실측). 경계+1 은 400.
+ */
+describe('base-process G1-6 — int32 상한 (master)', () => {
+  const MAX = 2147483647;
+  const m = {
+    WorkingTag: 'A',
+    ProcSeq: 0,
+    ProcName: '조립',
+    Remark: '',
+    FileSeq: 0,
+  };
+
+  it('★ProcSeq: 2147483647 통과 / 2147483648 은 400', () => {
+    expect(
+      validateMasterRows([{ ...m, WorkingTag: 'U', ProcSeq: MAX }])[0].ProcSeq,
+    ).toBe(MAX);
+    expect(() => validateMasterRows([{ ...m, ProcSeq: MAX + 1 }])).toThrow(
+      BadRequestException,
+    );
+    expect(() => validateMasterRows([{ ...m, ProcSeq: MAX + 1 }])).toThrow(
+      /ProcSeq/,
+    );
+  });
+
+  it('★FileSeq: 2147483647 통과 / 2147483648 은 400 — 종전엔 검사가 전무했다', () => {
+    expect(validateMasterRows([{ ...m, FileSeq: MAX }])[0].FileSeq).toBe(MAX);
+    expect(() => validateMasterRows([{ ...m, FileSeq: MAX + 1 }])).toThrow(
+      /FileSeq/,
+    );
+  });
+
+  it('FileSeq 소수·NaN 도 400', () => {
+    expect(() => validateMasterRows([{ ...m, FileSeq: 1.5 }])).toThrow(
+      /FileSeq/,
+    );
+    expect(() => validateMasterRows([{ ...m, FileSeq: 'abc' }])).toThrow(
+      /FileSeq/,
+    );
+  });
+
+  it('거부는 400(BadRequest)이지 500이 아니다', () => {
+    try {
+      validateMasterRows([{ ...m, FileSeq: MAX + 1 }]);
+      throw new Error('도달하면 안 된다');
+    } catch (e) {
+      expect(e).toBeInstanceOf(BadRequestException);
+      expect((e as BadRequestException).getStatus()).toBe(400);
+    }
+  });
+});
+
+describe('base-process G1-6 — int32 상한 (detail)', () => {
+  const MAX = 2147483647;
+  const d = {
+    WorkingTag: 'A',
+    ProcLocSeq: 137,
+    ProcTypeSeq: 1601,
+    LocSeq: 0,
+    IsDefault: '0',
+  };
+
+  it('★ProcLocSeq: 2147483647 통과 / 2147483648 은 400', () => {
+    expect(validateDetailRows([{ ...d, ProcLocSeq: MAX }])[0].ProcLocSeq).toBe(
+      MAX,
+    );
+    expect(() => validateDetailRows([{ ...d, ProcLocSeq: MAX + 1 }])).toThrow(
+      /ProcLocSeq/,
+    );
+  });
+
+  it('★ProcTypeSeq: 2147483647 통과 / 2147483648 은 400', () => {
+    expect(
+      validateDetailRows([{ ...d, ProcTypeSeq: MAX }])[0].ProcTypeSeq,
+    ).toBe(MAX);
+    expect(() => validateDetailRows([{ ...d, ProcTypeSeq: MAX + 1 }])).toThrow(
+      /ProcTypeSeq/,
+    );
+  });
+
+  it('★LocSeq: 2147483647 통과 / 2147483648 은 400 (A행도 검사)', () => {
+    expect(
+      validateDetailRows([{ ...d, WorkingTag: 'U', LocSeq: MAX }])[0].LocSeq,
+    ).toBe(MAX);
+    expect(() => validateDetailRows([{ ...d, LocSeq: MAX + 1 }])).toThrow(
+      /LocSeq/,
+    );
+  });
+
+  it('D행은 세 값 미전송 시 종전대로 0으로 정규화된다(회귀 방지)', () => {
+    const out = validateDetailRows([{ WorkingTag: 'D', LocSeq: 9 }]);
+    expect(out[0].ProcLocSeq).toBe(0);
+    expect(out[0].ProcTypeSeq).toBe(0);
+    expect(out[0].LocSeq).toBe(9);
   });
 });

@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { assertInt32 } from '../../meta-crud/numeric-range.util';
 
 export interface SaveRowDto {
   WorkingTag: 'A' | 'U' | 'D';
@@ -20,12 +21,17 @@ export function validateSaveRows(input: unknown): SaveRowDto[] {
   return input.map((raw, i) => {
     const r = (raw ?? {}) as Record<string, unknown>;
     const tag = r.WorkingTag as string;
-    if (!TAGS.has(tag)) throw new BadRequestException(`rows[${i}].WorkingTag: A/U/D`);
+    if (!TAGS.has(tag))
+      throw new BadRequestException(`rows[${i}].WorkingTag: A/U/D`);
     const locSeq = Number(r.LocSeq ?? 0);
     if (tag !== 'A' && (!Number.isInteger(locSeq) || locSeq <= 0)) {
       throw new BadRequestException(`rows[${i}].LocSeq: U/D는 기존 키 필수`);
     }
-    const procLocSeq = Number(r.ProcLocSeq);
+    // G1-6 상한: EVDM_TPDPOPLocationProc.LocSeq 는 int(10,0). A행도 검사한다.
+    assertInt32(locSeq, `rows[${i}].LocSeq`);
+    // D행은 ProcLocSeq 미전송이 허용되므로 NaN→0 정규화를 먼저 하고(기존 동작 유지) 범위를 건다.
+    const procLocSeqRaw = Number(r.ProcLocSeq);
+    const procLocSeq = Number.isFinite(procLocSeqRaw) ? procLocSeqRaw : 0;
     const procSeq = String(r.ProcSeq ?? '').trim();
     if (tag !== 'D') {
       if (!Number.isInteger(procLocSeq) || procLocSeq <= 0) {
@@ -35,10 +41,12 @@ export function validateSaveRows(input: unknown): SaveRowDto[] {
         throw new BadRequestException(`rows[${i}].ProcSeq: 필수`);
       }
     }
+    // G1-6 상한: EVDM_TPDPOPLocationProc.ProcLocSeq 는 int(10,0)
+    assertInt32(procLocSeq, `rows[${i}].ProcLocSeq`);
     const isDefault = String(r.IsDefault ?? '').trim() === '1' ? '1' : '0';
     return {
       WorkingTag: tag as SaveRowDto['WorkingTag'],
-      ProcLocSeq: Number.isFinite(procLocSeq) ? procLocSeq : 0,
+      ProcLocSeq: procLocSeq,
       ProcSeq: procSeq,
       ProcTypeSeq: 0, // 그리드 미노출·NOT NULL → 0 고정
       LocSeq: locSeq,

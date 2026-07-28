@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { assertInt32 } from '../../meta-crud/numeric-range.util';
 
 // 마스터 EVDM_TPDPOPTemplate — PK CompanySeq+ClassSeq+TemplateSeq(int).
 // ClassSeq는 PK 구성원 + NOT NULL → A/U 필수. TemplateName은 Check가 중복차단하는 자연키.
@@ -25,10 +26,23 @@ export interface DetailSaveRow {
 
 const TAGS = new Set(['A', 'U', 'D']);
 
-/** 숫자 강제(NaN/공백/undefined → 0). */
+/**
+ * 숫자 강제(NaN/공백/undefined → 0).
+ *
+ * ⚠ 이 함수만으로는 int 컬럼을 지키지 못한다 — `Number.isFinite`만 보므로 `1.5` 같은
+ * 소수와 `2147483648` 같은 범위 초과값이 그대로 통과한다. **int 컬럼에는 `intNum()` 을 쓸 것.**
+ * (이 화면의 수치 컬럼은 전부 int(10,0)이라 decimal 대응 헬퍼는 두지 않는다.)
+ */
 function num(v: unknown): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+/**
+ * int 컬럼용 — 숫자 강제 후 정수·int32 범위를 단언한다(G1-6).
+ * NaN→0 정규화는 기존 동작을 그대로 유지하고, 소수/범위초과만 400으로 거부한다.
+ */
+function intNum(v: unknown, label: string): number {
+  return assertInt32(num(v), label);
 }
 /** unknown 필드 안전 문자열화(null/undefined→''). */
 function text(v: unknown): string {
@@ -46,10 +60,13 @@ export function validateMasterRows(input: unknown): MasterSaveRow[] {
     const tag = r.WorkingTag as string;
     if (!TAGS.has(tag))
       throw new BadRequestException(`master[${i}].WorkingTag: A/U/D`);
-    const templateSeq = num(r.TemplateSeq);
+    // G1-6: EVDM_TPDPOPTemplate.TemplateSeq/ClassSeq 둘 다 int(10,0)
+    const templateSeq = intNum(r.TemplateSeq, `master[${i}].TemplateSeq`);
     if (tag !== 'A' && (!Number.isInteger(templateSeq) || templateSeq <= 0))
-      throw new BadRequestException(`master[${i}].TemplateSeq: U/D는 기존키(>0)`);
-    const classSeq = num(r.ClassSeq);
+      throw new BadRequestException(
+        `master[${i}].TemplateSeq: U/D는 기존키(>0)`,
+      );
+    const classSeq = intNum(r.ClassSeq, `master[${i}].ClassSeq`);
     const templateName = text(r.TemplateName).trim();
     if (tag !== 'D') {
       // 자연키 TemplateName(Check SP가 중복차단) — 1~200자
@@ -79,13 +96,14 @@ export function validateDetailRows(input: unknown): DetailSaveRow[] {
     const tag = r.WorkingTag as string;
     if (!TAGS.has(tag))
       throw new BadRequestException(`detail[${i}].WorkingTag: A/U/D`);
-    const serl = num(r.Serl);
+    // G1-6: 아래 int 필드는 전부 intNum() 을 거친다 — 소수·범위초과는 여기서 400.
+    const serl = intNum(r.Serl, `detail[${i}].Serl`);
     if (tag !== 'A' && (!Number.isInteger(serl) || serl <= 0))
       throw new BadRequestException(`detail[${i}].Serl: U/D는 기존키(>0)`);
 
-    const procTypeSeq = num(r.ProcTypeSeq);
-    const procNo = num(r.ProcNo);
-    const toProcNo = num(r.ToProcNo);
+    const procTypeSeq = intNum(r.ProcTypeSeq, `detail[${i}].ProcTypeSeq`);
+    const procNo = intNum(r.ProcNo, `detail[${i}].ProcNo`);
+    const toProcNo = intNum(r.ToProcNo, `detail[${i}].ToProcNo`);
     if (tag !== 'D') {
       // 공정흐름 선택 필수(ProcTypeName 코드헬프 seqField=ProcTypeSeq, NOT NULL)
       if (!Number.isInteger(procTypeSeq) || procTypeSeq <= 0)
