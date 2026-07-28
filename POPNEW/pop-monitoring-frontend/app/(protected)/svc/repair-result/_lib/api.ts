@@ -100,7 +100,21 @@ export type RepairResultItemInput = {
   curVat: number;
   totalAmt: number;
   umOutType: number;
+  whSeq?: number;
 };
+
+/**
+ * 품목 금액 3필드 자동계산(순수함수) — curAmt=round(qty*price), curVat=round(curAmt*0.1),
+ * totalAmt=curAmt+curVat. 화면 그리드가 읽기전용 표시에 사용한다(Client.tsx).
+ */
+export function computeItemAmounts(
+  qty: number,
+  price: number,
+): { curAmt: number; curVat: number; totalAmt: number } {
+  const curAmt = Math.round(qty * price);
+  const curVat = Math.round(curAmt * 0.1);
+  return { curAmt, curVat, totalAmt: curAmt + curVat };
+}
 
 export type RepairResultSaveInput = {
   header: RepairResultHeaderInput;

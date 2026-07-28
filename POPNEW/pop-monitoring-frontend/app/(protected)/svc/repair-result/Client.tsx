@@ -7,7 +7,13 @@
 //   400으로 거부 — D1 리뷰: 품목 U분기 SP 결함).
 
 import { useCallback, useState } from 'react';
-import { fetchRepairResult, submitRepairResult, type RepairResultRow } from './_lib/api';
+import {
+  fetchRepairResult,
+  submitRepairResult,
+  computeItemAmounts,
+  type RepairResultRow,
+  type RepairResultItemInput,
+} from './_lib/api';
 
 function money(n: number): string {
   return n.toLocaleString();
@@ -71,6 +77,23 @@ const emptyDraft: DraftEntry = {
   workDueDate: '',
 };
 
+// 품목 입력 행 — 문자열 입력용 draft. 금액 3필드는 computeItemAmounts로 표시 시점에 계산한다
+// (원시값 저장 없음). workingTag는 전 행 'A' 고정(헤더 'A' 한정과 일관 — D1 리뷰 결함 회피).
+type ItemDraft = {
+  key: number;
+  itemSeq: string;
+  qty: string;
+  price: string;
+  umOutType: string;
+  whSeq: string;
+};
+
+let itemDraftKeySeq = 0;
+function newItemDraft(): ItemDraft {
+  itemDraftKeySeq += 1;
+  return { key: itemDraftKeySeq, itemSeq: '', qty: '', price: '', umOutType: '', whSeq: '' };
+}
+
 export default function Client({ userSeq }: { userSeq: number }) {
   const [recvSeqInput, setRecvSeqInput] = useState('');
   const [rows, setRows] = useState<RepairResultRow[]>([]);
@@ -83,6 +106,25 @@ export default function Client({ userSeq }: { userSeq: number }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveOk, setSaveOk] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const [items, setItems] = useState<ItemDraft[]>([]);
+
+  const addItem = useCallback(() => {
+    setItems((prev) => [...prev, newItemDraft()]);
+  }, []);
+
+  const removeItem = useCallback((key: number) => {
+    setItems((prev) => prev.filter((it) => it.key !== key));
+  }, []);
+
+  const setItemField = useCallback(
+    (key: number, field: keyof Omit<ItemDraft, 'key'>) =>
+      (e: React.ChangeEvent<HTMLInputElement>) => {
+        const { value } = e.target;
+        setItems((prev) => prev.map((it) => (it.key === key ? { ...it, [field]: value } : it)));
+      },
+    [],
+  );
 
   const load = useCallback(async () => {
     const recvSeq = Number(recvSeqInput);
@@ -118,6 +160,27 @@ export default function Client({ userSeq }: { userSeq: number }) {
     setSaveError(null);
     setSaveOk(null);
     try {
+      // 품목 0건이면 items 자체를 생략 — 기존 헤더만 경로 보존(백엔드 optional 정합).
+      const itemInputs: RepairResultItemInput[] | undefined = items.length
+        ? items.map((it): RepairResultItemInput => {
+            const qty = Number(it.qty) || 0;
+            const price = Number(it.price) || 0;
+            const { curAmt, curVat, totalAmt } = computeItemAmounts(qty, price);
+            const whSeq = it.whSeq.trim() ? Number(it.whSeq) : undefined;
+            return {
+              workingTag: 'A',
+              itemSeq: Number(it.itemSeq) || 0,
+              qty,
+              price,
+              curAmt,
+              curVat,
+              totalAmt,
+              umOutType: Number(it.umOutType) || 0,
+              ...(whSeq !== undefined ? { whSeq } : {}),
+            };
+          })
+        : undefined;
+
       const result = await submitRepairResult(
         {
           header: {
@@ -139,18 +202,20 @@ export default function Client({ userSeq }: { userSeq: number }) {
             workResult: draft.workResult || undefined,
             workDueDate: draft.workDueDate.replace(/-/g, '') || undefined,
           },
+          ...(itemInputs ? { items: itemInputs } : {}),
         },
         userSeq,
       );
       setSaveOk(`저장되었습니다 (WorkProgressSeq=${result.workProgressSeq})`);
       setDraft(emptyDraft);
+      setItems([]);
       void load();
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : '저장 실패');
     } finally {
       setSaving(false);
     }
-  }, [appliedRecvSeq, draft, load, userSeq]);
+  }, [appliedRecvSeq, draft, items, load, userSeq]);
 
   const setDraftField = (key: keyof DraftEntry) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setDraft((d) => ({ ...d, [key]: e.target.value }));
@@ -320,6 +385,92 @@ export default function Client({ userSeq }: { userSeq: number }) {
             <input type="text" style={inputStyle} value={draft.remark} onChange={setDraftField('remark')} />
           </label>
         </div>
+
+        {/* 품목 입력 그리드 — 선택(0건이면 기존 헤더만 경로 보존). 금액 3열은 자동계산 읽기전용. */}
+        <div style={{ marginTop: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <h3 style={{ fontSize: 13, fontWeight: 700 }}>품목</h3>
+            <button type="button" onClick={addItem}>
+              품목 추가
+            </button>
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+            <thead>
+              <tr style={{ background: '#f3f3f7', textAlign: 'left' }}>
+                {['품목(ItemSeq)', '수량', '단가', '출고유형', '창고(WhSeq)', '공급가', '부가세', '합계', ''].map(
+                  (h) => (
+                    <th key={h} style={{ padding: '4px 6px', borderBottom: '1px solid #ddd' }}>
+                      {h}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((it) => {
+                const { curAmt, curVat, totalAmt } = computeItemAmounts(
+                  Number(it.qty) || 0,
+                  Number(it.price) || 0,
+                );
+                return (
+                  <tr key={it.key}>
+                    <td style={td}>
+                      <input
+                        type="number"
+                        style={inputStyle}
+                        value={it.itemSeq}
+                        onChange={setItemField(it.key, 'itemSeq')}
+                      />
+                    </td>
+                    <td style={td}>
+                      <input type="number" style={inputStyle} value={it.qty} onChange={setItemField(it.key, 'qty')} />
+                    </td>
+                    <td style={td}>
+                      <input
+                        type="number"
+                        style={inputStyle}
+                        value={it.price}
+                        onChange={setItemField(it.key, 'price')}
+                      />
+                    </td>
+                    <td style={td}>
+                      <input
+                        type="number"
+                        style={inputStyle}
+                        value={it.umOutType}
+                        onChange={setItemField(it.key, 'umOutType')}
+                      />
+                    </td>
+                    <td style={td}>
+                      <input
+                        type="number"
+                        style={inputStyle}
+                        value={it.whSeq}
+                        onChange={setItemField(it.key, 'whSeq')}
+                      />
+                    </td>
+                    <td style={{ ...td, textAlign: 'right' }}>{money(curAmt)}</td>
+                    <td style={{ ...td, textAlign: 'right' }}>{money(curVat)}</td>
+                    <td style={{ ...td, textAlign: 'right' }}>{money(totalAmt)}</td>
+                    <td style={td}>
+                      <button type="button" onClick={() => removeItem(it.key)}>
+                        삭제
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {!items.length && (
+                <tr>
+                  <td colSpan={9} style={{ ...td, textAlign: 'center', color: '#888' }}>
+                    입력된 품목 없음 (선택 — 미입력 시 헤더만 저장)
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
         {saveError && <div style={{ color: '#c00', marginTop: 10, fontSize: 12 }}>⚠ {saveError}</div>}
         {saveOk && <div style={{ color: '#177245', marginTop: 10, fontSize: 12 }}>{saveOk}</div>}
         <button style={{ marginTop: 10 }} onClick={() => void onSave()} disabled={saving}>
