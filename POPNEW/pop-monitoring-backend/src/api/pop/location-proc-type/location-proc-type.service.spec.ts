@@ -1,4 +1,8 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  DB_TOUCH_SENTINEL,
+  makeMetaCrudExecutorProbe,
+} from '@test-utils/meta-crud-executor-probe';
 import { LocationProcTypeService } from './location-proc-type.service';
 
 function makeService(env: Record<string, string>, execQuery = jest.fn(), execWriteChain = jest.fn()) {
@@ -49,5 +53,55 @@ describe('LocationProcTypeService', () => {
     };
     const lk = await svc.lookups();
     expect(lk).toEqual({ procs: [{ seq: 3, name: '조립' }], locations: [{ seq: 137, name: '도장' }], bizUnits: [{ seq: 2, name: 'FE' }] });
+  });
+});
+
+// ── 혼합 저장 차단 실증 (ARCH-01 B안, PgmSeq 2003594 · P1 evdm_SPDLocationItemCheck_WEB) ──
+describe('LocationProcTypeService.save — 혼합 저장 차단', () => {
+  const base = { ProcLocSeq: 137, ProcSeq: '3', IsDefault: '0', ProcName: 'x', ProcLocName: 'y' };
+  const A = { ...base, WorkingTag: 'A', LocSeq: 0 };
+  const A2 = { ...base, WorkingTag: 'A', LocSeq: 0, ProcSeq: '4' };
+  const U = { ...base, WorkingTag: 'U', LocSeq: 670 };
+  const D = { ...base, WorkingTag: 'D', LocSeq: 669 };
+
+  function withRealEngine() {
+    const probe = makeMetaCrudExecutorProbe();
+    const env: Record<string, string> = {
+      POP_META_LOCPROC_WRITE_ENABLED: 'true',
+      POP_META_USER_SEQ: '603',
+    };
+    const svc = new LocationProcTypeService(
+      probe.executor,
+      {} as never,
+      { get: (k: string) => env[k] } as never,
+    );
+    return { probe, svc };
+  }
+
+  it.each([
+    ['A+U', [A, U]],
+    ['U+A', [U, A]],
+    ['A+D', [A, D]],
+  ])('%s 혼합 → 400 + DB 무접촉', async (_label, rows) => {
+    const { probe, svc } = withRealEngine();
+    await expect(svc.save(rows)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.save(rows)).rejects.toThrow(/ARCH-01/);
+    expect(probe.getPoolCalls()).toBe(0);
+  });
+
+  it.each([
+    ['A만', [A, A2]],
+    ['U만', [U]],
+    ['D만', [D]],
+    ['U+D', [U, D]],
+  ])('%s → 기존 동작 유지(가드 통과 후 체인 진입)', async (_label, rows) => {
+    const { probe, svc } = withRealEngine();
+    const err = await svc.save(rows).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).not.toBeInstanceOf(BadRequestException);
+    expect((err as Error).message).toBe(DB_TOUCH_SENTINEL);
+    expect(probe.getPoolCalls()).toBe(1);
   });
 });

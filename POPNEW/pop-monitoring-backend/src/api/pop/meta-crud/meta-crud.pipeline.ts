@@ -1,5 +1,10 @@
 import type { WriteChainResult } from './meta-crud.executor';
-import { MetaCrudRegistry, PipelineChain, PipelineSource } from './meta-crud.types';
+import {
+  MetaCrudRegistry,
+  PipelineChain,
+  PipelineSource,
+} from './meta-crud.types';
+import { assertNoMixedNewAndExisting } from './write-tag-guard';
 
 type Row = Record<string, unknown>;
 
@@ -76,6 +81,19 @@ export async function runPipeline(
   seedKeyBag: KeyBag = {},
 ): Promise<PipelineResult> {
   const pipeline = reg.chainPipeline ?? [];
+  // ★ 혼합 저장 차단 선검사(ARCH-01 B안) — 첫 체인을 돌리기 **전에** 원본 페이로드 전부를 본다.
+  //   execWriteChain에도 같은 가드가 있지만 거기서만 막으면 "마스터는 커밋되고 디테일에서 400"이
+  //   되어 원자성이 깨진다(예: master=[A] / detail=[U,A]). 여기서 먼저 던져 한 건도 쓰지 않는다.
+  //   ※ source가 {fromChainOutput}인 체인은 검사 대상이 아니다 — 그 행들은 사용자 페이로드가 아니라
+  //     Check SP 출력이라 A/U 혼재가 정상이다. (현재 5개 화면 레지스트리 중 사용처 0건)
+  assertNoMixedNewAndExisting(payloads.master ?? [], {
+    screenKey: reg.screenKey,
+    payload: 'master',
+  });
+  assertNoMixedNewAndExisting(payloads.detail ?? [], {
+    screenKey: reg.screenKey,
+    payload: 'detail',
+  });
   // 부모키 사전 시드(화면3 selectedProcSeq 등): 채번 export 없이 기존 부모를 전방 스레드.
   const keyBag: KeyBag = { ...seedKeyBag };
   const results: Record<string, WriteChainResult> = {};
@@ -92,7 +110,12 @@ export async function runPipeline(
       : sourceRows;
 
     // 3. 기존 원자로 실행
-    const res = await executor.execWriteChain(reg, chain.key, stampedRows, userSeq);
+    const res = await executor.execWriteChain(
+      reg,
+      chain.key,
+      stampedRows,
+      userSeq,
+    );
     results[chain.key] = res;
     // 5. 실패 즉시 중단 (지금까지 결과 + 실패 체인 반환)
     if (!res.ok) return { ok: false, results };

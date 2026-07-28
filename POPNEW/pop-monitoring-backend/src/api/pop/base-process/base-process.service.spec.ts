@@ -1,4 +1,8 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  DB_TOUCH_SENTINEL,
+  makeMetaCrudExecutorProbe,
+} from '@test-utils/meta-crud-executor-probe';
 import { BaseProcessService } from './base-process.service';
 
 function make(
@@ -316,5 +320,72 @@ describe('BaseProcessService', () => {
       }),
     ).rejects.toThrow(BadRequestException);
     expect(ewc).not.toHaveBeenCalled();
+  });
+});
+
+// ── 혼합 저장 차단 실증 (ARCH-01 B안, PgmSeq 2003570) ────────────────────────
+// P1이 마스터(evdm_SPDPOPBaseProcessCheck)·디테일(evdm_SPDLocationItemCheck) **양쪽**이라
+// 두 그리드를 각각 검증한다.
+describe('BaseProcessService.save — 혼합 저장 차단', () => {
+  const M_A = { WorkingTag: 'A', ProcSeq: 0, ProcName: '신공정', Remark: '', FileSeq: 0 };
+  const M_A2 = { WorkingTag: 'A', ProcSeq: 0, ProcName: '신공정2', Remark: '', FileSeq: 0 };
+  const M_U = { WorkingTag: 'U', ProcSeq: 499, ProcName: '이름변경', Remark: '', FileSeq: 0 };
+  const M_D = { WorkingTag: 'D', ProcSeq: 498, ProcName: '', Remark: '', FileSeq: 0 };
+  const dBase = { ProcLocSeq: 56, ProcTypeSeq: 187, IsDefault: '0', ProcLocName: 'x', ProcTypeName: 'y' };
+  const D_A = { ...dBase, WorkingTag: 'A', LocSeq: 0 };
+  const D_A2 = { ...dBase, WorkingTag: 'A', LocSeq: 0, ProcLocSeq: 57 };
+  const D_U = { ...dBase, WorkingTag: 'U', LocSeq: 670 };
+  const D_D = { ...dBase, WorkingTag: 'D', LocSeq: 669 };
+
+  function withRealEngine() {
+    const probe = makeMetaCrudExecutorProbe();
+    const env: Record<string, string> = {
+      POP_META_BASEPROC_WRITE_ENABLED: 'true',
+      POP_META_USER_SEQ: '603',
+    };
+    const svc = new BaseProcessService(
+      probe.executor,
+      { listLocations: jest.fn(), listProcTypes: jest.fn() } as never,
+      { get: (k: string) => env[k] } as never,
+    );
+    return { probe, svc };
+  }
+
+  it.each([
+    ['마스터 A+U', { master: [M_A, M_U], detail: [], selectedProcSeq: 0 }],
+    ['마스터 U+A', { master: [M_U, M_A], detail: [], selectedProcSeq: 0 }],
+    ['마스터 A+D', { master: [M_A, M_D], detail: [], selectedProcSeq: 0 }],
+    ['디테일 A+U', { master: [], detail: [D_A, D_U], selectedProcSeq: 499 }],
+    ['디테일 U+A', { master: [], detail: [D_U, D_A], selectedProcSeq: 499 }],
+  ])('%s → 400 + DB 무접촉', async (_label, body) => {
+    const { probe, svc } = withRealEngine();
+    await expect(svc.save(body)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.save(body)).rejects.toThrow(/ARCH-01/);
+    expect(probe.getPoolCalls()).toBe(0);
+  });
+
+  it('마스터 A(단일) + 디테일 혼합 → 마스터 체인조차 실행되지 않는다(원자성)', async () => {
+    const { probe, svc } = withRealEngine();
+    await expect(
+      svc.save({ master: [M_A], detail: [D_U, D_A], selectedProcSeq: 0 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(probe.getPoolCalls()).toBe(0); // saveMaster가 먼저 커밋되지 않았다
+  });
+
+  it.each([
+    ['마스터 A만', { master: [M_A, M_A2], detail: [], selectedProcSeq: 0 }],
+    ['마스터 U만', { master: [M_U], detail: [], selectedProcSeq: 499 }],
+    ['디테일 A만', { master: [], detail: [D_A, D_A2], selectedProcSeq: 499 }],
+    ['디테일 U+D', { master: [], detail: [D_U, D_D], selectedProcSeq: 499 }],
+    ['마스터 U + 디테일 A (그리드 분리 → 봉투도 분리)', { master: [M_U], detail: [D_A], selectedProcSeq: 499 }],
+  ])('%s → 기존 동작 유지(가드 통과 후 체인 진입)', async (_label, body) => {
+    const { probe, svc } = withRealEngine();
+    const err = await svc.save(body).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).not.toBeInstanceOf(BadRequestException);
+    expect((err as Error).message).toBe(DB_TOUCH_SENTINEL);
+    expect(probe.getPoolCalls()).toBe(1);
   });
 });

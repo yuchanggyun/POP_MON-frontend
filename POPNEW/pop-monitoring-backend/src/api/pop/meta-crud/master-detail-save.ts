@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { runPipeline, PipelineResult, WriteChainRunner } from './meta-crud.pipeline';
+import {
+  runPipeline,
+  PipelineResult,
+  WriteChainRunner,
+} from './meta-crud.pipeline';
 import { MetaCrudRegistry } from './meta-crud.types';
 
 type Row = Record<string, unknown>;

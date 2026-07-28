@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import { assertUnambiguousParent, runMasterDetailSave } from './master-detail-save';
+import {
+  assertUnambiguousParent,
+  runMasterDetailSave,
+} from './master-detail-save';
 import type { WriteChainRunner } from './meta-crud.pipeline';
 import { MetaCrudRegistry } from './meta-crud.types';
 
@@ -20,22 +23,36 @@ const REG: MetaCrudRegistry = {
   },
   chainDataBlocks: { saveMaster: 'DataBlock1', saveItem: 'DataBlock2' },
   chainPipeline: [
-    { key: 'saveMaster', source: 'master', exportKey: { field: 'PSeq', scope: 'scalar' } },
-    { key: 'saveItem', source: 'detail', injectKeys: [{ field: 'PSeq', from: 'saveMaster', type: 'int' }] },
+    {
+      key: 'saveMaster',
+      source: 'master',
+      exportKey: { field: 'PSeq', scope: 'scalar' },
+    },
+    {
+      key: 'saveItem',
+      source: 'detail',
+      injectKeys: [{ field: 'PSeq', from: 'saveMaster', type: 'int' }],
+    },
   ],
   writeGateEnvKey: 'X',
 };
 
 /** execWriteChain 호출을 기록하는 스텁 러너. */
-function stubRunner(): WriteChainRunner & { calls: { key: string; rows: Record<string, unknown>[] }[] } {
+function stubRunner(): WriteChainRunner & {
+  calls: { key: string; rows: Record<string, unknown>[] }[];
+} {
   const calls: { key: string; rows: Record<string, unknown>[] }[] = [];
   return {
     calls,
-    execWriteChain: jest.fn(async (_reg, key: string, rows: readonly Record<string, unknown>[]) => {
-      calls.push({ key, rows: rows as Record<string, unknown>[] });
-      return { ok: true, rows: rows as Record<string, unknown>[] };
-    }),
-  } as unknown as WriteChainRunner & { calls: { key: string; rows: Record<string, unknown>[] }[] };
+    execWriteChain: jest.fn(
+      async (_reg, key: string, rows: readonly Record<string, unknown>[]) => {
+        calls.push({ key, rows: rows as Record<string, unknown>[] });
+        return { ok: true, rows: rows as Record<string, unknown>[] };
+      },
+    ),
+  } as unknown as WriteChainRunner & {
+    calls: { key: string; rows: Record<string, unknown>[] }[];
+  };
 }
 
 describe('assertUnambiguousParent', () => {

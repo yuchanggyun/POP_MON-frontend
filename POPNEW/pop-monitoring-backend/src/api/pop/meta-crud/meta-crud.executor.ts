@@ -2,9 +2,13 @@ import { Injectable } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from '../../../infra/mssql/mssql.service';
 import {
-  buildQueryEnvelope, buildWriteEnvelope, hasErrorRows, recordsToRows,
+  buildQueryEnvelope,
+  buildWriteEnvelope,
+  hasErrorRows,
+  recordsToRows,
 } from './envelope.util';
 import { MetaCrudRegistry, spWhitelist } from './meta-crud.types';
+import { assertNoMixedNewAndExisting } from './write-tag-guard';
 
 interface StandardParams {
   xml: string;
@@ -43,7 +47,12 @@ export class MetaCrudExecutor {
     return (result.recordset ?? []) as Record<string, unknown>[];
   }
 
-  /** K-WF Tx=143001 재현: 전 단계 단일 트랜잭션, Status!=0 시 롤백. 직전출력 0행이면 후속 생략. */
+  /**
+   * K-WF Tx=143001 재현: 전 단계 단일 트랜잭션, Status!=0 시 롤백. 직전출력 0행이면 후속 생략.
+   *
+   * ★ 혼합 저장(A + U/D 동시) 차단 — ARCH-01 B안. 이 엔진을 쓰는 **모든 화면**에 적용된다.
+   *   트랜잭션 시작·풀 획득보다 **먼저** 던져서 DB를 한 번도 건드리지 않고 400으로 끝낸다.
+   */
   async execWriteChain(
     reg: MetaCrudRegistry,
     chainKey: string,
@@ -52,6 +61,10 @@ export class MetaCrudExecutor {
   ): Promise<WriteChainResult> {
     const chain = reg.chains[chainKey];
     if (!chain) throw new Error(`미등록 체인: ${reg.screenKey}.${chainKey}`);
+    assertNoMixedNewAndExisting(rows, {
+      screenKey: reg.screenKey,
+      chainKey,
+    });
     const whitelist = spWhitelist(reg);
     const chainBlock = reg.chainDataBlocks?.[chainKey] ?? reg.dataBlock;
     const tx = new sql.Transaction(this.mssql.getPool());

@@ -1,4 +1,8 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  DB_TOUCH_SENTINEL,
+  makeMetaCrudExecutorProbe,
+} from '@test-utils/meta-crud-executor-probe';
 import { ProcTypeService } from './proc-type.service';
 
 function make(
@@ -288,5 +292,70 @@ describe('ProcTypeService', () => {
       'timeUnits',
       'workCenters',
     ]);
+  });
+});
+
+// ── 혼합 저장 차단 실증 (ARCH-01 B안, PgmSeq 2003569) ────────────────────────
+// 마스터 evdm_SPDPOPProcTypeCheck = P1, Item evdm_SPDPOPProcTypeItemCheck = P2 → 둘 다 검증.
+describe('ProcTypeService.save — 혼합 저장 차단', () => {
+  const M_A = { WorkingTag: 'A', ProcTypeSeq: 0, ProcTypeName: '신규흐름', Remark: '' };
+  const M_A2 = { WorkingTag: 'A', ProcTypeSeq: 0, ProcTypeName: '신규흐름2', Remark: '' };
+  const M_U = { WorkingTag: 'U', ProcTypeSeq: 285, ProcTypeName: '이름변경', Remark: '' };
+  const M_D = { WorkingTag: 'D', ProcTypeSeq: 284, ProcTypeName: '', Remark: '' };
+  const D_A = { ...detailA };
+  const D_A2 = { ...detailA, ProcNo: 2 };
+  const D_U = { ...detailA, WorkingTag: 'U', Serl: 3 };
+  const D_D = { ...detailA, WorkingTag: 'D', Serl: 4 };
+
+  function withRealEngine() {
+    const probe = makeMetaCrudExecutorProbe();
+    const env: Record<string, string> = {
+      POP_META_PROCTYPE_WRITE_ENABLED: 'true',
+      POP_META_USER_SEQ: '603',
+    };
+    const svc = new ProcTypeService(
+      probe.executor,
+      {} as never,
+      { get: (k: string) => env[k] } as never,
+    );
+    return { probe, svc };
+  }
+
+  it.each([
+    ['마스터 A+U', { master: [M_A, M_U], detail: [], selectedProcTypeSeq: 0 }],
+    ['마스터 U+A', { master: [M_U, M_A], detail: [], selectedProcTypeSeq: 0 }],
+    ['마스터 A+D', { master: [M_A, M_D], detail: [], selectedProcTypeSeq: 0 }],
+    ['Item A+U', { master: [], detail: [D_A, D_U], selectedProcTypeSeq: 285 }],
+    ['Item U+A', { master: [], detail: [D_U, D_A], selectedProcTypeSeq: 285 }],
+  ])('%s → 400 + DB 무접촉', async (_label, body) => {
+    const { probe, svc } = withRealEngine();
+    await expect(svc.save(body)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.save(body)).rejects.toThrow(/ARCH-01/);
+    expect(probe.getPoolCalls()).toBe(0);
+  });
+
+  it('마스터 A(단일) + Item 혼합 → saveMaster도 실행되지 않는다(원자성)', async () => {
+    const { probe, svc } = withRealEngine();
+    await expect(
+      svc.save({ master: [M_A], detail: [D_U, D_A], selectedProcTypeSeq: 0 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(probe.getPoolCalls()).toBe(0);
+  });
+
+  it.each([
+    ['마스터 A만', { master: [M_A, M_A2], detail: [], selectedProcTypeSeq: 0 }],
+    ['마스터 U만', { master: [M_U], detail: [], selectedProcTypeSeq: 285 }],
+    ['Item A만', { master: [], detail: [D_A, D_A2], selectedProcTypeSeq: 285 }],
+    ['Item U+D', { master: [], detail: [D_U, D_D], selectedProcTypeSeq: 285 }],
+    ['마스터 U + Item A', { master: [M_U], detail: [D_A], selectedProcTypeSeq: 285 }],
+  ])('%s → 기존 동작 유지(가드 통과 후 체인 진입)', async (_label, body) => {
+    const { probe, svc } = withRealEngine();
+    const err = await svc.save(body).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).not.toBeInstanceOf(BadRequestException);
+    expect((err as Error).message).toBe(DB_TOUCH_SENTINEL);
+    expect(probe.getPoolCalls()).toBe(1);
   });
 });

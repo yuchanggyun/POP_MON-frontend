@@ -1,5 +1,9 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  DB_TOUCH_SENTINEL,
+  makeMetaCrudExecutorProbe,
+} from '@test-utils/meta-crud-executor-probe';
 import { MetaCrudExecutor } from '../meta-crud/meta-crud.executor';
 import { ProcTemplateRepository } from './proc-template.repository';
 import { ProcTemplateService } from './proc-template.service';
@@ -112,5 +116,78 @@ describe('ProcTemplateService.save — 체인 오케스트레이션', () => {
     const res = await svc.save({ master: [MASTER_A], detail: [DETAIL_A] });
     expect(res.ok).toBe(false);
     expect(calls.map((c) => c.key)).toEqual(['saveMaster']);
+  });
+});
+
+// ── 혼합 저장 차단 실증 (ARCH-01 B안, PgmSeq 2003579) ────────────────────────
+// 마스터 evdm_SPDPOPProcTemplateCheck = P1, Item ...ItemCheck = P2 → 둘 다 검증.
+describe('ProcTemplateService.save — 혼합 저장 차단', () => {
+  const M_A2 = { ...MASTER_A, TemplateName: 'NZ2' };
+  const M_U = { WorkingTag: 'U', TemplateSeq: 47, ClassSeq: 11, ClassName: 'C', TemplateName: '이름변경', Remark: '' };
+  const M_D = { WorkingTag: 'D', TemplateSeq: 46, ClassSeq: 0, ClassName: '', TemplateName: '', Remark: '' };
+  const D_A2 = { ...DETAIL_A, ProcNo: 20 };
+  const D_U = { ...DETAIL_A, WorkingTag: 'U', Serl: 3 };
+  const D_D = { ...DETAIL_A, WorkingTag: 'D', Serl: 4 };
+
+  function withRealEngine() {
+    const probe = makeMetaCrudExecutorProbe();
+    const env: Record<string, string> = {
+      POP_META_PROCTEMPLATE_WRITE_ENABLED: 'true',
+      POP_META_USER_SEQ: '603',
+    };
+    const svc = new ProcTemplateService(
+      probe.executor,
+      repo,
+      { get: (k: string) => env[k] } as unknown as ConfigService,
+    );
+    return { probe, svc };
+  }
+
+  it.each([
+    ['마스터 A+U', { master: [MASTER_A, M_U], detail: [], selectedTemplateSeq: 0 }],
+    ['마스터 U+A', { master: [M_U, MASTER_A], detail: [], selectedTemplateSeq: 0 }],
+    ['Item A+U', { master: [], detail: [DETAIL_A, D_U], selectedTemplateSeq: 47 }],
+    ['Item U+A', { master: [], detail: [D_U, DETAIL_A], selectedTemplateSeq: 47 }],
+  ])('%s → 400 + DB 무접촉', async (_label, body) => {
+    const { probe, svc } = withRealEngine();
+    await expect(svc.save(body)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svc.save(body)).rejects.toThrow(/ARCH-01/);
+    expect(probe.getPoolCalls()).toBe(0);
+  });
+
+  it('마스터 A+D는 D-분기(계단삭제)로 새지 않고 혼합으로 거부된다', async () => {
+    // 서비스는 `master.some(D)` 만 보고 D-분기를 타므로, A가 섞여 있으면 A행이
+    // 계단삭제 체인에 실려 들어간다 — 엔진 가드가 그 앞에서 막아야 한다.
+    const { probe, svc } = withRealEngine();
+    await expect(
+      svc.save({ master: [MASTER_A, M_D], detail: [], selectedTemplateSeq: 0 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(probe.getPoolCalls()).toBe(0);
+  });
+
+  it('마스터 A(단일) + Item 혼합 → saveMaster도 실행되지 않는다(원자성)', async () => {
+    const { probe, svc } = withRealEngine();
+    await expect(
+      svc.save({ master: [MASTER_A], detail: [D_U, DETAIL_A], selectedTemplateSeq: 0 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(probe.getPoolCalls()).toBe(0);
+  });
+
+  it.each([
+    ['마스터 A만', { master: [MASTER_A, M_A2], detail: [], selectedTemplateSeq: 0 }],
+    ['마스터 U만', { master: [M_U], detail: [], selectedTemplateSeq: 47 }],
+    ['마스터 D만', { master: [M_D], detail: [], selectedTemplateSeq: 0 }],
+    ['Item A만', { master: [], detail: [DETAIL_A, D_A2], selectedTemplateSeq: 47 }],
+    ['Item U+D', { master: [], detail: [D_U, D_D], selectedTemplateSeq: 47 }],
+    ['마스터 U + Item A', { master: [M_U], detail: [DETAIL_A], selectedTemplateSeq: 47 }],
+  ])('%s → 기존 동작 유지(가드 통과 후 체인 진입)', async (_label, body) => {
+    const { probe, svc } = withRealEngine();
+    const err = await svc.save(body).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err).not.toBeInstanceOf(BadRequestException);
+    expect((err as Error).message).toBe(DB_TOUCH_SENTINEL);
+    expect(probe.getPoolCalls()).toBe(1);
   });
 });
