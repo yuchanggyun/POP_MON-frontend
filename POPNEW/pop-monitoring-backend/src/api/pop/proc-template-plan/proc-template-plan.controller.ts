@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { ProcTemplatePlanService } from './proc-template-plan.service';
 import type { SaveBody } from './proc-template-plan.service';
 
@@ -38,7 +39,11 @@ export class ProcTemplatePlanController {
     return this.service.lookups();
   }
 
+  // 쓰기만 인증(401). 위 @Get 조회는 기존 화면 규약대로 무인증 유지 —
+  // 클래스 레벨로 올리면 조회가 전부 죽는다(가드는 반드시 메서드 단위).
+  // 방어 순서: 인증(401) → 쓰기게이트(403) → payload 검증(400).
   @Post('/save')
+  @UseGuards(PopSessionGuard)
   save(@Body() body: SaveBody) {
     return this.service.save(body);
   }

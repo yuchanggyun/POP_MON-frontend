@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { BaseProcessService } from './base-process.service';
 import type { SaveBody } from './base-process.service';
 
@@ -22,7 +23,13 @@ export class BaseProcessController {
     return this.service.lookups();
   }
 
+  /**
+   * 총괄 8회차 — 무인증 쓰기 경로 봉쇄. 근거·표준형은 `base-location.controller.ts` save 주석 참조.
+   * 게이트 POP_META_BASEPROC_WRITE_ENABLED=true라 무인증 도달 시 실제로 운영 DB에 쓴다.
+   * 조회(@Get)는 무인증 유지 — 기존 화면 규약.
+   */
   @Post('/save')
+  @UseGuards(PopSessionGuard)
   save(@Body() body: SaveBody) {
     return this.service.save(body);
   }
