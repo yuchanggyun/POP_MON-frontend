@@ -19,6 +19,8 @@ interface Props {
   onRowDoubleClick: (key: string) => void; // Init Lua 재현: 더블클릭 → 편집 진입
   onCellChange: (key: string, field: string, value: unknown) => void;
   comboItems: Record<number, ComboItem[]>;
+  // 애디티브 옵셔널: 미지정 시(화면1-6) 동작 무변경. 지정 시 해당 셀은 잠금(비편집·음영) 표시.
+  isCellLocked?: (row: CrudRow, col: ScreenColumn) => boolean;
 }
 
 const STATE_BADGE: Record<string, { label: string; cls: string }> = {
@@ -44,14 +46,15 @@ export default function EditableGrid({
   onRowDoubleClick,
   onCellChange,
   comboItems,
+  isCellLocked,
 }: Props) {
   const visibleCols = columns.filter((c) => !c.hidden).sort((a, b) => a.col - b.col);
 
   const renderCell = (row: CrudRow, col: ScreenColumn) => {
     const value = row.data[col.dataField];
-    // CellType 6(일시)은 표시 전용 — 편집 대상 제외
+    // CellType 6(일시)은 표시 전용 — 편집 대상 제외. isCellLocked 미지정 시 항상 false(기존 동작 동일).
     const editable =
-      row.editing && !col.readOnly && row.state !== "D" && col.cellType !== 6;
+      row.editing && !col.readOnly && row.state !== "D" && col.cellType !== 6 && !(isCellLocked?.(row, col));
 
     if (!editable) {
       if (col.cellType === 4) {

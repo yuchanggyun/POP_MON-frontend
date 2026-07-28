@@ -43,7 +43,7 @@
     {
       "name": "txtProcTypeName",
       "caption": "ProcTypeName",
-      "widget": "text",
+      "widget": "hidden",
       "dataBlock": "DataBlock2",
       "dataField": "ProcTypeName",
       "maxLength": 0,
@@ -52,7 +52,7 @@
     {
       "name": "txtMINDATE",
       "caption": "MINDATE",
-      "widget": "text",
+      "widget": "hidden",
       "dataBlock": "DataBlock2",
       "dataField": "MINDATE",
       "maxLength": 0,

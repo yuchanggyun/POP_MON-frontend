@@ -47,7 +47,9 @@ export default function Client() {
     [g2],
   );
 
-  const master = useCrudGrid("SpecSeq");     // SSNew — 읽기전용(사양그룹)
+  // 키필드=TemplateSeq(SpecSeq 아님): 목록이 Evdm_TPDSpecM×EVDM_TPDPOPTemplate 조인이라
+  // SpecSeq는 반복(fan-out)될 수 있으나 TemplateSeq는 리스트행마다 유일 — 드릴 판별자.
+  const master = useCrudGrid("TemplateSeq"); // SSNew — 읽기전용(사양그룹)
   const procType = useCrudGrid("_rowKey");   // SSNew2 — 읽기전용(공정흐름). procTypes에 withRowKey.
   const detail = useCrudGrid("_rowKey");     // SSNew3 — 편집대상. withRowKey.
 
@@ -223,7 +225,8 @@ export default function Client() {
           </div>
           <EditableGrid columns={detailColumns}
             rows={detailRowsForGrid} selectedKey={detailSel} onSelect={setDetailSel}
-            onRowDoubleClick={() => undefined} onCellChange={onDetailCellChange} comboItems={comboItems} />
+            onRowDoubleClick={() => undefined} onCellChange={onDetailCellChange} comboItems={comboItems}
+            isCellLocked={(row, col) => row.state !== "A" && LOCKED_ON_EXISTING.has(col.dataField)} />
         </section>
       </div>
       <MessageDialog state={dialog} onClose={() => setDialog(null)} />
