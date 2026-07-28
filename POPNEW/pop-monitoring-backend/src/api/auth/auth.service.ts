@@ -10,6 +10,16 @@ export interface VerifyResult {
   user: { userSeq: number; userName: string; userType: string | null; empSeq: number } | null;
 }
 
+// 영구정지 판정 코드 — 원 ERP SP `_SCAGetLogin` 160행 계약 그대로:
+//   IF @wLoginStatus = 3 OR @wLoginStatus = 18004  -- 영구정지된 사용자
+// 3은 레거시 값(운영 _TCAUser 실측 0건), 18004는 `_TCAMinor`(MajorSeq=18) '영구중지' 실코드(실측 817건).
+// ※ 18004 누락 시 영구중지 계정 817건이 정지 검사를 통과한다. 확인 2026-07-28 ERP-DB-MAIN/EVDM.
+export const SUSPENDED_LOGIN_STATUSES: readonly number[] = Object.freeze([3, 18004]);
+
+export function isSuspendedLoginStatus(loginStatus: number | null | undefined): boolean {
+  return loginStatus != null && SUSPENDED_LOGIN_STATUSES.includes(Number(loginStatus));
+}
+
 function isExpired(userlimitDate: string, now: Date): boolean {
   if (!/^\d{8}$/.test(userlimitDate) || userlimitDate === '00000000') return false;
   const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
@@ -26,7 +36,7 @@ export class AuthService {
 
     const u: AuthUserRow | null = await this.repo.findUser(1, userId);
     if (!u) return fail('NO_USER');
-    if (u.loginStatus === 3) return fail('SUSPENDED');
+    if (isSuspendedLoginStatus(u.loginStatus)) return fail('SUSPENDED');
     if (isExpired(u.userlimitDate, new Date())) return fail('EXPIRED');
     if (hashPassword(password) !== u.loginPwd) return fail('BAD_PASSWORD');
 

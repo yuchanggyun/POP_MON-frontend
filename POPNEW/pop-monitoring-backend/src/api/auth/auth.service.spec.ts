@@ -28,9 +28,20 @@ describe('AuthService.verify', () => {
     const r = await makeService(null).verify('nobody', 'x');
     expect(r).toMatchObject({ ok: false, reason: 'NO_USER', user: null });
   });
-  it('영구정지(LoginStatus=3) → SUSPENDED', async () => {
+  it('영구정지(LoginStatus=3, 레거시 값) → SUSPENDED', async () => {
     const r = await makeService(baseUser({ loginStatus: 3 })).verify('1109001', 'secret');
     expect(r).toMatchObject({ ok: false, reason: 'SUSPENDED' });
+  });
+  // R-01: 운영 _TCAUser의 실제 '영구중지' 코드는 18004(실측 817건). 3만 검사하던 구현은 아무도 못 막았다.
+  it('영구정지(LoginStatus=18004, 운영 실코드) → SUSPENDED', async () => {
+    const r = await makeService(baseUser({ loginStatus: 18004 })).verify('1109001', 'secret');
+    expect(r).toMatchObject({ ok: false, reason: 'SUSPENDED' });
+  });
+  it('정상 코드(0/18001/18002/18003)는 정지가 아니다', async () => {
+    for (const s of [0, 18001, 18002, 18003]) {
+      const r = await makeService(baseUser({ loginStatus: s })).verify('1109001', 'secret');
+      expect(r.ok).toBe(true);
+    }
   });
   it('사용기한 만료 → EXPIRED', async () => {
     const r = await makeService(baseUser({ userlimitDate: '20000101' })).verify('1109001', 'secret');
