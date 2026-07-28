@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { apiUrl } from "../../_shared/procFlowApi";
+import { postRaw } from "../../_meta-crud/api";
 
 const num = z.number();
 const numN = z.number().nullable();
@@ -194,23 +195,16 @@ export type WriteResult = {
   rows: { Status?: number | null; Result?: string | null }[];
 };
 
+// 전송은 엔진 postRaw에 위임한다 — credentials:"include"(pop_sess 쿠키)를 화면마다 흩어 두지
+// 않기 위해서다. NEXT_PUBLIC_API_URL이 절대 URL이라 저장 요청은 교차 출처이고, fetch 기본값
+// same-origin으로는 쿠키가 빠져 백엔드 PopSessionGuard가 401을 던진다(= 저장 즉사).
+// 여기 남는 것은 이 화면 고유의 응답 파싱뿐이다.
 async function postJson(
   path: string,
   body: unknown,
   apiBase: string | null,
 ): Promise<WriteResult> {
-  const response = await fetch(`${apiUrl(apiBase)}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const raw: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const msg =
-      (raw as { error?: { message?: string } } | null)?.error?.message ??
-      `HTTP ${response.status}`;
-    throw new Error(msg);
-  }
+  const raw = await postRaw(path, body, apiBase);
   if (raw === null) throw new Error("응답 본문이 올바른 JSON이 아닙니다.");
   const parsed = writeResponseSchema.parse(raw);
   return parsed.data ?? { ok: false, rows: [] };
