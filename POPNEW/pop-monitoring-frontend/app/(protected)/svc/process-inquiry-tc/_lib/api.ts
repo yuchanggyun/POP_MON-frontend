@@ -5,8 +5,9 @@
 
 import { z } from "zod";
 
-const strN = z.string().nullable().optional();
-const numN = z.number().nullable().optional();
+// .catch(null): 타입 불일치(숫자 필드에 문자열 등)도 견딘다 — parse throw로 "0건"이 되는 것 방지.
+const strN = z.string().nullable().optional().catch(null);
+const numN = z.number().nullable().optional().catch(null);
 
 export const processInquiryTcRowSchema = z
   .object({

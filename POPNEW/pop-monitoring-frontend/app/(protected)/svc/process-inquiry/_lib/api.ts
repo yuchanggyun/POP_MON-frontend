@@ -1,8 +1,10 @@
 // 백엔드 /api/svc/process-inquiry 호출 + zod 경계검증.
 import { z } from 'zod';
 
-const strN = z.string().nullable();
-const numN = z.number().nullable();
+// .catch(null): null뿐 아니라 타입 불일치(예: 숫자 필드에 문자열)도 견딘다 — process-cost-inquiry 패턴.
+// (b588e50이 .nullable()만 넣어 asState 등 오라벨 필드에서 여전히 throw하던 것을 정정)
+const strN = z.string().nullable().catch(null);
+const numN = z.number().nullable().catch(null);
 
 export const processInquiryRowSchema = z
   .object({
@@ -41,7 +43,7 @@ export const processInquiryRowSchema = z
     errLClass: numN,
     errLClassName: strN,
     remark: strN,
-    asState: numN,
+    asState: strN,
     asCause: strN,
     asMeasure: strN,
     asWorkList: strN,
