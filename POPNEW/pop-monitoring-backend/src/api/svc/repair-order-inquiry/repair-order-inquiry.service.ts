@@ -1,10 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import {
+  REPAIR_ORDER_INQUIRY_TIMEOUT_MS,
   RepairOrderInquiryFilter,
   RepairOrderRow,
   SvcRepairOrderInquiryRepository,
 } from './repair-order-inquiry.repository';
 import { recentDays90 } from '../_shared/date-guard';
+
+/**
+ * FIX2(svcw-query-fix) — 격리된 전용 풀(mssql.requestWithTimeout)에서도 상한(120s)을 넘기면
+ * tedious가 여전히 자신의 ETIMEOUT을 던진다(repair-order-inquiry.repository.ts 주석 참조).
+ * mssql 패키지의 RequestError는 `.code === 'ETIMEOUT'`을 갖는다(tedious/lib/connection.js:1314).
+ */
+function isMssqlTimeoutError(e: unknown): e is Error & { code: 'ETIMEOUT' } {
+  return e instanceof Error && (e as { code?: unknown }).code === 'ETIMEOUT';
+}
 
 function toInt(v: string | undefined, fallback = 0): number {
   if (v === undefined || v.trim() === '') return fallback;
@@ -66,7 +76,17 @@ export class SvcRepairOrderInquiryService {
       lotNo: toStr(query.lotNo),
       userSeq: toInt(query.userSeq),
     };
-    const rows = await this.repo.query(filter);
+    // FIX2(svcw-query-fix): SP 자체가 90~100s대라 전용 풀 상한(120s)도 넘길 수 있다.
+    // 500으로 흘리면 전역 예외필터가 message를 마스킹해 사용자가 원인을 알 수 없다(근본원인#2).
+    const rows = await this.repo.query(filter).catch((e: unknown) => {
+      if (isMssqlTimeoutError(e)) {
+        throw new BadRequestException(
+          `조회가 실행 상한(${Math.round(REPAIR_ORDER_INQUIRY_TIMEOUT_MS / 1000)}초)을 넘어 중단했습니다. ` +
+            '조회기간을 줄이거나 거래처·품번·접수번호 등 조건을 더 좁혀 다시 조회하세요.',
+        );
+      }
+      throw e;
+    });
     return { total: rows.length, rows };
   }
 }

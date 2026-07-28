@@ -1,4 +1,7 @@
-import { SvcRepairOrderInquiryRepository } from './repair-order-inquiry.repository';
+import {
+  REPAIR_ORDER_INQUIRY_TIMEOUT_MS,
+  SvcRepairOrderInquiryRepository,
+} from './repair-order-inquiry.repository';
 
 jest.mock('mssql', () => ({
   Int: 'Int',
@@ -13,9 +16,18 @@ function mockRequest(recordset: unknown[] = []) {
   };
 }
 
+/**
+ * FIX2(svcw-query-fix): repository는 이제 `mssql.request()`가 아니라
+ * `mssql.requestWithTimeout(REPAIR_ORDER_INQUIRY_TIMEOUT_MS)`로 요청을 얻는다 —
+ * 이 SP 전용의 격리된 커넥션 풀(더 긴 requestTimeout)을 쓰기 위함(mssql.service.ts 참조).
+ */
 function mockMssql(recordset: unknown[] = []) {
   const request = mockRequest(recordset);
-  const mssql = { request: jest.fn(() => request), getPool: jest.fn() };
+  const mssql = {
+    request: jest.fn(() => request),
+    requestWithTimeout: jest.fn().mockResolvedValue(request),
+    getPool: jest.fn(),
+  };
   return { mssql, request };
 }
 
@@ -69,5 +81,46 @@ describe('SvcRepairOrderInquiryRepository', () => {
     expect((request.execute as jest.Mock).mock.calls[0][0]).toBe(
       'evdm_SSIASCustWorkOrderListQuery',
     );
+  });
+
+  // FIX2(svcw-query-fix, 근본원인#2): evdm_SSIASCustWorkOrderListQuery는 90~100초대라
+  // 전역 30s 풀 타임아웃(MSSQL_REQUEST_TIMEOUT)에 걸려 ETIMEOUT→500이 발생했다(백엔드 로그 확정).
+  // ⚠실DB 재현(2026-07-28)으로 확인: 애플리케이션 레이어 Promise.race는 tedious 내부
+  // requestTimeout(커넥션 생성 시 고정, 실측 30024ms 절단)을 절대 늘릴 수 없다 — 유일한 안전한
+  // 우회는 이 SP 전용의 격리된 별도 풀(mssql.requestWithTimeout)에 더 긴 requestTimeout을 주는 것.
+  it('query: 120000ms로 격리된 전용 풀에서 request를 얻는다 (mssql.requestWithTimeout, 공용 풀 30s 영향 없음)', async () => {
+    const { mssql } = mockMssql([]);
+    const repo = new SvcRepairOrderInquiryRepository(mssql as never);
+
+    await repo.query(baseFilter);
+
+    expect(mssql.requestWithTimeout).toHaveBeenCalledWith(
+      REPAIR_ORDER_INQUIRY_TIMEOUT_MS,
+    );
+    expect(mssql.request).not.toHaveBeenCalled();
+  });
+
+  it('query: 타임아웃 상수는 120000ms (SVC_REPAIR_ORDER_INQUIRY_TIMEOUT_MS 미설정 시 기본값)', () => {
+    expect(REPAIR_ORDER_INQUIRY_TIMEOUT_MS).toBe(120_000);
+  });
+
+  it('query: 전용 풀의 SP 실행이 ETIMEOUT으로 실패하면 그대로 전파한다 (service가 4xx로 변환)', async () => {
+    const timeoutErr = Object.assign(new Error('Timeout: Request failed to complete in 120000ms'), {
+      code: 'ETIMEOUT',
+    });
+    const request = {
+      input: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockRejectedValue(timeoutErr),
+    };
+    const mssql = {
+      request: jest.fn(() => request),
+      requestWithTimeout: jest.fn().mockResolvedValue(request),
+      getPool: jest.fn(),
+    };
+    const repo = new SvcRepairOrderInquiryRepository(mssql as never);
+
+    await expect(repo.query(baseFilter)).rejects.toMatchObject({
+      code: 'ETIMEOUT',
+    });
   });
 });

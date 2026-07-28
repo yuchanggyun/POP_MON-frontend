@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { SvcRepairOrderInquiryService } from './repair-order-inquiry.service';
 import {
   RepairOrderInquiryFilter,
@@ -128,5 +129,29 @@ describe('SvcRepairOrderInquiryService', () => {
     const result = await svc.list({});
     expect(result.total).toBe(2);
     expect(result.rows).toHaveLength(2);
+  });
+
+  // FIX2(svcw-query-fix): repository가 전용 풀의 ETIMEOUT(mssql RequestError, code='ETIMEOUT')을
+  // 던지면 500으로 흘려 전역 필터가 message를 마스킹하지 않도록 4xx(BadRequestException)로 변환한다.
+  it('list: repository가 ETIMEOUT을 던지면 BadRequestException(4xx)으로 변환한다 (500 마스킹 방지)', async () => {
+    const timeoutErr = Object.assign(
+      new Error('Timeout: Request failed to complete in 120000ms'),
+      { code: 'ETIMEOUT' },
+    );
+    const repo = {
+      query: jest.fn().mockRejectedValue(timeoutErr),
+    } as unknown as SvcRepairOrderInquiryRepository;
+    const svc = new SvcRepairOrderInquiryService(repo);
+
+    await expect(svc.list({})).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('list: repository가 그 외 오류를 던지면 그대로 전파한다', async () => {
+    const repo = {
+      query: jest.fn().mockRejectedValue(new Error('boom')),
+    } as unknown as SvcRepairOrderInquiryRepository;
+    const svc = new SvcRepairOrderInquiryService(repo);
+
+    await expect(svc.list({})).rejects.toThrow('boom');
   });
 });
