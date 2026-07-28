@@ -24,9 +24,25 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '10mb' });
   // Trust proxy 설정 (프록시/LB 환경에서 정확한 클라이언트 IP 추출)
   app.set('trust proxy', true);
-  // (선택) 로컬망 브라우저에서 쿠키/인증까지 쓸 거면 옵션 CORS 권장
+  // R-02 (2026-07-28, 총괄아키텍트): `origin: true` + `credentials: true` 조합은 임의 외부 사이트의
+  // 스크립트가 사용자의 세션 쿠키를 실은 요청을 이 API에 보낼 수 있게 한다(CSRF). 쓰기 게이트가 9개 열려
+  // 있는 현 상태에서는 실피해로 이어질 수 있어 사내망 대역으로 제한한다.
+  // 운영 무중단을 위해 현재 실사용 중인 사내 오리진은 전부 허용되도록 대역 기반으로 판정한다.
+  // 추가 오리진이 필요하면 .env `CORS_EXTRA_ORIGINS`에 콤마로 나열한다(예: http://foo:3000,http://bar).
+  const extraOrigins = (config.get<string>('CORS_EXTRA_ORIGINS') ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  // 사내망 172.18.x.x / 10.x.x.x / 192.168.x.x + localhost. 포트는 제한하지 않는다.
+  const INTERNAL_ORIGIN =
+    /^https?:\/\/(localhost|127\.0\.0\.1|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?$/;
   app.enableCors({
-    origin: true, // 필요하면 ["http://172.18.100.80:5173", ...] 처럼 명시로 바꾸기
+    origin: (origin, cb) => {
+      // origin 없음 = 서버간 호출·curl·같은 출처 → 브라우저 CORS 대상 아님, 통과
+      if (!origin) return cb(null, true);
+      if (INTERNAL_ORIGIN.test(origin) || extraOrigins.includes(origin)) return cb(null, true);
+      return cb(null, false); // 예외를 던지지 않고 CORS 헤더만 미부여 (기존 응답 흐름 보존)
+    },
     credentials: true, // 쿠키/세션 쓰면 true
     maxAge: 600, // 10분
   });
