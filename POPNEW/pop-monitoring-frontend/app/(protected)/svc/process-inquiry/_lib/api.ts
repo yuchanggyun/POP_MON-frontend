@@ -8,7 +8,7 @@ export const processInquiryRowSchema = z
   .object({
     procSeq: z.number(),
     procNo: strN,
-    custSeq: z.number(),
+    custSeq: numN,
     custName: strN,
     recvSeq: numN,
     recvNo: strN,

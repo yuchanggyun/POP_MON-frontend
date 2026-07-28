@@ -7,8 +7,8 @@ function toYmd(dateInput: string): string {
   return dateInput.replace(/-/g, '');
 }
 
-function money(n: number): string {
-  return n.toLocaleString();
+function money(n: number | null): string {
+  return n == null ? '' : n.toLocaleString();
 }
 
 const td: React.CSSProperties = {

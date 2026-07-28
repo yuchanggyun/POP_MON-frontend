@@ -1,42 +1,49 @@
 // app/(protected)/svc/repair-result-inquiry/_lib/api.ts
 // 백엔드 /api/svc/repair-result-inquiry 호출 + zod 경계 검증 (in-rate 관용구)
 // 원화면 FrmSIASCustWorkOrderResultList_evdm (PgmSeq 2003326, 서비스정비처리결과조회)
+// ⚠[2026-07-28] 고위험(reception-inquiry와 동일 클래스): z.number()/z.string() non-null
+// 필드가 라이브 데이터 null 행에서 .parse() throw 가능 — PK(workProgressSeq) 외 전 필드를
+// numOrNull/strOrNull로 복원력화(svcw-query-fix-brief.md FIX1). Client.tsx의 money()도
+// laborCost/partAmt가 null일 때 안전하도록 함께 수정.
 
 import { z } from 'zod';
+
+const numOrNull = z.number().nullable().catch(null);
+const strOrNull = z.string().nullable().catch(null);
 
 export const repairResultInquiryRowSchema = z
   .object({
     workProgressSeq: z.number(),
-    workOrderSeq: z.number(),
-    recvSeq: z.number(),
-    recvNo: z.string(),
-    workOrderDate: z.string(),
-    empSeq: z.number(),
-    empName: z.string(),
-    itemSeq: z.number(),
-    itemNo: z.string(),
-    itemName: z.string(),
-    laborCost: z.number(),
+    workOrderSeq: numOrNull,
+    recvSeq: numOrNull,
+    recvNo: strOrNull,
+    workOrderDate: strOrNull,
+    empSeq: numOrNull,
+    empName: strOrNull,
+    itemSeq: numOrNull,
+    itemNo: strOrNull,
+    itemName: strOrNull,
+    laborCost: numOrNull,
     /** 원천 nchar(1): '1'=완료, 그 외='0' 등 */
-    isFinish: z.string(),
-    finishDate: z.string(),
-    chargeType: z.number(),
-    custSeq: z.number(),
-    custName: z.string(),
-    custNameTxt: z.string(),
-    workOrder: z.string(),
-    remark: z.string(),
-    workFrDate: z.string(),
-    workToDate: z.string(),
-    costType: z.number(),
-    costTypeName: z.string(),
-    cCtrSeq: z.number(),
-    cCtrName: z.string(),
-    confirm: z.string(),
-    workProgress: z.string(),
-    workResult: z.string(),
-    workDueDate: z.string(),
-    partAmt: z.number(),
+    isFinish: strOrNull,
+    finishDate: strOrNull,
+    chargeType: numOrNull,
+    custSeq: numOrNull,
+    custName: strOrNull,
+    custNameTxt: strOrNull,
+    workOrder: strOrNull,
+    remark: strOrNull,
+    workFrDate: strOrNull,
+    workToDate: strOrNull,
+    costType: numOrNull,
+    costTypeName: strOrNull,
+    cCtrSeq: numOrNull,
+    cCtrName: strOrNull,
+    confirm: strOrNull,
+    workProgress: strOrNull,
+    workResult: strOrNull,
+    workDueDate: strOrNull,
+    partAmt: numOrNull,
   })
   .passthrough();
 export type RepairResultInquiryRow = z.infer<typeof repairResultInquiryRowSchema>;

@@ -212,15 +212,15 @@ export default function Client() {
               {rows.map((r, i) => (
                 <tr key={r.recvSeq} className={i % 2 === 1 ? "bg-zinc-50/60" : undefined}>
                   <td className={TD_CLS}>{r.recvNo}</td>
-                  <td className={TD_CLS}>{fmtDate(r.recvDate)}</td>
+                  <td className={TD_CLS}>{fmtDate(r.recvDate ?? "")}</td>
                   <td className={TD_CLS}>{r.bizUnitName}</td>
-                  <td className={TD_CLS} title={r.custName}>
+                  <td className={TD_CLS} title={r.custName ?? ""}>
                     {r.custName}
                   </td>
                   <td className={TD_CLS}>{r.reqName}</td>
                   <td className={TD_CLS}>{r.reqCall}</td>
                   <td className={TD_CLS}>{r.itemNo}</td>
-                  <td className={TD_CLS} title={r.itemName}>
+                  <td className={TD_CLS} title={r.itemName ?? ""}>
                     {r.itemName}
                   </td>
                   <td className={TD_CLS}>{r.serialNo}</td>
@@ -228,13 +228,13 @@ export default function Client() {
                   <td className={TD_CLS}>{r.recvDeptName}</td>
                   <td className={TD_CLS}>{r.recvEmpName}</td>
                   <td className={TD_CLS}>{r.procNo}</td>
-                  <td className={TD_CLS}>{fmtDateOnly(r.finishExpDate)}</td>
+                  <td className={TD_CLS}>{fmtDateOnly(r.finishExpDate ?? "")}</td>
                   <td className={`${TD_CLS} text-right`}>{r.useDay ?? ""}</td>
                   <td className={TD_CLS}>{r.approvalStatus}</td>
-                  <td className={`${TD_CLS} max-w-[320px] overflow-hidden text-ellipsis`} title={r.asState}>
+                  <td className={`${TD_CLS} max-w-[320px] overflow-hidden text-ellipsis`} title={r.asState ?? ""}>
                     {r.asState}
                   </td>
-                  <td className={`${TD_CLS} max-w-[280px] overflow-hidden text-ellipsis`} title={r.remark}>
+                  <td className={`${TD_CLS} max-w-[280px] overflow-hidden text-ellipsis`} title={r.remark ?? ""}>
                     {r.remark}
                   </td>
                 </tr>

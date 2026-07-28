@@ -1,52 +1,60 @@
 // app/(protected)/svc/repair-order-inquiry/_lib/api.ts
 // 백엔드 /api/svc/repair-order-inquiry 호출 + zod 경계 검증.
 // SP(evdm_SSIASCustWorkOrderListQuery) 최종 SELECT 컬럼을 그대로 반영(PascalCase, 별도 매핑 없음).
+// ⚠[2026-07-28] 고위험(reception-inquiry와 동일 클래스): 라이브 데이터에서 non-PK 컬럼 다수가 null
+// 가능 — z.number()/z.string() non-null 선언은 해당 행에서 .parse() throw → "조회 실패".
+// Client.tsx 렌더는 COLUMNS 순회 + String(r[c.key] ?? '') 제네릭 패턴이라 null-safe하므로
+// PK(WorkOrderSeq) 외 전 필드를 numOrNull/strOrNull로 복원력화(svcw-query-fix-brief.md FIX1).
 
 import { z } from 'zod';
+
+const numOrNull = z.number().nullable().catch(null);
+const strOrNull = z.string().nullable().catch(null);
+const strOrNumOrNull = z.union([z.string(), z.number()]).nullable().catch(null);
 
 export const repairOrderRowSchema = z
   .object({
     WorkOrderSeq: z.number(),
-    RecvSeq: z.number(),
-    RecvNo: z.union([z.string(), z.number()]),
-    LotNo: z.string(),
-    ItemClassName: z.string(),
-    SerialNo: z.string(),
-    WorkOrderDate: z.string(),
-    EmpSeq: z.number(),
-    EmpName: z.string(),
-    DeptSeq: z.number(),
-    DeptName: z.string(),
-    ItemSeq: z.number(),
-    ItemNo: z.string(),
-    ItemName: z.string(),
-    LaborCost: z.number(),
+    RecvSeq: numOrNull,
+    RecvNo: strOrNumOrNull,
+    LotNo: strOrNull,
+    ItemClassName: strOrNull,
+    SerialNo: strOrNull,
+    WorkOrderDate: strOrNull,
+    EmpSeq: numOrNull,
+    EmpName: strOrNull,
+    DeptSeq: numOrNull,
+    DeptName: strOrNull,
+    ItemSeq: numOrNull,
+    ItemNo: strOrNull,
+    ItemName: strOrNull,
+    LaborCost: numOrNull,
     /** 원천 EVDM_TSIASCustWorkOder.IsFinish nchar(2) — .206 sys.columns 실측(2026-07-24): 문자열 '0'/'1'(백엔드 trim 처리). */
-    IsFinish: z.string(),
-    FinishDate: z.string(),
-    ChargeType: z.number(),
-    CustSeq: z.number(),
-    CustName: z.string(),
-    WorkOrder: z.string(),
-    Remark: z.string(),
-    BizUnit: z.union([z.string(), z.number()]),
-    BizUnitName: z.string(),
-    PJTSeq: z.number(),
-    PJTNo: z.union([z.string(), z.number()]),
-    DelvSeq: z.number(),
-    DelvNo: z.string(),
-    DelvEmpSeq: z.number(),
-    DelvEmpName: z.string(),
-    DelvDeptSeq: z.number(),
-    DelvDeptName: z.string(),
-    CustNo: z.string(),
-    CCtrSeq: z.number(),
-    UMCCtrKind: z.number(),
-    UMCCtrKindName: z.string(),
-    CCtrName: z.string(),
-    CostType: z.number(),
-    CostTypeName: z.string(),
-    RecvName: z.string(),
+    IsFinish: strOrNull,
+    FinishDate: strOrNull,
+    ChargeType: numOrNull,
+    CustSeq: numOrNull,
+    CustName: strOrNull,
+    WorkOrder: strOrNull,
+    Remark: strOrNull,
+    BizUnit: strOrNumOrNull,
+    BizUnitName: strOrNull,
+    PJTSeq: numOrNull,
+    PJTNo: strOrNumOrNull,
+    DelvSeq: numOrNull,
+    DelvNo: strOrNull,
+    DelvEmpSeq: numOrNull,
+    DelvEmpName: strOrNull,
+    DelvDeptSeq: numOrNull,
+    DelvDeptName: strOrNull,
+    CustNo: strOrNull,
+    CCtrSeq: numOrNull,
+    UMCCtrKind: numOrNull,
+    UMCCtrKindName: strOrNull,
+    CCtrName: strOrNull,
+    CostType: numOrNull,
+    CostTypeName: strOrNull,
+    RecvName: strOrNull,
   })
   .passthrough();
 export type RepairOrderRow = z.infer<typeof repairOrderRowSchema>;
