@@ -185,7 +185,16 @@ export default function PbomMatOutPage() {
             disabled={!orderInfos.length}
             onChange={(e) => setOrderInfoSeq(e.target.value)}
           >
-            <option value="">{orderInfos.length ? `선택하세요 (${orderInfos.length}건)` : '사양구조를 먼저 선택'}</option>
+            {/* 🔴 3상태를 구분한다. 초판은 "0건"과 "아직 미선택"이 같은 문구여서
+                사용자가 막힌 이유를 알 수 없었다(육안 검증에서 적발).
+                실제로 BizUnit=2/SpecSeq=2002215 는 기본값(출하완료제외 ON)이면 0건,
+                해제하면 24건이다 — 안내가 없으면 화면이 고장난 것처럼 보인다. */}
+            <option value="">
+              {orderInfos.length ? `선택하세요 (${orderInfos.length}건)`
+                : busy === 'orders' ? '불러오는 중…'
+                  : specSeq ? '조건에 맞는 수주정보 0건 — 「출하완료제외」를 해제해 보세요'
+                    : '사양구조를 먼저 선택'}
+            </option>
             {orderInfos.map((o) => (
               <option key={o.OrderInfoSeq} value={o.OrderInfoSeq}>
                 {[o.ModelName, o.SerialNo, o.SalesArea].filter(Boolean).join(' / ')}
@@ -211,6 +220,16 @@ export default function PbomMatOutPage() {
         </p>
       )}
 
+      {/* 조건은 다 찼는데 결과가 없는 상태 — ①아직 한 번도 조회 안 함 ②화면(variant) 전환으로 초기화됨.
+          둘 다 사용자가 할 일은 「조회」다. 초판은 이 구간에 아무 문구가 없어, 탭을 바꾸면
+          결과가 이유 없이 사라진 것처럼 보였다(육안 검증에서 적발). */}
+      {canQuery && !meta && !busy && !err && (
+        <p className={styles.hint}>
+          조회 조건이 준비됐습니다 — <b>조회</b>를 누르세요.
+          화면(STD/CP)을 전환하면 결과가 초기화됩니다 — 두 화면은 호출 SP와 컬럼 구성이 다릅니다.
+        </p>
+      )}
+
       {err && <p className={styles.error}>{err}</p>}
 
       {meta && (
@@ -224,6 +243,9 @@ export default function PbomMatOutPage() {
           <span>{meta.columns?.length}열</span>
           <span>{(meta.elapsedMs / 1000).toFixed(1)}초</span>
           <span className={styles.variantTag}>{meta.variant}</span>
+          {/* 이력은 행 더블클릭이 유일한 진입점인데 화면 어디에도 안내가 없었다(육안 검증에서 적발).
+              기능이 있어도 발견할 수 없으면 없는 것과 같다. */}
+          <span className={styles.hintInline}>행을 <b>더블클릭</b>하면 출고요청·출고 이력</span>
           <label className={styles.keyToggle}>
             <input type="checkbox" checked={showKeys} onChange={(e) => setShowKeys(e.target.checked)} />
             내부키 표시
