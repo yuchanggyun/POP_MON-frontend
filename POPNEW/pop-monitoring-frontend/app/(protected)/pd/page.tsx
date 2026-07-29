@@ -26,7 +26,6 @@ const GROUPS: { title: string; items: { path: string; label: string; pgmSeq: num
       { path: "/pd/bom/summarized", label: "Summarized BOM조회", pgmSeq: 964 },
       { path: "/pd/bom/summarized-evdm", label: "Summarized BOM조회_evdm", pgmSeq: 2002937 },
       { path: "/pd/bom/plan-order-qty", label: "생산계획별 발주량산정 BOM조회", pgmSeq: 2003227 },
-      { path: "/pd/bom/summarized-ebom", label: "Summarized 설계BOM조회", pgmSeq: 2003393 },
       { path: "/pd/bom/authority", label: "BOM 권한 조회", pgmSeq: 4959 },
     ],
   },
@@ -48,6 +47,11 @@ export default function Page() {
       <h1 className="text-xl font-bold">생산모듈(PD) 조회</h1>
       <p className="text-sm text-zinc-600">
         제뉴인 원본 화면의 웹 전환분입니다. 전 화면 <strong>조회 전용</strong>이며 쓰기 경로는 차단돼 있습니다.
+      </p>
+      {/* 중복 구현 정리 기록 — 왜 여기 없는지 모르면 다시 만들게 된다 */}
+      <p className="text-xs text-zinc-500">
+        「Summarized 설계BOM조회(2003393)」는 이 목록에 없습니다 — 정본은 ERP 웹의{" "}
+        <code>/ebom-summary</code>입니다(자매 화면 2003548과 코드 공유 + 사업부문 매핑 검증 보유).
       </p>
       <div className="grid gap-4 md:grid-cols-3">
         {GROUPS.map((g) => (

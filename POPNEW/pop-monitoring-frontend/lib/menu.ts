@@ -95,7 +95,9 @@ export const MENU_GROUPS: MenuGroup[] = [
     { label: 'Summarized BOM조회(964)', path: '/pd/bom/summarized' },
     { label: 'Summarized BOM조회_evdm(2002937)', path: '/pd/bom/summarized-evdm' },
     { label: '발주량산정 BOM조회(2003227)', path: '/pd/bom/plan-order-qty' },
-    { label: 'Summarized 설계BOM조회(2003393)', path: '/pd/bom/summarized-ebom' },
+    // 2003393 Summarized 설계BOM조회는 여기에 두지 않는다 — 정본은 ERP 웹(:3000) `/ebom-summary`다.
+    // 그쪽이 자매 화면 2003548(3세대)과 코드를 공유하고 BizUnit→PLM 매핑 검증까지 갖췄다.
+    // (매핑에 없는 사업부문은 BOM 전개가 아예 안 돼 항상 0행이 된다 — 가드가 없으면 원인을 알 수 없다)
     { label: 'BOM 권한 조회(4959/4960)', path: '/pd/bom/authority' },
   ]},
   { fn: 'PD 라우팅 조회', links: [

@@ -2,9 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { MENU_GROUPS } from './menu';
 
 describe('MENU_GROUPS', () => {
-  it('총 링크 66개', () => {
+  it('총 링크 65개', () => {
     const total = MENU_GROUPS.reduce((n, g) => n + g.links.length, 0);
-    expect(total).toBe(66); // 50 + PD 16 (2026-07-29 생산모듈 원본 화면 전환분, 2002658 포함)
+    // 50 + PD 15. PD 는 16화면을 구현했지만 2003393 은 정본이 ERP 웹(:3000)이라 메뉴에서 뺐다.
+    expect(total).toBe(65);
+  });
+
+  /* 중복 구현 정리(2026-07-29) 고정 — 다시 추가되면 두 앱이 같은 SP 를 각자 부르는 상태로 되돌아간다. */
+  it('2003393 설계BOM조회는 PD 메뉴에 없다 (정본은 ERP 웹 /ebom-summary)', () => {
+    const paths = MENU_GROUPS.flatMap((g) => g.links.map((l) => l.path));
+    expect(paths).not.toContain('/pd/bom/summarized-ebom');
   });
   it('그룹 18개, 순서 고정', () => {
     expect(MENU_GROUPS.map((g) => g.fn)).toEqual([

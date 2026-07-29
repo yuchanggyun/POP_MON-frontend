@@ -28,7 +28,8 @@ const SCREENS: [screen: string, backendSources: string[]][] = [
   ["bom/summarized/page.tsx", ["bom/dto/query.dto.ts"]],
   ["bom/summarized-evdm/page.tsx", ["bom/dto/query.dto.ts"]],
   ["bom/plan-order-qty/page.tsx", ["bom/dto/query.dto.ts"]],
-  ["bom/summarized-ebom/page.tsx", ["bom/dto/query.dto.ts"]],
+  // 2003393(bom/summarized-ebom)은 정본이 ERP 웹 `:3000` `/ebom-summary` 라 PD 화면을 제거했다
+  // (총괄 판정 2026-07-29 — handoff §14). 백엔드 엔드포인트는 테스트 자산으로 남아 있다.
   ["bom/authority/page.tsx", ["rou/pd-rou-misc.service.ts"]],
   ["rou/item-proc-type/page.tsx", ["rou/dto/rou.dto.ts"]],
   ["rou/item-proc-mat/page.tsx", ["rou/pd-rou-list.service.ts"]],

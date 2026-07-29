@@ -121,6 +121,15 @@ export const PD_BOM_PLAN_ORDER_QTY_REGISTRY: MetaCrudRegistry = {
 /**
  * Summarized 설계BOM조회_evdm (2003393 / FrmPDSummarizedEBOM_evdm) — `evdm_SPDSummarizedEBOMQuery`
  *
+ * ⚠ **이 화면의 정본은 여기가 아니다** (총괄 판정 2026-07-29).
+ *   같은 원본 화면이 ERP 웹(`:3000`)의 `/ebom-summary`(`lib/ebomSummary.mjs`)에도 구현돼 있고,
+ *   그쪽이 정본이다 — ① 자매 화면 2003548(3세대)과 세대 설정으로 코드를 공유하고
+ *   ② **BizUnit → PLM BIZ_GROUP 매핑 검증**을 갖췄다(매핑에 없는 사업부문은 BOM 전개가 아예 안 돼
+ *   **항상 0행**이 되는데, 가드가 없으면 사용자가 원인을 알 수 없다) ③ 성능·정렬을 운영에서 실측했다.
+ *   → POP 웹(`:3002`)의 PD 화면 목록에서 이 화면은 **제외**했다.
+ *   이 엔드포인트는 통합테스트 자산으로 유지하되, **새 소비자를 붙이기 전에 위 판정을 먼저 볼 것.**
+ *   근거: `docs/handoff/2026-07-29-pd-web-handoff.md` §14
+ *
  * ★★ 입력 봉투가 **DataBlock2**다 (SP 원문 실측). BOM조회(3281)와 같은 함정이며,
  *    DataBlock1로 보내면 조건 변수가 NULL이 되어 **200 OK로 0건**이 나온다.
  * 입력(DataBlock2): ItemSeq int · ItemNo nvarchar(200) · ItemBomRev nchar(2) · Qty decimal(19,5)
