@@ -130,7 +130,7 @@ SELECT ISNULL(A.WorkOrderSeq, 0) AS WorkOrderSeq, ISNULL(A.RecvSeq, 0) AS RecvSe
  ISNULL(umk.MinorName, '') AS UMCCtrKindName, ISNULL(CCtr.CCtrName, '') AS CCtrName,
  ISNULL(A.CostType, 0) AS CostType, ISNULL(Cost.MinorName, '') AS CostTypeName,
  ISNULL(Recv.RecvName, '') AS RecvName
-FROM EVDM_TSIASCustWorkOder AS A
+FROM EVDM_TSIASCustWorkOder AS A WITH(NOLOCK)
 LEFT OUTER JOIN _TDAItem  AS Item WITH(NOLOCK) ON A.CompanySeq = Item.CompanySeq AND A.ItemSeq = Item.ItemSeq
 LEFT OUTER JOIN _TDAEmp   AS Emp  WITH(NOLOCK) ON A.CompanySeq = Emp.CompanySeq  AND A.EmpSeq  = Emp.EmpSeq
 LEFT OUTER JOIN _TDACust  AS Cust WITH(NOLOCK) ON A.CompanySeq = Cust.CompanySeq AND A.CustSeq = Cust.CustSeq
@@ -138,7 +138,7 @@ LEFT OUTER JOIN _TSIASCustRecv AS Recv WITH(NOLOCK) ON A.CompanySeq = Recv.Compa
 LEFT OUTER JOIN #DD AS DD ON DD.RecvSeq = A.RecvSeq
 LEFT OUTER JOIN _TPUDelv AS DelvM WITH(NOLOCK) ON DD.CompanySeq = DelvM.CompanySeq AND DD.DelvSeq = DelvM.DelvSeq
 LEFT OUTER JOIN #EmpOrd AS B ON B.EmpSeq = A.EmpSeq
-LEFT OUTER JOIN _TDAUMinor AS Cost ON A.CompanySeq = Cost.CompanySeq AND A.CostType = Cost.MinorSeq
+LEFT OUTER JOIN _TDAUMinor AS Cost WITH(NOLOCK) ON A.CompanySeq = Cost.CompanySeq AND A.CostType = Cost.MinorSeq
 LEFT OUTER JOIN _TDACCtr AS CCtr WITH(NOLOCK) ON A.CompanySeq = CCtr.CompanySeq AND A.CCtrSeq = CCtr.CCtrSeq
 LEFT OUTER JOIN _TDABizUnit  AS bu  WITH(NOLOCK) ON bu.CompanySeq  = @CompanySeq AND bu.BizUnit  = Recv.BizUnit
 LEFT OUTER JOIN _TPJTProject AS pj  WITH(NOLOCK) ON pj.CompanySeq  = @CompanySeq AND pj.PJTseq   = Recv.PJTseq
