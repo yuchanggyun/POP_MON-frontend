@@ -1,8 +1,11 @@
 // frontend/pages/mat-out/index.js
-// 자재관리 > 자재출고 — 조회 3화면 웹 전환 (READ-ONLY)
-//   탭1 요청현황   = 원본 5369 자재출고요청조회
-//   탭2 요청품목   = 원본 1037 자재출고요청품목조회(생산)
-//   탭3 출고자재별 = 원본 1039 자재출고조회(자재별)
+// 자재관리 > 자재출고 — 조회 6화면 웹 전환 (READ-ONLY)
+//   탭1 요청현황       = 원본 5369 자재출고요청조회
+//   탭2 요청품목(생산) = 원본 1037 자재출고요청품목조회(생산)
+//   탭3 출고(자재별)   = 원본 1039 자재출고조회(자재별)
+//   탭4 출고(품목별)   = 원본 4013 자재출고조회(품목별)          [2026-07-29]
+//   탭5 요청품목(외주) = 원본 1036 자재출고요청품목조회(외주)    [2026-07-29]
+//   탭6 작업지시별자재 = 원본 4544 작업지시별자재조회            [2026-07-29]
 // 표시 로직(탭 정의·포맷·쿼리 조립)은 lib/matOutView.mjs 로 분리해 단위 테스트 대상으로 둔다.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
@@ -59,7 +62,7 @@ export default function MatOutPage() {
     <div className={styles.page}>
       <h1 className={styles.h1}>자재출고 조회</h1>
       <p className={styles.sub}>
-        K-System 제뉴인 「자재관리 &gt; 자재출고」 조회 3화면의 웹 전환본입니다.
+        K-System 제뉴인 「자재관리 &gt; 자재출고」 조회 6화면의 웹 전환본입니다.
         원본 화면과 동일한 조회 SP·봉투를 그대로 호출하므로 결과가 일치합니다. 조회 전용(쓰기 없음).
       </p>
 

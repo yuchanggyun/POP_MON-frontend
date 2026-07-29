@@ -1,7 +1,10 @@
-// GET /api/mat-out/{kind}?... — 자재출고 조회 3화면 (READ-ONLY)
-//   kind = req-list       → 5369 자재출고요청조회
-//          req-item-list  → 1037 자재출고요청품목조회(생산)
-//          proc-item-list → 1039 자재출고조회(자재별)
+// GET /api/mat-out/{kind}?... — 자재출고 조회 6화면 (READ-ONLY)
+//   kind = req-list               → 5369 자재출고요청조회
+//          req-item-list          → 1037 자재출고요청품목조회(생산)
+//          proc-item-list         → 1039 자재출고조회(자재별)
+//          proc-good-list         → 4013 자재출고조회(품목별)
+//          osp-mat-delv-req-list  → 1036 자재출고요청품목조회(외주)
+//          sfc-mat-progress-list  → 4544 작업지시별자재조회
 // 조회조건은 lib/matOut.mjs FIELD_SPEC 화이트리스트를 통과한 키만 SP 봉투에 실린다.
 import type { NextApiRequest, NextApiResponse } from 'next';
 // @ts-ignore — ESM .mjs 공통 모듈
@@ -13,6 +16,9 @@ const KIND_MAP: Record<string, string> = {
   'req-list': 'reqList',
   'req-item-list': 'reqItemList',
   'proc-item-list': 'procItemList',
+  'proc-good-list': 'procGoodList',
+  'osp-mat-delv-req-list': 'ospMatDelvReqList',
+  'sfc-mat-progress-list': 'sfcMatProgressList',
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
