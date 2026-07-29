@@ -20,7 +20,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:int": "jest --config ./test/jest-int.json",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start:dev71": "node scripts/dev-71.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
