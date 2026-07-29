@@ -21,7 +21,9 @@
     "test:int": "jest --config ./test/jest-int.json",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "start:dev71": "node scripts/dev-71.mjs"
+    "start:dev71": "node scripts/dev-71.mjs",
+    "start:3003": "node scripts/start-backend.mjs",
+    "port-contract:selftest": "node scripts/port-contract.mjs --selftest"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

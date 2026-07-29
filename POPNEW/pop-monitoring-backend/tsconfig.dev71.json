@@ -1,0 +1,28 @@
+{
+  // R-31 (2026-07-29) — 개발 인스턴스(:3014) 산출물 격리
+  //
+  // 문제: `nest start --watch` 는 nest-cli.json 의 `deleteOutDir: true` 때문에
+  //       기동 시 outDir 를 **전삭제**한다. tsconfig.json 의 outDir 가 `./dist` 이므로
+  //       개발 watch 가 **운영 배포 산출물 dist/ 를 지우고 계속 덮어썼다.**
+  //       (실측: dist/main.js mtime 이 dev71 기동 직후 시각으로 갱신)
+  //       운영 :3003 은 현재 ts-node 라 즉시 장애는 없었으나,
+  //       scripts/start-backend-3003.cmd(`node dist\main.js`) 로 재기동하면
+  //       개발 watch 산출물로 운영이 뜬다. 정기점검 7번(dist 빌드시각 판정)도 무효화된다.
+  //
+  // 조치: nest-cli.json(운영 빌드 계약)은 건드리지 않고, 개발 watch 에만
+  //       `nest start -p tsconfig.dev71.json` 을 붙여 outDir 를 dist.dev71 로 격리한다.
+  //       → deleteOutDir 이 지우는 대상도 dist.dev71 로 함께 옮겨간다.
+  //
+  // ★ extends 대상은 tsconfig.json 이 아니라 **tsconfig.build.json** 이다.
+  //   nest CLI 의 기본 tsconfig 가 tsconfig.build.json 이고(증거: dist\tsconfig.build.tsbuildinfo),
+  //   그 exclude(["node_modules","test","dist","**/*spec.ts"]) 가 rootDir 를 src 로 추론시켜
+  //   `<outDir>/main.js` 구조를 만든다. tsconfig.json 을 extends 하면 test·spec 이 입력에 들어와
+  //   `<outDir>/src/main.js` 로 한 단계 밀리고(실측: 639개 vs 467개), 배포 산출물과 구조가 갈린다.
+  //   배포용 tsconfig.isolated.json 도 같은 이유로 tsconfig.build.json 을 extends 한다.
+  //
+  // ⚠ 이 파일은 개발 watch 전용이다. 운영 빌드는 tsconfig.build.json / docs\DEPLOY-DIST-SWAP.md 를 쓴다.
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "outDir": "./dist.dev71"
+  }
+}
