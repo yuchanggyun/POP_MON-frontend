@@ -89,11 +89,18 @@ export async function getArray<T>(path: string, schema: z.ZodType<T>): Promise<T
   return parsed.data;
 }
 
-/** POST 단일 객체 언랩 — execute 전용({ok,rows} 계약이 아닌 ApplyResult 페이로드). */
+/**
+ * POST 단일 객체 언랩 — execute 전용({ok,rows} 계약이 아닌 ApplyResult 페이로드).
+ *
+ * 총괄 9회차(R-26) S-13 선행 — `credentials: "include"` 신설. apiBase()가 절대 URL이라
+ * 교차 출처이고, 이 옵션 없이는 pop_sess 쿠키가 안 실려 백엔드 PopSessionGuard가 401을 던진다.
+ * (GET targets/preview에는 가드를 걸지 않으므로 손대지 않는다 — 조회 무인증이 기존 규약이다.)
+ */
 export async function postObject<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
   const res = await fetch(`${apiBase()}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include", // pop_sess 쿠키 전송 → PopSessionGuard 통과 (교차 출처 필수)
     body: JSON.stringify(body),
   });
   if (!res.ok) await extractErrorMessage(res);

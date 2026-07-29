@@ -43,10 +43,17 @@ export const reviseResultSchema = z.object({
 
 export const activateResultSchema = z.object({ activated: z.literal(true) });
 
+/**
+ * 총괄 9회차(R-26) S-13 선행 — `credentials: "include"` 신설.
+ * 이 함수는 /revise · /activate(둘 다 쓰기)의 유일한 통로다. apiBase()가 절대 URL이라
+ * 교차 출처이고, 이 옵션 없이는 pop_sess 쿠키가 안 실려 백엔드 PopSessionGuard가 401을 던진다.
+ * ※ 엔진 postRaw({ok,rows} 계약)는 이 화면의 응답 계약과 달라 재사용 불가 — 관용구만 맞춘다.
+ */
 export async function postObject<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
   const res = await fetch(`${apiBase()}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "include", // pop_sess 쿠키 전송 → PopSessionGuard 통과 (교차 출처 필수)
     body: JSON.stringify(body),
   });
   const raw: unknown = await res.json().catch(() => null);

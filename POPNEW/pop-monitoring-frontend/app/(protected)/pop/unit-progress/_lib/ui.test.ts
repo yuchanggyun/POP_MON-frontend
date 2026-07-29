@@ -1,5 +1,5 @@
 // node:test — 프론트 패키지에 jest 없음 (proc-flow-manage ui.test.ts 관례)
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { fmtMin, fmtAt, monthToYyyymm, STATUS_META } from "./ui.ts";
 

@@ -47,8 +47,11 @@ async function getJson<T>(
   params: Record<string, unknown>,
 ): Promise<T> {
   const qs = toQueryString(params);
+  // NEXT_PUBLIC_API_URL이 절대 URL(http://172.18.100.155:3003)이라 교차 출처다.
+  // fetch 기본값 credentials:'same-origin'이면 세션 쿠키가 실리지 않아 401이 난다.
   const res = await fetch(`${API_BASE}${base}${path}${qs ? `?${qs}` : ''}`, {
     cache: 'no-store',
+    credentials: 'include',
   });
   return readEnvelope<T>(res);
 }
@@ -62,6 +65,7 @@ async function postJson<T>(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    credentials: 'include', // 교차 출처 저장 요청 — 쿠키 미전송 시 401
   });
   return readEnvelope<T>(res);
 }

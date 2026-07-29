@@ -95,7 +95,11 @@ export type WarrantyUpdateInput = {
  * 보증기간 수정 저장 — 백엔드 화면별 쓰기 게이트(SVC_WRITE_ENABLED_WARRANTY) OFF 상태라 항상 403이 온다.
  * Phase 2에서는 입력 UI만 제공하고 실제 반영은 하지 않는다(레시피 STEP D).
  * userSeq(감사 귀속, E2 개방 전 수정 FIX2) — page.tsx가 세션에서 읽어 Client → 여기까지 내려온다.
- * :3003은 무인증(LAN 신뢰)이라 body로 전달한다.
+ *
+ * ⚠ 총괄 9회차(R-26)로 갱신 — ":3003은 무인증(LAN 신뢰)"은 더 이상 사실이 아니다.
+ *   PUT/DELETE 둘 다 PopSessionGuard가 붙어 방어 순서가 인증(401) → 게이트(403)로 바뀐다.
+ *   apiUrl()이 절대 URL이라 교차 출처이므로 `credentials: "include"`가 없으면 401로 죽는다.
+ *   ※ body/query의 userSeq는 감사 위조 여지가 남아 있다(세션 유도 전환은 별도 태스크).
  */
 export async function saveWarrantyUpdate(
   assureSeq: number,
@@ -106,6 +110,7 @@ export async function saveWarrantyUpdate(
   const response = await fetch(`${apiUrl(apiBase)}/api/svc/warranty-period/${assureSeq}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include', // pop_sess 쿠키 전송 → PopSessionGuard 통과 (교차 출처 필수)
     body: JSON.stringify({ ...body, userSeq }),
   });
   if (!response.ok) {
@@ -126,7 +131,8 @@ export async function deleteWarrantyRow(
 ): Promise<void> {
   const response = await fetch(
     `${apiUrl(apiBase)}/api/svc/warranty-period/${assureSeq}?userSeq=${userSeq}`,
-    { method: 'DELETE' },
+    // 총괄 9회차(R-26) S-13 선행 — 교차 출처 pop_sess 쿠키 전송(PopSessionGuard 통과).
+    { method: 'DELETE', credentials: 'include' },
   );
   if (!response.ok) {
     if (response.status === 403) throw new Error('쓰기 비활성 — 이 화면은 현재 조회 전용입니다');

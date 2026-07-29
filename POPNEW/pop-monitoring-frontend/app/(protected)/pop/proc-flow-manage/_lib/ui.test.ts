@@ -1,6 +1,6 @@
 // app/(protected)/pop/proc-flow-manage/_lib/ui.test.ts
 // 재설계 파생 순수함수 검증 (node:test — 프론트 패키지에 jest 없음).
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parseRate, rowProgress, shortDate, parseCell } from "./ui.ts";
 

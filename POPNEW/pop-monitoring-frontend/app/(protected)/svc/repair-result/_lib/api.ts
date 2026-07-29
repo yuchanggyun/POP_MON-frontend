@@ -142,7 +142,12 @@ async function extractErrorMessage(r: Response): Promise<string> {
  * 처리결과 저장 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_REPAIR_RESULT, 백엔드 Task E1)가
  * OFF인 동안은 항상 403이 온다. 게이트가 열리면(별도 태스크 E2) workProgressSeq/items를
  * 반환한다. userSeq(감사 귀속, FIX2) — page.tsx가 세션에서 읽어 Client → 여기까지 내려온다.
- * :3003은 무인증(LAN 신뢰)이라 body로 전달한다.
+ *
+ * ⚠ 총괄 9회차(R-26)로 갱신 — ":3003은 무인증(LAN 신뢰)"은 더 이상 사실이 아니다.
+ *   이 엔드포인트에 PopSessionGuard가 붙어 방어 순서가 인증(401) → 게이트(403) → payload(400)로
+ *   바뀐다. apiUrl()이 절대 URL이라 교차 출처이므로 `credentials: "include"`가 없으면
+ *   pop_sess 쿠키가 안 실려 401로 죽는다.
+ *   ※ body의 userSeq는 감사 위조 여지가 남아 있다(세션 유도 전환은 별도 태스크).
  */
 export async function submitRepairResult(
   body: RepairResultSaveInput,
@@ -151,6 +156,7 @@ export async function submitRepairResult(
   const r = await fetch(`${apiUrl()}/api/svc/repair-result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    credentials: 'include', // pop_sess 쿠키 전송 → PopSessionGuard 통과 (교차 출처 필수)
     body: JSON.stringify({ ...body, userSeq }),
   });
   if (!r.ok) {

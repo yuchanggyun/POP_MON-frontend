@@ -1,23 +1,29 @@
 // pages/dashboard.jsx
 
-import ProductionDashboard from '@/components/ProductionDashboard';
+// [2026-07-28 21:5x KSYSTEM개발총괄아키텍트] 아래 import는 존재하지 않는 모듈을 가리켰다.
+//   - `frontend/components/` 디렉터리 자체가 없고, `@/*` 경로 별칭도 jsconfig/tsconfig에 정의된 적이 없다.
+//   - 즉 이 화면은 처음부터 동작한 적이 없는 스캐폴드다(파일 최종수정 2025-12-26).
+//   - 그런데 next dev가 이 컴파일 오류를 전역 상태로 유지해 **:3000의 모든 라우트가 500**이 됐다
+//     (21:43 총괄 실측: /, /mat-out, /bom-hub-delvin 포함 전 라우트 500).
+//   - 실제 구현은 페이지 `pages/Productiondashboard.js`에 있다. 아래 import를 되살리려면
+//     그 파일을 컴포넌트로 분리하고 `@/*` 별칭을 먼저 정의해야 한다.
+// 원복 방법: 이 주석 블록과 placeholder를 지우고 아래 한 줄을 되살리면 된다(단, 전역 500도 함께 돌아온다).
+// import ProductionDashboard from '@/components/ProductionDashboard';
 
 /**
- * 생산 공정 모니터링 대시보드 페이지
+ * 생산 공정 모니터링 대시보드 페이지 (미구현 — placeholder)
  *
- * 기본 사용법:
- * - 자동으로 /api/live-grid를 호출하여 데이터 로드
- * - FactUnit 선택 및 실시간 새로고침 기능
- *
- * URL: http://localhost:3000/dashboard
+ * URL: http://localhost:3000/Dashboard
  */
 export default function DashboardPage() {
     return (
-        <ProductionDashboard
-            apiUrl="/api/ProgressInOut"
-            factUnit={2}
-            autoLoad={true}
-        />
+        <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
+            <h2>생산 공정 모니터링 대시보드 — 미구현</h2>
+            <p>
+                이 페이지는 완성되지 않은 스캐폴드입니다.
+                동작하는 화면은 <a href="/Productiondashboard">/Productiondashboard</a> 입니다.
+            </p>
+        </div>
     );
 }
 

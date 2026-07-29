@@ -1,6 +1,6 @@
 // app/(protected)/monit/hed/wip/_lib/layout.test.ts
 // 배치 순수함수 검증 (node:test — 프론트 패키지에 jest 없음).
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { buildBoard } from "./layout.ts";
 import type { WipLayout } from "../_config/types.ts";

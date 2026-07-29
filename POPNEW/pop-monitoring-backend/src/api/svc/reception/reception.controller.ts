@@ -1,8 +1,22 @@
-import { Body, Controller, ForbiddenException, Get, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { SvcReceptionService } from './reception.service';
 import type { ReceptionWriteInput } from './reception.write.repository';
 
+/**
+ * 총괄 9회차(R-26 확대 봉쇄) B그룹 — 게이트는 있었으나 **인증이 없었다**.
+ * 게이트를 켜는 순간 무인증 개방이 되므로 게이트 앞에 401을 세운다.
+ * ⚠ 가드는 **메서드 단위**로만 — 클래스 레벨로 올리면 `@Get` 단건조회가 401로 죽는다.
+ */
 @ApiTags('SVC reception')
 @Controller('/api/svc/reception')
 export class SvcReceptionController {
@@ -20,9 +34,14 @@ export class SvcReceptionController {
    * Task E1). 통과 시 service.save → ReceptionWriteRepository(Task C1, Check→Save 2단 EXEC,
    * evdm_Tr_TSIASCustRecv 트리거로 보증기간행 연쇄 생성)로 위임. ⚠이 태스크에서는 게이트를
    * 켜지 않는다(env 미설정 유지) — 실 개방은 별도 태스크(E2, 사용자 재확인) 소관.
+   *
+   * ⚠ 9회차: 게이트 앞에 `@UseGuards(PopSessionGuard)`가 섰다. 방어 순서 = 인증(401) →
+   *   게이트(403) → payload(400). body의 userSeq(감사 귀속)는 여전히 위조 가능하다 —
+   *   세션 유도로의 전환은 write repository 계약 변경이라 별도 태스크로 남긴다.
    */
   @Post('/save')
-  @ApiOperation({ summary: '서비스접수 저장 (화면별 쓰기 게이트)' })
+  @UseGuards(PopSessionGuard)
+  @ApiOperation({ summary: '서비스접수 저장 (세션 인증 + 화면별 쓰기 게이트)' })
   save(@Body() body: ReceptionWriteInput) {
     if (!process.env.SVC_WRITE_ENABLED_RECEPTION) {
       throw new ForbiddenException('서비스접수 쓰기 비활성');

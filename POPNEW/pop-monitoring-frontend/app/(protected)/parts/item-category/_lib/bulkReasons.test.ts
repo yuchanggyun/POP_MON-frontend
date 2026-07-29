@@ -1,6 +1,6 @@
 // app/(protected)/parts/item-category/_lib/bulkReasons.test.ts
 // 일괄등록 실패 사유 그룹핑 검증 (node:test — 프론트 _lib 관례).
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { groupBulkErrors } from "./bulkReasons.ts";
 

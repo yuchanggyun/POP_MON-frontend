@@ -1,9 +1,24 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { RepairResultQueryDto } from './dto/repair-result-query.dto';
 import { SvcRepairResultService } from './repair-result.service';
 import type { RepairResultWriteInput } from './repair-result.write.repository';
 
+/**
+ * 총괄 9회차(R-26 확대 봉쇄) B그룹 — 게이트는 있었으나 **인증이 없었다**.
+ * 게이트를 켜는 순간 무인증 개방이 되므로 게이트 앞에 401을 세운다.
+ * ⚠ 가드는 **메서드 단위**로만 — 클래스 레벨로 올리면 `@Get` 목록조회가 401로 죽는다.
+ */
 @ApiTags('SVC repair-result')
 @Controller('/api/svc/repair-result')
 export class SvcRepairResultController {
@@ -21,8 +36,13 @@ export class SvcRepairResultController {
    * (repair-result.write.repository.ts 클래스 상단 주석 §⑩) — 신규(workingTag='A') INSERT만
    * 허용하고 그 외(U/D)는 헤더·품목 모두 400으로 거부한다. ⚠이 태스크에서는 게이트를 켜지
    * 않는다(env 미설정 유지).
+   *
+   * ⚠ 9회차: 게이트 앞에 `@UseGuards(PopSessionGuard)`가 섰다. 방어 순서 = 인증(401) →
+   *   게이트(403) → workingTag 검증(400). body의 userSeq(감사 귀속)는 여전히 위조 가능하다 —
+   *   세션 유도로의 전환은 write repository 계약 변경이라 별도 태스크로 남긴다.
    */
   @Post()
+  @UseGuards(PopSessionGuard)
   save(@Body() body: RepairResultWriteInput) {
     if (!process.env.SVC_WRITE_ENABLED_REPAIR_RESULT) {
       throw new ForbiddenException('정비처리결과 쓰기 비활성');

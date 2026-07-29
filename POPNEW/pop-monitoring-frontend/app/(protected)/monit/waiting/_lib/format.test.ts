@@ -1,6 +1,6 @@
 // app/(protected)/monit/waiting/_lib/format.test.ts
 // 공용 포맷터 검증 (node:test — 프론트 패키지에 jest 없음).
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { formatYmd } from "./format.ts";
 

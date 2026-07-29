@@ -35,11 +35,26 @@ export interface CategoryBody {
 
 function apiUrl(): string { return process.env.NEXT_PUBLIC_API_URL || ""; }
 
+/**
+ * 총괄 9회차(R-26 확대 봉쇄) S-13 선행 조치 — `credentials: "include"` 신설.
+ *
+ * NEXT_PUBLIC_API_URL이 절대 URL(http://172.18.100.155:3003)이라 이 화면의 저장 요청은
+ * **교차 출처**다. fetch 기본값 `same-origin`으로는 `pop_sess` 쿠키가 전송되지 않는다.
+ * 백엔드 쓰기 5개(POST/PUT/DELETE item-categories·item-category-items[/bulk])에
+ * PopSessionGuard가 붙으므로, 이 한 줄이 없으면 [저장]이 전부 401로 죽는다.
+ * 백엔드 CORS(main.ts: credentials:true + origin 화이트리스트 반사)는 이미 준비돼 있다.
+ *
+ * ⚠ 순서: 프론트(이 파일) → 백엔드 가드. 역순이면 화면이 먼저 죽는다.
+ * ⚠ `...init` **뒤**에 둔다 — 호출부가 실수로 덮어쓰지 못하게 하는 단일 소스다.
+ * ※ 엔진 전송층(`../../../pop/_meta-crud/api.ts` postRaw)은 POST 전용이라 이 화면의
+ *   PUT/DELETE를 태울 수 없다. 그래서 화면 로컬 `call()`에 같은 옵션을 둔다.
+ */
 async function call<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
   const response = await fetch(`${apiUrl()}${path}`, {
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
     ...init,
+    credentials: "include", // pop_sess 쿠키 전송 → PopSessionGuard 통과 (교차 출처 필수)
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {

@@ -146,6 +146,9 @@ export async function createTemplateVersion(
     headers: {
       'Content-Type': 'application/json',
     },
+    // 총괄 9회차(R-26) S-13 선행 — NEXT_PUBLIC_API_URL이 절대 URL이라 교차 출처다.
+    // 이 옵션이 없으면 pop_sess 쿠키가 안 실려 백엔드 PopSessionGuard가 401을 던진다.
+    credentials: 'include',
     body: JSON.stringify(params),
   });
 
@@ -172,6 +175,8 @@ export async function activateTemplateVersion(
     headers: {
       'Content-Type': 'application/json',
     },
+    // 총괄 9회차(R-26) S-13 선행 — 교차 출처 pop_sess 쿠키 전송(PopSessionGuard 통과).
+    credentials: 'include',
     body: JSON.stringify(params),
   });
 
