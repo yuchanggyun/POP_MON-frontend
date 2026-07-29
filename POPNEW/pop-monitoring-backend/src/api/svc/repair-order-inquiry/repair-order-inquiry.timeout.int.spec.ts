@@ -1,14 +1,12 @@
-// 실DB 통합 — FIX2(svcw-query-fix-brief.md 근본원인#2) 검증.
+// 실DB 통합 — 포트-SELECT 최적화(svcw-repair-order-optimize) 검증.
 //
-// evdm_SSIASCustWorkOrderListQuery는 SP 자체가 90~100초대(_fnAdmEmpOrd 행별 상관서브쿼리 7개,
-// 실측 편차 있음 — 2026-07-28 재검증 시 150s+ 관측). 이전엔 풀 전역 요청 타임아웃(기본 30s)에
-// 걸려 mssql ETIMEOUT → 500이 발생했다(백엔드 로그 확정).
+// 배경: 원 SP evdm_SSIASCustWorkOrderListQuery는 >120s로 타임아웃했다. 근본원인은 배송 파생테이블(DD)이
+// 외부 행마다 재계산되던 것(nested-loop recompute). repository를 #DD·#EmpOrd 1회 실체화 포트-SELECT로
+// 재작성해 광범위 조회도 <3초(db206 실측 2.4s/36,058행, 111.97s→2.86s ≈ 39x)로 끝난다.
 //
-// 이 테스트가 증명하는 것은 "SP가 항상 120s 안에 끝난다"가 아니라(느린 SP 자체는 이 커밋의
-// 스코프 밖 — report에 후속 과제로 명시) **요청별 상한이 실제로 30s→120s로 이동했는가**다.
-// 실측(2026-07-28): FIX 전 30024ms에서 절단 / FIX 후 120000ms 설정 시 정확히 120017ms에서
-// 절단(RequestError code=ETIMEOUT, message에 "120000ms" 포함) — 전용 풀
-// (MssqlService.requestWithTimeout)이 공용 풀의 30s와 독립적으로 동작함을 확인했다.
+// 이 테스트가 증명하는 것: 근본원인 재현조건(무필터→완료일자 최근 90일)이 이제 **30s 상한 안에서
+// 정상 완료**한다(과거엔 30s 전역 컷에서 500, 그 후에도 SP 자체가 90~120s였다). 전용 풀
+// (MssqlService.requestWithTimeout)은 회귀 방어선으로 유지한다.
 import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import type { INestApplication } from '@nestjs/common';
@@ -32,7 +30,7 @@ const createStubLogger = (): PinoLogger =>
     warn: jest.fn(),
   }) as unknown as PinoLogger;
 
-describe('FIX2 실DB — repair-order-inquiry 요청별 상한이 30s→120s로 이동했는가', () => {
+describe('포트-SELECT 최적화 실DB — repair-order-inquiry 광범위 조회가 30s 안에 정상 완료되는가', () => {
   let app: INestApplication;
   let mssql: MssqlService;
 
@@ -54,7 +52,7 @@ describe('FIX2 실DB — repair-order-inquiry 요청별 상한이 30s→120s로 
     if (app) await app.close();
   });
 
-  it('★ 근본원인 재현조건(무필터→완료일자 최근 90일) — 30s 컷은 사라졌고 상한은 120s 근방', async () => {
+  it('★ 근본원인 재현조건(무필터→완료일자 최근 90일) — 30s 안에 정상 완료(행 배열 반환)', async () => {
     const repo = new SvcRepairOrderInquiryRepository(mssql);
     const { fr, to } = recentDays90();
     const filter: RepairOrderInquiryFilter = {
@@ -74,27 +72,43 @@ describe('FIX2 실DB — repair-order-inquiry 요청별 상한이 30s→120s로 
     };
 
     const startedAt = Date.now();
-    try {
-      const rows = await repo.query(filter);
-      const elapsedMs = Date.now() - startedAt;
-      // eslint-disable-next-line no-console
-      console.log(
-        `[FIX2 실DB] 정상 완료 elapsedMs=${elapsedMs} rows=${rows.length}`,
-      );
-      expect(Array.isArray(rows)).toBe(true);
-      // 30s 전역 컷이 살아있었다면 여기 도달 자체가 불가능했다(과거엔 30s에서 500).
-      expect(elapsedMs).toBeGreaterThan(30_000);
-    } catch (e) {
-      const elapsedMs = Date.now() - startedAt;
-      const err = e as { code?: string; message?: string };
-      // eslint-disable-next-line no-console
-      console.log(
-        `[FIX2 실DB] ETIMEOUT elapsedMs=${elapsedMs} code=${String(err.code)} message=${String(err.message)}`,
-      );
-      // ★ 핵심 단언: 여전히 타임아웃이 나더라도 30s가 아니라 120s(전용 풀 상한) 근방에서 나야 한다.
-      //   30s 근방에서 끊겼다면 전용 풀이 적용되지 않았다는 뜻(회귀).
-      expect(err.code).toBe('ETIMEOUT');
-      expect(elapsedMs).toBeGreaterThanOrEqual(REPAIR_ORDER_INQUIRY_TIMEOUT_MS - 3_000);
-    }
+    const rows = await repo.query(filter);
+    const elapsedMs = Date.now() - startedAt;
+    // eslint-disable-next-line no-console
+    console.log(
+      `[포트최적화 실DB] 정상 완료 elapsedMs=${elapsedMs} rows=${rows.length} (전용 풀 상한=${REPAIR_ORDER_INQUIRY_TIMEOUT_MS}ms)`,
+    );
+    expect(Array.isArray(rows)).toBe(true);
+    // 최적화 후: 광범위 조회가 30s 전역 상한보다 훨씬 빨리 끝나야 한다(과거엔 여기서 30s컷 500 또는 90~120s).
+    expect(elapsedMs).toBeLessThan(30_000);
+  });
+
+  it('★ 광범위(무필터 전체기간) 조회도 전용 풀 상한 안에서 완료된다', async () => {
+    const repo = new SvcRepairOrderInquiryRepository(mssql);
+    const filter: RepairOrderInquiryFilter = {
+      frDate: '',
+      toDate: '',
+      custSeq: 0,
+      itemNo: '',
+      recvNo: '',
+      bizUnit: 0,
+      workOrderDateFr: '',
+      workOrderDateTo: '',
+      chargeType: 0,
+      itemSeq: 0,
+      costType: 0,
+      lotNo: '',
+      userSeq: 0,
+    };
+
+    const startedAt = Date.now();
+    const rows = await repo.query(filter);
+    const elapsedMs = Date.now() - startedAt;
+    // eslint-disable-next-line no-console
+    console.log(
+      `[포트최적화 실DB] 전체기간 완료 elapsedMs=${elapsedMs} rows=${rows.length}`,
+    );
+    expect(Array.isArray(rows)).toBe(true);
+    expect(elapsedMs).toBeLessThan(REPAIR_ORDER_INQUIRY_TIMEOUT_MS);
   });
 });

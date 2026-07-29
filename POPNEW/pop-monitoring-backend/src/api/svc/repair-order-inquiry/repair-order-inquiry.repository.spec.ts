@@ -6,13 +6,14 @@ import {
 jest.mock('mssql', () => ({
   Int: 'Int',
   NVarChar: jest.fn((n: number) => `NVarChar(${n})`),
+  NChar: jest.fn((n: number) => `NChar(${n})`),
   MAX: 'MAX',
 }));
 
 function mockRequest(recordset: unknown[] = []) {
   return {
     input: jest.fn().mockReturnThis(),
-    execute: jest.fn().mockResolvedValue({ recordset }),
+    query: jest.fn().mockResolvedValue({ recordset }),
   };
 }
 
@@ -72,15 +73,51 @@ describe('SvcRepairOrderInquiryRepository', () => {
     expect(rows[0].IsFinish).toBe('');
   });
 
-  it('query: evdm_SSIASCustWorkOrderListQuery를 EXEC한다', async () => {
+  it('query: EXEC(B-1)이 아니라 최적화 포트-SELECT(B-2)를 query로 실행한다 (#DD·#EmpOrd 실체화)', async () => {
     const { mssql, request } = mockMssql([]);
     const repo = new SvcRepairOrderInquiryRepository(mssql as never);
 
     await repo.query(baseFilter);
 
-    expect((request.execute as jest.Mock).mock.calls[0][0]).toBe(
-      'evdm_SSIASCustWorkOrderListQuery',
+    const sqlText = (request.query as jest.Mock).mock.calls[0][0] as string;
+    // 두 병목 실체화 + 원 SP 미EXEC 확인
+    expect(sqlText).toContain('INTO #DD');
+    expect(sqlText).toContain('INTO #EmpOrd');
+    expect(sqlText).toContain('FROM EVDM_TSIASCustWorkOder AS A');
+    expect(sqlText).not.toContain('evdm_SSIASCustWorkOrderListQuery');
+    expect(
+      (request as { execute?: unknown }).execute,
+    ).toBeUndefined();
+  });
+
+  it('query: 파라미터화 바인딩(SQL 인젝션 방지) — 필터 값을 문자열 연결하지 않고 @param으로 전달한다', async () => {
+    const { mssql, request } = mockMssql([]);
+    const repo = new SvcRepairOrderInquiryRepository(mssql as never);
+
+    await repo.query({ ...baseFilter, recvNo: "x'--", userSeq: 603, custSeq: 42 });
+
+    const names = (request.input as jest.Mock).mock.calls.map(
+      (c: unknown[]) => c[0],
     );
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'CompanySeq',
+        'UserSeq',
+        'FrDate',
+        'ToDate',
+        'WorkOrderDateFr',
+        'WorkOrderDateTo',
+        'CustSeq',
+        'ItemNo',
+        'RecvNo',
+        'BizUnit',
+        'ChargeType',
+        'ItemSeq',
+        'LotNo',
+      ]),
+    );
+    const sqlText = (request.query as jest.Mock).mock.calls[0][0] as string;
+    expect(sqlText).not.toContain("x'--");
   });
 
   // FIX2(svcw-query-fix, 근본원인#2): evdm_SSIASCustWorkOrderListQuery는 90~100초대라
@@ -110,7 +147,7 @@ describe('SvcRepairOrderInquiryRepository', () => {
     });
     const request = {
       input: jest.fn().mockReturnThis(),
-      execute: jest.fn().mockRejectedValue(timeoutErr),
+      query: jest.fn().mockRejectedValue(timeoutErr),
     };
     const mssql = {
       request: jest.fn(() => request),
