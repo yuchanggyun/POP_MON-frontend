@@ -1,0 +1,211 @@
+{
+  "pgmSeq": 969,
+  "pgmId": "FrmPDROUItemProcType",
+  "caption": "품목별공정흐름유형등록",
+  "route": "pd/rou/item-proc-type",
+  "searchControls": [
+    {
+      "name": "txtItemName",
+      "caption": "품명",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemName",
+      "maxLength": 0,
+      "codeHelpConst": 18074
+    },
+    {
+      "name": "txtItemNo",
+      "caption": "품번",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtSpec",
+      "caption": "규격",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "Spec",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "fltProcTypeName",
+      "caption": "공정흐름유형",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProcTypeName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS",
+      "addRowsCount": 20,
+      "columns": [
+        {
+          "col": 1,
+          "title": "품목내부코드",
+          "dataField": "ItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "공정흐름유형내부코드",
+          "dataField": "ProcTypeSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "품명",
+          "dataField": "ItemName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18074,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "품번",
+          "dataField": "ItemNo",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18012,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "규격",
+          "dataField": "Spec",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18013,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "공정흐름유형",
+          "dataField": "ProcTypeName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 60009,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "공정흐름차수",
+          "dataField": "ProcRev",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "공정흐름유형내부코드Old",
+          "dataField": "ProcTypeSeqOld",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcTypeQuery",
+          "serviceSeq": 2509,
+          "methodSeq": 1,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcTypeCheck",
+          "serviceSeq": 2509,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDROUItemProcTypeSave",
+          "serviceSeq": 2509,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcTypeCheck",
+          "serviceSeq": 2509,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDROUItemProcTypeSave",
+          "serviceSeq": 2509,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

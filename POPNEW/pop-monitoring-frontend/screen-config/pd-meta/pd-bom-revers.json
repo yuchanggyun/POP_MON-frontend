@@ -1,0 +1,248 @@
+{
+  "pgmSeq": 963,
+  "pgmId": "FrmPDReversBOM",
+  "caption": "BOM역전개조회",
+  "route": "pd/bom/revers",
+  "searchControls": [
+    {
+      "name": "fltUnitSeq",
+      "caption": "단위",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "StdUnitName",
+      "maxLength": 0,
+      "codeHelpConst": 10007
+    },
+    {
+      "name": "txtAssetName",
+      "caption": "품목자산분류",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "AssetName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemName",
+      "caption": "자재명",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemName",
+      "maxLength": 0,
+      "codeHelpConst": 18021
+    },
+    {
+      "name": "txtItemNo",
+      "caption": "자재번호",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemNo",
+      "maxLength": 0,
+      "codeHelpConst": 18022
+    },
+    {
+      "name": "txtItemBOMRev",
+      "caption": "BOM차수",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemBOMRevName",
+      "maxLength": 0,
+      "codeHelpConst": 60005
+    },
+    {
+      "name": "fltStdQty",
+      "caption": "기준수량",
+      "widget": "hidden",
+      "dataBlock": "DataBlock1",
+      "dataField": "StdQty",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SSNew",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "품목자산분류",
+          "dataField": "AssetName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "품목명",
+          "dataField": "ItemName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "품목번호",
+          "dataField": "ItemNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "규격",
+          "dataField": "Spec",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "단위",
+          "dataField": "UnitName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "BOM차수",
+          "dataField": "ItemBOMRev",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "생산량",
+          "dataField": "Qty",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "자산분류코드",
+          "dataField": "AssetSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "단위내부코드",
+          "dataField": "UnitSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "품목내부코드",
+          "dataField": "ItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDReversBOMQuery",
+          "serviceSeq": 1730,
+          "methodSeq": 1,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 1,
+      "executeSeq": 1,
+      "methodName": "New",
+      "chars": 0,
+      "file": "mtd1_exec1_New.lua"
+    },
+    {
+      "methodSeq": 1,
+      "executeSeq": 3,
+      "methodName": "New",
+      "chars": 0,
+      "file": "mtd1_exec3_New.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 1,
+      "methodName": "Query",
+      "chars": 0,
+      "file": "mtd2_exec1_Query.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "Delete",
+      "chars": 0,
+      "file": "mtd5_exec1_Delete.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 2,
+      "methodName": "ItemRevQuery",
+      "chars": 82,
+      "file": "mtd9_exec2_ItemRevQuery.lua"
+    },
+    {
+      "methodSeq": 10,
+      "executeSeq": 1,
+      "methodName": "SetBOM",
+      "chars": 82,
+      "file": "mtd10_exec1_SetBOM.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

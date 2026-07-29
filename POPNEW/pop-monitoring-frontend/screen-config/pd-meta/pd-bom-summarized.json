@@ -1,0 +1,569 @@
+{
+  "pgmSeq": 964,
+  "pgmId": "FrmPDSummarizedBOM",
+  "caption": "Summarized BOM조회",
+  "route": "pd/bom/summarized",
+  "searchControls": [
+    {
+      "name": "txtItemSpec",
+      "caption": "규격",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "Spec",
+      "maxLength": 0,
+      "codeHelpConst": 18013
+    },
+    {
+      "name": "fltUnitSeq",
+      "caption": "단위",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "UnitName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "fltAssetSeq",
+      "caption": "품목자산분류",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "AssetName",
+      "maxLength": 0,
+      "codeHelpConst": 10012
+    },
+    {
+      "name": "txtIsGroupItem",
+      "caption": "품목합산",
+      "widget": "unknown-4",
+      "dataBlock": "DataBlock1",
+      "dataField": "IsGroupItem",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemName",
+      "caption": "제품명",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemName",
+      "maxLength": 0,
+      "codeHelpConst": 18011
+    },
+    {
+      "name": "txtItemNo",
+      "caption": "제품번호",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemNo",
+      "maxLength": 0,
+      "codeHelpConst": 18012
+    },
+    {
+      "name": "txtItemBOMRev",
+      "caption": "BOM차수",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemBomRevName",
+      "maxLength": 0,
+      "codeHelpConst": 60005
+    },
+    {
+      "name": "fltQty",
+      "caption": "제품수량",
+      "widget": "hidden",
+      "dataBlock": "DataBlock1",
+      "dataField": "Qty",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SSNew",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "BOM레벨",
+          "dataField": "BOMLevel",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "자재명",
+          "dataField": "ItemName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "자재번호",
+          "dataField": "ItemNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "자재규격",
+          "dataField": "Spec",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "자재약명",
+          "dataField": "ItemSName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "자재영문명",
+          "dataField": "ItemEngName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "자재영문약명",
+          "dataField": "ItemEngSName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "자재비고",
+          "dataField": "ItemRemark",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "단위",
+          "dataField": "UnitName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "품목자산분류",
+          "dataField": "AssetName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "총소요량",
+          "dataField": "Qty",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "재고단가",
+          "dataField": "Price",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "재고금액",
+          "dataField": "Amt",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 14,
+          "title": "Location",
+          "dataField": "Location",
+          "cellType": 19,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 15,
+          "title": "비고",
+          "dataField": "Remark",
+          "cellType": 19,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 16,
+          "title": "적용시작일",
+          "dataField": "SrartDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 17,
+          "title": "적용종료일",
+          "dataField": "EndDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 18,
+          "title": "비고1",
+          "dataField": "Remark1",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 19,
+          "title": "비고2",
+          "dataField": "Remark2",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 20,
+          "title": "비고3",
+          "dataField": "Remark3",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 21,
+          "title": "비고4",
+          "dataField": "Remark4",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 22,
+          "title": "비고5",
+          "dataField": "Remark5",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 23,
+          "title": "비고6",
+          "dataField": "Remark6",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 24,
+          "title": "비고7",
+          "dataField": "Remark7",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 25,
+          "title": "비고8",
+          "dataField": "Remark8",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 26,
+          "title": "비고9",
+          "dataField": "Remark9",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 27,
+          "title": "비고10",
+          "dataField": "Remark10",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 28,
+          "title": "재고자산분류코드",
+          "dataField": "AssetSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 29,
+          "title": "단위내부코드",
+          "dataField": "UnitSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 30,
+          "title": "자재내부코드",
+          "dataField": "ItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 31,
+          "title": "구매단가",
+          "dataField": "PurPrice",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 32,
+          "title": "구매금액",
+          "dataField": "PurAmt",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 33,
+          "title": "거래처",
+          "dataField": "PurCustName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 34,
+          "title": "통화",
+          "dataField": "CurrName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 35,
+          "title": "현재고",
+          "dataField": "StkQty",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDSummarizedBOMQuery",
+          "serviceSeq": 1744,
+          "methodSeq": 1,
+          "via": "direct",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 1,
+      "executeSeq": 1,
+      "methodName": "New",
+      "chars": 0,
+      "file": "mtd1_exec1_New.lua"
+    },
+    {
+      "methodSeq": 1,
+      "executeSeq": 3,
+      "methodName": "New",
+      "chars": 0,
+      "file": "mtd1_exec3_New.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "Delete",
+      "chars": 0,
+      "file": "mtd5_exec1_Delete.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 2,
+      "methodName": "ItemRevQuery",
+      "chars": 83,
+      "file": "mtd6_exec2_ItemRevQuery.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 1,
+      "methodName": "Ini",
+      "chars": 56,
+      "file": "mtd7_exec1_Ini.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 1,
+      "methodName": "SetBOM",
+      "chars": 83,
+      "file": "mtd8_exec1_SetBOM.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 1,
+      "methodName": "fnJumpIn",
+      "chars": 84,
+      "file": "mtd9_exec1_fnJumpIn.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 2,
+      "methodName": "fnJumpIn",
+      "chars": 105,
+      "file": "mtd9_exec2_fnJumpIn.lua"
+    },
+    {
+      "methodSeq": 10,
+      "executeSeq": 2,
+      "methodName": "fnJumpBOM",
+      "chars": 538,
+      "file": "mtd10_exec2_fnJumpBOM.lua"
+    },
+    {
+      "methodSeq": 10,
+      "executeSeq": 3,
+      "methodName": "fnJumpBOM",
+      "chars": 0,
+      "file": "mtd10_exec3_fnJumpBOM.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

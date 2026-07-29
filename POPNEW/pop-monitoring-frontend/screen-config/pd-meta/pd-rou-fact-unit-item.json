@@ -1,0 +1,294 @@
+{
+  "pgmSeq": 970,
+  "pgmId": "FrmPDROUFactUnitItem",
+  "caption": "생산사업장별생산품목등록",
+  "route": "pd/rou/fact-unit-item",
+  "searchControls": [
+    {
+      "name": "cmbFactUnit",
+      "caption": "생산사업장",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "FactUnitName",
+      "maxLength": 0,
+      "codeHelpConst": 60001
+    },
+    {
+      "name": "cmbItemClass",
+      "caption": "품목소분류",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemClassName",
+      "maxLength": 0,
+      "codeHelpConst": 10014
+    },
+    {
+      "name": "txtItemName",
+      "caption": "품명",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemNo",
+      "caption": "품번",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtSpec",
+      "caption": "규격",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "Spec",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS",
+      "addRowsCount": 20,
+      "columns": [
+        {
+          "col": 1,
+          "title": "생산사업장코드",
+          "dataField": "FactUnit",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "순번",
+          "dataField": "Serl",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "품목내부코드",
+          "dataField": "ItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "품목소분류",
+          "dataField": "ItemClassName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 10014,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "품명",
+          "dataField": "ItemName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18074,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "품번",
+          "dataField": "ItemNo",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18075,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "규격",
+          "dataField": "Spec",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18076,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "BOM차수",
+          "dataField": "BOMRevName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 60005,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "BOM차수코드",
+          "dataField": "BOMRev",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "공정흐름차수명",
+          "dataField": "ProcRevName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 60007,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "공정흐름차수",
+          "dataField": "ProcRev",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "생산사업장",
+          "dataField": "FactUnitName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 60001,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "생산시작일",
+          "dataField": "FrDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "생산종료일",
+          "dataField": "ToDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDROUFactUnitItemQuery",
+          "serviceSeq": 3001,
+          "methodSeq": 1,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDROUFactUnitItemCheck",
+          "serviceSeq": 3001,
+          "methodSeq": 4,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        },
+        {
+          "sp": "_SPDROUFactUnitItemSave",
+          "serviceSeq": 3001,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDROUFactUnitItemCheck",
+          "serviceSeq": 3001,
+          "methodSeq": 4,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        },
+        {
+          "sp": "_SPDROUFactUnitItemSave",
+          "serviceSeq": 3001,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 0
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "SetParam",
+      "chars": 88,
+      "file": "mtd5_exec1_SetParam.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

@@ -1,0 +1,1315 @@
+{
+  "pgmSeq": 957,
+  "pgmId": "FrmPDBOM",
+  "caption": "BOM등록",
+  "route": "pd/bom/register",
+  "searchControls": [
+    {
+      "name": "txtSpec",
+      "caption": "규격",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock3",
+      "dataField": "Spec",
+      "maxLength": 0,
+      "codeHelpConst": 18013
+    },
+    {
+      "name": "txtUnitName",
+      "caption": "단위",
+      "widget": "text",
+      "dataBlock": "DataBlock3",
+      "dataField": "UnitName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtAssetName",
+      "caption": "품목자산분류",
+      "widget": "text",
+      "dataBlock": "DataBlock3",
+      "dataField": "AssetName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtRegDate",
+      "caption": "최초작성일",
+      "widget": "date",
+      "dataBlock": "DataBlock4",
+      "dataField": "RegDate",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtLastUptDate",
+      "caption": "최종수정일",
+      "widget": "date",
+      "dataBlock": "DataBlock4",
+      "dataField": "LastUptDate",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtRegEmpName",
+      "caption": "최초작성자",
+      "widget": "text",
+      "dataBlock": "DataBlock4",
+      "dataField": "RegEmpName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtLastEmpName",
+      "caption": "최종수정자",
+      "widget": "text",
+      "dataBlock": "DataBlock4",
+      "dataField": "LastEmpName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "akFileUpload133",
+      "caption": "",
+      "widget": "file",
+      "dataBlock": "DataBlock4",
+      "dataField": "FileSeq",
+      "maxLength": 0,
+      "codeHelpConst": 34
+    },
+    {
+      "name": "txtItemNameTree",
+      "caption": "제품명",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemNameTree",
+      "maxLength": 0,
+      "codeHelpConst": 18074
+    },
+    {
+      "name": "txtItemNoTree",
+      "caption": "제품번호",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemNoTree",
+      "maxLength": 0,
+      "codeHelpConst": 18075
+    },
+    {
+      "name": "txtItemSpecTree",
+      "caption": "규격",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemSpecTree",
+      "maxLength": 0,
+      "codeHelpConst": 18076
+    },
+    {
+      "name": "txtItemBomRevTree",
+      "caption": "BOM차수",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemBomRevTreeName",
+      "maxLength": 0,
+      "codeHelpConst": 60005
+    },
+    {
+      "name": "txtItemName",
+      "caption": "품명",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock3",
+      "dataField": "ItemName",
+      "maxLength": 0,
+      "codeHelpConst": 18011
+    },
+    {
+      "name": "txtItemNo",
+      "caption": "품번",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock3",
+      "dataField": "ItemNo",
+      "maxLength": 0,
+      "codeHelpConst": 18012
+    },
+    {
+      "name": "txtItemBomRev",
+      "caption": "BOM차수",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock4",
+      "dataField": "ItemBomRevName",
+      "maxLength": 0,
+      "codeHelpConst": 60005
+    },
+    {
+      "name": "txtFrTermValidity",
+      "caption": "유효기간",
+      "widget": "date",
+      "dataBlock": "DataBlock4",
+      "dataField": "FrTermValidity",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtToTermValidity",
+      "caption": "~",
+      "widget": "date",
+      "dataBlock": "DataBlock4",
+      "dataField": "ToTermValidity",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtRemark",
+      "caption": "비고",
+      "widget": "unknown-19",
+      "dataBlock": "DataBlock4",
+      "dataField": "Remark",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemBOMRevRemark",
+      "caption": "BOM차수명",
+      "widget": "text",
+      "dataBlock": "DataBlock4",
+      "dataField": "ItemBOMRevRemark",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtSaveAsFlag",
+      "caption": "",
+      "widget": "text",
+      "dataBlock": "DataBlock3",
+      "dataField": "SavaAsFlag",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SSNew",
+      "addRowsCount": 20,
+      "columns": [
+        {
+          "col": 1,
+          "title": "표시순서",
+          "dataField": "UserSeq",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "BOM품번",
+          "dataField": "SubItemNo",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18084,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "BOM품명",
+          "dataField": "SubItemName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18083,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "BOM차수",
+          "dataField": "SubItemBomRevName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 60005,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "BOM규격",
+          "dataField": "Spec",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18085,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "투입단위",
+          "dataField": "UnitName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 10007,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "소요량(분자)",
+          "dataField": "NeedQtyNumerator",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "소요량(분모)",
+          "dataField": "NeedQtyDenominator",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "하위유무",
+          "dataField": "HaveChild",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "사내Loss율",
+          "dataField": "InLossRate",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 5
+        },
+        {
+          "col": 11,
+          "title": "사외Loss율",
+          "dataField": "OutLossRate",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 5
+        },
+        {
+          "col": 12,
+          "title": "ECO내부코드",
+          "dataField": "ECOSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "적용시작일",
+          "dataField": "FrApplyDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 14,
+          "title": "적용종료일",
+          "dataField": "ToApplyDate",
+          "cellType": 6,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 15,
+          "title": "Location",
+          "dataField": "Location",
+          "cellType": 19,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 16,
+          "title": "비고",
+          "dataField": "Remark",
+          "cellType": 19,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 17,
+          "title": "확정여부",
+          "dataField": "IsCfm",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 23,
+          "title": "재고단위",
+          "dataField": "StkUnitName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 24,
+          "title": "재고단위환산소요량",
+          "dataField": "StkConvertQty",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 25,
+          "title": "품목자산분류",
+          "dataField": "AssetName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 31,
+          "title": "순번",
+          "dataField": "Serl",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 32,
+          "title": "자재내부코드",
+          "dataField": "SubItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 33,
+          "title": "투입단위코드",
+          "dataField": "SubUnitSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 34,
+          "title": "BOM차수코드",
+          "dataField": "SubItemBomRev",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 41,
+          "title": "공정흐름차수",
+          "dataField": "ProcRev",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 42,
+          "title": "공정",
+          "dataField": "ProcName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 62006,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 43,
+          "title": "공정내부코드",
+          "dataField": "ProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 46,
+          "title": "비고1",
+          "dataField": "Remark1",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 47,
+          "title": "비고2",
+          "dataField": "Remark2",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 48,
+          "title": "비고3",
+          "dataField": "Remark3",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 49,
+          "title": "비고4",
+          "dataField": "Remark4",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 50,
+          "title": "비고5",
+          "dataField": "Remark5",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 51,
+          "title": "비고6",
+          "dataField": "Remark6",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 52,
+          "title": "비고7",
+          "dataField": "Remark7",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 53,
+          "title": "비고8",
+          "dataField": "Remark8",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 54,
+          "title": "비고9",
+          "dataField": "Remark9",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 55,
+          "title": "비고10",
+          "dataField": "Remark10",
+          "cellType": 19,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDBOMSubItemQuery",
+          "serviceSeq": 1861,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDBOMVerMngSave",
+          "serviceSeq": 1861,
+          "methodSeq": 7,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBOMSubItemCheck",
+          "serviceSeq": 1861,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBOMSubItemSave",
+          "serviceSeq": 1861,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBOMSubItemCheck",
+          "serviceSeq": 1861,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBOMSubItemSave",
+          "serviceSeq": 1861,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143001
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDBOMSubItemCheck",
+          "serviceSeq": 1861,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBOMSubItemSave",
+          "serviceSeq": 1861,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143001
+        }
+      ]
+    },
+    {
+      "event": "BOM현황",
+      "visible": false,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDBOMTreeQuery",
+          "serviceSeq": 1874,
+          "methodSeq": 1,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "출력",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDBOMListPrintQuery",
+          "serviceSeq": 3486,
+          "methodSeq": 1,
+          "via": "direct",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "SaveAs DlgIn",
+      "visible": false,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDBOMVerMngSave",
+          "serviceSeq": 1861,
+          "methodSeq": 7,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBOMSubItemCheck",
+          "serviceSeq": 1861,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBOMSubItemSave",
+          "serviceSeq": 1861,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143001
+        }
+      ]
+    },
+    {
+      "event": "SumBOM",
+      "visible": false,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDBOMTreeQuery",
+          "serviceSeq": 1874,
+          "methodSeq": 1,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "JumpIn",
+      "visible": false,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDBOMTreeQuery",
+          "serviceSeq": 1874,
+          "methodSeq": 1,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 1,
+      "executeSeq": 1,
+      "methodName": "New",
+      "chars": 108,
+      "file": "mtd1_exec1_New.lua"
+    },
+    {
+      "methodSeq": 1,
+      "executeSeq": 3,
+      "methodName": "New",
+      "chars": 145,
+      "file": "mtd1_exec3_New.lua"
+    },
+    {
+      "methodSeq": 1,
+      "executeSeq": 4,
+      "methodName": "New",
+      "chars": 146,
+      "file": "mtd1_exec4_New.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 1,
+      "methodName": "QueryItemInfo",
+      "chars": 108,
+      "file": "mtd2_exec1_QueryItemInfo.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 3,
+      "methodName": "QueryItemInfo",
+      "chars": 194,
+      "file": "mtd2_exec3_QueryItemInfo.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 7,
+      "methodName": "QueryItemInfo",
+      "chars": 31,
+      "file": "mtd2_exec7_QueryItemInfo.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 8,
+      "methodName": "QueryItemInfo",
+      "chars": 113,
+      "file": "mtd2_exec8_QueryItemInfo.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 1,
+      "methodName": "",
+      "chars": 31,
+      "file": "mtd3_exec1_noname.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 1,
+      "methodName": "QueryBOMTree",
+      "chars": 108,
+      "file": "mtd4_exec1_QueryBOMTree.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 3,
+      "methodName": "QueryBOMTree",
+      "chars": 170,
+      "file": "mtd4_exec3_QueryBOMTree.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 4,
+      "methodName": "QueryBOMTree",
+      "chars": 158,
+      "file": "mtd4_exec4_QueryBOMTree.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 5,
+      "methodName": "QueryBOMTree",
+      "chars": 83,
+      "file": "mtd4_exec5_QueryBOMTree.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 9,
+      "methodName": "QueryBOMTree",
+      "chars": 470,
+      "file": "mtd4_exec9_QueryBOMTree.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 10,
+      "methodName": "QueryBOMTree",
+      "chars": 113,
+      "file": "mtd4_exec10_QueryBOMTree.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "fnTreechoice",
+      "chars": 108,
+      "file": "mtd5_exec1_fnTreechoice.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 3,
+      "methodName": "fnTreechoice",
+      "chars": 167,
+      "file": "mtd5_exec3_fnTreechoice.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 5,
+      "methodName": "fnTreechoice",
+      "chars": 172,
+      "file": "mtd5_exec5_fnTreechoice.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 6,
+      "methodName": "fnTreechoice",
+      "chars": 528,
+      "file": "mtd5_exec6_fnTreechoice.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 7,
+      "methodName": "fnTreechoice",
+      "chars": 29,
+      "file": "mtd5_exec7_fnTreechoice.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 8,
+      "methodName": "fnTreechoice",
+      "chars": 113,
+      "file": "mtd5_exec8_fnTreechoice.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 1,
+      "methodName": "QueryBOMSubItem",
+      "chars": 58,
+      "file": "mtd6_exec1_QueryBOMSubItem.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 2,
+      "methodName": "QueryBOMSubItem",
+      "chars": 194,
+      "file": "mtd6_exec2_QueryBOMSubItem.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 4,
+      "methodName": "QueryBOMSubItem",
+      "chars": 57,
+      "file": "mtd6_exec4_QueryBOMSubItem.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 5,
+      "methodName": "QueryBOMSubItem",
+      "chars": 290,
+      "file": "mtd6_exec5_QueryBOMSubItem.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 12,
+      "methodName": "QueryBOMSubItem",
+      "chars": 98,
+      "file": "mtd6_exec12_QueryBOMSubItem.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 1,
+      "methodName": "QueryBOM",
+      "chars": 160,
+      "file": "mtd7_exec1_QueryBOM.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 2,
+      "methodName": "QueryBOM",
+      "chars": 183,
+      "file": "mtd7_exec2_QueryBOM.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 3,
+      "methodName": "QueryBOM",
+      "chars": 254,
+      "file": "mtd7_exec3_QueryBOM.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 4,
+      "methodName": "QueryBOM",
+      "chars": 113,
+      "file": "mtd7_exec4_QueryBOM.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 6,
+      "methodName": "QueryBOM",
+      "chars": 57,
+      "file": "mtd7_exec6_QueryBOM.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 7,
+      "methodName": "QueryBOM",
+      "chars": 528,
+      "file": "mtd7_exec7_QueryBOM.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 8,
+      "methodName": "QueryBOM",
+      "chars": 293,
+      "file": "mtd7_exec8_QueryBOM.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 1,
+      "methodName": "SaveBOM",
+      "chars": 199,
+      "file": "mtd8_exec1_SaveBOM.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 2,
+      "methodName": "SaveBOM",
+      "chars": 137,
+      "file": "mtd8_exec2_SaveBOM.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 6,
+      "methodName": "SaveBOM",
+      "chars": 70,
+      "file": "mtd8_exec6_SaveBOM.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 7,
+      "methodName": "SaveBOM",
+      "chars": 70,
+      "file": "mtd8_exec7_SaveBOM.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 8,
+      "methodName": "SaveBOM",
+      "chars": 363,
+      "file": "mtd8_exec8_SaveBOM.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 10,
+      "methodName": "SaveBOM",
+      "chars": 455,
+      "file": "mtd8_exec10_SaveBOM.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 13,
+      "methodName": "SaveBOM",
+      "chars": 32,
+      "file": "mtd8_exec13_SaveBOM.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 3,
+      "methodName": "DelBOM",
+      "chars": 70,
+      "file": "mtd9_exec3_DelBOM.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 4,
+      "methodName": "DelBOM",
+      "chars": 290,
+      "file": "mtd9_exec4_DelBOM.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 7,
+      "methodName": "DelBOM",
+      "chars": 204,
+      "file": "mtd9_exec7_DelBOM.lua"
+    },
+    {
+      "methodSeq": 13,
+      "executeSeq": 1,
+      "methodName": "BtnShowBOMTree",
+      "chars": 27,
+      "file": "mtd13_exec1_BtnShowBOMTree.lua"
+    },
+    {
+      "methodSeq": 14,
+      "executeSeq": 0,
+      "methodName": "btnBOMTree",
+      "chars": 27,
+      "file": "mtd14_exec0_btnBOMTree.lua"
+    },
+    {
+      "methodSeq": 15,
+      "executeSeq": 1,
+      "methodName": "btnBOMTreeExp",
+      "chars": 25,
+      "file": "mtd15_exec1_btnBOMTreeExp.lua"
+    },
+    {
+      "methodSeq": 16,
+      "executeSeq": 2,
+      "methodName": "JumpfromList",
+      "chars": 363,
+      "file": "mtd16_exec2_JumpfromList.lua"
+    },
+    {
+      "methodSeq": 16,
+      "executeSeq": 6,
+      "methodName": "JumpfromList",
+      "chars": 250,
+      "file": "mtd16_exec6_JumpfromList.lua"
+    },
+    {
+      "methodSeq": 17,
+      "executeSeq": 5,
+      "methodName": "QuerybyRev",
+      "chars": 248,
+      "file": "mtd17_exec5_QuerybyRev.lua"
+    },
+    {
+      "methodSeq": 18,
+      "executeSeq": 2,
+      "methodName": "Print",
+      "chars": 198,
+      "file": "mtd18_exec2_Print.lua"
+    },
+    {
+      "methodSeq": 19,
+      "executeSeq": 3,
+      "methodName": "New",
+      "chars": 145,
+      "file": "mtd19_exec3_New.lua"
+    },
+    {
+      "methodSeq": 20,
+      "executeSeq": 1,
+      "methodName": "JumpDiff",
+      "chars": 24,
+      "file": "mtd20_exec1_JumpDiff.lua"
+    },
+    {
+      "methodSeq": 21,
+      "executeSeq": 1,
+      "methodName": "SaveAs",
+      "chars": 108,
+      "file": "mtd21_exec1_SaveAs.lua"
+    },
+    {
+      "methodSeq": 21,
+      "executeSeq": 6,
+      "methodName": "SaveAs",
+      "chars": 332,
+      "file": "mtd21_exec6_SaveAs.lua"
+    },
+    {
+      "methodSeq": 21,
+      "executeSeq": 10,
+      "methodName": "SaveAs",
+      "chars": 73,
+      "file": "mtd21_exec10_SaveAs.lua"
+    },
+    {
+      "methodSeq": 21,
+      "executeSeq": 11,
+      "methodName": "SaveAs",
+      "chars": 266,
+      "file": "mtd21_exec11_SaveAs.lua"
+    },
+    {
+      "methodSeq": 23,
+      "executeSeq": 1,
+      "methodName": "JumpItemProcMat",
+      "chars": 196,
+      "file": "mtd23_exec1_JumpItemProcMat.lua"
+    },
+    {
+      "methodSeq": 23,
+      "executeSeq": 3,
+      "methodName": "JumpItemProcMat",
+      "chars": 139,
+      "file": "mtd23_exec3_JumpItemProcMat.lua"
+    },
+    {
+      "methodSeq": 24,
+      "executeSeq": 1,
+      "methodName": "fnTreeItemChg",
+      "chars": 161,
+      "file": "mtd24_exec1_fnTreeItemChg.lua"
+    },
+    {
+      "methodSeq": 24,
+      "executeSeq": 4,
+      "methodName": "fnTreeItemChg",
+      "chars": 28,
+      "file": "mtd24_exec4_fnTreeItemChg.lua"
+    },
+    {
+      "methodSeq": 24,
+      "executeSeq": 5,
+      "methodName": "fnTreeItemChg",
+      "chars": 113,
+      "file": "mtd24_exec5_fnTreeItemChg.lua"
+    },
+    {
+      "methodSeq": 25,
+      "executeSeq": 2,
+      "methodName": "QueryBOMTreeOnly",
+      "chars": 237,
+      "file": "mtd25_exec2_QueryBOMTreeOnly.lua"
+    },
+    {
+      "methodSeq": 26,
+      "executeSeq": 1,
+      "methodName": "fnJumpInFromItemlist",
+      "chars": 540,
+      "file": "mtd26_exec1_fnJumpInFromItemlist.lua"
+    },
+    {
+      "methodSeq": 27,
+      "executeSeq": 1,
+      "methodName": "fnSetParam",
+      "chars": 159,
+      "file": "mtd27_exec1_fnSetParam.lua"
+    },
+    {
+      "methodSeq": 28,
+      "executeSeq": 2,
+      "methodName": "fnGetMItembytree",
+      "chars": 1547,
+      "file": "mtd28_exec2_fnGetMItembytree.lua"
+    },
+    {
+      "methodSeq": 29,
+      "executeSeq": 1,
+      "methodName": "JumpBOMRev",
+      "chars": 196,
+      "file": "mtd29_exec1_JumpBOMRev.lua"
+    },
+    {
+      "methodSeq": 29,
+      "executeSeq": 2,
+      "methodName": "JumpBOMRev",
+      "chars": 21,
+      "file": "mtd29_exec2_JumpBOMRev.lua"
+    },
+    {
+      "methodSeq": 31,
+      "executeSeq": 1,
+      "methodName": "QueryJumpIn",
+      "chars": 108,
+      "file": "mtd31_exec1_QueryJumpIn.lua"
+    },
+    {
+      "methodSeq": 31,
+      "executeSeq": 6,
+      "methodName": "QueryJumpIn",
+      "chars": 112,
+      "file": "mtd31_exec6_QueryJumpIn.lua"
+    },
+    {
+      "methodSeq": 32,
+      "executeSeq": 2,
+      "methodName": "Print2",
+      "chars": 198,
+      "file": "mtd32_exec2_Print2.lua"
+    },
+    {
+      "methodSeq": 33,
+      "executeSeq": 1,
+      "methodName": "JumpAlterItem",
+      "chars": 31,
+      "file": "mtd33_exec1_JumpAlterItem.lua"
+    },
+    {
+      "methodSeq": 33,
+      "executeSeq": 2,
+      "methodName": "JumpAlterItem",
+      "chars": 212,
+      "file": "mtd33_exec2_JumpAlterItem.lua"
+    },
+    {
+      "methodSeq": 33,
+      "executeSeq": 4,
+      "methodName": "JumpAlterItem",
+      "chars": 765,
+      "file": "mtd33_exec4_JumpAlterItem.lua"
+    },
+    {
+      "methodSeq": 34,
+      "executeSeq": 1,
+      "methodName": "BomComboChanged",
+      "chars": 61,
+      "file": "mtd34_exec1_BomComboChanged.lua"
+    },
+    {
+      "methodSeq": 35,
+      "executeSeq": 1,
+      "methodName": "BOMComboChanged",
+      "chars": 61,
+      "file": "mtd35_exec1_BOMComboChanged.lua"
+    },
+    {
+      "methodSeq": 36,
+      "executeSeq": 1,
+      "methodName": "UnitSetting",
+      "chars": 113,
+      "file": "mtd36_exec1_UnitSetting.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

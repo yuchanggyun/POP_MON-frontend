@@ -1,0 +1,479 @@
+{
+  "pgmSeq": 6611,
+  "pgmId": "FrmPDROUItemProcWCSingle",
+  "caption": "제품별공정별워크센터(간편)",
+  "route": "pd/rou/item-proc-wc-single",
+  "searchControls": [
+    {
+      "name": "cmbFactUnit",
+      "caption": "생산사업장",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "FactUnitName",
+      "maxLength": 0,
+      "codeHelpConst": 60001
+    },
+    {
+      "name": "txtUMItemClass",
+      "caption": "품목소분류",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "UMItemClassName",
+      "maxLength": 0,
+      "codeHelpConst": 19999
+    },
+    {
+      "name": "txtItemName",
+      "caption": "품명",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemNo",
+      "caption": "품번",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtSpec",
+      "caption": "규격",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "Spec",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtProcRev",
+      "caption": "공정흐름차수명",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProcTypeName",
+      "maxLength": 0,
+      "codeHelpConst": 60009
+    },
+    {
+      "name": "txtProcName",
+      "caption": "공정",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProcName",
+      "maxLength": 0,
+      "codeHelpConst": 60012
+    },
+    {
+      "name": "cmbWorkcenterType",
+      "caption": "워크센터구분",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "SMWorkcenterTypeName",
+      "maxLength": 0,
+      "codeHelpConst": 19998
+    },
+    {
+      "name": "txtWorkcenter",
+      "caption": "워크센터",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "WorkcenterName",
+      "maxLength": 0,
+      "codeHelpConst": 60002
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "생산사업장",
+          "dataField": "FactUnitName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 60001,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "품명",
+          "dataField": "ItemName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "품번",
+          "dataField": "ItemNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "규격",
+          "dataField": "Spec",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "품목내부코드",
+          "dataField": "ItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "단위",
+          "dataField": "UnitName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "단위내부코드",
+          "dataField": "UnitSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "공정흐름차수",
+          "dataField": "ProcRev",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "공정흐름차수명",
+          "dataField": "ProcRevName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "공정",
+          "dataField": "ProcName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "공정내부코드",
+          "dataField": "ProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "워크센터",
+          "dataField": "WorkCenterName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 60002,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "워크센터내부코드",
+          "dataField": "WorkCenterSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 14,
+          "title": "워크센터구분",
+          "dataField": "SMWorkCenterTypeName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 19998,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 15,
+          "title": "외주거래처",
+          "dataField": "CustName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 16,
+          "title": "외주거래처코드",
+          "dataField": "CustSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 17,
+          "title": "Batch여부",
+          "dataField": "IsBatch",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 18,
+          "title": "BatchSize",
+          "dataField": "BatchSize",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 19,
+          "title": "시간단위",
+          "dataField": "TimeUnitName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 19998,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 20,
+          "title": "표준준비시간",
+          "dataField": "StdSetUpTime",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 4
+        },
+        {
+          "col": 21,
+          "title": "표준작업시간",
+          "dataField": "StdWorkTime",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 4
+        },
+        {
+          "col": 22,
+          "title": "표준대기시간",
+          "dataField": "StdReadyTime",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 4
+        },
+        {
+          "col": 23,
+          "title": "표준이동시간",
+          "dataField": "StdMovTime",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 4
+        },
+        {
+          "col": 24,
+          "title": "우선순위",
+          "dataField": "Ranking",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 25,
+          "title": "작업비율",
+          "dataField": "WorkRate",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 34,
+          "title": "Serl",
+          "dataField": "Serl",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 35,
+          "title": "공정흐름차수",
+          "dataField": "BOMRev",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 36,
+          "title": "검사여부",
+          "dataField": "IsQC",
+          "cellType": 4,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 37,
+          "title": "품목소분류",
+          "dataField": "UMItemClassName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcWCSingleQuery",
+          "serviceSeq": 4643,
+          "methodSeq": 2,
+          "via": "direct",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcWCSingleSave",
+          "serviceSeq": 3009,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143003
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcWCSingleSave",
+          "serviceSeq": 3009,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143003
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 3,
+      "executeSeq": 2,
+      "methodName": "Jump",
+      "chars": 152,
+      "file": "mtd3_exec2_Jump.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

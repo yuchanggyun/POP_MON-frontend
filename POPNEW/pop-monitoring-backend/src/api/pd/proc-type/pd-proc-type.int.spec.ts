@@ -1,5 +1,10 @@
-// 실DB 통합 — 공정흐름유형등록(145). **조회 전용** (저장은 ARCH 판단 대기로 미구현).
+// 실DB 통합 — 공정흐름유형등록(145). 조회 + **저장 계약**(ARCH-03 판정 반영 2026-07-29).
 // 전사 공통 규칙(실서버 단일기준·READ-ONLY) 적용.
+//
+// ★ 이 파일은 **운영 DB에 쓰지 않는다.** 저장은 계약(체인·봉투블록·SP 실재·메타 스키마)만
+//   대조한다. 실행 검증은 게이트를 열어야 하고 그건 사장 결재 사항이다.
+//   게이트가 실제로 막는지는 `pd-proc-type.save.spec.ts`(단위)가 검증한다 —
+//   거기선 executor를 목으로 두고 **SP가 한 번도 안 불렸음**까지 단언한다.
 import * as fs from 'fs';
 import * as path from 'path';
 import { Test } from '@nestjs/testing';
@@ -102,12 +107,61 @@ describe('pd proc-type 145 (int, read-only)', () => {
     );
   });
 
-  it('★ 저장 체인은 아직 등록하지 않는다 (ARCH 판단 대기)', () => {
-    // `_SPDProcTypeSave`가 한 봉투에서 DataBlock1/2를 둘 다 읽고,
-    // 마스터 삭제 시 `_TPDProcTypeItem` 계단삭제 + `_TPDROUItemProcRev` 갱신까지 한다.
-    // 현재 엔진 계약(체인당 블록 1개)으로 원본 동등을 보장할 수 없어 의도적으로 비워 둔다.
-    // 판단이 끝나 저장을 붙이면 이 테스트가 깨지고, 그때 검증 범위를 함께 갱신하게 된다.
-    expect(Object.keys(PD_PROC_TYPE_REGISTRY.chains)).toHaveLength(0);
+  it('★ 저장 체인 2개가 등록돼 있다 (ARCH-03 판정 후 추가, 2026-07-29)', () => {
+    // 이전 판은 `chains: {}`를 단언하며 "ARCH 판단 대기"라고 적었다.
+    // 판정 결과 ①다중블록은 문제가 아니었고(Save SP가 DataBlock2를 **읽지 않는다**)
+    // ②계단삭제 위험은 **태그별 분할 개방**으로 대응하기로 했다.
+    // 게이트·태그 동작은 `pd-proc-type.save.spec.ts`(단위, DB 불필요)가 검증한다.
+    expect(Object.keys(PD_PROC_TYPE_REGISTRY.chains).sort()).toEqual([
+      'saveItem',
+      'saveMaster',
+    ]);
+  });
+
+  it('★ 봉투 블록 계약이 SP 원문과 일치한다 (마스터 DB1 / 아이템 DB2)', () => {
+    // 마스터를 DataBlock2로 보내면 실테이블 조인 행이 누적되고 로그가 중복된다.
+    // **빈 쪽이 원본 동등**이라 직관과 반대다 — 여기를 고치기 전에 registry 주석을 읽어라.
+    expect(PD_PROC_TYPE_REGISTRY.chainDataBlocks).toEqual({
+      saveMaster: 'DataBlock1',
+      saveItem: 'DataBlock2',
+    });
+  });
+
+  it('★ 저장 체인이 참조하는 SP 4본이 운영 DB에 실재한다', async () => {
+    // registry에 오타가 있어도 게이트가 닫혀 있으면 조회 테스트로는 절대 안 잡힌다.
+    // 이름을 실제 카탈로그와 대조해 둔다(존재 판정은 R9에 따라 `object_id`로 한다).
+    const sps = Object.values(PD_PROC_TYPE_REGISTRY.chains)
+      .flat()
+      .map((s) => s.sp);
+    expect(sps).toHaveLength(4);
+    for (const sp of sps) {
+      const r = await mssql
+        .request()
+        .input('n', sql.NVarChar(200), sp)
+        .query('SELECT OBJECT_ID(@n) AS id');
+      expect(`${sp}:${r.recordset[0].id === null ? 'MISSING' : 'OK'}`).toBe(
+        `${sp}:OK`,
+      );
+    }
+  });
+
+  it('★ 저장 봉투 스키마가 메타에 존재한다 (929 · DataBlock1/2)', async () => {
+    // `_SCAOpenXmlToTemp`는 `_TCAServiceDataBlockSQL`에서 스키마를 읽는다.
+    // 그 행이 없으면 임시테이블에 컬럼이 안 붙어 Save SP의 INSERT가 깨진다.
+    // 메타는 별도 DB(EVDMCommon)에 있다 — 앱은 EVDM에 붙으므로 3-part 이름으로 읽는다.
+    const r = await mssql
+      .request()
+      .input('svc', sql.Int, PD_PROC_TYPE_REGISTRY.defaultServiceSeq)
+      .query(
+        `SELECT DataBlock FROM EVDMCommon.dbo._TCAServiceDataBlockSQL
+          WHERE ServiceSeq = @svc ORDER BY DataBlock`,
+      );
+    const blocks = (r.recordset as { DataBlock: string }[]).map((x) =>
+      String(x.DataBlock).trim(),
+    );
+    expect(blocks).toEqual(
+      expect.arrayContaining(['DataBlock1', 'DataBlock2']),
+    );
   });
 
   it('list = _SPDProcTypeQuery 전컬럼 일치 (SP에 ORDER BY 없어 웹이 정렬)', async () => {

@@ -1,0 +1,297 @@
+{
+  "pgmSeq": 3281,
+  "pgmId": "FrmPDBOMList",
+  "caption": "BOM조회",
+  "route": "pd/bom/list",
+  "searchControls": [
+    {
+      "name": "txtItemSpectree",
+      "caption": "규격",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemSpecTree",
+      "maxLength": 0,
+      "codeHelpConst": 18003
+    },
+    {
+      "name": "txtUnit",
+      "caption": "단위",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "Unit",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtAssetName",
+      "caption": "품목자산분류",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "AssetName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemRemark",
+      "caption": "비고",
+      "widget": "unknown-19",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemRemark",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemName",
+      "caption": "제품명",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemNameTree",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemNo",
+      "caption": "제품번호",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemNoTree",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtItemSpec",
+      "caption": "규격",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemSpecTree",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "cmbItemClass",
+      "caption": "품목소분류",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemClassName",
+      "maxLength": 0,
+      "codeHelpConst": 10014
+    },
+    {
+      "name": "txtItemNameTree",
+      "caption": "제품명",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemNameTree",
+      "maxLength": 0,
+      "codeHelpConst": 18074
+    },
+    {
+      "name": "txtItemBomRev",
+      "caption": "품목자산분류",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock2",
+      "dataField": "AssetSeqName",
+      "maxLength": 0,
+      "codeHelpConst": 10012
+    },
+    {
+      "name": "txtItemNoTree",
+      "caption": "제품번호",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemNoTree",
+      "maxLength": 0,
+      "codeHelpConst": 18075
+    },
+    {
+      "name": "txtItemBomRevTree",
+      "caption": "BOM차수",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock2",
+      "dataField": "ItemBomRevTreeName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SSBOMList",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "제품명",
+          "dataField": "ItemNameTree",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "제품번호",
+          "dataField": "ItemNoTree",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "제품코드",
+          "dataField": "ItemSeqTree",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "규격",
+          "dataField": "ItemSpecTree",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "단위",
+          "dataField": "Unit",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "품목자산분류",
+          "dataField": "AssetName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "품목소분류",
+          "dataField": "ItemClassName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDBOMListQuery",
+          "serviceSeq": 1874,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 2,
+      "executeSeq": 1,
+      "methodName": "QueryTree2",
+      "chars": 1021,
+      "file": "mtd2_exec1_QueryTree2.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 2,
+      "methodName": "QueryTree2",
+      "chars": 91,
+      "file": "mtd2_exec2_QueryTree2.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 5,
+      "methodName": "QueryTree2",
+      "chars": 193,
+      "file": "mtd2_exec5_QueryTree2.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 1,
+      "methodName": "QueryTree",
+      "chars": 39,
+      "file": "mtd4_exec1_QueryTree.lua"
+    },
+    {
+      "methodSeq": 4,
+      "executeSeq": 4,
+      "methodName": "QueryTree",
+      "chars": 108,
+      "file": "mtd4_exec4_QueryTree.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "QueryTree2",
+      "chars": 23,
+      "file": "mtd5_exec1_QueryTree2.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 1,
+      "methodName": "JumpItemProcMat",
+      "chars": 211,
+      "file": "mtd6_exec1_JumpItemProcMat.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 3,
+      "methodName": "JumpItemProcMat",
+      "chars": 421,
+      "file": "mtd6_exec3_JumpItemProcMat.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 2,
+      "methodName": "fnJumpSumBOM",
+      "chars": 537,
+      "file": "mtd7_exec2_fnJumpSumBOM.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 2,
+      "methodName": "fnJumpSumBOMAlter",
+      "chars": 537,
+      "file": "mtd9_exec2_fnJumpSumBOMAlter.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

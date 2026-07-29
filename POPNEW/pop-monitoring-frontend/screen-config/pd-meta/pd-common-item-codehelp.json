@@ -1,0 +1,511 @@
+{
+  "pgmSeq": 2002615,
+  "pgmId": "FrmPDItemCodeHelp_evdm",
+  "caption": "품목코드도움_evdm",
+  "route": "pd/common/item-codehelp",
+  "searchControls": [
+    {
+      "name": "txtItemSName",
+      "caption": "기종",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemSName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtSerialNo",
+      "caption": "호기",
+      "widget": "text",
+      "dataBlock": "DataBlock2",
+      "dataField": "SerialNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtSelItemNo",
+      "caption": "선택품번",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "SelItemNo",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS1",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "SUFF(PLM명)",
+          "dataField": "PartName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "옵션명",
+          "dataField": "OptionName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "옵션값",
+          "dataField": "OptionValue",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "옵션값명",
+          "dataField": "OptionValueName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "옵션유형",
+          "dataField": "OptionType",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "사업부",
+          "dataField": "BizUnit",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "그룹코드",
+          "dataField": "Group_Cd",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "선택",
+          "dataField": "CheckD",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "비고",
+          "dataField": "Remark",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
+      "name": "SS2",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "선택",
+          "dataField": "CheckD",
+          "cellType": 4,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "품번",
+          "dataField": "ItemNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "호기품번",
+          "dataField": "SerialItemNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "대분류",
+          "dataField": "ItemLName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "중분류",
+          "dataField": "ItemMName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "소분류",
+          "dataField": "ItemSName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "모델명",
+          "dataField": "ItemName",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "옵션명",
+          "dataField": "OptionName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "옵션종류",
+          "dataField": "OptionType",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "OLD품번",
+          "dataField": "OldItemNo",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "단위",
+          "dataField": "UnitName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "사업부",
+          "dataField": "BizUnit",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "그룹코드",
+          "dataField": "Group_Cd",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 14,
+          "title": "SUFF(PLM명)",
+          "dataField": "PartName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 15,
+          "title": "품목내부코드",
+          "dataField": "ItemSeq",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 16,
+          "title": "호기품번내부코드",
+          "dataField": "SerialItemSeq",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
+      "name": "SS3",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "Biz_Group",
+          "dataField": "BizUnit",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "Group_Cd",
+          "dataField": "Group_Cd",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "기종",
+          "dataField": "ItemSName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "evdm_SPDCurrItemNoQuery",
+          "serviceSeq": 2000143,
+          "methodSeq": 2,
+          "via": "direct",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "evdm_SPDItemOptionSave",
+          "serviceSeq": 2000143,
+          "methodSeq": 4,
+          "via": "direct",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "evdm_SPDItemOptionSerialItemCheck",
+          "serviceSeq": 2000143,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "evdm_SPDItemOptionSerialItemSave",
+          "serviceSeq": 2000143,
+          "methodSeq": 6,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 1,
+      "executeSeq": 4,
+      "methodName": "OptionQuery",
+      "chars": 105,
+      "file": "mtd1_exec4_OptionQuery.lua"
+    },
+    {
+      "methodSeq": 1,
+      "executeSeq": 7,
+      "methodName": "OptionQuery",
+      "chars": 61,
+      "file": "mtd1_exec7_OptionQuery.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 2,
+      "methodName": "QueryItem",
+      "chars": 63,
+      "file": "mtd2_exec2_QueryItem.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 4,
+      "methodName": "QueryItem",
+      "chars": 199,
+      "file": "mtd2_exec4_QueryItem.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 1,
+      "methodName": "ScriptChange",
+      "chars": 18,
+      "file": "mtd3_exec1_ScriptChange.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "CheckD",
+      "chars": 277,
+      "file": "mtd5_exec1_CheckD.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 1,
+      "methodName": "MakeSerialItem",
+      "chars": 116,
+      "file": "mtd7_exec1_MakeSerialItem.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 3,
+      "methodName": "MakeSerialItem",
+      "chars": 128,
+      "file": "mtd7_exec3_MakeSerialItem.lua"
+    },
+    {
+      "methodSeq": 7,
+      "executeSeq": 6,
+      "methodName": "MakeSerialItem",
+      "chars": 25,
+      "file": "mtd7_exec6_MakeSerialItem.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 2,
+      "methodName": "DeleteSerialItem",
+      "chars": 116,
+      "file": "mtd8_exec2_DeleteSerialItem.lua"
+    },
+    {
+      "methodSeq": 8,
+      "executeSeq": 4,
+      "methodName": "DeleteSerialItem",
+      "chars": 69,
+      "file": "mtd8_exec4_DeleteSerialItem.lua"
+    },
+    {
+      "methodSeq": 9,
+      "executeSeq": 1,
+      "methodName": "MakeSelItemName",
+      "chars": 229,
+      "file": "mtd9_exec1_MakeSelItemName.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

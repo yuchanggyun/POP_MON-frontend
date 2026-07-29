@@ -1,0 +1,184 @@
+{
+  "pgmSeq": 3590,
+  "pgmId": "FrmPDBaseProcess",
+  "caption": "공정명등록",
+  "route": "pd/base/process",
+  "searchControls": [
+    {
+      "name": "txtProcName",
+      "caption": "공정명",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProcName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS",
+      "addRowsCount": 15,
+      "columns": [
+        {
+          "col": 1,
+          "title": "공정내부코드",
+          "dataField": "ProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "공정명",
+          "dataField": "ProcName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "비고",
+          "dataField": "Remark",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "첨부파일순번",
+          "dataField": "FileSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "첨부파일명",
+          "dataField": "FileName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "파일삭제",
+          "dataField": "btnDelFile",
+          "cellType": 5,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "query",
+      "steps": [
+        {
+          "sp": "_SPDBaseProcessQuery",
+          "serviceSeq": 3050,
+          "methodSeq": 1,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 0
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDBaseProcessCheck",
+          "serviceSeq": 3050,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBaseProcessSave",
+          "serviceSeq": 3050,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDBaseProcessCheck",
+          "serviceSeq": 3050,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDBaseProcessSave",
+          "serviceSeq": 3050,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "previous",
+          "transactionType": 143002
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 4,
+      "executeSeq": 1,
+      "methodName": "AKFileUpDown",
+      "chars": 1218,
+      "file": "mtd4_exec1_AKFileUpDown.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "Compleate",
+      "chars": 257,
+      "file": "mtd5_exec1_Compleate.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 1,
+      "methodName": "DelFile",
+      "chars": 433,
+      "file": "mtd6_exec1_DelFile.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}

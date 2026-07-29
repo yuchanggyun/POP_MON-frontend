@@ -1,0 +1,708 @@
+{
+  "pgmSeq": 5404,
+  "pgmId": "FrmPDROUItemProcMatTree",
+  "caption": "제품별공정별소요자재등록(트리)",
+  "route": "pd/rou/item-proc-mat-tree",
+  "searchControls": [
+    {
+      "name": "txtItemName",
+      "caption": "품명",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemName",
+      "maxLength": 0,
+      "codeHelpConst": 18011
+    },
+    {
+      "name": "txtItemNo",
+      "caption": "품번",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemNo",
+      "maxLength": 0,
+      "codeHelpConst": 18012
+    },
+    {
+      "name": "txtSpec",
+      "caption": "규격",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "Spec",
+      "maxLength": 0,
+      "codeHelpConst": 18013
+    },
+    {
+      "name": "txtBOMRev",
+      "caption": "BOM차수",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemBOMRev",
+      "maxLength": 0,
+      "codeHelpConst": 60005
+    },
+    {
+      "name": "txtBOMRevName",
+      "caption": "BOM차수명",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ItemBOMRevName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    },
+    {
+      "name": "txtProcRev",
+      "caption": "공정흐름차수",
+      "widget": "codehelp",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProcRev",
+      "maxLength": 0,
+      "codeHelpConst": 60007
+    },
+    {
+      "name": "txtProcRevName",
+      "caption": "공정흐름차수명",
+      "widget": "text",
+      "dataBlock": "DataBlock1",
+      "dataField": "ProcRevName",
+      "maxLength": 0,
+      "codeHelpConst": 0
+    }
+  ],
+  "grids": [
+    {
+      "name": "SS1",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 0,
+          "title": "후속공정이동수량",
+          "dataField": "SMToProcMovType",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 1,
+          "title": "공정순서",
+          "dataField": "ProcNo",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "공정내부코드",
+          "dataField": "ProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "공정",
+          "dataField": "ProcName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "후속공정순서",
+          "dataField": "ToProcNo",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "공정품소요량(분자)",
+          "dataField": "AssyQtyNumerator",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "공정품소요량(분모)",
+          "dataField": "AssyQtyDenominator",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "공정품명",
+          "dataField": "AssyItemName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18011,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "공정품번",
+          "dataField": "AssyItemNo",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18012,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "공정품규격",
+          "dataField": "AssySpec",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18013,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "공정품코드",
+          "dataField": "AssySeq",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "순번",
+          "dataField": "Serl",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "공정검사여부",
+          "dataField": "IsProcQC",
+          "cellType": 4,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "최종공정여부",
+          "dataField": "IsLastProc",
+          "cellType": 4,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 14,
+          "title": "병목공정여부",
+          "dataField": "IsBNProc",
+          "cellType": 4,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 15,
+          "title": "OverLapRate",
+          "dataField": "OverLapRate",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
+      "name": "SS2",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 1,
+          "title": "레벨",
+          "dataField": "BOMLevel",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 2,
+          "title": "공정",
+          "dataField": "ProcName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 60012,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 3,
+          "title": "자재품목내부코드",
+          "dataField": "MatItemSeq",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 4,
+          "title": "자재품명",
+          "dataField": "MatItemName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18021,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 5,
+          "title": "자재품번",
+          "dataField": "MatItemNo",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18022,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "단위",
+          "dataField": "UnitName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 10007,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 7,
+          "title": "자산구분",
+          "dataField": "AssetName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 8,
+          "title": "자재규격",
+          "dataField": "MatSpec",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 18023,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 9,
+          "title": "단위내부코드",
+          "dataField": "UnitSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 10,
+          "title": "조달구분",
+          "dataField": "SMDelvTypeName",
+          "cellType": 2,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 19998,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 11,
+          "title": "소요량분자",
+          "dataField": "NeedQtyNumerator",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 12,
+          "title": "소요량분모",
+          "dataField": "NeedQtyDenominator",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 13,
+          "title": "내부Loss율",
+          "dataField": "InLossRate",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 5
+        },
+        {
+          "col": 14,
+          "title": "외부Loss율",
+          "dataField": "OutLossRate",
+          "cellType": 1,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 5
+        },
+        {
+          "col": 15,
+          "title": "Location",
+          "dataField": "Location",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 16,
+          "title": "공정내부코드",
+          "dataField": "ProcSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 17,
+          "title": "순번",
+          "dataField": "Serl",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 18,
+          "title": "BOM차수",
+          "dataField": "BOMRev",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 19,
+          "title": "BOM차수명",
+          "dataField": "BOMRevName",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 20,
+          "title": "공정흐름차수",
+          "dataField": "ProcRev",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 21,
+          "title": "공정흐름차수명",
+          "dataField": "ProcRevName",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 22,
+          "title": "상위품목코드",
+          "dataField": "UpperItemSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 23,
+          "title": "BOM자재순번",
+          "dataField": "BOMItemSerl",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 40,
+          "title": "대분류",
+          "dataField": "UMItemClassName",
+          "cellType": 0,
+          "hidden": true,
+          "readOnly": false,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "event": "조회",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcMatProcQuery",
+          "serviceSeq": 3013,
+          "methodSeq": 3,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143003
+        },
+        {
+          "sp": "_SPDROUItemProcMatTreeQuery",
+          "serviceSeq": 3013,
+          "methodSeq": 5,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143003
+        }
+      ]
+    },
+    {
+      "event": "저장",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcSave",
+          "serviceSeq": 2888,
+          "methodSeq": 2,
+          "via": "direct",
+          "input": "original",
+          "transactionType": 0
+        },
+        {
+          "sp": "_SPDROUItemProcMatCheck",
+          "serviceSeq": 3013,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDROUItemProcMatSave",
+          "serviceSeq": 3013,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDROUItemProcMatProcCheck",
+          "serviceSeq": 3013,
+          "methodSeq": 8,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDROUItemProcMatProcSave",
+          "serviceSeq": 3013,
+          "methodSeq": 4,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        }
+      ]
+    },
+    {
+      "event": "시트삭제",
+      "visible": true,
+      "kind": "chain",
+      "steps": [
+        {
+          "sp": "_SPDROUItemProcMatCheck",
+          "serviceSeq": 3013,
+          "methodSeq": 9,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDROUItemProcMatSave",
+          "serviceSeq": 3013,
+          "methodSeq": 2,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDROUItemProcMatProcCheck",
+          "serviceSeq": 3013,
+          "methodSeq": 8,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        },
+        {
+          "sp": "_SPDROUItemProcMatProcSave",
+          "serviceSeq": 3013,
+          "methodSeq": 4,
+          "via": "kwf",
+          "input": "original",
+          "transactionType": 143001
+        }
+      ]
+    }
+  ],
+  "deadItems": [],
+  "lua": [
+    {
+      "methodSeq": 1,
+      "executeSeq": 2,
+      "methodName": "Query",
+      "chars": 201,
+      "file": "mtd1_exec2_Query.lua"
+    },
+    {
+      "methodSeq": 1,
+      "executeSeq": 5,
+      "methodName": "Query",
+      "chars": 236,
+      "file": "mtd1_exec5_Query.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 2,
+      "methodName": "Save",
+      "chars": 204,
+      "file": "mtd2_exec2_Save.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 5,
+      "methodName": "Save",
+      "chars": 83,
+      "file": "mtd2_exec5_Save.lua"
+    },
+    {
+      "methodSeq": 2,
+      "executeSeq": 7,
+      "methodName": "Save",
+      "chars": 204,
+      "file": "mtd2_exec7_Save.lua"
+    },
+    {
+      "methodSeq": 3,
+      "executeSeq": 5,
+      "methodName": "ProcMatDelete",
+      "chars": 204,
+      "file": "mtd3_exec5_ProcMatDelete.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 1,
+      "methodName": "AddRow",
+      "chars": 59,
+      "file": "mtd5_exec1_AddRow.lua"
+    },
+    {
+      "methodSeq": 5,
+      "executeSeq": 4,
+      "methodName": "AddRow",
+      "chars": 185,
+      "file": "mtd5_exec4_AddRow.lua"
+    },
+    {
+      "methodSeq": 6,
+      "executeSeq": 2,
+      "methodName": "SS2Query",
+      "chars": 156,
+      "file": "mtd6_exec2_SS2Query.lua"
+    }
+  ],
+  "_provenance": {
+    "server": "ERP-DB-MAIN",
+    "database": "EVDMCommon",
+    "source": "ksystem_cli/scripts/extract_pd_screen.py",
+    "note": "백엔드 .env와 동일 서버의 메타DB에서 추출 (개발DB 사용 금지)"
+  }
+}
