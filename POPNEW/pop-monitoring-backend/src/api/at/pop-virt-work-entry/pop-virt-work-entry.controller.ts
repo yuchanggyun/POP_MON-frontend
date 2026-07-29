@@ -76,31 +76,42 @@ export class PopVirtWorkEntryController {
     return this.service.fetchMapCandidates(q);
   }
 
+  // R-32 (2026-07-29 18:5x, 총괄아키텍트): 아래 쓰기 5종은 가드가 없어 운영에서
+  // 무인증 도달이 실증됐다(본문 `{}` POST → 400 DTO 검증 응답 = 인증 계층 통과).
+  // 대조군 `/api/pd/base/process/save` 는 401. 차이는 @UseGuards 유무 하나였다.
+  // 클래스 레벨이 아니라 메서드 단위로 붙인다 — GET 조회 7종은 기존대로 열어 둔다.
+  // 프론트 전송층은 이미 `credentials: 'include'`(virt-work-entry/_lib/api.ts:54,68)라
+  // 화면 동작에 영향 없음. 원복: 아래 @UseGuards 5줄 삭제.
   @Post('/issue')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '가상 작업지시 발행 (VAT 채번 + 템플릿 전개)' })
   issue(@Body() dto: VirtIssueDto) {
     return this.service.issue(dto);
   }
 
   @Post('/cancel')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '가상 작업지시 취소 (실적 0건일 때만)' })
   cancel(@Body() dto: VirtCancelDto) {
     return this.service.cancel(dto);
   }
 
   @Post('/work-save')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '가상 실적 시작/종료/중단/삭제' })
   workSave(@Body() dto: VirtWorkSaveDto) {
     return this.service.workSave(dto);
   }
 
   @Post('/worker-save')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '가상 실적 작업자 수량/시간 수정' })
   workerSave(@Body() dto: VirtWorkerSaveDto) {
     return this.service.workerSave(dto);
   }
 
   @Post('/map')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({
     summary: '생산계획 매핑 — 가상 실적을 실테이블로 이관 (단일 트랜잭션)',
   })
