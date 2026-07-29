@@ -1,4 +1,4 @@
-// GET /api/bom-hub-pbom-cost/cost — ★m3 원가 본체 (svc 2002876 m13), 이 화면의 목적
+// GET /api/bom-hub-pbom-cost/pbom — ★m3 원가 본체 (svc 2002876 m13), 이 화면의 목적
 //
 // 🔴 좁힘 강제 — BizUnit / SpecSeq / **OrderInfoSeq** 3키 전부 필수(>0).
 //    SP 최종 WHERE 가 `A.BizUnit=@BizUnit AND A.SpecSeq=@SpecSeq AND A.OrderInfoSeq=@OrderInfoSeq`

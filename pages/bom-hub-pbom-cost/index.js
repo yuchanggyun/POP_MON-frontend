@@ -66,7 +66,7 @@ export default function PbomCostPage() {
         BizUnit: bizUnit, SpecSeq: specSeq, OrderInfoSeq: orderInfoSeq,
         ModelSeq: oi.ModelSeq ?? 0, SerialNo: oi.SerialNo ?? '',
       });
-      const b = await getJson(`/api/bom-hub-pbom-cost/cost?${qs}`);
+      const b = await getJson(`/api/bom-hub-pbom-cost/pbom?${qs}`);
       setRows(b.data.rows); setSummary(b.data.summary); setMeta(b.meta);
     } catch (e) { setErr(e.message); setRows([]); setSummary(null); setMeta(null); }
     finally { setBusy(''); }
