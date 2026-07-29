@@ -80,6 +80,30 @@ export const MENU_GROUPS: MenuGroup[] = [
     { label: '카테고리 마스터관리', path: '/parts/item-category' },
     { label: '카테고리별 창고재고', path: '/parts/wh-stock' },
   ]},
+  // 생산모듈(PD) — 제뉴인 **원본** 화면. 위 'POP 기초정보'는 EVDM 변형이라 별개 프로그램이다
+  // (예: 공정명등록 원본 3590 `_TPDBaseProcess` vs POP 2003570 `EVDM_TPDPOPBaseProcess`).
+  // 전 화면 조회 전용 — 쓰기 게이트는 전부 차단 상태다.
+  { fn: 'PD 기초정보(원본)', links: [
+    { label: 'PD 화면 색인', path: '/pd' },
+    { label: '공정명등록(3590)', path: '/pd/base/process' },
+    { label: '공정흐름유형등록(145)', path: '/pd/base/proc-type' },
+  ]},
+  { fn: 'PD BOM 조회', links: [
+    { label: 'BOM조회(3281)', path: '/pd/bom/list' },
+    { label: 'BOM역전개조회(963)', path: '/pd/bom/revers' },
+    { label: 'Summarized BOM조회(964)', path: '/pd/bom/summarized' },
+    { label: 'Summarized BOM조회_evdm(2002937)', path: '/pd/bom/summarized-evdm' },
+    { label: '발주량산정 BOM조회(2003227)', path: '/pd/bom/plan-order-qty' },
+    { label: 'Summarized 설계BOM조회(2003393)', path: '/pd/bom/summarized-ebom' },
+    { label: 'BOM 권한 조회(4959/4960)', path: '/pd/bom/authority' },
+  ]},
+  { fn: 'PD 라우팅 조회', links: [
+    { label: '품목별공정흐름유형(969)', path: '/pd/rou/item-proc-type' },
+    { label: '제품별공정별소요자재(5402)', path: '/pd/rou/item-proc-mat' },
+    { label: '제품별공정별워크센터(5403)', path: '/pd/rou/item-proc-wc' },
+    { label: '생산사업장별생산품목(970)', path: '/pd/rou/fact-unit-item' },
+    { label: '워크센터(간편)(6611)', path: '/pd/rou/wc-single' },
+  ]},
   { fn: '관리자', links: [
     { label: 'ERP 패치이력 조회', path: '/admin/patch-history' },
   ]},

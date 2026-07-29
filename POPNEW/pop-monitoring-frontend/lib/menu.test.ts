@@ -2,16 +2,18 @@ import { describe, it, expect } from 'vitest';
 import { MENU_GROUPS } from './menu';
 
 describe('MENU_GROUPS', () => {
-  it('총 링크 50개', () => {
+  it('총 링크 65개', () => {
     const total = MENU_GROUPS.reduce((n, g) => n + g.links.length, 0);
-    expect(total).toBe(50);
+    expect(total).toBe(65); // 50 + PD 15 (2026-07-29 생산모듈 원본 화면 전환분)
   });
-  it('그룹 15개, 순서 고정', () => {
+  it('그룹 18개, 순서 고정', () => {
     expect(MENU_GROUPS.map((g) => g.fn)).toEqual([
       'HED 종합 모니터링', 'HED 4K 사이니지', '종합·현장 대시보드', 'AT 사업부 모니터링',
       'CP 사업부 모니터링', 'FE 사업부 모니터링', '공정별 작업대기', 'POP 생산분석',
       'POP 실적·발주', 'POP 공정흐름', 'POP 계획·공수 조회', '자재출고',
-      'POP 기초정보(메타 CRUD)', '품목 카테고리', '관리자',
+      'POP 기초정보(메타 CRUD)', '품목 카테고리',
+      'PD 기초정보(원본)', 'PD BOM 조회', 'PD 라우팅 조회',
+      '관리자',
     ]);
   });
   it('모든 path는 /로 시작', () => {
@@ -38,6 +40,15 @@ describe('MENU_GROUPS', () => {
     for (const g of MENU_GROUPS) {
       for (const l of g.links) expect(l.label.trim().length).toBeGreaterThan(0);
     }
+  });
+  /* PD(제뉴인 원본)와 POP(EVDM 변형)은 이름이 닮았지만 PgmSeq·테이블·SP가 전부 다른
+     별개 프로그램이다. 메뉴에서 섞이면 현업이 잘못된 화면을 연다 — 경로 접두어로 고정한다. */
+  it('PD 그룹의 경로는 전부 /pd 로, POP 기초정보는 전부 /pop 으로 시작한다', () => {
+    for (const g of MENU_GROUPS.filter((x) => x.fn.startsWith('PD '))) {
+      for (const l of g.links) expect(l.path.startsWith('/pd')).toBe(true);
+    }
+    const pop = MENU_GROUPS.find((x) => x.fn === 'POP 기초정보(메타 CRUD)');
+    for (const l of pop?.links ?? []) expect(l.path.startsWith('/pop/')).toBe(true);
   });
   it('자재출고 그룹은 2화면을 가진다 (R02)', () => {
     const g = MENU_GROUPS.find((x) => x.fn === '자재출고');
