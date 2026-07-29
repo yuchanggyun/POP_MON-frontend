@@ -1,0 +1,48 @@
+/* frontend/pages/spec-bom-list/SpecBomList.module.css — 사양BOM조회(2003268).
+   bom-hub-delvin 규격을 따르되, 이 화면은 [행=사양 상세] × [열=제작호기] 매트릭스라
+   열이 최대 276개까지 간다(운영 실측). 그래서 **좌측 사양 정보 5열을 고정**하는 것이 핵심이다.
+   고정이 없으면 가로 스크롤 시 어느 행인지 알 수 없어 화면이 쓸모없어진다. */
+.layout { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 24px); padding: 12px; }
+.title { margin: 0; font-size: 17px; display: flex; align-items: baseline; gap: 10px; }
+.origin { font-size: 11px; font-weight: 400; color: #889; }
+
+.filterBar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 8px 10px; border: 1px solid #d9dee5; border-radius: 6px; background: #f7f9fb; }
+.filterBar label { font-size: 13px; color: #334; }
+.filterBar select { font-size: 13px; padding: 3px 6px; border: 1px solid #c8cfd8; border-radius: 4px; max-width: 320px; }
+.filterBar button { border: 1px solid #1660c9; background: #1660c9; color: #fff; border-radius: 4px; padding: 6px 16px; font-weight: 700; cursor: pointer; }
+.filterBar button:disabled { background: #aab2bd; border-color: #aab2bd; cursor: not-allowed; }
+
+.hint { padding: 8px 12px; background: #fff8e6; color: #7a5a00; border: 1px solid #f0dca0; border-radius: 6px; font-size: 13px; }
+.metaBar { font-size: 13px; color: #556; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.warn { color: #a2680b; font-weight: 700; }
+
+.gridWrap { flex: 1; overflow: auto; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; }
+.grid { border-collapse: separate; border-spacing: 0; font-size: 12px; min-width: 100%; }
+.grid th { position: sticky; top: 0; background: #eef2f6; border: 1px solid #d9dee5; padding: 4px 8px; white-space: nowrap; z-index: 2; }
+.grid td { border: 1px solid #e6eaef; padding: 3px 8px; white-space: nowrap; }
+.grid tbody tr:nth-child(even) td { background: #fafbfc; }
+.grid tbody tr:hover td { background: #eef6ff; }
+
+/* 좌측 고정열 — inline style 의 left 값(120px 간격)과 폭을 맞춰야 어긋나지 않는다.
+   헤더(th.fixed)는 세로·가로 양쪽 sticky 라 z-index 가 일반 헤더보다 높아야 한다. */
+.fixed {
+  position: sticky;
+  width: 120px; min-width: 120px; max-width: 120px;
+  overflow: hidden; text-overflow: ellipsis;
+  background: #fff;
+  z-index: 1;
+  box-shadow: 1px 0 0 #d9dee5;
+}
+.grid tbody tr:nth-child(even) td.fixed { background: #fafbfc; }
+.grid thead th.fixed { background: #e7edf4; z-index: 3; }
+
+/* 제작호기 열 — 열 수가 많아 좁게 잡고, 헤더는 전체 호기명을 title 툴팁으로 제공한다. */
+.serialCol { min-width: 92px; font-size: 11px; }
+.cell { font-family: Consolas, 'Courier New', monospace; font-size: 11px; }
+.cellEmpty { background: #fcfcfd; }
+
+.loading { padding: 24px; text-align: center; color: #556; }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid #d9dee5; border-top-color: #1660c9; border-radius: 50%; animation: sblspin 0.9s linear infinite; margin-right: 8px; vertical-align: -4px; }
+@keyframes sblspin { to { transform: rotate(360deg); } }
+.error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
+.empty { padding: 24px; text-align: center; color: #778; }

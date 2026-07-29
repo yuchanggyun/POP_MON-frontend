@@ -1,0 +1,48 @@
+/* frontend/pages/bom-hub-progress/BomHubProgress.module.css — BOMHub 진행현황(2003568).
+   기존 화면 규격을 따르되 이 화면 고유 요소 둘:
+     ① **탭 2개** — 원본이 탭 인덱스로 SP 를 분기하는 구조의 재현
+     ② **미처리 건수 강조** — 0 이 정상(진행 완료)이고 0 초과가 조치 대상이라, 0 초과만 눈에 띄게 한다 */
+.layout { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 24px); padding: 12px; }
+.title { margin: 0; font-size: 17px; display: flex; align-items: baseline; gap: 10px; }
+.origin { font-size: 11px; font-weight: 400; color: #889; }
+
+/* 탭 — 원본 aKEditTab171 대응 */
+.tabs { display: flex; gap: 2px; border-bottom: 2px solid #d9dee5; }
+.tab, .tabOn { border: 1px solid #d9dee5; border-bottom: none; background: #f2f5f8; color: #556;
+  padding: 7px 20px; font-size: 13px; border-radius: 6px 6px 0 0; cursor: pointer; }
+.tabOn { background: #fff; color: #1660c9; font-weight: 700; border-color: #d9dee5; margin-bottom: -2px;
+  border-bottom: 2px solid #fff; }
+.tab:hover { background: #e9eef3; }
+
+.filterBar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 8px 10px; border: 1px solid #d9dee5; border-radius: 6px; background: #f7f9fb; }
+.filterBar label { font-size: 13px; color: #334; }
+.filterBar select, .filterBar input[type="date"] { font-size: 13px; padding: 3px 6px; border: 1px solid #c8cfd8; border-radius: 4px; }
+.filterBar button { border: 1px solid #1660c9; background: #1660c9; color: #fff; border-radius: 4px; padding: 6px 16px; font-weight: 700; cursor: pointer; margin-left: auto; }
+.filterBar button:disabled { background: #aab2bd; border-color: #aab2bd; cursor: not-allowed; }
+/* 필수 조건임을 시각적으로 표시 — SpecSeq 없으면 SP 가 항상 0행이다 */
+.req select { border-color: #1660c9; box-shadow: 0 0 0 2px rgba(22,96,201,.10); }
+.dateGrp { display: inline-flex; align-items: center; gap: 4px; }
+.check { display: inline-flex; align-items: center; gap: 4px; }
+
+.hint { padding: 8px 12px; background: #fff8e6; color: #7a5a00; border: 1px solid #f0dca0; border-radius: 6px; font-size: 13px; line-height: 1.6; }
+.metaBar { font-size: 13px; color: #556; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.colToggle { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+
+.gridWrap { flex: 1; overflow: auto; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; }
+.grid { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+.grid th { position: sticky; top: 0; background: #eef2f6; border: 1px solid #d9dee5; padding: 4px 8px; white-space: nowrap; z-index: 1; }
+.grid td { border: 1px solid #e6eaef; padding: 3px 8px; white-space: nowrap; }
+.grid tbody tr:nth-child(even) { background: #fafbfc; }
+.grid tbody tr:hover { background: #eef6ff; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 단계별 미처리 건수 8종 — 이 화면의 업무 핵심.
+   0 = 진행 완료(정상)이므로 0 은 눈에 안 띄게 두고 **0 초과만** 강조한다. */
+.cntHead { background: #e7edf4; }
+.cntAlert { color: #c0392b; font-weight: 700; background: #fdf0ee; }
+
+.loading { padding: 24px; text-align: center; color: #556; }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid #d9dee5; border-top-color: #1660c9; border-radius: 50%; animation: bhpspin 0.9s linear infinite; margin-right: 8px; vertical-align: -4px; }
+@keyframes bhpspin { to { transform: rotate(360deg); } }
+.error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
+.empty { padding: 24px; text-align: center; color: #778; }

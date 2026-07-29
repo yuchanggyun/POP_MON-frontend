@@ -1,0 +1,49 @@
+/* frontend/pages/pbom-weekly/PbomWeekly.module.css — BOMHub 자재정보주간조회(2003637).
+   bom-hub-delvin 규격을 따르되 이 화면 고유 요소가 둘 있다:
+     ① 조회조건이 많아(사업부문·사양구조·기종·기간·호기·체크박스 5) 필터바가 여러 줄로 접힌다
+     ② **행 색상 경고** — 원본 Lua 가 RequestYN='1' 행을 칠한다. 이 화면의 존재 이유에 가까운 요소다 */
+.layout { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 24px); padding: 12px; }
+.title { margin: 0; font-size: 17px; display: flex; align-items: baseline; gap: 10px; }
+.origin { font-size: 11px; font-weight: 400; color: #889; }
+
+.filterBar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 8px 10px; border: 1px solid #d9dee5; border-radius: 6px; background: #f7f9fb; }
+.filterBar label { font-size: 13px; color: #334; }
+.filterBar select, .filterBar input[type="date"] { font-size: 13px; padding: 3px 6px; border: 1px solid #c8cfd8; border-radius: 4px; }
+.filterBar button { border: 1px solid #1660c9; background: #1660c9; color: #fff; border-radius: 4px; padding: 6px 16px; font-weight: 700; cursor: pointer; margin-left: auto; }
+.filterBar button:disabled { background: #aab2bd; border-color: #aab2bd; cursor: not-allowed; }
+.serial { width: 88px; font-size: 13px; padding: 3px 6px; border: 1px solid #c8cfd8; border-radius: 4px; }
+.check { display: inline-flex; align-items: center; gap: 4px; }
+.dateGrp { display: inline-flex; align-items: center; gap: 4px; }
+.rangeOk { font-size: 11px; color: #2a7; font-weight: 700; margin-left: 4px; }
+.rangeBad { font-size: 11px; color: #c33; font-weight: 700; margin-left: 4px; }
+
+.hint { padding: 8px 12px; background: #fff8e6; color: #7a5a00; border: 1px solid #f0dca0; border-radius: 6px; font-size: 13px; line-height: 1.7; }
+.legendInline { margin-left: 10px; display: inline-flex; align-items: center; gap: 5px; }
+.swatch { display: inline-block; width: 26px; height: 12px; background: #f61d52; border-radius: 2px; vertical-align: middle; }
+
+.metaBar { font-size: 13px; color: #556; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.warn { color: #a2680b; font-weight: 700; }
+.colToggle { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+
+.gridWrap { flex: 1; overflow: auto; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; }
+.grid { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+.grid th { position: sticky; top: 0; background: #eef2f6; border: 1px solid #d9dee5; padding: 4px 8px; white-space: nowrap; z-index: 1; }
+.grid td { border: 1px solid #e6eaef; padding: 3px 8px; white-space: nowrap; }
+.grid tbody tr:nth-child(even) { background: #fafbfc; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ★ 원본 Lua 재현 — RequestYN='1' 행 경고색.
+   원본값 -647854 = 0xFFF61D52. ARGB 해석 시 rgb(246,29,82).
+   ⚠ BGR 해석이면 rgb(82,29,246)이다. 업무 의미가 "리드타임 초과 경고"라 붉은 계열로 추정했으나
+     **육안 확인 전까지 확정이 아니다.** 다르면 이 한 줄만 바꾸면 된다.
+   가독성을 위해 원색을 그대로 칠하지 않고 옅게 깔고 좌측에 색 막대를 둔다 — 원본은 행 전체를 칠한다. */
+.alertRow td { background: #fdeaef !important; }
+.alertRow td:first-child { box-shadow: inset 3px 0 0 #f61d52; }
+.grid tbody tr.alertRow:hover td { background: #fbdde5 !important; }
+
+.loading { padding: 24px; text-align: center; color: #556; }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid #d9dee5; border-top-color: #1660c9; border-radius: 50%; animation: pbwspin 0.9s linear infinite; margin-right: 8px; vertical-align: -4px; }
+@keyframes pbwspin { to { transform: rotate(360deg); } }
+.error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
+.empty { padding: 24px; text-align: center; color: #778; }
+.emptyHint { margin-top: 8px; font-size: 12px; color: #99a; }
