@@ -66,6 +66,10 @@ export const MENU_GROUPS: MenuGroup[] = [
     { label: '공수(양품수량) 조회', path: '/pop/work-okqty' },
     { label: '기종호기별 작업공수', path: '/pop/std-worktime' },
   ]},
+  { fn: '자재출고', links: [
+    { label: '자재출고요청품목조회', path: '/pop/mm-out-req-item' },
+    { label: '자재출고요청품목현황', path: '/pop/mm-out-req-item-status' },
+  ]},
   { fn: 'POP 기초정보(메타 CRUD)', links: [
     { label: '공정로케이션(화면1)', path: '/pop/base/location' },
     { label: '생산로케이션작업공정(화면2)', path: '/pop/base/location-proc-type' },

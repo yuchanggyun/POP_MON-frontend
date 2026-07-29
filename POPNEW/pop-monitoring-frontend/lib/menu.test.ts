@@ -2,15 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { MENU_GROUPS } from './menu';
 
 describe('MENU_GROUPS', () => {
-  it('총 링크 41개', () => {
+  it('총 링크 50개', () => {
     const total = MENU_GROUPS.reduce((n, g) => n + g.links.length, 0);
-    expect(total).toBe(41);
+    expect(total).toBe(50);
   });
-  it('그룹 13개, 순서 고정', () => {
+  it('그룹 15개, 순서 고정', () => {
     expect(MENU_GROUPS.map((g) => g.fn)).toEqual([
       'HED 종합 모니터링', 'HED 4K 사이니지', '종합·현장 대시보드', 'AT 사업부 모니터링',
       'CP 사업부 모니터링', 'FE 사업부 모니터링', '공정별 작업대기', 'POP 생산분석',
-      'POP 실적·발주', 'POP 공정흐름', 'POP 기초정보(메타 CRUD)', '품목 카테고리', '관리자',
+      'POP 실적·발주', 'POP 공정흐름', 'POP 계획·공수 조회', '자재출고',
+      'POP 기초정보(메타 CRUD)', '품목 카테고리', '관리자',
     ]);
   });
   it('모든 path는 /로 시작', () => {
@@ -18,5 +19,31 @@ describe('MENU_GROUPS', () => {
   });
   it('첫 링크 = FE 사업부 종합 /monit/hed/fe', () => {
     expect(MENU_GROUPS[0].links[0]).toEqual({ label: 'FE 사업부 종합', path: '/monit/hed/fe' });
+  });
+
+  /* ── 구조 불변식 — 개수 고정만으로는 못 잡는 회귀를 잡는다 ──────────────
+     개수 단언은 메뉴가 늘 때마다 깨지므로(실제로 두 번 깨졌다) 관리 비용만 크고,
+     정작 위험한 "경로 중복·빈 그룹"은 못 잡는다. 아래를 함께 둔다. */
+  it('경로가 중복되지 않는다 (다른 화면이 같은 라우트를 쓰면 하나가 가려진다)', () => {
+    const paths = MENU_GROUPS.flatMap((g) => g.links.map((l) => l.path));
+    const dup = paths.filter((p, i) => paths.indexOf(p) !== i);
+    expect(dup).toEqual([]);
+  });
+  it('그룹명이 중복되지 않고 빈 그룹이 없다', () => {
+    const fns = MENU_GROUPS.map((g) => g.fn);
+    expect(new Set(fns).size).toBe(fns.length);
+    for (const g of MENU_GROUPS) expect(g.links.length).toBeGreaterThan(0);
+  });
+  it('라벨이 비어 있지 않다', () => {
+    for (const g of MENU_GROUPS) {
+      for (const l of g.links) expect(l.label.trim().length).toBeGreaterThan(0);
+    }
+  });
+  it('자재출고 그룹은 2화면을 가진다 (R02)', () => {
+    const g = MENU_GROUPS.find((x) => x.fn === '자재출고');
+    expect(g?.links.map((l) => l.path)).toEqual([
+      '/pop/mm-out-req-item',
+      '/pop/mm-out-req-item-status',
+    ]);
   });
 });
