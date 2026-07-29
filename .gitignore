@@ -29,3 +29,9 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 *.tsbuildinfo
+
+# [2026-07-29 총괄] 배포·디버깅 잔여물 — 커밋 대상 아님
+POPNEW/pop-monitoring-backend/dist.bak_*/
+POPNEW/pop-monitoring-backend/dist.prev/
+POPNEW/pop-monitoring-backend/dist.new/
+POPNEW/pop-monitoring-backend/*.err
