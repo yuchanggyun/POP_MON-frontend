@@ -39,8 +39,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(200).json({ ok: true, data });
   } catch (e: any) {
     const msg = String(e?.message ?? '');
+    // SP 실행 상한 초과 — 서버측 실행까지 취소된 상태다. 사용자에게 원인을 그대로 알린다.
+    if (e?.code === 'SP_TIMEOUT') {
+      console.warn('[mat-out] timeout', kind, msg);
+      return res.status(504).json({
+        ok: false,
+        error: '조회가 제한 시간을 초과해 중단했습니다. 기간을 좁히거나 조건을 추가해 주세요.',
+        code: 'TIMEOUT',
+      });
+    }
     // buildFields의 입력 검증 실패는 400, 그 외는 500.
-    if (/YYYYMMDD|정수|늦습니다|unknown kind/.test(msg)) {
+    if (/YYYYMMDD|정수|늦습니다|unknown kind|조회기간은 최대/.test(msg)) {
       return res.status(400).json({ ok: false, error: msg, code: 'PARAM' });
     }
     console.error('[mat-out]', kind, e);

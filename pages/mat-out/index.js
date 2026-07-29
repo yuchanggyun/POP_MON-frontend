@@ -9,7 +9,7 @@
 // 표시 로직(탭 정의·포맷·쿼리 조립)은 lib/matOutView.mjs 로 분리해 단위 테스트 대상으로 둔다.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
-import { TABS, findTab, fmtYmd, fmtNum, defaultRange, buildQueryString } from '../../lib/matOutView.mjs';
+import { TABS, findTab, fmtYmd, fmtNum, fmtBool, defaultRange, buildQueryString } from '../../lib/matOutView.mjs';
 import styles from './MatOut.module.css';
 
 export default function MatOutPage() {
@@ -115,11 +115,16 @@ export default function MatOutPage() {
         </button>
       </div>
 
+      {tab.hint && <p className={styles.hint}>{tab.hint}</p>}
+
       <div className={styles.meta}>
         <span>원본 화면 PgmSeq {tab.origin} · {tab.title}</span>
         {data && <span>{data.rowCount.toLocaleString('ko-KR')}건</span>}
         {data?.truncated && (
-          <span className={styles.warn}>최대 표시 건수를 초과해 잘렸습니다. 기간을 좁혀 주세요.</span>
+          <span className={styles.warn}>
+            최대 {(data.maxRows ?? 0).toLocaleString('ko-KR')}건까지만 표시합니다 — 이후 자료는 잘렸습니다.
+            기간을 좁히거나 조건을 추가해 주세요.
+          </span>
         )}
       </div>
 
@@ -140,7 +145,10 @@ export default function MatOutPage() {
                   <td className={styles.num}>{i + 1}</td>
                   {cols.map((c) => (
                     <td key={c.key} className={c.num ? styles.num : undefined}>
-                      {c.num ? fmtNum(r[c.key]) : c.ymd ? fmtYmd(r[c.key]) : (r[c.key] ?? '')}
+                      {c.num ? fmtNum(r[c.key])
+                        : c.ymd ? fmtYmd(r[c.key])
+                          : c.bool ? fmtBool(r[c.key])
+                            : (r[c.key] ?? '')}
                     </td>
                   ))}
                 </tr>
