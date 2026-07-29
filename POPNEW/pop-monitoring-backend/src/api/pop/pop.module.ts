@@ -19,6 +19,8 @@ import { DailyWorkListModule } from './daily-work-list/daily-work-list.module';
 import { WorkMatoutModule } from './work-matout/work-matout.module';
 import { WorkOkqtyModule } from './work-okqty/work-okqty.module';
 import { StdWorktimeModule } from './std-worktime/std-worktime.module';
+import { MmOutReqItemModule } from './mm-out-req-item/mm-out-req-item.module';
+import { MmOutReqItemStatusModule } from './mm-out-req-item-status/mm-out-req-item-status.module';
 import { ApplyModule } from './meta/apply/apply.module';
 
 @Module({
@@ -44,6 +46,8 @@ import { ApplyModule } from './meta/apply/apply.module';
     WorkMatoutModule,
     WorkOkqtyModule,
     StdWorktimeModule,
+    MmOutReqItemModule,
+    MmOutReqItemStatusModule,
   ],
 })
 export class PopModule {}

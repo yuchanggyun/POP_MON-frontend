@@ -3,6 +3,25 @@ export interface MetaCrudQueryDef {
   serviceSeq?: number;
   /** 조회별 봉투 데이터블록명 (미지정 시 reg.dataBlock → 'DataBlock1' 폴백) */
   dataBlock?: string;
+  /**
+   * SP에 넘길 `@WorkingTag` (미지정 시 `'Q'`).
+   *
+   * ★ **일부 조회 SP는 `@WorkingTag`로 결과셋 자체가 갈린다** (QA R04 C-1, 2026-07-29 실측).
+   *   `_SPDBOMDeptAuthorityQuery`는 `IF @WorkingTag='D' GOTO … 'I' … 'G' …` 뒤에
+   *   **기본 분기 없이 `RETURN`** 한다. `'Q'`를 보내면 어느 라벨도 타지 않아
+   *   결과셋이 아예 없고 **항상 빈 배열**이 된다 — 200 OK인데 0건이라 조용히 틀린다.
+   *
+   * 전수 감사(PD 조회 14 SP · ERP-DB-MAIN/EVDM · 2026-07-29 11:33 · READ-ONLY):
+   *   · `_SPDBOMDeptAuthorityQuery` — 기본 경로 **없음** → tag 필수 (D/I/G)
+   *   · `_SPDROUFactUnitItemQuery`(970) · `_SPDBOMListQuery`(3281)
+   *     — `IF 'PN'` 분기가 있으나 **기본 경로 있음** → `'Q'`로 정상. 단 `'PN'` 모드는 미지원
+   *   · 나머지 11본 — `@WorkingTag` 무관
+   *
+   * 새 조회를 붙일 땐 **SP 원문에서 `@WorkingTag` 분기와 기본 경로 유무를 먼저 확인하라.**
+   * 테스트 대조군(`direct()`)에도 **같은 tag**를 넘겨야 한다 — 아니면 대조군이 피검체와
+   * 같은 결함을 공유해 `0 === 0`으로 초록이 된다(C-1이 정확히 그렇게 통과했다).
+   */
+  workingTag?: string;
 }
 
 export interface MetaCrudWriteStep {

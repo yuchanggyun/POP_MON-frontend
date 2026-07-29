@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { PopWorkEntryService } from './pop-work-entry.service';
 import {
   PopZonesQueryDto,
@@ -37,6 +38,11 @@ import {
  * POP 공정실적등록(N)_evdm (PgmSeq 2003741) 웹 버전 API.
  * 조회 5종 + 쓰기 2종(시작/종료, 실적삭제 — 2026-07-06 사용자 승인,
  * env POP_WORKENTRY_WRITE_ENABLED=true 게이트).
+ *
+ * 인증: 쓰기 @Post 10개 전부에 PopSessionGuard를 **메서드 단위**로 건다.
+ * 클래스 레벨로 올리면 무인증 조회 규약인 @Get 18개가 전부 죽는다.
+ * 방어 순서: 인증(401) → 쓰기게이트(403) → payload 검증(400).
+ * 회귀 장치: `pop-work-entry.auth.spec.ts`.
  */
 @ApiTags('AT POP Work Entry')
 @Controller('/api/at/pop-work-entry')
@@ -129,6 +135,7 @@ export class PopWorkEntryController {
 
   /** 실적저장 — btnSave (2003282/3, A/U 자동판정) */
   @Post('/proc-flow-chk-save')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '실적입력 일괄 저장 (evdm_SPDPOPProcTypeInfoChkSave)' })
   saveProcFlowChk(@Body() dto: PopProcFlowChkSaveDto) {
     return this.service.saveProcFlowChk(dto);
@@ -136,6 +143,7 @@ export class PopWorkEntryController {
 
   /** 완료/해제 토글 — SS2 Check 버튼 (SaveType='Indv') */
   @Post('/proc-flow-chk-toggle')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '실적입력 완료/해제 단건 토글' })
   toggleProcFlowChk(@Body() dto: PopProcFlowChkToggleDto) {
     return this.service.toggleProcFlowChk(dto);
@@ -143,6 +151,7 @@ export class PopWorkEntryController {
 
   /** 실적삭제 — btndelete (WorkingTag='D') */
   @Post('/proc-flow-chk-delete')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '실적입력 선택 행 삭제' })
   deleteProcFlowChk(@Body() dto: PopProcFlowChkDeleteDto) {
     return this.service.deleteProcFlowChk(dto);
@@ -150,6 +159,7 @@ export class PopWorkEntryController {
 
   /** 시작/종료 저장 — Btn_Start/Btn_End (Check→ATSave→IndividualSave 트랜잭션) */
   @Post('/work-save')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '작업 시작/종료 저장 (원화면 2003220/4 체인)' })
   saveWork(@Body() dto: PopWorkSaveDto) {
     return this.service.saveWork(dto);
@@ -157,6 +167,7 @@ export class PopWorkEntryController {
 
   /** 실적삭제 — Btn_Del (StopSave→IndividualSave 트랜잭션, State='Del') */
   @Post('/worker-delete')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '투입 작업자 실적삭제 (원화면 2003220/5 체인)' })
   deleteWorkers(@Body() dto: PopWorkerDeleteDto) {
     return this.service.deleteWorkers(dto);
@@ -171,12 +182,14 @@ export class PopWorkEntryController {
   }
 
   @Post('/proc-error')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '공정이상 발생 등록 (작업중단 동반 선택)' })
   saveProcError(@Body() dto: PopProcErrorSaveDto) {
     return this.service.saveProcError(dto);
   }
 
   @Post('/proc-error-cancel')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '공정이상 해제' })
   cancelProcError(@Body() dto: PopProcErrorCancelDto) {
     return this.service.cancelProcError(dto);
@@ -189,6 +202,7 @@ export class PopWorkEntryController {
   }
 
   @Post('/worker-time')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '작업 시간/실적 수정 (State=Edit)' })
   saveWorkerTime(@Body() dto: PopWorkerTimeSaveDto) {
     return this.service.saveWorkerTime(dto);
@@ -201,6 +215,7 @@ export class PopWorkEntryController {
   }
 
   @Post('/downtime')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '비가동(생산외) 등록 (4단 체인, WorkStatus=2000278005)' })
   saveDownTime(@Body() dto: PopDownTimeSaveDto) {
     return this.service.saveDownTime(dto);
@@ -225,6 +240,7 @@ export class PopWorkEntryController {
   }
 
   @Post('/multi/action')
+  @UseGuards(PopSessionGuard)
   @ApiOperation({ summary: '멀티작업 시작/중단/종료/실적수정/그룹삭제' })
   multiAction(@Body() dto: PopMultiActionDto) {
     return this.service.multiAction(dto);

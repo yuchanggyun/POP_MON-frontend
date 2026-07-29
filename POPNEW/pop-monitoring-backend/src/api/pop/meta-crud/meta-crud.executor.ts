@@ -39,7 +39,10 @@ export class MetaCrudExecutor {
     this.bindStandardParams(request, {
       xml: buildQueryEnvelope(fields, def.dataBlock ?? reg.dataBlock),
       serviceSeq: def.serviceSeq ?? reg.defaultServiceSeq,
-      workingTag: 'Q',
+      // ★ 'Q'는 **폴백일 뿐 안전한 기본값이 아니다** (QA R04 C-1).
+      //   `@WorkingTag`로 GOTO 분기하고 기본 경로가 없는 SP는 'Q'에서 빈 결과를 준다.
+      //   그런 SP는 registry에 workingTag를 명시해야 한다 — 상세는 MetaCrudQueryDef 주석.
+      workingTag: def.workingTag ?? 'Q',
       userSeq,
       pgmSeq: reg.pgmSeq,
     });

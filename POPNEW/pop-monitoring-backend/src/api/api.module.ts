@@ -3,6 +3,7 @@ import { CpModule } from './cp/cp.module';
 import { FeModule } from './fe/fe.module';
 import { AtModule } from './at/at.module';
 import { PopModule } from './pop/pop.module';
+import { PdModule } from './pd/pd.module';
 import { PartsModule } from './parts/parts.module';
 import { AdminModule } from './admin/admin.module';
 import { HedModule } from './hed/hed.module';
@@ -11,6 +12,6 @@ import { AuthModule } from './auth/auth.module';
 import { SvcModule } from './svc/svc.module';
 
 @Module({
-  imports: [CpModule, FeModule, AtModule, PopModule, PartsModule, AdminModule, HedModule, MonitorModule, AuthModule, SvcModule],
+  imports: [CpModule, FeModule, AtModule, PopModule, PdModule, PartsModule, AdminModule, HedModule, MonitorModule, AuthModule, SvcModule],
 })
 export class ApiModule {}
