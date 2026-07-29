@@ -1,0 +1,50 @@
+/* frontend/pages/mat-out/MatOut.module.css — 자재출고 조회 3화면 */
+.page { padding: 16px 20px 40px; font-size: 13px; color: #1c2430; }
+.h1 { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+.sub { color: #5b6675; margin: 0 0 14px; font-size: 12px; line-height: 1.6; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 2px solid #d9dee6; margin-bottom: 12px; }
+.tab {
+  appearance: none; border: 1px solid #d9dee6; border-bottom: none; background: #f4f6f9;
+  padding: 8px 16px; cursor: pointer; font-size: 13px; color: #46505f;
+  border-radius: 6px 6px 0 0; margin-bottom: -2px;
+}
+.tabOn { background: #fff; color: #12325c; font-weight: 700; border-bottom: 2px solid #fff; }
+
+.cond {
+  display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end;
+  background: #f7f9fc; border: 1px solid #e2e7ee; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px;
+}
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-size: 11px; color: #667284; }
+.field input {
+  border: 1px solid #cdd5e0; border-radius: 4px; padding: 5px 8px; font-size: 13px; width: 130px;
+  background: #fff;
+}
+.dateRange { display: flex; align-items: center; gap: 6px; }
+.btn {
+  background: #12325c; color: #fff; border: none; border-radius: 5px;
+  padding: 7px 20px; font-size: 13px; cursor: pointer; height: 30px;
+}
+.btn:disabled { background: #97a3b4; cursor: default; }
+.btnGhost {
+  background: #fff; color: #46505f; border: 1px solid #cdd5e0; border-radius: 5px;
+  padding: 6px 14px; font-size: 13px; cursor: pointer; height: 30px;
+}
+
+.meta { display: flex; gap: 14px; align-items: center; margin-bottom: 6px; font-size: 12px; color: #5b6675; }
+.warn { color: #a8410b; font-weight: 600; }
+.err { color: #b3261e; }
+
+.tblWrap { overflow: auto; max-height: 62vh; border: 1px solid #dde3ea; border-radius: 6px; background: #fff; }
+.tbl { border-collapse: separate; border-spacing: 0; white-space: nowrap; font-size: 12px; }
+.tbl th, .tbl td { border-bottom: 1px solid #eceff4; border-right: 1px solid #eceff4; padding: 5px 9px; }
+.tbl thead th {
+  position: sticky; top: 0; z-index: 2; background: #eef2f7; color: #33404f;
+  font-weight: 600; text-align: center;
+}
+.tbl tbody tr:nth-child(even) { background: #fbfcfe; }
+.tbl tbody tr:hover { background: #eef5ff; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tfoot td { position: sticky; bottom: 0; background: #f2f5f9; font-weight: 700; z-index: 1; }
+.empty { padding: 26px; text-align: center; color: #7a8698; }
