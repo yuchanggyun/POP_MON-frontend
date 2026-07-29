@@ -87,6 +87,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     { label: 'PD 화면 색인', path: '/pd' },
     { label: '공정명등록(3590)', path: '/pd/base/process' },
     { label: '공정흐름유형등록(145)', path: '/pd/base/proc-type' },
+    { label: '공정흐름유형등록_evdm(2002658)', path: '/pd/base/proc-type-evdm' },
   ]},
   { fn: 'PD BOM 조회', links: [
     { label: 'BOM조회(3281)', path: '/pd/bom/list' },

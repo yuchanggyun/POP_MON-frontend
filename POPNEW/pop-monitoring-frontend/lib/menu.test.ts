@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { MENU_GROUPS } from './menu';
 
 describe('MENU_GROUPS', () => {
-  it('총 링크 65개', () => {
+  it('총 링크 66개', () => {
     const total = MENU_GROUPS.reduce((n, g) => n + g.links.length, 0);
-    expect(total).toBe(65); // 50 + PD 15 (2026-07-29 생산모듈 원본 화면 전환분)
+    expect(total).toBe(66); // 50 + PD 16 (2026-07-29 생산모듈 원본 화면 전환분, 2002658 포함)
   });
   it('그룹 18개, 순서 고정', () => {
     expect(MENU_GROUPS.map((g) => g.fn)).toEqual([

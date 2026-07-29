@@ -15,6 +15,7 @@ const GROUPS: { title: string; items: { path: string; label: string; pgmSeq: num
     items: [
       { path: "/pd/base/process", label: "공정명등록 (조회)", pgmSeq: 3590 },
       { path: "/pd/base/proc-type", label: "공정흐름유형등록 (조회)", pgmSeq: 145 },
+      { path: "/pd/base/proc-type-evdm", label: "공정흐름유형등록_evdm (조회)", pgmSeq: 2002658 },
     ],
   },
   {
