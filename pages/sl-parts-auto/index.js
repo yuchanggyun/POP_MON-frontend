@@ -205,7 +205,7 @@ export default function SlPartsAutoPage() {
       <h1 className={styles.h1}>부품수주 후속 진행 대상</h1>
       <p className={styles.sub}>
         전자결재 승인이 완료된 부품 국내수주 중 미출고 잔량이 있는 건입니다.
-        자동 진행 대상은 미출고 라인이 전부 부품배관창고이고 재고가 충족된 수주만입니다.
+        자동 진행 대상은 사업부가 AT·CP·RD·특장이고(그 외 사업부는 대상외 표시) 재고가 충족된 수주만입니다.
       </p>
 
       <Filters months={months} onMonthsChange={setMonths} onQuery={handleQuery} loading={loading} />

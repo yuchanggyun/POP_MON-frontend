@@ -24,9 +24,16 @@
 .orderBadgeCell { text-align: left; }
 .lineCnt { color: #667; font-weight: 400; font-size: 12px; }
 .lineRow td:first-child { border-right: none; }
-.badgeMixedWh, .badgeOtherWh {
+/* [2026-07-31] 판정 축 창고→사업부 전환 — 구 badgeMixedWh/badgeOtherWh(창고 혼합/782 외 전량)를
+   otherBizUnit(대상외 사업부) 단일 배지로 대체(사업부 축엔 "혼합" 개념이 없음). */
+.badgeOtherBizUnit {
   display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px;
   background: #e8e8ee; color: #555a77;
+}
+/* [2026-07-31] 수주 그룹행 사업부 표시(AT/CP/RD/특장) — 판정 배지와 구분되는 중립 톤 태그 */
+.bizUnitTag {
+  display: inline-block; padding: 1px 8px; margin-right: 6px; border-radius: 3px; font-size: 11px;
+  background: #eef2f7; color: #3a4a5e; border: 1px solid #d3dce6; font-weight: 600;
 }
 .badgeHasDeliveryReq {
   display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px;
