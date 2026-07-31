@@ -54,7 +54,8 @@ export default function MatOutPage() {
     router.replace({ pathname: '/mat-out', query: { tab: id } }, undefined, { shallow: true });
   };
 
-  const cols = data?.columns ?? [];
+  // internal 컬럼은 응답에는 있으나 표에는 감춘다(상세 이동 키 등).
+  const cols = (data?.columns ?? []).filter((c) => !c.internal);
   const rows = data?.rows ?? [];
   const totals = data?.totals ?? {};
 

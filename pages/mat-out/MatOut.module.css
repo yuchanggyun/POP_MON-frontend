@@ -53,3 +53,28 @@
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tfoot td { position: sticky; bottom: 0; background: #f2f5f9; font-weight: 700; z-index: 1; }
 .empty { padding: 26px; text-align: center; color: #7a8698; }
+
+/* ── 자재출고요청 입력(추가) 화면 (/mat-out/req) ── */
+.h2 { margin: 22px 0 8px; font-size: 15px; font-weight: 700; color: #1f2937; }
+.rowOn > td { background: #eef4ff !important; }
+.emptyBox {
+  margin: 0; padding: 14px; font-size: 13px; color: #6b7280;
+  background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px;
+}
+.headerBox {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px 16px; padding: 14px 16px; background: #f8fafc;
+  border: 1px solid #e2e8f0; border-radius: 8px;
+}
+.headerItem { display: flex; gap: 10px; align-items: baseline; font-size: 13px; }
+.headerLabel { min-width: 96px; color: #64748b; }
+.headerValue { font-weight: 600; color: #0f172a; }
+.saveBar { display: flex; gap: 14px; align-items: center; margin: 20px 0 40px; flex-wrap: wrap; }
+.btnDanger {
+  padding: 9px 18px; font-size: 13px; font-weight: 700; color: #fff; cursor: pointer;
+  background: #b91c1c; border: 1px solid #991b1b; border-radius: 6px;
+}
+.btnDanger:disabled { opacity: .55; cursor: default; }
+.okMsg { color: #047857; font-weight: 600; font-size: 12px; }
+/* 목록은 스크롤 영역에 가둔다 — 1,000건 넘게 나오면 상세가 화면 밖으로 밀린다 */
+.listWrap { max-height: 320px; }
