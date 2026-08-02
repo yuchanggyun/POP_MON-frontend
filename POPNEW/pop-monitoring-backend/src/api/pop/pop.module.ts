@@ -8,6 +8,7 @@ import { ProcTypeModule } from './proc-type/proc-type.module';
 import { ProcTemplateModule } from './proc-template/proc-template.module';
 import { ProcTemplatePlanModule } from './proc-template-plan/proc-template-plan.module';
 import { ProcSpecModule } from './proc-spec/proc-spec.module';
+import { PlanPbomLinkModule } from './plan-pbom-link/plan-pbom-link.module';
 import { ProcErrorModule } from './proc-error/proc-error.module';
 import { SpeedModule } from './speed/speed.module';
 import { LeadTimeModule } from './lead-time/lead-time.module';
@@ -34,6 +35,7 @@ import { ApplyModule } from './meta/apply/apply.module';
     ProcTemplateModule,
     ProcTemplatePlanModule,
     ProcSpecModule,
+    PlanPbomLinkModule,
     ProcErrorModule,
     SpeedModule,
     LeadTimeModule,
