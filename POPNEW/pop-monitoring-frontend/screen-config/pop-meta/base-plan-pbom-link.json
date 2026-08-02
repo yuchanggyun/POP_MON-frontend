@@ -70,6 +70,34 @@
   ],
   "grids": [
     {
+      "name": "SSNew",
+      "addRowsCount": 0,
+      "columns": [
+        {
+          "col": 5,
+          "title": "POP템플릿",
+          "dataField": "TemplateName",
+          "cellType": 0,
+          "hidden": false,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        },
+        {
+          "col": 6,
+          "title": "템플릿내부순번",
+          "dataField": "TemplateSeq",
+          "cellType": 1,
+          "hidden": true,
+          "readOnly": true,
+          "codeHelpConst": 0,
+          "maxLength": 0,
+          "decLength": 0
+        }
+      ]
+    },
+    {
       "name": "SSNew2",
       "addRowsCount": 0,
       "columns": [
@@ -144,34 +172,6 @@
           "title": "작업일",
           "dataField": "MINDATE",
           "cellType": 0,
-          "hidden": true,
-          "readOnly": true,
-          "codeHelpConst": 0,
-          "maxLength": 0,
-          "decLength": 0
-        }
-      ]
-    },
-    {
-      "name": "SSNew",
-      "addRowsCount": 0,
-      "columns": [
-        {
-          "col": 5,
-          "title": "POP템플릿",
-          "dataField": "TemplateName",
-          "cellType": 0,
-          "hidden": false,
-          "readOnly": true,
-          "codeHelpConst": 0,
-          "maxLength": 0,
-          "decLength": 0
-        },
-        {
-          "col": 6,
-          "title": "템플릿내부순번",
-          "dataField": "TemplateSeq",
-          "cellType": 1,
           "hidden": true,
           "readOnly": true,
           "codeHelpConst": 0,
