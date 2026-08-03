@@ -68,6 +68,22 @@ export function validateAddDateInput(v: number): string | null {
   return null;
 }
 
+/** 일괄일정변경 페이로드 — 행별 AddDate 우선, 없으면 전역값. 유효 AddDate 없는 행은 오류로 수집.
+ *  (T6 리뷰 픽스: 전역값만 선검증하면 행별 입력 경로가 봉쇄된다 — 행별 유효값 기준으로 검증) */
+export function buildShiftAllPayload(
+  checkedMasterRows: Row[], globalAddDate: number,
+): { rows: Row[]; error: string | null } {
+  if (checkedMasterRows.length === 0) return { rows: [], error: null };
+  const rows: Row[] = [];
+  for (const r of checkedMasterRows) {
+    const eff = num(r.AddDate) !== 0 ? num(r.AddDate) : globalAddDate;
+    const err = validateAddDateInput(eff);
+    if (err) return { rows: [], error: err };
+    rows.push({ ...r, AddDate: eff });
+  }
+  return { rows, error: null };
+}
+
 /** 신규 행 미리보기 게이트 — 템플릿·시작일 둘 다 충족 시 drillPreview 자동 호출(웹 자체 배선, 결정 #2). */
 export function previewReady(draft: { TemplateSeq: unknown; ProcSrtDate: unknown }): boolean {
   return num(draft.TemplateSeq) > 0 && DATE8.test(String(draft.ProcSrtDate ?? ''));

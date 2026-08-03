@@ -10,7 +10,7 @@ import { LookupRow, ScreenConfig, ScreenColumn } from "../../_meta-crud/types";
 import { useCrudGrid } from "../../_meta-crud/useCrudGrid";
 import {
   isExistingPlan, isGroupHeader, withDetailRowKey,
-  buildSavePlanPayload, buildBatchPayload, buildShiftProcPayload,
+  buildSavePlanPayload, buildBatchPayload, buildShiftProcPayload, buildShiftAllPayload,
   cascadeCheckKeys, validateAddDateInput, previewReady,
   LOCKED_ON_EXISTING, CODEHELP_MAP, Lookups,
 } from "./behaviors";
@@ -301,18 +301,11 @@ export default function Client() {
     setDialog({ title: DIALOG_TITLE, message, confirm: true, onYes: () => void runDelete() });
   };
 
-  // 일괄일정변경 — 전역 AddDate 입력(행별 AddDate가 있으면 그 값 우선), 기존계획 행만 대상.
+  // 일괄일정변경 — 행별 AddDate 우선(없으면 전역값), 기존계획 행만 대상(T6 리뷰 픽스: 검증 순서 결함 해소).
   const doShiftAll = async () => {
-    const globalAddDate = Number(batchAddDate) || 0;
-    const err = validateAddDateInput(globalAddDate);
-    if (err) { setDialog({ title: DIALOG_TITLE, message: err }); return; }
-    const rows = checkedMasterRows.filter(isExistingPlan).map((r) => ({
-      ...r,
-      PoPProcSeq: Number(r.PoPProcSeq) || 0,
-      ProdPlanSeq: Number(r.ProdPlanSeq) || 0,
-      AddDate: Number(r.AddDate) || globalAddDate,
-    }));
-    if (rows.length === 0) { setDialog({ title: DIALOG_TITLE, message: "일정을 변경할 저장된 계획이 없습니다." }); return; }
+    const { rows, error } = buildShiftAllPayload(checkedMasterRows.filter(isExistingPlan), Number(batchAddDate) || 0);
+    if (error) { setDialog({ title: DIALOG_TITLE, message: error }); return; }
+    if (rows.length === 0) { setDialog({ title: DIALOG_TITLE, message: "선택된 계획이 없습니다." }); return; }
     try {
       const res = await postWrite("/shift-all", rows);
       if (!res.ok) { setDialog({ title: DIALOG_TITLE, message: extractServerMessage(res.result) }); return; }

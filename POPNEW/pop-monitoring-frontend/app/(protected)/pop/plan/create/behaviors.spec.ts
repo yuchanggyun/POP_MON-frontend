@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   isExistingPlan, isGroupHeader, withDetailRowKey, buildSavePlanPayload,
   buildBatchPayload, cascadeCheckKeys, validateAddDateInput, previewReady,
+  buildShiftAllPayload,
 } from './behaviors';
 
 const master = { ProdPlanSeq: 100, PoPProcSeq: 0, TemplateSeq: 5, ItemClassSeq: 9, ModelSeq: 3, SerialNo: 'SN', ProcSrtDate: '20260803' };
@@ -56,5 +57,30 @@ describe('화면9 behaviors', () => {
     expect(previewReady({ TemplateSeq: 5, ProcSrtDate: '20260803' })).toBe(true);
     expect(previewReady({ TemplateSeq: 0, ProcSrtDate: '20260803' })).toBe(false);
     expect(previewReady({ TemplateSeq: 5, ProcSrtDate: '2026' })).toBe(false);
+  });
+  describe('buildShiftAllPayload (T6 리뷰 픽스: 행별 AddDate 우선, 전역값 선검증 봉쇄 해소)', () => {
+    it('행별 AddDate(5)만 있고 전역=0 → rows[0].AddDate=5, error null(리뷰 재현 시나리오)', () => {
+      const { rows, error } = buildShiftAllPayload([{ ...masterOld, AddDate: 5 }], 0);
+      expect(error).toBeNull();
+      expect(rows[0].AddDate).toBe(5);
+    });
+    it('전역=3, 행별 없음(0) → AddDate=3', () => {
+      const { rows, error } = buildShiftAllPayload([masterOld], 3);
+      expect(error).toBeNull();
+      expect(rows[0].AddDate).toBe(3);
+    });
+    it('행별 -61 → error 문자열(rows [])', () => {
+      const { rows, error } = buildShiftAllPayload([{ ...masterOld, AddDate: -61 }], 0);
+      expect(error).not.toBeNull();
+      expect(rows).toEqual([]);
+    });
+    it('전역=0·행별 없음 → error 문자열', () => {
+      const { rows, error } = buildShiftAllPayload([masterOld], 0);
+      expect(error).not.toBeNull();
+      expect(rows).toEqual([]);
+    });
+    it('빈 배열 → {rows:[], error:null}', () => {
+      expect(buildShiftAllPayload([], 5)).toEqual({ rows: [], error: null });
+    });
   });
 });
