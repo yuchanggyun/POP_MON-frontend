@@ -113,8 +113,13 @@ export default function Client() {
     } catch (e) { setDialog({ title: DIALOG_TITLE, message: `연결공정 조회 실패: ${(e as Error).message}` }); }
   };
 
-  // 편집: readOnly 잠금 없음(UPDATE 전체 컬럼 반영 — 화면7의 부분UPDATE 함정 없음). 전행 editing=true.
+  // 편집규칙: 저장 SP의 UPDATE가 (CompanySeq,TemplateSeq,POPProcTypeSeq) 조인이며 ProcTypeSeq를
+  // 제외한다(T6 검증) — 기존행의 ProcType을 바꾸면 동일 그룹의 다른 행까지 한 ProcTypeSeq로
+  // 붕괴된다. 그래서 기존행(state!=='A')은 ProcTypeName 편집을 금지하고, 변경은 삭제+행추가로만
+  // 허용한다(신규행 UPDATE 경로 자체를 제거). 화면7의 LOCKED_ON_EXISTING 선례와 동일 가드 shape.
   const onDetailCellChange = (key: string, field: string, value: unknown) => {
+    const r = detail.rows.find((x) => x.key === key);
+    if (r && r.state !== "A" && field === "ProcTypeName") return; // 기존행 ProcType 잠금(SP UPDATE 다행 붕괴 방지)
     detail.updateCell(key, field, value, (d, f, v) => applyDetailCellChange(d, f, v, lk.procTypeMaster));
   };
 
@@ -203,7 +208,8 @@ export default function Client() {
           </div>
           <EditableGrid columns={detailColumns}
             rows={detailRowsForGrid} selectedKey={detailSel} onSelect={setDetailSel}
-            onRowDoubleClick={() => undefined} onCellChange={onDetailCellChange} comboItems={comboItems} />
+            onRowDoubleClick={() => undefined} onCellChange={onDetailCellChange} comboItems={comboItems}
+            isCellLocked={(row, col) => row.state !== "A" && col.dataField === "ProcTypeName"} />
         </section>
       </div>
       <MessageDialog state={dialog} onClose={() => setDialog(null)} />
