@@ -201,7 +201,7 @@
           "dataField": "POPProcTypeName",
           "cellType": 0,
           "hidden": false,
-          "readOnly": false,
+          "readOnly": true,
           "codeHelpConst": 0,
           "maxLength": 0,
           "decLength": 0

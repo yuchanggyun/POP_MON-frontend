@@ -117,9 +117,13 @@ export default function Client() {
   // 제외한다(T6 검증) — 기존행의 ProcType을 바꾸면 동일 그룹의 다른 행까지 한 ProcTypeSeq로
   // 붕괴된다. 그래서 기존행(state!=='A')은 ProcTypeName 편집을 금지하고, 변경은 삭제+행추가로만
   // 허용한다(신규행 UPDATE 경로 자체를 제거). 화면7의 LOCKED_ON_EXISTING 선례와 동일 가드 shape.
+  // [최종리뷰 F1] POPProcTypeName은 부모(SSNew2)에서 스탬프되는 표시전용 필드 — 기존행뿐 아니라
+  // 어떤 행에서도 사용자 편집 대상이 아니다. ProcTypeName과 동일하게 기존행 잠금에 포함해
+  // buildPayload의 'U' WorkingTag 생성 경로를 원천 차단한다.
+  const LOCKED_ON_EXISTING = new Set(["ProcTypeName", "POPProcTypeName"]);
   const onDetailCellChange = (key: string, field: string, value: unknown) => {
     const r = detail.rows.find((x) => x.key === key);
-    if (r && r.state !== "A" && field === "ProcTypeName") return; // 기존행 ProcType 잠금(SP UPDATE 다행 붕괴 방지)
+    if (r && r.state !== "A" && LOCKED_ON_EXISTING.has(field)) return; // 기존행 잠금(SP UPDATE 다행 붕괴 방지)
     detail.updateCell(key, field, value, (d, f, v) => applyDetailCellChange(d, f, v, lk.procTypeMaster));
   };
 
@@ -209,7 +213,7 @@ export default function Client() {
           <EditableGrid columns={detailColumns}
             rows={detailRowsForGrid} selectedKey={detailSel} onSelect={setDetailSel}
             onRowDoubleClick={() => undefined} onCellChange={onDetailCellChange} comboItems={comboItems}
-            isCellLocked={(row, col) => row.state !== "A" && col.dataField === "ProcTypeName"} />
+            isCellLocked={(row, col) => row.state !== "A" && LOCKED_ON_EXISTING.has(col.dataField)} />
         </section>
       </div>
       <MessageDialog state={dialog} onClose={() => setDialog(null)} />
