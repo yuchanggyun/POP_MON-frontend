@@ -744,7 +744,7 @@
     {
       "event": "일괄일정변경",
       "visible": true,
-      "kind": "query",
+      "kind": "write",
       "steps": [
         {
           "sp": "evdm_SPDPOPProcPlanResultUpdate",
@@ -759,7 +759,7 @@
     {
       "event": "개별일정변경",
       "visible": true,
-      "kind": "query",
+      "kind": "write",
       "steps": [
         {
           "sp": "evdm_SPDPOPProcPlanResultChkProcUpdate",
