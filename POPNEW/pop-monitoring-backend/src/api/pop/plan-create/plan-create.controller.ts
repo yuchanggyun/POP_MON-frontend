@@ -1,5 +1,7 @@
-import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { PlanCreateService } from './plan-create.service';
+import type { SaveBody } from './plan-create.service';
 
 // 기본 7일 창(사용자 결정 #4). YYYYMMDD.
 function ymd(d: Date): string {
@@ -9,8 +11,8 @@ function ymd(d: Date): string {
 const YMD_RE = /^\d{8}$/;
 
 /**
- * 화면9(2003590) — GET 조회 4엔드포인트. POST 쓰기 5종(savePlan/saveAll/deleteAll/shiftAll/shiftProc)은
- * Task 3/4에서 추가한다 — service에 해당 메서드가 아직 없으므로 여기 추가하면 tsc가 즉시 깨진다.
+ * 화면9(2003590) — GET 조회 4엔드포인트 + POST /save-plan(Task 3). 나머지 POST 쓰기
+ * 4종(saveAll/deleteAll/shiftAll/shiftProc)은 Task 4에서 추가한다.
  */
 @Controller('/api/pop/plan/create')
 export class PlanCreateController {
@@ -59,4 +61,8 @@ export class PlanCreateController {
 
   @Get('/lookups')
   lookups() { return this.service.lookups(); }
+
+  @Post('/save-plan')
+  @UseGuards(PopSessionGuard)
+  savePlan(@Body() body: SaveBody) { return this.service.savePlan(body); }
 }

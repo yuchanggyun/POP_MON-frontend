@@ -1,13 +1,16 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MetaCrudExecutor } from '../meta-crud/meta-crud.executor';
+import { MetaCrudExecutor, WriteChainResult } from '../meta-crud/meta-crud.executor';
 import { PLAN_CREATE_REGISTRY } from './plan-create.registry';
 import { PlanCreateRepository } from './plan-create.repository';
+import { validateSavePlanRows } from './dto/save-plan.dto';
 
 export interface ListQuery {
   factUnit: number; srtDate: string; endDate: string;
   prodPlanNo: string; modelSeq: number; templateSeq: number; itemClassSeq: number;
 }
+export interface SaveBody { rows?: unknown; }
+export interface SavePlanResult { ok: boolean; result: WriteChainResult | null; mintedPoPProcSeq: number | null; }
 
 @Injectable()
 export class PlanCreateService {
@@ -47,6 +50,19 @@ export class PlanCreateService {
       this.repo.listProcLocations(), this.repo.listModels(),
     ]);
     return { factUnits, templates, itemClasses, procLocations, models };
+  }
+
+  /** 개별계획저장 — Check(채번)→Save 2스텝(input:'previous'=146002). 응답에서 minted PoPProcSeq 안전 추출(원본 Lua row1 고정 quirk 교정 — 사용자 결정 #3 예외). */
+  async savePlan(body: SaveBody): Promise<SavePlanResult> {
+    this.assertWriteEnabled();
+    const rows = validateSavePlanRows(body?.rows ?? []);
+    if (rows.length === 0) return { ok: true, result: null, mintedPoPProcSeq: null };
+    const result = await this.executor.execWriteChain(
+      PLAN_CREATE_REGISTRY, 'savePlan', rows as unknown as Record<string, unknown>[], this.writeUserSeq());
+    const minted = result.ok
+      ? Number(result.rows.find((r) => Number(r.PoPProcSeq) > 0)?.PoPProcSeq ?? 0) || null
+      : null;
+    return { ok: result.ok, result, mintedPoPProcSeq: minted };
   }
 
   private assertWriteEnabled(): void {
