@@ -1,0 +1,8 @@
+-- WMS M1 원복 — 생성 역순 DROP. 데이터 포함 삭제이므로 개발 리허설·긴급 원복 전용.
+-- .71 = SQL Server 2014 (12.0.2000.8) — DROP TABLE IF EXISTS 미지원(2016+ 전용 구문).
+-- 실측: ERP-DEV/EVDMDEV, 측정 2026-08-03. IF OBJECT_ID 패턴으로 대체.
+IF OBJECT_ID('dbo.EVDM_TWMSCountItem', 'U') IS NOT NULL DROP TABLE dbo.EVDM_TWMSCountItem;
+IF OBJECT_ID('dbo.EVDM_TWMSCount', 'U') IS NOT NULL DROP TABLE dbo.EVDM_TWMSCount;
+IF OBJECT_ID('dbo.EVDM_TWMSTrans', 'U') IS NOT NULL DROP TABLE dbo.EVDM_TWMSTrans;
+IF OBJECT_ID('dbo.EVDM_TWMSStock', 'U') IS NOT NULL DROP TABLE dbo.EVDM_TWMSStock;
+IF OBJECT_ID('dbo.EVDM_TWMSLocation', 'U') IS NOT NULL DROP TABLE dbo.EVDM_TWMSLocation;
