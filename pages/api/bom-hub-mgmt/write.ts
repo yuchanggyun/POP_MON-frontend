@@ -66,6 +66,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const r = await withMgmtLock(async () => {
       const pool = await getPool();
+      // opts(5번째 인자, {dryRun, onBeforeRollback} 등)는 이 호출에서 절대 전달하지 않는다 —
+      // dryRun/훅은 리허설 스크립트(bomHubMgmt.rehearsal.mjs) 전용이며, 이 라우트가 항상 commit
+      // 경로로만 동작해야 하는 불변식을 지킨다(외부 입력으로 opts를 열지 말 것).
       return execMgmtChain(pool, spec.chain, rows, sess.userSeq);
     });
     if (!r.ok) return res.status(statusFor(r.code)).json(r);
