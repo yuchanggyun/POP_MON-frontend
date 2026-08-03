@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { PlanPbomLinkService } from './plan-pbom-link.service';
 import type { SaveBody } from './plan-pbom-link.service';
 
@@ -25,5 +26,6 @@ export class PlanPbomLinkController {
   lookups() { return this.service.lookups(); }
 
   @Post('/save')
+  @UseGuards(PopSessionGuard)
   save(@Body() body: SaveBody) { return this.service.save(body); }
 }
