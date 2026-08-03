@@ -61,8 +61,10 @@ describe('plan-create (int)', () => {
     expect(top.recordset.length).toBeGreaterThan(0);
     const prodPlanSeq = Number(top.recordset[0].ProdPlanSeq);
 
-    const master = await mssql.request().query(
-      `SELECT SrtDate FROM _TPDMPSDailyProdPlan WHERE ProdPlanSeq = ${prodPlanSeq}`,
+    const masterRq = mssql.request();
+    masterRq.input('prodPlanSeq', sql.Int, prodPlanSeq);
+    const master = await masterRq.query(
+      'SELECT SrtDate FROM _TPDMPSDailyProdPlan WHERE ProdPlanSeq = @prodPlanSeq',
     );
     expect(master.recordset.length).toBeGreaterThan(0);
     const srtDate = String(master.recordset[0].SrtDate);
@@ -132,7 +134,7 @@ describe('plan-create (int)', () => {
     sortedVia.forEach((r, i) => expect(r).toEqual(sortedDirect[i]));
   });
 
-  it('lookups: factUnits/templates/itemClasses/procLocations/models 전부 비어있지 않음 (models MajorSeq 2001∪2004 존재 겸 검증)', async () => {
+  it('lookups: factUnits/templates/itemClasses/procLocations/models 전부 비어있지 않음 (원본충실 복원: itemClasses MajorSeq=2002, models MajorSeq=2001 단독)', async () => {
     const lk = await service.lookups();
     expect(lk.factUnits.length).toBeGreaterThan(0);
     expect(lk.templates.length).toBeGreaterThan(0);

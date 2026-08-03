@@ -22,19 +22,17 @@ export class PlanCreateRepository {
   }
   /**
    * 코드헬프 18098 — 품목중분류.
-   * ★구현자 확정(실측 ERP-DB-MAIN/EVDM · 2026-08-03 · READ-ONLY, evdm_SPDPOPProcPlanQuery.sql 조인 대조):
-   * 브리프 가정 `MajorSeq=2004`는 틀렸다 — 2004(자재소분류)는 SP의 중간 조인 단계(MD, item 자체 분류값)일 뿐이고,
-   * `@ItemClassSeq`가 실제로 필터하는 컬럼은 그 값을 `_TDAUMinorValue`로 한 번 더 역참조한 IC.MinorSeq다.
-   * IC.MinorSeq의 실측 MajorSeq 분포: UMajorItemClass=2001(품목소분류) 경로 → MajorSeq=2002(품목중분류, 120,701행),
-   * UMajorItemClass=2004(자재소분류) 경로 → MajorSeq=2005(자재중분류, 802,513행). `_TDAUMajor` 원문 명칭도
-   * 2002='품목중분류'/2005='자재중분류'로 확인(코드헬프 라벨 "품목중분류"와 일치하는 쪽은 2002뿐이나,
-   * 실제 데이터의 87%는 2005 경로 — 두 경로 모두 실 필터값이라 합집합으로 채택).
-   * 컬럼명도 브리프 초안의 `UMinorSeq/UMinorName`은 `_TDAUMinor`에 존재하지 않는다(sys.columns 실측:
-   * 실제 컬럼은 `MinorSeq`/`MinorName`) — 그대로 실행 시 Invalid column name.
+   * 원본 코드헬프 도메인 재현으로 사용자 확정(2026-08-03 재확인): `MajorSeq=2002`(품목중분류) 단독 채택.
+   * ★구현 실측(ERP-DB-MAIN/EVDM · 2026-08-03 · READ-ONLY, evdm_SPDPOPProcPlanQuery.sql 조인 대조) 상으로는
+   * `@ItemClassSeq` 필터 데이터 도메인이 2002(품목중분류, 120,701행)/2005(자재중분류, 802,513행) 두 경로 모두에
+   * 걸치나(UMajorItemClass=2001/2004 분기), 목록 밖 값이 이미 저장돼 있어도 필터 SP는 그대로 수용하므로
+   * 원본 코드헬프(18098='품목중분류')와 동일하게 2002만 노출한다(원본과 동일 제약).
+   * 컬럼명은 브리프 초안의 `UMinorSeq/UMinorName`이 아니라 `_TDAUMinor` 실제 컬럼 `MinorSeq`/`MinorName`을 쓴다
+   * (sys.columns 실측 — 그대로 두면 Invalid column name).
    */
   async listItemClasses(): Promise<LookupRow[]> {
     const r = await this.mssql.request().query(
-      'SELECT MinorSeq AS seq, MinorName AS name FROM _TDAUMinor WHERE CompanySeq = 1 AND MajorSeq IN (2002, 2005) ORDER BY MinorName');
+      'SELECT MinorSeq AS seq, MinorName AS name FROM _TDAUMinor WHERE CompanySeq = 1 AND MajorSeq = 2002 ORDER BY MinorName');
     return (r.recordset ?? []) as LookupRow[];
   }
   /** 코드헬프 2000140 — POP 공정로케이션(SSNew2 편집셀). 화면1 소스. */
@@ -44,15 +42,16 @@ export class PlanCreateRepository {
     return (r.recordset ?? []) as LookupRow[];
   }
   /**
-   * 코드헬프 2000084/2000104 — 기종. 메타 0행이라 소스 미확정 → 사용자 결정 #5로 `MajorSeq=2001` 채택했으나
-   * ★구현자 확정(위와 동일 실측): list SP의 `ModelSeq` 컬럼(`MD.MinorSeq`)은 UMajorItemClass 분기에 따라
-   * MajorSeq=2001(품목소분류, 120,718행) 또는 2004(자재소분류, 802,514행) 둘 다로 나온다(fan-out 조인, 단일값 아님).
-   * 표본 확인 결과 두 MajorSeq 모두 기종 코드형 값('1088CL' 등 중장비 모델코드)을 담고 있어 결정 #5의 2001 단독
-   * 채택은 불완전 — `@ModelSeq` 필터가 실제로 매치하는 도메인 전체(2001∪2004)로 확장 채택한다.
+   * 코드헬프 2000084/2000104 — 기종. 원본 코드헬프 2000084 `CodeHelpParams='2001'` 고정 재현으로
+   * 사용자 확정(2026-08-03 재확인): `MajorSeq=2001`(품목소분류) 단독 채택.
+   * ★구현 실측(위와 동일 근거) 상으로는 list SP의 `ModelSeq` 컬럼(`MD.MinorSeq`)이 UMajorItemClass 분기에 따라
+   * MajorSeq=2001(품목소분류, 120,718행)/2004(자재소분류, 802,514행) 둘 다로 나오나(fan-out 조인, 단일값 아님),
+   * 목록 밖 값이 이미 저장돼 있어도 필터 SP는 그대로 수용하므로 원본 코드헬프 도메인(2001 고정)과 동일하게
+   * 유지한다(원본과 동일 제약).
    */
   async listModels(): Promise<LookupRow[]> {
     const r = await this.mssql.request().query(
-      'SELECT MinorSeq AS seq, MinorName AS name FROM _TDAUMinor WHERE CompanySeq = 1 AND MajorSeq IN (2001, 2004) ORDER BY MinorName');
+      'SELECT MinorSeq AS seq, MinorName AS name FROM _TDAUMinor WHERE CompanySeq = 1 AND MajorSeq = 2001 ORDER BY MinorName');
     return (r.recordset ?? []) as LookupRow[];
   }
 }
