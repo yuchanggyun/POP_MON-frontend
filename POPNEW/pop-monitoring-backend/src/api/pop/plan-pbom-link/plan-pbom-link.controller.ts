@@ -1,8 +1,9 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { PlanPbomLinkService } from './plan-pbom-link.service';
+import type { SaveBody } from './plan-pbom-link.service';
 
 /**
- * 화면8(2003625) — Task 2: GET 조회 4엔드포인트만. @Post('/save')는 Task 3.
+ * 화면8(2003625) — GET 조회 4엔드포인트 + POST /save(Check→Save 2스텝).
  */
 @Controller('/api/pop/base/plan-pbom-link')
 export class PlanPbomLinkController {
@@ -22,4 +23,7 @@ export class PlanPbomLinkController {
   }
   @Get('/lookups')
   lookups() { return this.service.lookups(); }
+
+  @Post('/save')
+  save(@Body() body: SaveBody) { return this.service.save(body); }
 }

@@ -1,8 +1,12 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MetaCrudExecutor } from '../meta-crud/meta-crud.executor';
+import { MetaCrudExecutor, WriteChainResult } from '../meta-crud/meta-crud.executor';
 import { PLAN_PBOM_LINK_REGISTRY } from './plan-pbom-link.registry';
 import { PlanPbomLinkRepository, LookupRow } from './plan-pbom-link.repository';
+import { validateSaveRows } from './dto/save.dto';
+
+export interface SaveBody { rows?: unknown; }
+export interface SaveResult { ok: boolean; result: WriteChainResult | null; }
 
 @Injectable()
 export class PlanPbomLinkService {
@@ -41,7 +45,19 @@ export class PlanPbomLinkService {
     return { templates, bizUnits, procTypeMaster };
   }
 
-  // Task 3에서 save()가 아래 두 헬퍼를 사용한다 (assertWriteEnabled/writeUserSeq).
+  /** SP evdm_SPDPOPBomProcSave — per-row WorkingTag(A/U/D)로 D/U/A 판단. Check→Save 2스텝. */
+  async save(body: SaveBody): Promise<SaveResult> {
+    this.assertWriteEnabled(); // 403 선차단
+    const rows = validateSaveRows(body?.rows ?? []); // 경계검증 + 빈행/중복 제거
+    const userSeq = this.writeUserSeq();
+    if (rows.length === 0) return { ok: true, result: null }; // 저장할 유효행 없음
+    const result = await this.executor.execWriteChain(
+      PLAN_PBOM_LINK_REGISTRY, 'save',
+      rows as unknown as Record<string, unknown>[], userSeq,
+    );
+    return { ok: result.ok, result };
+  }
+
   private assertWriteEnabled(): void {
     if (this.config.get<string>(PLAN_PBOM_LINK_REGISTRY.writeGateEnvKey) !== 'true') {
       throw new ForbiddenException(
