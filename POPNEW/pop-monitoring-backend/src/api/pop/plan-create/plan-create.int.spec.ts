@@ -111,7 +111,13 @@ describe('plan-create (int)', () => {
   });
 
   it('drillPreview = evdm_SPDPOPProcTemplatViewPlan 전컬럼 일치 (임의 템플릿+오늘 날짜, N>0)', async () => {
-    const top = await mssql.request().query('SELECT TOP 1 TemplateSeq FROM EVDM_TPDPOPTemplate WHERE CompanySeq = 1');
+    // Important-2: 표본 결정화 — 계획(TemplatePlan)이 실제로 존재하는 템플릿만 골라 evdm_SPDPOPProcTemplatViewPlan이
+    // 항상 N>0을 반환하도록 보장한다(계획 없는 템플릿을 뽑으면 공허 통과 위험). 리터럴 없이 파라미터화 불요.
+    const top = await mssql.request().query(
+      `SELECT TOP 1 t.TemplateSeq FROM EVDM_TPDPOPTemplate t WHERE t.CompanySeq=1
+       AND EXISTS (SELECT 1 FROM EVDM_TPDPOPTemplatePlan p WHERE p.TemplateSeq=t.TemplateSeq)
+       ORDER BY t.TemplateSeq`,
+    );
     expect(top.recordset.length).toBeGreaterThan(0);
     const templateSeq = Number(top.recordset[0].TemplateSeq);
     expect(templateSeq).toBeGreaterThan(0);

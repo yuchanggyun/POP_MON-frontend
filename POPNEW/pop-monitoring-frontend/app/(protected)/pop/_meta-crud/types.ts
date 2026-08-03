@@ -43,7 +43,9 @@ export interface ChainStep {
 export interface ScreenAction {
   event: string;
   visible: boolean;
-  kind: "query" | "chain";
+  // "write": 재추출기가 직접 실테이블 UPDATE로 재분류한 액션(예: 화면9 일정변경). additive-only 1토큰
+  // 추가(컨트롤러 승인, 2026-08-03) — 공유 타입이지만 동작 무변경. 화면9 config-drift.spec.ts가 드리프트를 감시.
+  kind: "query" | "chain" | "write";
   steps: ChainStep[];
 }
 

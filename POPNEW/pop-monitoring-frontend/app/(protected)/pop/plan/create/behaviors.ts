@@ -1,4 +1,4 @@
-import { LookupRow } from "../../_meta-crud/types";
+import { LookupRow, ScreenColumn } from "../../_meta-crud/types";
 export interface TemplateLookupRow extends LookupRow { itemClassSeq: number; }
 export interface Lookups {
   factUnits: LookupRow[]; templates: TemplateLookupRow[]; itemClasses: LookupRow[];
@@ -13,31 +13,54 @@ export function isExistingPlan(row: Row): boolean { return num(row.PoPProcSeq) >
 /** SSNew2 그룹헤더(공정흐름명 표시행) — 편집·저장·일정변경 대상 금지(mtd6_exec5/mtd7_exec6). */
 export function isGroupHeader(row: Row): boolean { return num(row.ProcTypeSeq) <= 0; }
 
-/** SSNew2 합성키: 저장행=PK3키 / 미리보기행(PoPProcSeq 미채번)=P_ 프리픽스+구조키+idx(화면6 교훈 — 고정값 키 금지). */
+/** SSNew2 합성키: 저장행=PK3키+idx / 미리보기행(PoPProcSeq 미채번)=P_ 프리픽스+구조키+idx(화면6 교훈 —
+ *  고정값 키 금지). 저장행에도 idx suffix를 붙여 그룹헤더 등과의 우발적 키 충돌을 원천 차단(M-신규1). */
 export function withDetailRowKey(rows: Row[]): Row[] {
   return rows.map((r, i) => ({
     ...r,
     _rowKey: num(r.PoPProcSeq) > 0
-      ? `${num(r.PoPProcSeq)}_${num(r.PoPProcSerl)}_${num(r.ProdPlanSeq)}`
+      ? `${num(r.PoPProcSeq)}_${num(r.PoPProcSerl)}_${num(r.ProdPlanSeq)}_${i}`
       : `P_${String(r.TemplatProcNo ?? '')}_${String(r.ProcTypeProcNo ?? '')}_${i}`,
+  }));
+}
+
+/** 드릴 시점 마스터 컨텍스트 스탬프(Critical-1) — 마스터 A를 더블클릭해 드릴한 뒤 마스터 B를 단일클릭(선택만
+ *  변경)하고 저장하면, 봉투 정합만으로는 잡히지 않는 채로 A의 공정행이 B(ProdPlanSeq)로 INSERT되는 결함을
+ *  차단한다. 드릴 시점(더블클릭/자동 미리보기 호출 시점)의 마스터 5필드+태그를 각 상세행에 즉시 고정하고,
+ *  이후 저장/일정변경 페이로드는 오직 이 스탬프만 참조한다(masterSel 재조회 금지 — 원본 mtd6_exec4
+ *  "더블클릭 시점 스탬프" 충실 재현, 화면8 stampItemKeys 선례와 동일 사상). */
+export function stampMasterContext(rows: Row[], masterRow: Row): Row[] {
+  return rows.map((r) => ({
+    ...r,
+    ProdPlanSeq: num(masterRow.ProdPlanSeq),
+    ItemClassSeq: num(masterRow.ItemClassSeq),
+    ModelSeq: num(masterRow.ModelSeq),
+    SerialNo: masterRow.SerialNo ?? '',
+    TemplateSeq: num(masterRow.TemplateSeq),
+    _drillMasterKey: String(masterRow.ProdPlanSeq),
+    _drillIsExisting: isExistingPlan(masterRow),
   }));
 }
 export function groupHeaderKeys(rows: { key: string; data: Row }[]): string[] {
   return rows.filter((r) => isGroupHeader(r.data)).map((r) => r.key);
 }
 
-/** 개별저장 페이로드 — 계획 단위 all-or-nothing(mtd5_exec3) + 마스터 5필드 colfill(mtd5_exec2). 헤더 제외. */
-export function buildSavePlanPayload(detailRows: Row[], masterRow: Row): Row[] {
-  const tag = isExistingPlan(masterRow) ? 'U' : 'A';
-  return detailRows.filter((r) => !isGroupHeader(r)).map((r) => ({
+/** 개별저장 페이로드 — 계획 단위 all-or-nothing(mtd5_exec3) + 드릴 시점 스탬프 colfill(mtd5_exec2,
+ *  Critical-1). masterRow를 다시 참조하지 않는다 — 각 행에 stampMasterContext가 이미 박아둔 5필드를
+ *  그대로 쓴다(선택-드릴 불일치 차단). tag는 첫 행의 _drillIsExisting 기준(드릴 시점에 전행 동일 스탬프). */
+export function buildSavePlanPayload(detailRows: Row[]): Row[] {
+  const proc = detailRows.filter((r) => !isGroupHeader(r));
+  if (proc.length === 0) return [];
+  const tag = proc[0]._drillIsExisting ? 'U' : 'A';
+  return proc.map((r) => ({
     ...r,
     WorkingTag: tag,
     PoPProcSeq: tag === 'A' ? 0 : num(r.PoPProcSeq),
-    ProdPlanSeq: num(masterRow.ProdPlanSeq),
-    ItemClassSeq: num(masterRow.ItemClassSeq),
-    ModelSeq: num(masterRow.ModelSeq),
-    SerialNo: masterRow.SerialNo ?? '',
-    TemplateSeq: num(masterRow.TemplateSeq),
+    ProdPlanSeq: num(r.ProdPlanSeq),
+    ItemClassSeq: num(r.ItemClassSeq),
+    ModelSeq: num(r.ModelSeq),
+    SerialNo: r.SerialNo ?? '',
+    TemplateSeq: num(r.TemplateSeq),
   }));
 }
 
@@ -47,10 +70,12 @@ export function buildBatchPayload(checkedMasterRows: Row[]): { rows: Row[]; skip
   return { rows, skippedExisting: checkedMasterRows.length - rows.length };
 }
 
-/** 개별일정변경 페이로드 — 검색폼/마스터 컨텍스트 colfill(mtd18_exec3). 헤더 제외(백엔드도 400 이중 방어). */
-export function buildShiftProcPayload(checkedDetailRows: Row[], prodPlanSeq: number, addDate: number): Row[] {
+/** 개별일정변경 페이로드 — 드릴 시점 스탬프 colfill(mtd18_exec3, Critical-1). ProdPlanSeq는 행에 이미
+ *  stampMasterContext로 박혀 있으므로 별도 파라미터로 받지 않는다(선택-드릴 불일치 차단). 헤더 제외(백엔드도
+ *  400 이중 방어). */
+export function buildShiftProcPayload(checkedDetailRows: Row[], addDate: number): Row[] {
   return checkedDetailRows.filter((r) => !isGroupHeader(r)).map((r) => ({
-    ...r, ProdPlanSeq: prodPlanSeq, AddDate: addDate,
+    ...r, AddDate: addDate,
   }));
 }
 
@@ -82,6 +107,15 @@ export function buildShiftAllPayload(
     rows.push({ ...r, AddDate: eff });
   }
   return { rows, error: null };
+}
+
+/** SSNew2 SrtDate/EndDate 편집 가능화(Critical-2) — 원본 cellType 6(일시)은 엔진 EditableGrid가 항상
+ *  표시전용으로 강제하므로, 마스터 ProcSrtDate 오버라이드(Client.tsx 76-80행)와 동일 패턴으로 텍스트
+ *  편집형(0)으로 로컬 오버라이드한다(YYYYMMDD 직접입력). 엔진(EditableGrid) 자체는 무변경 — config
+ *  파생 컬럼만 오버라이드. */
+const EDITABLE_DETAIL_DATE_FIELDS = new Set(['SrtDate', 'EndDate']);
+export function withEditableDetailDates(cols: ScreenColumn[]): ScreenColumn[] {
+  return cols.map((c) => (EDITABLE_DETAIL_DATE_FIELDS.has(c.dataField) ? { ...c, cellType: 0 } : c));
 }
 
 /** 신규 행 미리보기 게이트 — 템플릿·시작일 둘 다 충족 시 drillPreview 자동 호출(웹 자체 배선, 결정 #2). */

@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
-  isExistingPlan, isGroupHeader, withDetailRowKey, buildSavePlanPayload,
-  buildBatchPayload, cascadeCheckKeys, validateAddDateInput, previewReady,
-  buildShiftAllPayload,
+  isExistingPlan, isGroupHeader, withDetailRowKey, stampMasterContext, buildSavePlanPayload,
+  buildBatchPayload, buildShiftProcPayload, cascadeCheckKeys, validateAddDateInput, previewReady,
+  buildShiftAllPayload, withEditableDetailDates,
 } from './behaviors';
 
 const master = { ProdPlanSeq: 100, PoPProcSeq: 0, TemplateSeq: 5, ItemClassSeq: 9, ModelSeq: 3, SerialNo: 'SN', ProcSrtDate: '20260803' };
 const masterOld = { ...master, PoPProcSeq: 900 };
+const masterB = { ProdPlanSeq: 200, PoPProcSeq: 0, TemplateSeq: 55, ItemClassSeq: 99, ModelSeq: 33, SerialNo: 'SN-B', ProcSrtDate: '20260810' };
 const header = { ProcTypeSeq: 0, PoPProcSerl: 0, ProcName: '  용접그룹' };
 const proc = { ProcTypeSeq: 7, PoPProcSeq: 900, PoPProcSerl: 1, ProdPlanSeq: 100, TemplatProcNo: '1', ProcTypeProcNo: '2', SrtDate: '20260803', EndDate: '20260803' };
 
@@ -17,14 +18,29 @@ describe('화면9 behaviors', () => {
     expect(isGroupHeader(header)).toBe(true);
     expect(isGroupHeader(proc)).toBe(false);
   });
-  it('withDetailRowKey: 저장행=PK3키, 미리보기행=P_구성(충돌 없음)', () => {
+  it('withDetailRowKey: 저장행=PK3키+idx(M-신규1: 그룹헤더 등과 키 충돌 원천 차단), 미리보기행=P_구성(충돌 없음)', () => {
     const [saved] = withDetailRowKey([proc]);
-    expect(saved._rowKey).toBe('900_1_100');
+    expect(saved._rowKey).toBe('900_1_100_0');
     const [prev] = withDetailRowKey([{ ...proc, PoPProcSeq: 0, PoPProcSerl: 0 }]);
     expect(prev._rowKey).toBe('P_1_2_0');
   });
-  it('buildSavePlanPayload: 신규=전행 A + 마스터 colfill(mtd5_exec2), 헤더 제외', () => {
-    const rows = buildSavePlanPayload([header, proc], master);
+  describe('stampMasterContext (Critical-1: 드릴 시점 마스터 컨텍스트 스탬프)', () => {
+    it('마스터 5필드 + _drillMasterKey/_drillIsExisting을 각 행에 스탬프', () => {
+      const [stamped] = stampMasterContext([proc], master);
+      expect(stamped).toMatchObject({
+        ProdPlanSeq: 100, ItemClassSeq: 9, ModelSeq: 3, SerialNo: 'SN', TemplateSeq: 5,
+        _drillMasterKey: '100', _drillIsExisting: false,
+      });
+    });
+    it('기존계획 마스터로 드릴하면 _drillIsExisting=true', () => {
+      const [stamped] = stampMasterContext([proc], masterOld);
+      expect(stamped._drillIsExisting).toBe(true);
+      expect(stamped._drillMasterKey).toBe('100'); // masterOld도 ProdPlanSeq=100(같은 계획의 기존/신규 변형)
+    });
+  });
+  it('buildSavePlanPayload: 신규=전행 A + 스탬프된 5필드 colfill(mtd5_exec2), 헤더 제외', () => {
+    const stamped = stampMasterContext([header, proc], master);
+    const rows = buildSavePlanPayload(stamped);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       WorkingTag: 'A', PoPProcSeq: 0,
@@ -32,8 +48,42 @@ describe('화면9 behaviors', () => {
     });
   });
   it('buildSavePlanPayload: 기존=전행 U(원행 PoPProcSeq 유지)', () => {
-    const rows = buildSavePlanPayload([proc], masterOld);
+    const stamped = stampMasterContext([proc], masterOld);
+    const rows = buildSavePlanPayload(stamped);
     expect(rows[0]).toMatchObject({ WorkingTag: 'U', PoPProcSeq: 900 });
+  });
+  it('buildSavePlanPayload: 빈 배열(헤더만) → []', () => {
+    const stamped = stampMasterContext([header], master);
+    expect(buildSavePlanPayload(stamped)).toEqual([]);
+  });
+  it('★재발방지(Critical-1 핵심): 마스터A로 드릴한 뒤 마스터B를 선택해도 저장 페이로드는 드릴 시점(A) 값 유지 — ' +
+     'buildSavePlanPayload는 masterRow를 인자로 받지 않고 스탬프만 참조하므로 B가 끼어들 경로가 없다', () => {
+    const drilledUnderA = stampMasterContext([proc], master); // 더블클릭 드릴 시점 = master(ProdPlanSeq=100)
+    // 이 시점 이후 사용자가 masterB(ProdPlanSeq=200)를 단일클릭 선택했다고 가정해도, buildSavePlanPayload는
+    // masterRow 인자를 받지 않으므로(시그니처 자체가 차단) masterB를 참조할 수 없다.
+    const rows = buildSavePlanPayload(drilledUnderA);
+    expect(rows[0].ProdPlanSeq).toBe(master.ProdPlanSeq);
+    expect(rows[0].ProdPlanSeq).not.toBe(masterB.ProdPlanSeq);
+    expect(rows[0]).toMatchObject({ TemplateSeq: master.TemplateSeq, ItemClassSeq: master.ItemClassSeq });
+  });
+  it('buildShiftProcPayload: 스탬프된 ProdPlanSeq 유지 + AddDate 주입, 헤더 제외', () => {
+    const stamped = stampMasterContext([header, proc], master);
+    const rows = buildShiftProcPayload(stamped, 5);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ProdPlanSeq: 100, AddDate: 5 });
+  });
+  describe('withEditableDetailDates (Critical-2: SSNew2 SrtDate/EndDate 편집 가능화)', () => {
+    it('SrtDate/EndDate cellType을 6→0으로 오버라이드, 그 외 컬럼은 무변경', () => {
+      const cols = [
+        { col: 1, title: '시작일', dataField: 'SrtDate', cellType: 6, hidden: false, readOnly: false, codeHelpConst: 0, maxLength: 8, decLength: 0 },
+        { col: 2, title: '종료일', dataField: 'EndDate', cellType: 6, hidden: false, readOnly: false, codeHelpConst: 0, maxLength: 8, decLength: 0 },
+        { col: 3, title: '공정명', dataField: 'ProcName', cellType: 0, hidden: false, readOnly: false, codeHelpConst: 0, maxLength: 50, decLength: 0 },
+      ];
+      const out = withEditableDetailDates(cols);
+      expect(out.find((c) => c.dataField === 'SrtDate')?.cellType).toBe(0);
+      expect(out.find((c) => c.dataField === 'EndDate')?.cellType).toBe(0);
+      expect(out.find((c) => c.dataField === 'ProcName')?.cellType).toBe(0); // 원래도 0(변경 아님, 그대로 유지 확인)
+    });
   });
   it('buildBatchPayload: 기존계획 행 분리 보고(skippedExisting)', () => {
     const { rows, skippedExisting } = buildBatchPayload([master, masterOld]);

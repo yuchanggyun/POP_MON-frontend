@@ -9,9 +9,9 @@ import { getJson, getObject, postRaw } from "../../_meta-crud/api";
 import { LookupRow, ScreenConfig, ScreenColumn } from "../../_meta-crud/types";
 import { useCrudGrid } from "../../_meta-crud/useCrudGrid";
 import {
-  isExistingPlan, isGroupHeader, withDetailRowKey,
+  isExistingPlan, isGroupHeader, withDetailRowKey, stampMasterContext,
   buildSavePlanPayload, buildBatchPayload, buildShiftProcPayload, buildShiftAllPayload,
-  cascadeCheckKeys, validateAddDateInput, previewReady,
+  cascadeCheckKeys, validateAddDateInput, previewReady, withEditableDetailDates,
   LOCKED_ON_EXISTING, CODEHELP_MAP, Lookups,
 } from "./behaviors";
 
@@ -79,7 +79,12 @@ export default function Client() {
     // 오버라이드(YYYYMMDD 직접입력). 엔진(EditableGrid) 자체는 무변경 — config 파생 컬럼만 로컬 오버라이드.
     [g0],
   );
-  const detailColumns = useMemo<ScreenColumn[]>(() => withCodehelp(g1.columns), [g1]);
+  const detailColumns = useMemo<ScreenColumn[]>(
+    () => withEditableDetailDates(withCodehelp(g1.columns)),
+    // SrtDate/EndDate: 마스터 ProcSrtDate 오버라이드(위 76-80행)와 동일 사유 — 엔진 EditableGrid가 cellType 6을
+    // 항상 표시전용 강제하므로 텍스트 편집형(0)으로 로컬 오버라이드(Critical-2, behaviors.withEditableDetailDates).
+    [g1],
+  );
 
   const master = useCrudGrid("ProdPlanSeq"); // SSNew
   const detail = useCrudGrid("_rowKey");     // SSNew2 — withDetailRowKey로 합성키 부여
@@ -148,11 +153,13 @@ export default function Client() {
   };
 
   // 이원 드릴(mtd7_exec2 분기): 기존계획=drill-existing / 신규 초안=템플릿+시작일 충족 시 drill-preview.
+  // Critical-1: 드릴 시점 rowData(마스터 컨텍스트)를 즉시 각 상세행에 스탬프(stampMasterContext) —
+  // 이후 masterSel이 다른 행으로 바뀌어도 저장/일정변경은 이 스탬프만 참조하므로 선택-드릴 불일치가 불가능하다.
   const drillMasterRow = async (rowData: Row, opts?: { silent?: boolean }) => {
     if (isExistingPlan(rowData)) {
       try {
         const data = (await getJson(`${API}/drill-existing?poPProcSeq=${Number(rowData.PoPProcSeq) || 0}`, anyRow)) as Row[];
-        detail.load(withDetailRowKey(data));
+        detail.load(withDetailRowKey(stampMasterContext(data, rowData)));
       } catch (e) { setDialog({ title: DIALOG_TITLE, message: `기존계획 조회 실패: ${(e as Error).message}` }); }
       return;
     }
@@ -162,7 +169,7 @@ export default function Client() {
           `${API}/drill-preview?templateSeq=${Number(rowData.TemplateSeq) || 0}&procSrtDate=${String(rowData.ProcSrtDate ?? "")}`,
           anyRow,
         )) as Row[];
-        detail.load(withDetailRowKey(data));
+        detail.load(withDetailRowKey(stampMasterContext(data, rowData)));
       } catch (e) { setDialog({ title: DIALOG_TITLE, message: `미리보기 실패: ${(e as Error).message}` }); }
       return;
     }
@@ -193,6 +200,7 @@ export default function Client() {
   };
 
   const onMasterCellChange = (key: string, field: string, value: unknown) => {
+    setMasterSel(key); // M2: 편집셀 클릭이 tr onClick을 못 타는 엔진 특성 보완 — 자동 미리보기 조용한 미발화 해소
     if (field === "Select") { toggleMasterCheck(key, value); return; }
     const row = master.rows.find((r) => r.key === key); if (!row) return;
     if (isExistingPlan(row.data) && LOCKED_ON_EXISTING.has(field)) return; // 기존계획 잠금(브리프 델타#7)
@@ -237,25 +245,25 @@ export default function Client() {
     () => detail.rows.filter((r) => checkedDetailKeys.has(r.key)).map((r) => r.data),
     [detail.rows, checkedDetailKeys],
   );
-  const savePlanRows = useMemo(() => {
-    const m = master.rows.find((r) => r.key === masterSel);
-    return m ? buildSavePlanPayload(detail.rows.map((r) => r.data), m.data) : [];
-  }, [detail.rows, master.rows, masterSel]);
+  // Critical-1: masterSel을 다시 찾지 않는다 — 상세행에 이미 스탬프된 드릴 시점 마스터 컨텍스트만 쓴다.
+  const savePlanRows = useMemo(
+    () => buildSavePlanPayload(detail.rows.map((r) => r.data)),
+    [detail.rows],
+  );
 
-  // 개별계획저장 — mtd5_exec7 재현: 성공 시 채번 라이트백 → 재조회 → 동일 계획 재매칭 → 재드릴.
+  // 개별계획저장 — mtd5_exec7 재현: 성공 → 재조회 → 드릴 시점 스탬프(_drillMasterKey)로 동일 계획 재매칭 → 재드릴.
+  // Critical-1: masterSel 미참조(드릴 이후 마스터 선택이 바뀌어도 저장 대상은 드릴 시점 스탬프 고정).
+  // M4: 채번(mintedPoPProcSeq) 라이트백 제거 — 직후 queryList 재조회로 어차피 최신값을 받으므로 무의미했다.
   const doSavePlan = async () => {
-    const m = master.rows.find((r) => r.key === masterSel);
-    if (!m) { setDialog({ title: DIALOG_TITLE, message: "생산계획을 먼저 선택하세요." }); return; }
-    const rows = buildSavePlanPayload(detail.rows.map((r) => r.data), m.data);
+    const rows = buildSavePlanPayload(detail.rows.map((r) => r.data));
     if (rows.length === 0) { setDialog({ title: DIALOG_TITLE, message: "저장할 공정이 없습니다." }); return; }
+    const drillMasterKey = String(rows[0]?._drillMasterKey ?? "");
     try {
       const res = await postSavePlan(rows);
       if (!res.ok) { setDialog({ title: DIALOG_TITLE, message: extractServerMessage(res.result) }); return; }
-      if (res.mintedPoPProcSeq) master.updateCell(m.key, "PoPProcSeq", res.mintedPoPProcSeq);
       setDialog({ title: DIALOG_TITLE, message: "저장되었습니다." });
-      const prodPlanSeq = Number(m.data.ProdPlanSeq) || 0;
       const refreshed = await queryList();
-      const match = refreshed?.find((r) => Number(r.ProdPlanSeq) === prodPlanSeq);
+      const match = refreshed?.find((r) => String(r.ProdPlanSeq) === drillMasterKey);
       if (match) { setMasterSel(String(match.ProdPlanSeq)); await drillMasterRow(match); }
     } catch (e) { setDialog({ title: DIALOG_TITLE, message: `저장 실패: ${(e as Error).message}` }); }
   };
@@ -303,9 +311,12 @@ export default function Client() {
 
   // 일괄일정변경 — 행별 AddDate 우선(없으면 전역값), 기존계획 행만 대상(T6 리뷰 픽스: 검증 순서 결함 해소).
   const doShiftAll = async () => {
-    const { rows, error } = buildShiftAllPayload(checkedMasterRows.filter(isExistingPlan), Number(batchAddDate) || 0);
+    const existingChecked = checkedMasterRows.filter(isExistingPlan);
+    const skippedNew = checkedMasterRows.length - existingChecked.length;
+    const { rows, error } = buildShiftAllPayload(existingChecked, Number(batchAddDate) || 0);
     if (error) { setDialog({ title: DIALOG_TITLE, message: error }); return; }
-    if (rows.length === 0) { setDialog({ title: DIALOG_TITLE, message: "선택된 계획이 없습니다." }); return; }
+    // 누적M3: 체크한 계획이 전부 미저장(신규) 행이라 필터링된 경우 제외 건수를 명시.
+    if (rows.length === 0) { setDialog({ title: DIALOG_TITLE, message: `미저장 계획 ${skippedNew}건은 일정변경 대상이 아닙니다` }); return; }
     try {
       const res = await postWrite("/shift-all", rows);
       if (!res.ok) { setDialog({ title: DIALOG_TITLE, message: extractServerMessage(res.result) }); return; }
@@ -314,22 +325,25 @@ export default function Client() {
     } catch (e) { setDialog({ title: DIALOG_TITLE, message: `일정변경 실패: ${(e as Error).message}` }); }
   };
 
-  // 개별일정변경 — mtd18_exec6 재현: 재조회 후 동일 계획 재매칭 + 재드릴.
+  // 개별일정변경 — mtd18_exec6 재현: 재조회 후 드릴 시점 스탬프(_drillMasterKey)로 동일 계획 재매칭 + 재드릴.
+  // Critical-1: masterSel 미참조. M3: 미리보기 행(PoPProcSeq<=0) 체크 시 백엔드 400 이전에 프론트에서 안내.
   const doShiftProc = async () => {
     const addDate = Number(batchAddDate) || 0;
     const err = validateAddDateInput(addDate);
     if (err) { setDialog({ title: DIALOG_TITLE, message: err }); return; }
-    const m = master.rows.find((r) => r.key === masterSel);
-    if (!m) { setDialog({ title: DIALOG_TITLE, message: "생산계획을 먼저 선택하세요." }); return; }
-    const prodPlanSeq = Number(m.data.ProdPlanSeq) || 0;
-    const rows = buildShiftProcPayload(checkedDetailRows, prodPlanSeq, addDate);
-    if (rows.length === 0) { setDialog({ title: DIALOG_TITLE, message: "일정을 변경할 공정을 선택하세요." }); return; }
+    if (checkedDetailRows.length === 0) { setDialog({ title: DIALOG_TITLE, message: "일정을 변경할 공정을 선택하세요." }); return; }
+    if (checkedDetailRows.some((r) => !isExistingPlan(r))) {
+      setDialog({ title: DIALOG_TITLE, message: "미리보기 행은 일정변경 대상이 아닙니다 — 저장 후 가능" });
+      return;
+    }
+    const rows = buildShiftProcPayload(checkedDetailRows, addDate);
+    const drillMasterKey = String(rows[0]?._drillMasterKey ?? "");
     try {
       const res = await postWrite("/shift-proc", rows);
       if (!res.ok) { setDialog({ title: DIALOG_TITLE, message: extractServerMessage(res.result) }); return; }
       setDialog({ title: DIALOG_TITLE, message: "일정이 변경되었습니다." });
       const refreshed = await queryList();
-      const match = refreshed?.find((r) => Number(r.ProdPlanSeq) === prodPlanSeq);
+      const match = refreshed?.find((r) => String(r.ProdPlanSeq) === drillMasterKey);
       if (match) { setMasterSel(String(match.ProdPlanSeq)); await drillMasterRow(match); }
     } catch (e) { setDialog({ title: DIALOG_TITLE, message: `일정변경 실패: ${(e as Error).message}` }); }
   };
