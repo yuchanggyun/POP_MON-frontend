@@ -244,10 +244,18 @@ export default function BomHubMgmtPage() {
     return out;
   }
   function buildCommentSaveRows() {
+    // M-1(최종 whole-branch 리뷰, 2026-08-03) — 코멘트는 ItemNo+BizUnit 키(EVDM_TPDBomPartInfo)로
+    // upsert되는데 itemRows는 SpecSerl 단위라 같은 ItemNo가 여러 행(공정 분기 등)으로 중복될 수 있다.
+    // dedupe 없이 그대로 보내면 동일 upsert가 같은 요청 안에서 중복 전송돼 첫 코멘트 등록 시
+    // PK 충돌 500이 난다 — ItemNo 최초 1행만 채택한다.
     const out = [];
+    const seenItemNo = new Set();
     for (const row of itemRows ?? []) {
       const patch = commentEdits.get(row.ItemNo);
-      if (patch) out.push({ ...row, ...patch, WorkingTag: 'U' });
+      if (!patch) continue;
+      if (seenItemNo.has(row.ItemNo)) continue;
+      seenItemNo.add(row.ItemNo);
+      out.push({ ...row, ...patch, WorkingTag: 'U' });
     }
     return out;
   }
