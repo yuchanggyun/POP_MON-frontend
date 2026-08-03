@@ -9,7 +9,7 @@ import { getJson, getObject, postRaw } from "../../_meta-crud/api";
 import { LookupRow, ScreenConfig, ScreenColumn } from "../../_meta-crud/types";
 import { useCrudGrid } from "../../_meta-crud/useCrudGrid";
 import {
-  isExistingPlan, isGroupHeader, withDetailRowKey, stampMasterContext,
+  isExistingPlan, isGroupHeader, withDetailRowKey, stampMasterContext, stripInternalFields,
   buildSavePlanPayload, buildBatchPayload, buildShiftProcPayload, buildShiftAllPayload,
   cascadeCheckKeys, validateAddDateInput, previewReady, withEditableDetailDates,
   LOCKED_ON_EXISTING, CODEHELP_MAP, Lookups,
@@ -43,12 +43,14 @@ const savePlanResponseSchema = z.object({
 });
 
 // 전송은 엔진 postRaw에 위임(credentials:"include" 단일 소스). 화면7/8 선례와 동일 계약.
+// N1: 모든 쓰기 POST의 단일 choke point — stripInternalFields로 `_`접두 프론트 내부 필드(_rowKey/
+// _drillMasterKey/_drillIsExisting)를 여기서 일괄 제거한 뒤 전송한다.
 async function postSavePlan(rows: Row[]) {
-  const raw = await postRaw(`${API}/save-plan`, { rows });
+  const raw = await postRaw(`${API}/save-plan`, { rows: stripInternalFields(rows) });
   return savePlanResponseSchema.parse(raw).data ?? { ok: false, result: null, mintedPoPProcSeq: null };
 }
 async function postWrite(path: string, rows: Row[]) {
-  const raw = await postRaw(`${API}${path}`, { rows });
+  const raw = await postRaw(`${API}${path}`, { rows: stripInternalFields(rows) });
   return saveResponseSchema.parse(raw).data ?? { ok: false, result: null };
 }
 
@@ -205,8 +207,11 @@ export default function Client() {
     const row = master.rows.find((r) => r.key === key); if (!row) return;
     if (isExistingPlan(row.data) && LOCKED_ON_EXISTING.has(field)) return; // 기존계획 잠금(브리프 델타#7)
     master.updateCell(key, field, value, applyMasterCellChange);
-    // 신규 행 자동 미리보기(결정 #2) — 선택 상태 + 템플릿/시작일 편집 + previewReady일 때만, 조용히 재호출.
-    if (key === masterSel && (field === "TemplateName" || field === "ProcSrtDate")) {
+    // 신규 행 자동 미리보기(결정 #2) — 템플릿/시작일 편집 + previewReady일 때만, 조용히 재호출.
+    // ④ 리뷰 정정: "선택된 행일 때만"이라는 단서가 스펙 §2에 없다 — previewReady 게이트 + silent가 오발화를
+    // 막고, stampMasterContext가 드릴 시점 정합을 보장하므로 `key === masterSel` 가드는 불필요(오히려 M2가
+    // 남긴 stale-state 잔여 원인이었다). 편집 중인 행(key) 자신을 기준으로 즉시 판정한다.
+    if (field === "TemplateName" || field === "ProcSrtDate") {
       const nextData = applyMasterCellChange(row.data, field, value);
       if (!isExistingPlan(nextData)) void drillMasterRow(nextData, { silent: true });
     }
@@ -337,6 +342,9 @@ export default function Client() {
       return;
     }
     const rows = buildShiftProcPayload(checkedDetailRows, addDate);
+    // N3: 헤더 필터 후 0건이면 POST하지 않는다(빈 rows로 전송해 ok:true 응답을 "일정이 변경되었습니다"로
+    // 오표시하는 것을 방지 — 위 두 가드로 실사용 경로에선 도달하지 않지만 방어적으로 유지).
+    if (rows.length === 0) { setDialog({ title: DIALOG_TITLE, message: "일정을 변경할 공정을 선택하세요." }); return; }
     const drillMasterKey = String(rows[0]?._drillMasterKey ?? "");
     try {
       const res = await postWrite("/shift-proc", rows);

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
-  isExistingPlan, isGroupHeader, withDetailRowKey, stampMasterContext, buildSavePlanPayload,
-  buildBatchPayload, buildShiftProcPayload, cascadeCheckKeys, validateAddDateInput, previewReady,
-  buildShiftAllPayload, withEditableDetailDates,
+  isExistingPlan, isGroupHeader, withDetailRowKey, stampMasterContext, stripInternalFields,
+  buildSavePlanPayload, buildBatchPayload, buildShiftProcPayload, cascadeCheckKeys,
+  validateAddDateInput, previewReady, buildShiftAllPayload, withEditableDetailDates,
 } from './behaviors';
 
 const master = { ProdPlanSeq: 100, PoPProcSeq: 0, TemplateSeq: 5, ItemClassSeq: 9, ModelSeq: 3, SerialNo: 'SN', ProcSrtDate: '20260803' };
@@ -25,7 +25,7 @@ describe('화면9 behaviors', () => {
     expect(prev._rowKey).toBe('P_1_2_0');
   });
   describe('stampMasterContext (Critical-1: 드릴 시점 마스터 컨텍스트 스탬프)', () => {
-    it('마스터 5필드 + _drillMasterKey/_drillIsExisting을 각 행에 스탬프', () => {
+    it('행에 값이 없는 경우(원본 proc 픽스처엔 4필드가 없음) 마스터 값으로 채우고, ProdPlanSeq는 항상 강제 + _drillMasterKey/_drillIsExisting 스탬프', () => {
       const [stamped] = stampMasterContext([proc], master);
       expect(stamped).toMatchObject({
         ProdPlanSeq: 100, ItemClassSeq: 9, ModelSeq: 3, SerialNo: 'SN', TemplateSeq: 5,
@@ -36,6 +36,14 @@ describe('화면9 behaviors', () => {
       const [stamped] = stampMasterContext([proc], masterOld);
       expect(stamped._drillIsExisting).toBe(true);
       expect(stamped._drillMasterKey).toBe('100'); // masterOld도 ProdPlanSeq=100(같은 계획의 기존/신규 변형)
+    });
+    it('N2 리뷰 정정: 행 자신에 값이 있으면 마스터로 덮어쓰지 않는다(colfill 범위 축소, ProdPlanSeq만 항상 강제)', () => {
+      const rowWithOwnValues = { ...proc, TemplateSeq: 77, ItemClassSeq: 88, ModelSeq: 66, SerialNo: 'ROW-SN' };
+      const [stamped] = stampMasterContext([rowWithOwnValues], master);
+      expect(stamped).toMatchObject({
+        ProdPlanSeq: 100, // 항상 마스터 강제(계획 소속 고정)
+        TemplateSeq: 77, ItemClassSeq: 88, ModelSeq: 66, SerialNo: 'ROW-SN', // 행 자신의 값 우선
+      });
     });
   });
   it('buildSavePlanPayload: 신규=전행 A + 스탬프된 5필드 colfill(mtd5_exec2), 헤더 제외', () => {
@@ -71,6 +79,19 @@ describe('화면9 behaviors', () => {
     const rows = buildShiftProcPayload(stamped, 5);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ ProdPlanSeq: 100, AddDate: 5 });
+  });
+  describe('stripInternalFields (N1: 쓰기 POST 직전 `_`접두 내부 필드 제거)', () => {
+    it('_rowKey/_drillMasterKey/_drillIsExisting 등 `_`로 시작하는 필드를 전부 제거', () => {
+      const stamped = stampMasterContext(withDetailRowKey([proc]), master);
+      const [stripped] = stripInternalFields(stamped);
+      expect(stripped._rowKey).toBeUndefined();
+      expect(stripped._drillMasterKey).toBeUndefined();
+      expect(stripped._drillIsExisting).toBeUndefined();
+      expect(stripped).toMatchObject({ ProdPlanSeq: 100, PoPProcSeq: 900 }); // 일반 필드는 그대로 유지
+    });
+    it('`_`로 시작하는 필드가 없으면 원본과 동등(idempotent)', () => {
+      expect(stripInternalFields([proc])).toEqual([proc]);
+    });
   });
   describe('withEditableDetailDates (Critical-2: SSNew2 SrtDate/EndDate 편집 가능화)', () => {
     it('SrtDate/EndDate cellType을 6→0으로 오버라이드, 그 외 컬럼은 무변경', () => {

@@ -6,6 +6,7 @@ export interface Lookups {
 }
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const str = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
 const DATE8 = /^\d{8}$/;
 
 /** 마스터 행 상태 — 이원 드릴 분기(mtd7_exec2)·U/A 모드·음영/잠금의 단일 판정. */
@@ -26,20 +27,37 @@ export function withDetailRowKey(rows: Row[]): Row[] {
 
 /** 드릴 시점 마스터 컨텍스트 스탬프(Critical-1) — 마스터 A를 더블클릭해 드릴한 뒤 마스터 B를 단일클릭(선택만
  *  변경)하고 저장하면, 봉투 정합만으로는 잡히지 않는 채로 A의 공정행이 B(ProdPlanSeq)로 INSERT되는 결함을
- *  차단한다. 드릴 시점(더블클릭/자동 미리보기 호출 시점)의 마스터 5필드+태그를 각 상세행에 즉시 고정하고,
+ *  차단한다. 드릴 시점(더블클릭/자동 미리보기 호출 시점)의 마스터 컨텍스트를 각 상세행에 즉시 고정하고,
  *  이후 저장/일정변경 페이로드는 오직 이 스탬프만 참조한다(masterSel 재조회 금지 — 원본 mtd6_exec4
- *  "더블클릭 시점 스탬프" 충실 재현, 화면8 stampItemKeys 선례와 동일 사상). */
+ *  "더블클릭 시점 스탬프" 충실 재현, 화면8 stampItemKeys 선례와 동일 사상).
+ *  N2 리뷰 정정: ProdPlanSeq만 항상 마스터 값으로 강제한다(계획 소속을 고정하는 핵심 필드). TemplateSeq/
+ *  ItemClassSeq/ModelSeq/SerialNo는 원본(mtd18: ProdPlanSeq·AddDate만 colfill) 대비 스탬프가 과하게
+ *  넓어지지 않도록, 행 자신에 이미 값이 있으면 그 값을 우선하고 없을 때만 마스터 값으로 채운다(드릴 직후
+ *  행엔 원래 이 필드가 없거나 마스터와 동일 값이므로 savePlan 경로의 의미는 그대로 유지된다). */
 export function stampMasterContext(rows: Row[], masterRow: Row): Row[] {
   return rows.map((r) => ({
     ...r,
     ProdPlanSeq: num(masterRow.ProdPlanSeq),
-    ItemClassSeq: num(masterRow.ItemClassSeq),
-    ModelSeq: num(masterRow.ModelSeq),
-    SerialNo: masterRow.SerialNo ?? '',
-    TemplateSeq: num(masterRow.TemplateSeq),
+    ItemClassSeq: num(r.ItemClassSeq) || num(masterRow.ItemClassSeq),
+    ModelSeq: num(r.ModelSeq) || num(masterRow.ModelSeq),
+    SerialNo: str(r.SerialNo) || str(masterRow.SerialNo),
+    TemplateSeq: num(r.TemplateSeq) || num(masterRow.TemplateSeq),
     _drillMasterKey: String(masterRow.ProdPlanSeq),
     _drillIsExisting: isExistingPlan(masterRow),
   }));
+}
+
+/** 쓰기 POST 직전 프론트 내부 전용 필드(`_`로 시작 — `_rowKey`/`_drillMasterKey`/`_drillIsExisting` 등) 제거(N1).
+ *  서버 `_SCAOpenXmlToTemp`가 여분 필드를 무시해 무해하더라도, 전송 계약을 프론트 내부 상태와 명확히
+ *  분리한다. Client.tsx의 postSavePlan/postWrite(모든 쓰기 호출의 단일 choke point)에서 호출한다. */
+export function stripInternalFields(rows: Row[]): Row[] {
+  return rows.map((r) => {
+    const out: Row = {};
+    for (const [k, v] of Object.entries(r)) {
+      if (!k.startsWith('_')) out[k] = v;
+    }
+    return out;
+  });
 }
 export function groupHeaderKeys(rows: { key: string; data: Row }[]): string[] {
   return rows.filter((r) => isGroupHeader(r.data)).map((r) => r.key);
@@ -113,7 +131,7 @@ export function buildShiftAllPayload(
  *  표시전용으로 강제하므로, 마스터 ProcSrtDate 오버라이드(Client.tsx 76-80행)와 동일 패턴으로 텍스트
  *  편집형(0)으로 로컬 오버라이드한다(YYYYMMDD 직접입력). 엔진(EditableGrid) 자체는 무변경 — config
  *  파생 컬럼만 오버라이드. */
-const EDITABLE_DETAIL_DATE_FIELDS = new Set(['SrtDate', 'EndDate']);
+export const EDITABLE_DETAIL_DATE_FIELDS = new Set(['SrtDate', 'EndDate']);
 export function withEditableDetailDates(cols: ScreenColumn[]): ScreenColumn[] {
   return cols.map((c) => (EDITABLE_DETAIL_DATE_FIELDS.has(c.dataField) ? { ...c, cellType: 0 } : c));
 }
