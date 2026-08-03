@@ -53,15 +53,27 @@ export default function BomHubMgmtPage() {
   // 공유하며, 병렬 호출(order-info+structures)은 같은 토큰을 캡처해 서로를 무효화하지 않는다.
   const reqSeq = useRef(0);
 
+  // 재리뷰 반영 — "지금" 컨텍스트를 가리키는 ref. state는 클로저에 캡처된 클릭 시점 값이라 이후
+  // 변화를 못 보므로, 렌더마다 동기 갱신되는 ref로 reload*가 실행 시점의 최신 컨텍스트를 판별한다
+  // (아래 reloadOrderInfo/reloadStructures/reloadItems 참조).
+  const selectedSpecRef = useRef(selectedSpec);
+  selectedSpecRef.current = selectedSpec;
+  const selectedOrderInfoRef = useRef(selectedOrderInfo);
+  selectedOrderInfoRef.current = selectedOrderInfo;
+
   // ── 마스터 조회 ─────────────────────────────────────────────────────────
   const searchSpecs = () => {
     if (!bizUnit) return;
+    const seq = ++reqSeq.current; // 연속 검색(빠른 재입력) 시 늦게 도착한 이전 검색 결과 폐기(mrp:67-85 동형)
     setSpecsLoading(true); setSpecsError(null);
     fetch(`/api/bom-hub-mgmt/specs?bizUnit=${bizUnit}`)
       .then((r) => r.json())
-      .then((j) => { if (j.ok) setSpecs(j.data.rows); else setSpecsError(j.error); })
-      .catch(() => setSpecsError('마스터 조회 실패'))
-      .finally(() => setSpecsLoading(false));
+      .then((j) => {
+        if (seq !== reqSeq.current) return;
+        if (j.ok) setSpecs(j.data.rows); else setSpecsError(j.error);
+      })
+      .catch(() => { if (seq === reqSeq.current) setSpecsError('마스터 조회 실패'); })
+      .finally(() => { if (seq === reqSeq.current) setSpecsLoading(false); });
   };
 
   // ── SS1 로드 (병렬: order-info + structures, 호출측이 공유 토큰 seq를 캡처해 전달) ─────────
@@ -249,11 +261,30 @@ export default function BomHubMgmtPage() {
     return out;
   }
 
-  // 저장 후 재조회도 새 토큰을 발급한다 — 재조회 도중 사용자가 다른 행으로 옮겨가 있으면
-  // 그 사이 남은 구 컨텍스트 응답이 최신 상태를 덮어쓰지 않게(동일 가드 규율).
-  const reloadOrderInfo = async () => { if (selectedSpec) loadOrderInfo(selectedSpec, ++reqSeq.current); };
-  const reloadStructures = async () => { if (selectedSpec) loadStructures(selectedSpec, ++reqSeq.current); };
-  const reloadItems = async () => { if (selectedSpec && selectedOrderInfo) loadItems(selectedSpec, selectedOrderInfo, ++reqSeq.current); };
+  // 저장 후 재조회 — 재리뷰 지적 반영: doWrite의 POST가 대기하는 동안 사용자가 다른 사양/행으로
+  // 이동했을 수 있다. reload*는 클릭 시점 클로저(selectedSpec/selectedOrderInfo)로 "무엇을" 다시
+  // 불러올지 알지만, 그걸 그대로 재조회해 새 토큰을 발급하면 그 응답이 "가장 최신 토큰"이 되어
+  // 화면에 이미 표시 중인 새 컨텍스트를 덮어쓴다(reqSeq 가드만으로는 stale write가 항상 이긴다).
+  // 그래서 실행 시점에 selected*Ref(렌더마다 동기 갱신되는 "지금" 값)와 클로저 값을 대조해, 그 사이
+  // 사용자가 다른 컨텍스트로 옮겨갔으면 재조회 자체를 건너뛴다.
+  const reloadOrderInfo = async () => {
+    if (!selectedSpec) return;
+    const cur = selectedSpecRef.current;
+    if (!cur || cur.BizUnit !== selectedSpec.BizUnit || cur.SpecSeq !== selectedSpec.SpecSeq) return; // 그 사이 다른 사양으로 이동 — 스킵
+    loadOrderInfo(selectedSpec, ++reqSeq.current);
+  };
+  const reloadStructures = async () => {
+    if (!selectedSpec) return;
+    const cur = selectedSpecRef.current;
+    if (!cur || cur.BizUnit !== selectedSpec.BizUnit || cur.SpecSeq !== selectedSpec.SpecSeq) return;
+    loadStructures(selectedSpec, ++reqSeq.current);
+  };
+  const reloadItems = async () => {
+    if (!selectedSpec || !selectedOrderInfo) return;
+    const cur = selectedOrderInfoRef.current;
+    if (!cur || cur.OrderInfoSeq !== selectedOrderInfo.OrderInfoSeq) return; // 그 사이 다른 수주정보 행으로 이동 — 스킵
+    loadItems(selectedSpec, selectedOrderInfo, ++reqSeq.current);
+  };
 
   const onOrderInfoSave = async () => {
     const rows = buildOrderInfoSaveRows();
