@@ -2,7 +2,7 @@
 // →SS2(공정품번) 3단 드릴 + 편집·저장. 조회 5종은 T3(lib/bomHubMgmt.mjs 경유 API), 쓰기 4계열은
 // T5(POST /api/bom-hub-mgmt/write, 게이트 BOMHUB_MGMT_WRITE_ENABLED 기본 OFF)를 그대로 소비한다.
 // 설계 정본: docs/superpowers/specs/2026-08-03-bomhub-mgmt-web-design.md
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Head from 'next/head';
 import styles from './BomHubMgmt.module.css';
 import MasterPane from './MasterPane';
@@ -48,6 +48,11 @@ export default function BomHubMgmtPage() {
   const [busy, setBusy] = useState(false);
   const [ebomTarget, setEbomTarget] = useState(null);
 
+  // 드릴 요청 시퀀스 토큰(bom-hub-mrp/index.js:40 정본 패턴 이식) — 마스터 A→B 연속 클릭처럼 늦게
+  // 도착한 이전 컨텍스트 응답이 최신 상태를 덮어쓰지 못하게 한다. order-info/structures/items 3종이
+  // 공유하며, 병렬 호출(order-info+structures)은 같은 토큰을 캡처해 서로를 무효화하지 않는다.
+  const reqSeq = useRef(0);
+
   // ── 마스터 조회 ─────────────────────────────────────────────────────────
   const searchSpecs = () => {
     if (!bizUnit) return;
@@ -59,38 +64,48 @@ export default function BomHubMgmtPage() {
       .finally(() => setSpecsLoading(false));
   };
 
-  // ── SS1 로드 (병렬: order-info + structures) ───────────────────────────
-  const loadOrderInfo = (spec) => {
+  // ── SS1 로드 (병렬: order-info + structures, 호출측이 공유 토큰 seq를 캡처해 전달) ─────────
+  const loadOrderInfo = (spec, seq) => {
     setOrderInfoLoading(true); setOrderInfoError(null);
     fetch(`/api/bom-hub-mgmt/order-info?bizUnit=${spec.BizUnit}&specSeq=${spec.SpecSeq}`)
       .then((r) => r.json())
-      .then((j) => { if (j.ok) setOrderInfoRows(j.data.rows); else setOrderInfoError(j.error); })
-      .catch(() => setOrderInfoError('수주정보 조회 실패'))
-      .finally(() => setOrderInfoLoading(false));
+      .then((j) => {
+        if (seq !== reqSeq.current) return; // 뒤늦은 이전 응답 폐기
+        if (j.ok) setOrderInfoRows(j.data.rows); else setOrderInfoError(j.error);
+      })
+      .catch(() => { if (seq === reqSeq.current) setOrderInfoError('수주정보 조회 실패'); })
+      .finally(() => { if (seq === reqSeq.current) setOrderInfoLoading(false); });
   };
-  const loadStructures = (spec) => {
+  const loadStructures = (spec, seq) => {
     setStructureLoading(true); setStructureError(null);
     fetch(`/api/bom-hub-mgmt/structures?bizUnit=${spec.BizUnit}&specSeq=${spec.SpecSeq}`)
       .then((r) => r.json())
-      .then((j) => { if (j.ok) setStructureRows(j.data.rows); else setStructureError(j.error); })
-      .catch(() => setStructureError('사양구조 조회 실패'))
-      .finally(() => setStructureLoading(false));
+      .then((j) => {
+        if (seq !== reqSeq.current) return;
+        if (j.ok) setStructureRows(j.data.rows); else setStructureError(j.error);
+      })
+      .catch(() => { if (seq === reqSeq.current) setStructureError('사양구조 조회 실패'); })
+      .finally(() => { if (seq === reqSeq.current) setStructureLoading(false); });
   };
 
-  const loadItems = (spec, orderRow) => {
+  const loadItems = (spec, orderRow, seq) => {
     setItemLoading(true); setItemError(null);
     const q = new URLSearchParams({
       bizUnit: String(spec.BizUnit), specSeq: String(spec.SpecSeq), orderInfoSeq: String(orderRow.OrderInfoSeq),
     });
     fetch(`/api/bom-hub-mgmt/items?${q}`)
       .then((r) => r.json())
-      .then((j) => { if (j.ok) setItemRows(j.data.rows); else setItemError(j.error); })
-      .catch(() => setItemError('공정품번 조회 실패'))
-      .finally(() => setItemLoading(false));
+      .then((j) => {
+        if (seq !== reqSeq.current) return;
+        if (j.ok) setItemRows(j.data.rows); else setItemError(j.error);
+      })
+      .catch(() => { if (seq === reqSeq.current) setItemError('공정품번 조회 실패'); })
+      .finally(() => { if (seq === reqSeq.current) setItemLoading(false); });
   };
 
   // ── 드릴 핸들러 ─────────────────────────────────────────────────────────
   const onSelectSpec = (spec) => {
+    const seq = ++reqSeq.current; // 새 컨텍스트 — 이전 진행 중이던 order-info/structures/items 요청 전부 무효화
     setSelectedSpec(spec);
     setOrderInfoRows(null); setOrderInfoError(null);
     setOrderInfoEdits(new Map()); setOrderInfoChecks(new Set()); setOrderInfoAddedRows([]);
@@ -98,15 +113,16 @@ export default function BomHubMgmtPage() {
     setSelectedOrderInfo(null);
     setItemRows(null); setItemError(null); setItemEdits(new Map()); setCommentEdits(new Map());
     setEbomTarget(null);
-    loadOrderInfo(spec);
-    loadStructures(spec);
+    loadOrderInfo(spec, seq);
+    loadStructures(spec, seq);
   };
 
   const onOrderInfoRowClick = (row) => {
+    const seq = ++reqSeq.current; // 새 컨텍스트 — 이전 items 요청(및 뒤늦게 남아있던 SS1 요청) 무효화
     setSelectedOrderInfo(row);
     setItemEdits(new Map()); setCommentEdits(new Map()); setEbomTarget(null);
     setItemRows(null); setItemError(null);
-    loadItems(selectedSpec, row);
+    loadItems(selectedSpec, row, seq);
   };
 
   // ── SS1 수주정보 편집 ───────────────────────────────────────────────────
@@ -233,15 +249,19 @@ export default function BomHubMgmtPage() {
     return out;
   }
 
-  const reloadOrderInfo = async () => { if (selectedSpec) loadOrderInfo(selectedSpec); };
-  const reloadStructures = async () => { if (selectedSpec) loadStructures(selectedSpec); };
-  const reloadItems = async () => { if (selectedSpec && selectedOrderInfo) loadItems(selectedSpec, selectedOrderInfo); };
+  // 저장 후 재조회도 새 토큰을 발급한다 — 재조회 도중 사용자가 다른 행으로 옮겨가 있으면
+  // 그 사이 남은 구 컨텍스트 응답이 최신 상태를 덮어쓰지 않게(동일 가드 규율).
+  const reloadOrderInfo = async () => { if (selectedSpec) loadOrderInfo(selectedSpec, ++reqSeq.current); };
+  const reloadStructures = async () => { if (selectedSpec) loadStructures(selectedSpec, ++reqSeq.current); };
+  const reloadItems = async () => { if (selectedSpec && selectedOrderInfo) loadItems(selectedSpec, selectedOrderInfo, ++reqSeq.current); };
 
   const onOrderInfoSave = async () => {
     const rows = buildOrderInfoSaveRows();
     if (rows.length === 0) return;
     const delCount = rows.filter((r) => r.WorkingTag === 'D').length;
     if (!window.confirm(`수주정보 저장 — ${rows.length}건${delCount ? ` (삭제 ${delCount}건 포함)` : ''}\n진행할까요?`)) return;
+    // 삭제 포함 시 사양구조삭제와 동일한 2단 확인(비가역 작업 관행) — 1단은 위 변경 요약, 2단은 삭제 전용 재확인.
+    if (delCount > 0 && !window.confirm(`삭제 ${delCount}건 포함 — 정말 저장하시겠습니까?`)) return;
     const ok = await doWrite('orderInfoSave', rows, reloadOrderInfo);
     if (ok) {
       setOrderInfoEdits(new Map()); setOrderInfoChecks(new Set()); setOrderInfoAddedRows([]);
