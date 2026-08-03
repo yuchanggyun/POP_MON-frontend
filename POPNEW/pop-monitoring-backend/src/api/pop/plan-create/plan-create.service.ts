@@ -4,6 +4,8 @@ import { MetaCrudExecutor, WriteChainResult } from '../meta-crud/meta-crud.execu
 import { PLAN_CREATE_REGISTRY } from './plan-create.registry';
 import { PlanCreateRepository } from './plan-create.repository';
 import { validateSavePlanRows } from './dto/save-plan.dto';
+import { validateBatchRows } from './dto/batch.dto';
+import { validateShiftRows } from './dto/shift.dto';
 
 export interface ListQuery {
   factUnit: number; srtDate: string; endDate: string;
@@ -11,6 +13,7 @@ export interface ListQuery {
 }
 export interface SaveBody { rows?: unknown; }
 export interface SavePlanResult { ok: boolean; result: WriteChainResult | null; mintedPoPProcSeq: number | null; }
+export interface SaveResult { ok: boolean; result: WriteChainResult | null; }
 
 @Injectable()
 export class PlanCreateService {
@@ -63,6 +66,43 @@ export class PlanCreateService {
       ? Number(result.rows.find((r) => Number(r.PoPProcSeq) > 0)?.PoPProcSeq ?? 0) || null
       : null;
     return { ok: result.ok, result, mintedPoPProcSeq: minted };
+  }
+
+  /** 일괄계획저장 — 서버 생성형(입력 N계획 ≠ 출력 N×공정행). 프론트는 성공 후 반드시 재조회+재드릴. */
+  async saveAll(body: SaveBody): Promise<SaveResult> {
+    this.assertWriteEnabled();
+    const rows = validateBatchRows(body?.rows ?? [], 'A');
+    if (rows.length === 0) return { ok: true, result: null };
+    const result = await this.executor.execWriteChain(
+      PLAN_CREATE_REGISTRY, 'saveAll', rows as unknown as Record<string, unknown>[], this.writeUserSeq());
+    return { ok: result.ok, result };
+  }
+  /** 일괄계획삭제 — 같은 체인 WorkingTag='D'. 실적 시 AllCheck Status 1044 → ok:false(메시지 전달). */
+  async deleteAll(body: SaveBody): Promise<SaveResult> {
+    this.assertWriteEnabled();
+    const rows = validateBatchRows(body?.rows ?? [], 'D');
+    if (rows.length === 0) return { ok: true, result: null };
+    const result = await this.executor.execWriteChain(
+      PLAN_CREATE_REGISTRY, 'saveAll', rows as unknown as Record<string, unknown>[], this.writeUserSeq());
+    return { ok: result.ok, result };
+  }
+  /** ★direct — 일괄일정변경(계획 전체 시프트). */
+  async shiftAll(body: SaveBody): Promise<SaveResult> {
+    this.assertWriteEnabled();
+    const rows = validateShiftRows(body?.rows ?? [], 'DB1');
+    if (rows.length === 0) return { ok: true, result: null };
+    const result = await this.executor.execWriteChain(
+      PLAN_CREATE_REGISTRY, 'shiftAll', rows as unknown as Record<string, unknown>[], this.writeUserSeq());
+    return { ok: result.ok, result };
+  }
+  /** ★direct — 개별일정변경(선택 공정행만). */
+  async shiftProc(body: SaveBody): Promise<SaveResult> {
+    this.assertWriteEnabled();
+    const rows = validateShiftRows(body?.rows ?? [], 'DB2');
+    if (rows.length === 0) return { ok: true, result: null };
+    const result = await this.executor.execWriteChain(
+      PLAN_CREATE_REGISTRY, 'shiftProc', rows as unknown as Record<string, unknown>[], this.writeUserSeq());
+    return { ok: result.ok, result };
   }
 
   private assertWriteEnabled(): void {

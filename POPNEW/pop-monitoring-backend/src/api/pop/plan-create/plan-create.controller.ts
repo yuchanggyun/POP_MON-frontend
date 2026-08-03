@@ -11,8 +11,8 @@ function ymd(d: Date): string {
 const YMD_RE = /^\d{8}$/;
 
 /**
- * 화면9(2003590) — GET 조회 4엔드포인트 + POST /save-plan(Task 3). 나머지 POST 쓰기
- * 4종(saveAll/deleteAll/shiftAll/shiftProc)은 Task 4에서 추가한다.
+ * 화면9(2003590) — GET 조회 4엔드포인트 + POST 쓰기 5종(save-plan/Task 3,
+ * save-all·delete-all·shift-all·shift-proc/Task 4).
  */
 @Controller('/api/pop/plan/create')
 export class PlanCreateController {
@@ -65,4 +65,20 @@ export class PlanCreateController {
   @Post('/save-plan')
   @UseGuards(PopSessionGuard)
   savePlan(@Body() body: SaveBody) { return this.service.savePlan(body); }
+
+  @Post('/save-all')
+  @UseGuards(PopSessionGuard)
+  saveAll(@Body() body: SaveBody) { return this.service.saveAll(body); }
+
+  @Post('/delete-all')
+  @UseGuards(PopSessionGuard)
+  deleteAll(@Body() body: SaveBody) { return this.service.deleteAll(body); }
+
+  @Post('/shift-all')
+  @UseGuards(PopSessionGuard)
+  shiftAll(@Body() body: SaveBody) { return this.service.shiftAll(body); }
+
+  @Post('/shift-proc')
+  @UseGuards(PopSessionGuard)
+  shiftProc(@Body() body: SaveBody) { return this.service.shiftProc(body); }
 }

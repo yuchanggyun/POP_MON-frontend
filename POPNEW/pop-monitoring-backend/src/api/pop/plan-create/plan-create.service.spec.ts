@@ -61,3 +61,108 @@ describe('PlanCreateService.savePlan', () => {
     expect(res.mintedPoPProcSeq).toBeNull();
   });
 });
+
+const NEW_BATCH_ROW = { PoPProcSeq: 0, ProdPlanSeq: 100, TemplateSeq: 5, ProcSrtDate: '20260803' };
+const OLD_BATCH_ROW = { ...NEW_BATCH_ROW, PoPProcSeq: 900 };
+const SHIFT_ALL_ROW = { PoPProcSeq: 900, ProdPlanSeq: 100, AddDate: 3 };
+const SHIFT_PROC_ROW = { ...SHIFT_ALL_ROW, PoPProcSerl: 2, ProcTypeSeq: 7 };
+
+describe('PlanCreateService.saveAll', () => {
+  it('게이트 미개방이면 403 (실행기 호출 0)', async () => {
+    const { executor, calls } = makeExecutor();
+    const svc = new PlanCreateService(executor, repo, config(undefined));
+    await expect(svc.saveAll({ rows: [NEW_BATCH_ROW] })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('게이트 개방 + rows:[] → 실행기 미호출 + ok:true(빈 저장)', async () => {
+    const { executor, calls } = makeExecutor();
+    const svc = new PlanCreateService(executor, repo, config('true'));
+    const res = await svc.saveAll({ rows: [] });
+    expect(res).toEqual({ ok: true, result: null });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('게이트 개방 + 정상행 → execWriteChain(saveAll, …) 호출', async () => {
+    const { executor, calls } = makeExecutor({ ok: true, rows: [] });
+    const svc = new PlanCreateService(executor, repo, config('true'));
+    const res = await svc.saveAll({ rows: [NEW_BATCH_ROW] });
+    expect(calls.map((c) => c.key)).toEqual(['saveAll']);
+    expect(res.ok).toBe(true);
+  });
+});
+
+describe('PlanCreateService.deleteAll', () => {
+  it('게이트 미개방이면 403 (실행기 호출 0)', async () => {
+    const { executor, calls } = makeExecutor();
+    const svc = new PlanCreateService(executor, repo, config(undefined));
+    await expect(svc.deleteAll({ rows: [OLD_BATCH_ROW] })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('게이트 개방 + rows:[] → 실행기 미호출 + ok:true(빈 저장)', async () => {
+    const { executor, calls } = makeExecutor();
+    const svc = new PlanCreateService(executor, repo, config('true'));
+    const res = await svc.deleteAll({ rows: [] });
+    expect(res).toEqual({ ok: true, result: null });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("게이트 개방 + 정상행 → execWriteChain이 'saveAll' 체인 키로 호출됨(전용 체인 없음 — 설계상 재사용)", async () => {
+    const { executor, calls } = makeExecutor({ ok: true, rows: [] });
+    const svc = new PlanCreateService(executor, repo, config('true'));
+    const res = await svc.deleteAll({ rows: [OLD_BATCH_ROW] });
+    expect(calls.map((c) => c.key)).toEqual(['saveAll']);
+    expect(res.ok).toBe(true);
+  });
+});
+
+describe('PlanCreateService.shiftAll', () => {
+  it('게이트 미개방이면 403 (실행기 호출 0)', async () => {
+    const { executor, calls } = makeExecutor();
+    const svc = new PlanCreateService(executor, repo, config(undefined));
+    await expect(svc.shiftAll({ rows: [SHIFT_ALL_ROW] })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('게이트 개방 + rows:[] → 실행기 미호출 + ok:true(빈 저장)', async () => {
+    const { executor, calls } = makeExecutor();
+    const svc = new PlanCreateService(executor, repo, config('true'));
+    const res = await svc.shiftAll({ rows: [] });
+    expect(res).toEqual({ ok: true, result: null });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('게이트 개방 + 정상행 → execWriteChain(shiftAll, …) 호출', async () => {
+    const { executor, calls } = makeExecutor({ ok: true, rows: [] });
+    const svc = new PlanCreateService(executor, repo, config('true'));
+    const res = await svc.shiftAll({ rows: [SHIFT_ALL_ROW] });
+    expect(calls.map((c) => c.key)).toEqual(['shiftAll']);
+    expect(res.ok).toBe(true);
+  });
+});
+
+describe('PlanCreateService.shiftProc', () => {
+  it('게이트 미개방이면 403 (실행기 호출 0)', async () => {
+    const { executor, calls } = makeExecutor();
+    const svc = new PlanCreateService(executor, repo, config(undefined));
+    await expect(svc.shiftProc({ rows: [SHIFT_PROC_ROW] })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('게이트 개방 + rows:[] → 실행기 미호출 + ok:true(빈 저장)', async () => {
+    const { executor, calls } = makeExecutor();
+    const svc = new PlanCreateService(executor, repo, config('true'));
+    const res = await svc.shiftProc({ rows: [] });
+    expect(res).toEqual({ ok: true, result: null });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('게이트 개방 + 정상행 → execWriteChain(shiftProc, …) 호출', async () => {
+    const { executor, calls } = makeExecutor({ ok: true, rows: [] });
+    const svc = new PlanCreateService(executor, repo, config('true'));
+    const res = await svc.shiftProc({ rows: [SHIFT_PROC_ROW] });
+    expect(calls.map((c) => c.key)).toEqual(['shiftProc']);
+    expect(res.ok).toBe(true);
+  });
+});
