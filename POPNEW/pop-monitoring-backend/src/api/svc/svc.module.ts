@@ -15,10 +15,12 @@ import { SvcProcessCostInquiryModule } from './process-cost-inquiry/process-cost
 import { SvcPartsUsageModule } from './parts-usage/parts-usage.module';
 import { SvcRepairResultModule } from './repair-result/repair-result.module';
 import { SvcRepairResultInquiryModule } from './repair-result-inquiry/repair-result-inquiry.module';
+import { SvcLookupModule } from './lookup/lookup.module';
 
 @Module({
   imports: [
     MssqlModule,
+    SvcLookupModule,
     SvcWarrantyPeriodModule,
     SvcShipmentModule,
     SvcShipmentTcModule,
