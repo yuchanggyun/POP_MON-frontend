@@ -21,6 +21,7 @@ import CodeCombo from "../../_components/lookup/CodeCombo";
 import DependentCombo from "../../_components/lookup/DependentCombo";
 import ReceptionMemoTabs, { type MemoTab } from "./ReceptionMemoTabs";
 import NewPartsReplaceTab from "./NewPartsReplaceTab";
+import ReceptionExtraInfoTab, { type ExtraInfoValues } from "./ReceptionExtraInfoTab";
 
 // ── 코드값: SEQ(키) + NAME(표시) 쌍 ──────────────────────────────────────────
 type Code = { seq: number; name: string };
@@ -84,6 +85,19 @@ interface ReceptionForm {
   qcComment: string; // QC QCComment
   branchComment: string; // 지점 BranchComment
   confComment: string; // 결재사유 ConfComment
+  //   추가정보(호기/사양) 단건 — R3. EVDM_TSIASCustRecv 컬럼(DataBlock1 경유 저장).
+  //   ⚠ 저장은 ItemSave(DataBlock2)가 아니라 마스터 Save가 DataBlock1에서 직접 수행(운영 실측).
+  suffName: string; // 부모장비기종명 SuffName (max 10) — SuffSeq2 미저장, CODEHELP 후속
+  hogi: string; // 호기 Hogi (max 50)
+  workOilCapa1: string; // 작동유량 decimal(19,5)
+  workOilCapa2: string; // 작동압력1 decimal(19,5)
+  workPress: string; // 작동압력2 decimal(19,5)
+  accGasPress: string; // ACC가스압력 decimal(19,5)
+  bhCasPress1: string; // BH가스압력1 decimal(19,5)
+  bhCasPress2: string; // BH가스압력2 decimal(19,5)
+  reliefPress: string; // 릴리프압력 decimal(19,5)
+  useTime: string; // 사용시간 nchar(8)→max 4
+  zipCD: string; // ZipCD nchar(16)→max 8
 }
 
 const EMPTY_FORM: ReceptionForm = {
@@ -135,6 +149,17 @@ const EMPTY_FORM: ReceptionForm = {
   qcComment: "",
   branchComment: "",
   confComment: "",
+  suffName: "",
+  hogi: "",
+  workOilCapa1: "",
+  workOilCapa2: "",
+  workPress: "",
+  accGasPress: "",
+  bhCasPress1: "",
+  bhCasPress2: "",
+  reliefPress: "",
+  useTime: "",
+  zipCD: "",
 };
 
 // ── 메모탭 정의 (키=폼 컬럼명, 라벨=화면 표기) ──────────────────────────────
@@ -204,6 +229,10 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
 
   // 메모(textarea) 공통 — 탭 key = 폼 컬럼명. 상위 폼 상태에 반영.
   const onMemoChange = (key: string, value: string) =>
+    setForm((f) => ({ ...f, [key]: value }));
+
+  // 추가정보(호기/사양) 단건 — 탭 key = 폼 컬럼명(camel). 상위 폼 상태에 반영. R3.
+  const onExtraChange = (key: keyof ExtraInfoValues, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
   // 품목 선택 — extra(itemNo/itemName/spec) 자동채움 + 종속된 기종/Lot 초기화
@@ -457,7 +486,13 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
                     ? "border-[#c3cedb] bg-white text-[#1e5fb4]"
                     : "border-[#d8e0e9] bg-[#eef3f8] text-[#5b6b7c] hover:text-[#26324a]")
                 }
-                title={t === "신품교체" ? "신품교체 메모" : "R3~R4에서 구현"}
+                title={
+                  t === "신품교체"
+                    ? "신품교체 메모"
+                    : t === "추가정보"
+                      ? "호기/사양 단건"
+                      : "R4에서 구현"
+                }
               >
                 {t}
               </button>
@@ -465,7 +500,24 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
           })}
         </div>
         <div className="rounded-b-[3px] rounded-tr-[3px] border border-[#d8e0e9] bg-white px-3 py-3">
-          {bottomTab === "신품교체" ? (
+          {bottomTab === "추가정보" ? (
+            <ReceptionExtraInfoTab
+              values={{
+                suffName: form.suffName,
+                hogi: form.hogi,
+                workOilCapa1: form.workOilCapa1,
+                workOilCapa2: form.workOilCapa2,
+                workPress: form.workPress,
+                accGasPress: form.accGasPress,
+                bhCasPress1: form.bhCasPress1,
+                bhCasPress2: form.bhCasPress2,
+                reliefPress: form.reliefPress,
+                useTime: form.useTime,
+                zipCD: form.zipCD,
+              }}
+              onChange={onExtraChange}
+            />
+          ) : bottomTab === "신품교체" ? (
             <NewPartsReplaceTab
               values={{
                 researchComment: form.researchComment,
@@ -477,7 +529,7 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
             />
           ) : (
             <div className="py-4 text-center text-[12px] text-[#9aa6b2]">
-              {bottomTab} — R3~R4에서 구현
+              {bottomTab} — R4에서 구현
             </div>
           )}
         </div>
