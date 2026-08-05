@@ -11,8 +11,10 @@
 // ⚠ 범위 경계
 //   - 저장 배선(Check→Save→ItemSave 3단, EXEC 위임)은 R5. 여기서는 폼 상태만 관리하고
 //     '저장' 버튼은 자리만(비활성) 둔다.
-//   - 하단 탭 6개(추가정보/첨부/판매이력/출고요청부품/신품교체/딜러부품)와 마스터 메모탭 3
-//     (비고/현상/점검)은 R2~R4. 여기서는 자리(placeholder)만 확보한다.
+//   - 하단 탭 6개(추가정보 R3 / 첨부·판매이력·출고요청부품·딜러부품 R4 / 신품교체 R2)와
+//     마스터 메모탭 3(비고/현상/점검 R2)은 각 태스크에서 배선. R4 입력 그리드 2종(출고요청/
+//     딜러요청)은 저장 계약 미확정으로 UI+상태까지만(저장 R5), 판매이력·첨부는 데이터소스/
+//     업로드 백엔드 미확정으로 UI만(각 탭 컴포넌트 concern 참조).
 //   - 사업부문 BizUnit 은 `_TDABizUnit`(minor 아님)이라 F lookup/combo 미지원 → 후속으로
 //     비활성 표기(추측 배선 금지, 보고 concern 참조).
 import { useEffect, useState } from "react";
@@ -22,6 +24,10 @@ import DependentCombo from "../../_components/lookup/DependentCombo";
 import ReceptionMemoTabs, { type MemoTab } from "./ReceptionMemoTabs";
 import NewPartsReplaceTab from "./NewPartsReplaceTab";
 import ReceptionExtraInfoTab, { type ExtraInfoValues } from "./ReceptionExtraInfoTab";
+import SalesHistoryTab from "./SalesHistoryTab";
+import ShipReqPartsTab, { type ShipReqPartRow } from "./ShipReqPartsTab";
+import DealerReqPartsTab, { type DealerReqPartRow } from "./DealerReqPartsTab";
+import ReceptionAttachTab from "./ReceptionAttachTab";
 
 // ── 코드값: SEQ(키) + NAME(표시) 쌍 ──────────────────────────────────────────
 type Code = { seq: number; name: string };
@@ -192,7 +198,7 @@ function todayIso(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-// 하단 탭 6 — R2 는 "신품교체"만 기능화, 나머지는 자리(R3~R4)
+// 하단 탭 6 — R2 신품교체 · R3 추가정보 · R4 판매이력조회/출고요청부품/딜러요청부품/첨부파일
 const BOTTOM_TABS = [
   "추가정보",
   "첨부파일관리",
@@ -205,6 +211,10 @@ const BOTTOM_TABS = [
 export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
   const [form, setForm] = useState<ReceptionForm>(EMPTY_FORM);
   const [bottomTab, setBottomTab] = useState<string>("신품교체");
+  // R4 입력 그리드 — UI+상태만(저장 미연결, R5 이월). DataBlock1(마스터폼)과 별개의
+  // (미확정) DataBlock 이므로 ReceptionForm 이 아니라 독립 상태로 둔다. 탭 전환에도 보존.
+  const [shipReqRows, setShipReqRows] = useState<ShipReqPartRow[]>([]);
+  const [dealerReqRows, setDealerReqRows] = useState<DealerReqPartRow[]>([]);
 
   // RecvDate 당일 기본 — 서버/클라이언트 시각차로 인한 hydration 불일치를 피하려면
   // 클라이언트 마운트 후에만 today 를 넣어야 한다(초기 HTML엔 빈 값). 이 규칙(effect 내 setState)
@@ -491,7 +501,11 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
                     ? "신품교체 메모"
                     : t === "추가정보"
                       ? "호기/사양 단건"
-                      : "R4에서 구현"
+                      : t === "판매이력조회"
+                        ? "조회 전용(데이터소스 미확정)"
+                        : t === "첨부파일관리"
+                          ? "파일첨부(업로드 백엔드 미배선)"
+                          : "입력 그리드(저장 R5 이월)"
                 }
               >
                 {t}
@@ -527,9 +541,17 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
               }}
               onChange={onMemoChange}
             />
+          ) : bottomTab === "판매이력조회" ? (
+            <SalesHistoryTab />
+          ) : bottomTab === "출고요청부품" ? (
+            <ShipReqPartsTab rows={shipReqRows} onChange={setShipReqRows} />
+          ) : bottomTab === "딜러요청부품" ? (
+            <DealerReqPartsTab rows={dealerReqRows} onChange={setDealerReqRows} />
+          ) : bottomTab === "첨부파일관리" ? (
+            <ReceptionAttachTab />
           ) : (
             <div className="py-4 text-center text-[12px] text-[#9aa6b2]">
-              {bottomTab} — R4에서 구현
+              {bottomTab}
             </div>
           )}
         </div>
