@@ -30,6 +30,24 @@ export class SvcReceptionController {
   }
 
   /**
+   * 판매이력 탭 조회 — evdm_SSIASCustRecvItemSalesQuery(DML-0 실측, 조회 전용).
+   * ⚠ 라우트 순서: 정적 경로를 루트 @Get 보다 뒤에 둬도 Nest 는 경로 문자열로 구분하므로
+   * 충돌 없음(둘 다 GET 이나 경로가 다름).
+   */
+  @Get('/sales-history')
+  @ApiOperation({ summary: '판매이력 탭 조회 (SerialNo/LotNo/BizUnit 기준)' })
+  salesHistory(@Query() query: Record<string, string>) {
+    return this.service.salesHistory(query ?? {});
+  }
+
+  /** 출고요청부품 탭 조회 — EVDM_SSIASCustRecvInOutReqQuery(DML-0 실측, 조회 전용). */
+  @Get('/inout-req')
+  @ApiOperation({ summary: '출고요청부품 탭 조회 (RecvSeq 기준, 조회 전용)' })
+  inOutReq(@Query() query: Record<string, string>) {
+    return this.service.inOutReq(query ?? {});
+  }
+
+  /**
    * 서비스접수 저장 — 화면별 쓰기 게이트(SVC_WRITE_ENABLED_RECEPTION). 미설정 시 403(현행 유지,
    * Task E1). 통과 시 service.save → ReceptionWriteRepository(Task C1, Check→Save 2단 EXEC,
    * evdm_Tr_TSIASCustRecv 트리거로 보증기간행 연쇄 생성)로 위임. ⚠이 태스크에서는 게이트를

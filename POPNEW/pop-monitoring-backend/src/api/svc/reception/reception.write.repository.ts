@@ -97,6 +97,27 @@ const REQUIRED_KEYS = [
   'lotNo',
 ] as const;
 
+/**
+ * 문자 필드 상한 (max_chars, 운영 sys.columns 실측 — 측정: ERP-DB-MAIN / EVDM ·
+ * 2026-08-05 13:41 · READ-ONLY). ⚠ OPENXML 은 초과분을 **예외 없이 잘라 저장**하므로
+ * (db-safety.md nvarchar 함정) DB 도달 전에 400 으로 차단한다.
+ * nvarchar(max) 필드(remark/asState/asCheck/신품교체 메모 4종)는 상한 없음 — 미등재.
+ */
+const MAX_CHARS: Readonly<Record<string, number>> = Object.freeze({
+  reqName: 100,
+  reqCall: 100,
+  serialNo: 20,
+  lotNo: 30,
+  recvName: 100,
+  suffName: 10,
+  hogi: 50,
+  useTime: 4,
+  zipCD: 8,
+  buyerSellDate: 8,
+  failDate: 8,
+  claimedDate: 8,
+});
+
 export interface ReceptionWriteInput {
   // 필수(REQUIRED_KEYS와 1:1 대응)
   custSeq: number;
@@ -152,6 +173,34 @@ export interface ReceptionWriteInput {
   useTime?: string;
   /** ZipCD nchar(16)→max 8chars. */
   zipCD?: string;
+  // ── 마스터 확장 — R5. 운영 Save SP INSERT 컬럼 실측(2026-08-05 db206 READ-ONLY)으로
+  //   DataBlock1→EVDM_TSIASCustRecv 저장이 확인된 필드만 추가. 전부 nullable.
+  //   (InvoiceDate/AssureDateFr·To/ProcSeq 는 Save SP INSERT 목록에 없어 미저장 → 계약 미포함.)
+  /** ASCheck nvarchar(max) — 점검내용 메모(R2). */
+  asCheck?: string;
+  /** 신품교체 메모 4종 — 전부 nvarchar(max). */
+  researchComment?: string;
+  qcComment?: string;
+  branchComment?: string;
+  confComment?: string;
+  /** 작업점 int (UMinor 2000025). */
+  workProcAreaCd?: number;
+  /** 접수형태 int (UMinor 2000023). */
+  asProcCd?: number;
+  /** 보증형태 int (UMinor 2000098). */
+  umGuarantType?: number;
+  /** BuyerSellDate nchar(8) — YYYYMMDD. */
+  buyerSellDate?: string;
+  /** FailDate nchar(8) — YYYYMMDD(고장일). */
+  failDate?: string;
+  /** ClaimedDate nchar(8) — YYYYMMDD(클레임일). */
+  claimedDate?: string;
+  /** Buyer 거래처 int. */
+  buyerCustSeq?: number;
+  /** 원천 문서 연결 3종 — 전부 int (EVDM_TSIASCustRecv 실측). */
+  inOutType?: number;
+  sourceKeySeq?: number;
+  sourceKeySerl?: number;
   /** 세션 사용자(감사 귀속) — E2 개방 전 수정 FIX2. 미지정 시 0(기존 동작과 동일, 안전 기본값). */
   userSeq?: number;
 }
@@ -172,6 +221,16 @@ export class ReceptionWriteRepository {
     );
     if (missing.length > 0) {
       throw new BadRequestException(`신규접수 필수 필드 누락: ${missing.join(',')}`);
+    }
+    // 문자 상한 검증 — OPENXML 무예외 절단(silent truncation) 사전 차단.
+    const overflow = Object.entries(MAX_CHARS)
+      .filter(([k, max]) => {
+        const v = (input as unknown as Record<string, unknown>)[k];
+        return typeof v === 'string' && v.length > max;
+      })
+      .map(([k, max]) => `${k}(≤${max}자)`);
+    if (overflow.length > 0) {
+      throw new BadRequestException(`입력 길이 초과: ${overflow.join(', ')}`);
     }
 
     const execSp = this.deps.execSp ?? realExecSp;
@@ -229,6 +288,22 @@ export class ReceptionWriteRepository {
         if (input.reliefPress !== undefined) row.ReliefPress = input.reliefPress;
         if (input.useTime !== undefined) row.UseTime = input.useTime;
         if (input.zipCD !== undefined) row.ZipCD = input.zipCD;
+        // 마스터 확장 — R5. Save SP 가 DataBlock1 에서 EVDM_TSIASCustRecv 로 직접 저장(실측).
+        if (input.asCheck !== undefined) row.ASCheck = input.asCheck;
+        if (input.researchComment !== undefined) row.ResearchComment = input.researchComment;
+        if (input.qcComment !== undefined) row.QCComment = input.qcComment;
+        if (input.branchComment !== undefined) row.BranchComment = input.branchComment;
+        if (input.confComment !== undefined) row.ConfComment = input.confComment;
+        if (input.workProcAreaCd !== undefined) row.WorkProcAreaCd = input.workProcAreaCd;
+        if (input.asProcCd !== undefined) row.ASProcCd = input.asProcCd;
+        if (input.umGuarantType !== undefined) row.UMGuarantType = input.umGuarantType;
+        if (input.buyerSellDate !== undefined) row.BuyerSellDate = input.buyerSellDate;
+        if (input.failDate !== undefined) row.FailDate = input.failDate;
+        if (input.claimedDate !== undefined) row.ClaimedDate = input.claimedDate;
+        if (input.buyerCustSeq !== undefined) row.BuyerCustSeq = input.buyerCustSeq;
+        if (input.inOutType !== undefined) row.InOutType = input.inOutType;
+        if (input.sourceKeySeq !== undefined) row.SourceKeySeq = input.sourceKeySeq;
+        if (input.sourceKeySerl !== undefined) row.SourceKeySerl = input.sourceKeySerl;
 
         const mkStdIn = (xml: string) => [
           { name: 'xmlDocument', type: sql.NVarChar(sql.MAX), value: xml },

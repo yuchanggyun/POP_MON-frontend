@@ -163,6 +163,22 @@ export const LOOKUP_ENTRIES: Readonly<Record<string, LookupEntry>> = Object.free
     extra: { custName: 'CustName', custSeq: 'CustSeq' },
     paramDoc: 'Param1=CustSeq',
   },
+  /**
+   * 사업부문 — `_TDABizUnit`은 minor 코드가 아니라 Combo(U/S)Minor 로 못 다룬다(R1 concern).
+   * DML-0 감사: 운영 본문 실측 — 순수 SELECT(_TDABizUnit ⋈ _TDAAccUnit, IsUse='1'), 쓰기 0,
+   * 중첩 EXEC 없음. 측정: ERP-DB-MAIN / EVDM · 2026-08-05 13:44 · READ-ONLY (core.prod_readonly).
+   * ⚠ @CodeHelpSeq 는 SP 본문에서 미사용(분기 없음) — 0 전달. Keyword 는 `LIKE LTRIM(RTRIM(@Keyword))`
+   * 원문 그대로라 서비스 buildKeyword('%kw%'/'%') 규칙과 정합.
+   */
+  bizunit: {
+    sp: '_SCACodeHelpBizUnit',
+    codeHelpSeq: 0, // SP 본문 미사용(실측)
+    defQueryOption: 1, // 1=BizUnitName LIKE (0=BizUnit 코드)
+    seqCol: 'BizUnit',
+    nameCol: 'BizUnitName',
+    extra: { accUnit: 'AccUnit', accUnitName: 'AccUnitName' },
+    paramDoc: "Param1=회계단위(AccUnit) 필터(''=전체)",
+  },
 });
 
 /** 고정콤보 (기타코드) — table U|S → SP. major(=MajorSeq) 는 Param1 로 전달. */

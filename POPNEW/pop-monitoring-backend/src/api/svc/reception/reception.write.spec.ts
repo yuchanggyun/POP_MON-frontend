@@ -113,6 +113,77 @@ describe('ReceptionWriteRepository.write', () => {
     expect(saveXml).not.toContain('<ReliefPress>');
   });
 
+  // R5 — 마스터 확장(메모/신품교체/작업점·접수형태·보증형태/일자/원천연결) DataBlock1 반영 검증.
+  it('R5 확장 필드가 DataBlock1(Save XML)에 실리고, EXEC 는 여전히 Check→Save 2단', async () => {
+    const fakeTx: any = {
+      begin: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      request: () => ({}),
+    };
+    const execSp = jest
+      .fn()
+      .mockResolvedValueOnce({ recordsets: [[{ RecvSeq: 888, RecvNo: 'SI-888', Result: null }]] })
+      .mockResolvedValueOnce({ recordsets: [[]] });
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, {
+      execSp,
+      _mkTx: () => fakeTx,
+    });
+
+    await repo.write(
+      {
+        ...baseInput,
+        asCheck: '점검내용 메모',
+        researchComment: '연구소 의견',
+        qcComment: 'QC 의견',
+        branchComment: '지점 의견',
+        confComment: '결재사유',
+        workProcAreaCd: 2000025001,
+        asProcCd: 2000023001,
+        umGuarantType: 2000098001,
+        buyerSellDate: '20260101',
+        failDate: '20260801',
+        claimedDate: '20260802',
+        buyerCustSeq: 555,
+      },
+      { rollbackOnly: true },
+    );
+
+    expect(execSp.mock.calls.map((c: any) => c[1])).toEqual([
+      'evdm_SSIASCustRecvCheck',
+      'evdm_SSIASCustRecvSave',
+    ]);
+    const saveXml = execSp.mock.calls[1][2].find((i: any) => i.name === 'xmlDocument').value;
+    expect(saveXml).toContain('<ASCheck>점검내용 메모</ASCheck>');
+    expect(saveXml).toContain('<ResearchComment>연구소 의견</ResearchComment>');
+    expect(saveXml).toContain('<QCComment>QC 의견</QCComment>');
+    expect(saveXml).toContain('<BranchComment>지점 의견</BranchComment>');
+    expect(saveXml).toContain('<ConfComment>결재사유</ConfComment>');
+    expect(saveXml).toContain('<WorkProcAreaCd>2000025001</WorkProcAreaCd>');
+    expect(saveXml).toContain('<ASProcCd>2000023001</ASProcCd>');
+    expect(saveXml).toContain('<UMGuarantType>2000098001</UMGuarantType>');
+    expect(saveXml).toContain('<BuyerSellDate>20260101</BuyerSellDate>');
+    expect(saveXml).toContain('<FailDate>20260801</FailDate>');
+    expect(saveXml).toContain('<ClaimedDate>20260802</ClaimedDate>');
+    expect(saveXml).toContain('<BuyerCustSeq>555</BuyerCustSeq>');
+    // 미지정 원천연결 필드는 생략(임시테이블 NULL → nullable 안전)
+    expect(saveXml).not.toContain('<SourceKeySeq>');
+  });
+
+  // R5 — 문자 상한(운영 max_chars 실측) 초과는 OPENXML 무예외 절단 전에 400 으로 차단.
+  it('max_chars 초과(serialNo 21자) 시 트랜잭션 진입 전 즉시 throw, execSp 미호출', async () => {
+    const execSp = jest.fn();
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, {
+      execSp,
+      _mkTx: () => ({}) as any,
+    });
+
+    await expect(
+      repo.write({ ...baseInput, serialNo: 'X'.repeat(21) }, {}),
+    ).rejects.toThrow(/입력 길이 초과: serialNo/);
+    expect(execSp).not.toHaveBeenCalled();
+  });
+
   it('Check 차단(Result에 실제 검증 메시지)이면 Save 호출 없이 throw', async () => {
     const fakeTx: any = {
       begin: async () => {},
