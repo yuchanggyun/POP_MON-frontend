@@ -19,6 +19,8 @@ import { useEffect, useState } from "react";
 import CodeHelpInput from "../../_components/lookup/CodeHelpInput";
 import CodeCombo from "../../_components/lookup/CodeCombo";
 import DependentCombo from "../../_components/lookup/DependentCombo";
+import ReceptionMemoTabs, { type MemoTab } from "./ReceptionMemoTabs";
+import NewPartsReplaceTab from "./NewPartsReplaceTab";
 
 // ── 코드값: SEQ(키) + NAME(표시) 쌍 ──────────────────────────────────────────
 type Code = { seq: number; name: string };
@@ -72,6 +74,16 @@ interface ReceptionForm {
   workProcAreaCd: Code; // 작업점
   delvConditionCd: Code; // 인도조건
   asProcCd: Code; // 접수형태
+  // 메모(순수 textarea, DataBlock1 컬럼) — R2
+  //   마스터 메모탭 3
+  remark: string; // 비고 Remark
+  asState: string; // 현상 ASState
+  asCheck: string; // 점검내용 ASCheck
+  //   신품교체 메모탭 4
+  researchComment: string; // 연구소 ResearchComment
+  qcComment: string; // QC QCComment
+  branchComment: string; // 지점 BranchComment
+  confComment: string; // 결재사유 ConfComment
 }
 
 const EMPTY_FORM: ReceptionForm = {
@@ -116,7 +128,21 @@ const EMPTY_FORM: ReceptionForm = {
   workProcAreaCd: EMPTY_CODE,
   delvConditionCd: EMPTY_CODE,
   asProcCd: EMPTY_CODE,
+  remark: "",
+  asState: "",
+  asCheck: "",
+  researchComment: "",
+  qcComment: "",
+  branchComment: "",
+  confComment: "",
 };
+
+// ── 메모탭 정의 (키=폼 컬럼명, 라벨=화면 표기) ──────────────────────────────
+const MASTER_MEMO_TABS: MemoTab[] = [
+  { key: "remark", label: "비고" },
+  { key: "asState", label: "현상" },
+  { key: "asCheck", label: "점검내용" },
+];
 
 // ── UI 상수(기존 Client.tsx 톤과 일치) ───────────────────────────────────────
 const LABEL_CLS = "text-[11px] font-bold text-[#5b6b7c]";
@@ -141,8 +167,19 @@ function todayIso(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+// 하단 탭 6 — R2 는 "신품교체"만 기능화, 나머지는 자리(R3~R4)
+const BOTTOM_TABS = [
+  "추가정보",
+  "첨부파일관리",
+  "판매이력조회",
+  "출고요청부품",
+  "신품교체",
+  "딜러요청부품",
+] as const;
+
 export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
   const [form, setForm] = useState<ReceptionForm>(EMPTY_FORM);
+  const [bottomTab, setBottomTab] = useState<string>("신품교체");
 
   // RecvDate 당일 기본 — 서버/클라이언트 시각차로 인한 hydration 불일치를 피하려면
   // 클라이언트 마운트 후에만 today 를 넣어야 한다(초기 HTML엔 빈 값). 이 규칙(effect 내 setState)
@@ -164,6 +201,10 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
     (key: keyof ReceptionForm) => (seq: number, name: string) => {
       setForm((f) => ({ ...f, [key]: { seq, name } }));
     };
+
+  // 메모(textarea) 공통 — 탭 key = 폼 컬럼명. 상위 폼 상태에 반영.
+  const onMemoChange = (key: string, value: string) =>
+    setForm((f) => ({ ...f, [key]: value }));
 
   // 품목 선택 — extra(itemNo/itemName/spec) 자동채움 + 종속된 기종/Lot 초기화
   const onPickItem = (seq: number, name: string, extra?: Record<string, unknown>) => {
@@ -386,25 +427,60 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
         </Field>
       </div>
 
-      {/* ── 마스터 메모탭 3 (비고/현상/점검) — 자리만(R2) ── */}
-      <div className="mt-4 rounded-[3px] border border-dashed border-[#c9d4e0] bg-[#f8fafc] px-3 py-2 text-[12px] text-[#7c8b9c]">
-        마스터 메모(비고 Remark / 현상 ASState / 점검 ASCheck) — R2에서 구현
+      {/* ── 마스터 메모탭 3 (비고/현상/점검) — R2 ── */}
+      <div className="mt-4">
+        <span className="mb-1 block text-[11px] font-bold text-[#5b6b7c]">메모</span>
+        <ReceptionMemoTabs
+          tabs={MASTER_MEMO_TABS}
+          values={{ remark: form.remark, asState: form.asState, asCheck: form.asCheck }}
+          onChange={onMemoChange}
+          ariaLabel="마스터 메모"
+        />
       </div>
 
-      {/* ── 하단 탭 스트립 6 — 자리만(R2~R4) ── */}
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {["추가정보", "첨부파일관리", "판매이력조회", "출고요청부품", "신품교체", "딜러요청부품"].map((t) => (
-          <span
-            key={t}
-            className="rounded-t-[3px] border border-b-0 border-[#d8e0e9] bg-[#eef3f8] px-3 py-1.5 text-[12px] text-[#7c8b9c]"
-            title="R2~R4에서 구현"
-          >
-            {t}
-          </span>
-        ))}
-      </div>
-      <div className="rounded-b-[3px] rounded-tr-[3px] border border-[#d8e0e9] bg-white px-3 py-4 text-center text-[12px] text-[#9aa6b2]">
-        하단 탭 내용 — R2~R4에서 구현
+      {/* ── 하단 탭 스트립 6 — R2 는 "신품교체"만 기능화, 나머지는 자리(R3~R4) ── */}
+      <div className="mt-4" role="tablist" aria-label="하단 상세 탭">
+        <div className="flex flex-wrap gap-1">
+          {BOTTOM_TABS.map((t) => {
+            const selected = t === bottomTab;
+            return (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setBottomTab(t)}
+                className={
+                  "rounded-t-[3px] border border-b-0 px-3 py-1.5 text-[12px] font-bold " +
+                  (selected
+                    ? "border-[#c3cedb] bg-white text-[#1e5fb4]"
+                    : "border-[#d8e0e9] bg-[#eef3f8] text-[#5b6b7c] hover:text-[#26324a]")
+                }
+                title={t === "신품교체" ? "신품교체 메모" : "R3~R4에서 구현"}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+        <div className="rounded-b-[3px] rounded-tr-[3px] border border-[#d8e0e9] bg-white px-3 py-3">
+          {bottomTab === "신품교체" ? (
+            <NewPartsReplaceTab
+              values={{
+                researchComment: form.researchComment,
+                qcComment: form.qcComment,
+                branchComment: form.branchComment,
+                confComment: form.confComment,
+              }}
+              onChange={onMemoChange}
+            />
+          ) : (
+            <div className="py-4 text-center text-[12px] text-[#9aa6b2]">
+              {bottomTab} — R3~R4에서 구현
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── 저장 버튼 — 자리만(R5에서 Check→Save→ItemSave 3단 배선) ── */}
