@@ -1,12 +1,14 @@
 -- WMS Phase 1a M1 — EVDM_TWMS* 5테이블. add-only, 기존 객체 무변경.
 -- 원복: ddl_m1_rollback.sql (쌍으로 유지)
+IF OBJECT_ID('dbo.EVDM_TWMSLocation','U') IS NULL
+BEGIN
 CREATE TABLE dbo.EVDM_TWMSLocation (
   LocationSeq  int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EVDM_TWMSLocation PRIMARY KEY,
   CompanySeq   int NOT NULL CONSTRAINT DF_TWMSLoc_Company DEFAULT 1,
   WHSeq        int NOT NULL,
   Zone         nvarchar(10) NOT NULL,
   Rack         nvarchar(10) NOT NULL,        -- 렉 2자리 승계 예: '16', '02'
-  Cell         nvarchar(10) NOT NULL DEFAULT '',  -- 열+위치 예: 'A4', 'B01'
+  Cell         nvarchar(10) NOT NULL CONSTRAINT DF_TWMSLoc_Cell DEFAULT '',  -- 열+위치 예: 'A4', 'B01'
   LevelNo      nvarchar(10) NOT NULL CONSTRAINT DF_TWMSLoc_Level DEFAULT '0', -- 단. 생략형 존은 '0'
   LocationCode nvarchar(50) NOT NULL,        -- 조립값 예: '782-A-16A4-1'
   LocationType int NOT NULL CONSTRAINT DF_TWMSLoc_Type DEFAULT 1,   -- 1보관/2피킹/3불량/4STAGE
@@ -18,7 +20,10 @@ CREATE TABLE dbo.EVDM_TWMSLocation (
 );
 CREATE UNIQUE INDEX UX_TWMSLoc_Code ON dbo.EVDM_TWMSLocation(LocationCode);
 CREATE INDEX IX_TWMSLoc_WH ON dbo.EVDM_TWMSLocation(CompanySeq, WHSeq, Status);
+END
 
+IF OBJECT_ID('dbo.EVDM_TWMSStock','U') IS NULL
+BEGIN
 CREATE TABLE dbo.EVDM_TWMSStock (
   StockSeq     int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EVDM_TWMSStock PRIMARY KEY,
   CompanySeq   int NOT NULL CONSTRAINT DF_TWMSStk_Company DEFAULT 1,
@@ -31,7 +36,10 @@ CREATE TABLE dbo.EVDM_TWMSStock (
 );
 CREATE UNIQUE INDEX UX_TWMSStk_Key ON dbo.EVDM_TWMSStock(LocationSeq, ItemSeq, LotNo, SerialNo);
 CREATE INDEX IX_TWMSStk_Item ON dbo.EVDM_TWMSStock(ItemSeq) INCLUDE (LocationSeq, Qty);
+END
 
+IF OBJECT_ID('dbo.EVDM_TWMSTrans','U') IS NULL
+BEGIN
 CREATE TABLE dbo.EVDM_TWMSTrans (
   TransSeq        bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_EVDM_TWMSTrans PRIMARY KEY,
   CompanySeq      int NOT NULL CONSTRAINT DF_TWMSTr_Company DEFAULT 1,
@@ -56,7 +64,10 @@ CREATE UNIQUE INDEX UX_TWMSTr_Req ON dbo.EVDM_TWMSTrans(ClientReqId);
 CREATE INDEX IX_TWMSTr_Item ON dbo.EVDM_TWMSTrans(ItemSeq, WorkDate);
 CREATE INDEX IX_TWMSTr_From ON dbo.EVDM_TWMSTrans(FromLocationSeq) WHERE FromLocationSeq IS NOT NULL;
 CREATE INDEX IX_TWMSTr_To   ON dbo.EVDM_TWMSTrans(ToLocationSeq) WHERE ToLocationSeq IS NOT NULL;
+END
 
+IF OBJECT_ID('dbo.EVDM_TWMSCount','U') IS NULL
+BEGIN
 CREATE TABLE dbo.EVDM_TWMSCount (
   CountSeq     int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EVDM_TWMSCount PRIMARY KEY,
   CompanySeq   int NOT NULL CONSTRAINT DF_TWMSCnt_Company DEFAULT 1,
@@ -69,7 +80,10 @@ CREATE TABLE dbo.EVDM_TWMSCount (
   LastUserSeq  int NOT NULL,
   LastDateTime datetime NOT NULL CONSTRAINT DF_TWMSCnt_LDT DEFAULT GETDATE()
 );
+END
 
+IF OBJECT_ID('dbo.EVDM_TWMSCountItem','U') IS NULL
+BEGIN
 CREATE TABLE dbo.EVDM_TWMSCountItem (
   CountSeq     int NOT NULL,
   LocationSeq  int NOT NULL,
@@ -83,3 +97,4 @@ CREATE TABLE dbo.EVDM_TWMSCountItem (
   CountTime    datetime NULL,
   CONSTRAINT PK_EVDM_TWMSCountItem PRIMARY KEY (CountSeq, LocationSeq, ItemSeq, LotNo, SerialNo)
 );
+END
