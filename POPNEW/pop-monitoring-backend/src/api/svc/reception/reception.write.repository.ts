@@ -41,6 +41,20 @@ const PGM_SEQ = 2000040;
  * 생성하는 3-테이블 연쇄 쓰기다. `evdm_TSIASAssure.LotNo`가 NOT NULL이라 `lotNo`를 필수로
  * 승격했다(REQUIRED_KEYS 참조) — 비우면 트리거 INSERT가 실패해 트랜잭션 전체가 죽는다(실측
  * 확인: "Cannot insert the value NULL into column 'LotNo', table 'EVDM.dbo.evdm_TSIASAssure'").
+ *
+ * ★ R3(호기/사양) 확정 — 2026-08-05 db206 READ-ONLY 재실측(위 07-28 결론을 필드 단위로 확증):
+ *   Save SP `evdm_SSIASCustRecvSave` 의 EVDM_TSIASCustRecv INSERT(WorkingTag='A')·UPDATE
+ *   (WorkingTag='U') 두 분기가 **DataBlock1 에서 직접** SuffName/Hogi/WorkOilCapa1/WorkOilCapa2/
+ *   WorkPress/AccGasPress/BHCasPress1/BHCasPress2/ReliefPress/UseTime/ZipCD 를 쓴다. 그리고
+ *   `_TCAServiceDataBlockSQL(CompanySeq=0,ServiceSeq=2000060,DataBlock1)` SchemaSQL 에 이 11개
+ *   컬럼이 전부 선언돼 있다(그래서 Save SP 가 컴파일/실행됨). 즉 **호기/사양은 DataBlock1 로 저장되며
+ *   3번째 ItemSave EXEC 는 불필요**하다. 오히려 `evdm_SSIASCustRecvItemSave` 는 DataBlock2 를 읽는데
+ *   Hogi 스키마가 등록된 ServiceSeq 는 2000245/246/266/267/270/585 뿐 **2000060 엔 DataBlock2 미등록**
+ *   → @ServiceSeq=2000060 으로 호출하면 temp 에 Status 컬럼이 없어 `Invalid column name 'Status'` 로
+ *   체인이 깨질 위험까지 있다(무해한 no-op 이 아님). 설계 §1.4 의 "ItemSave 3단" 표기는 저장'대상'을
+ *   가리킨 것이지 실행 스텝이 아니며, 실제 재현은 이 파일이 DataBlock1 을 확장하는 방식이다.
+ *   ⚠ SuffSeq2: DataBlock1 스키마엔 있으나 EVDM_TSIASCustRecv·_TSIASCustRecv 어디에도 저장 컬럼이
+ *   없어(실측) 재현 대상에서 제외 — 저장되는 값은 SuffName(표시명)뿐(concern).
  */
 const SERVICE_SEQ = 2000060;
 const COMPANY_SEQ = 1;
@@ -117,6 +131,27 @@ export interface ReceptionWriteInput {
   toolSeq?: number;
   dvPlaceSeq?: number;
   address?: string;
+  // ── 추가정보(호기/사양) — R3. 모두 nullable(EVDM_TSIASCustRecv sys.columns 실측). ──
+  // ⚠ 저장경로: 별도 ItemSave(DataBlock2)가 아니라 **마스터 Save가 DataBlock1에서 직접**
+  //   EVDM_TSIASCustRecv 에 INSERT/UPDATE 한다(evdm_SSIASCustRecvSave 본문 A/U 분기 실측,
+  //   2026-08-05 db206 READ-ONLY). 그래서 아래 필드는 DataBlock1 row 에 실린다. 상세는 클래스 주석.
+  /** SuffName nvarchar(20)→max 10chars. 부모장비기종 '표시명'. SuffSeq2 는 어느 테이블에도
+   *  저장되지 않으므로(EVDM_TSIASCustRecv·_TSIASCustRecv 모두 SuffSeq2 컬럼 없음, 실측) 미포함. */
+  suffName?: string;
+  /** Hogi nvarchar(100)→max 50chars(운영 .206은 이미 50자, 개발71 Phase0에서 확장 동기화됨). */
+  hogi?: string;
+  /** 이하 7종 decimal(19,5). */
+  workOilCapa1?: number; // 작동유량
+  workOilCapa2?: number; // 작동압력1
+  workPress?: number; // 작동압력2
+  accGasPress?: number; // ACC가스압력
+  bhCasPress1?: number; // BH가스압력1
+  bhCasPress2?: number; // BH가스압력2
+  reliefPress?: number; // 릴리프압력
+  /** UseTime nchar(8)→max 4chars. */
+  useTime?: string;
+  /** ZipCD nchar(16)→max 8chars. */
+  zipCD?: string;
   /** 세션 사용자(감사 귀속) — E2 개방 전 수정 FIX2. 미지정 시 0(기존 동작과 동일, 안전 기본값). */
   userSeq?: number;
 }
@@ -181,6 +216,19 @@ export class ReceptionWriteRepository {
         if (input.toolSeq !== undefined) row.ToolSeq = input.toolSeq;
         if (input.dvPlaceSeq !== undefined) row.DVPlaceSeq = input.dvPlaceSeq;
         if (input.address !== undefined) row.Address = input.address;
+        // 추가정보(호기/사양) — R3. DataBlock1 에 실어 Save SP 가 EVDM_TSIASCustRecv 로 저장.
+        // (미지정 필드는 OPENXML 미매핑 → 임시테이블 NULL → 컬럼 nullable 이라 안전.)
+        if (input.suffName !== undefined) row.SuffName = input.suffName;
+        if (input.hogi !== undefined) row.Hogi = input.hogi;
+        if (input.workOilCapa1 !== undefined) row.WorkOilCapa1 = input.workOilCapa1;
+        if (input.workOilCapa2 !== undefined) row.WorkOilCapa2 = input.workOilCapa2;
+        if (input.workPress !== undefined) row.WorkPress = input.workPress;
+        if (input.accGasPress !== undefined) row.AccGasPress = input.accGasPress;
+        if (input.bhCasPress1 !== undefined) row.BHCasPress1 = input.bhCasPress1;
+        if (input.bhCasPress2 !== undefined) row.BHCasPress2 = input.bhCasPress2;
+        if (input.reliefPress !== undefined) row.ReliefPress = input.reliefPress;
+        if (input.useTime !== undefined) row.UseTime = input.useTime;
+        if (input.zipCD !== undefined) row.ZipCD = input.zipCD;
 
         const mkStdIn = (xml: string) => [
           { name: 'xmlDocument', type: sql.NVarChar(sql.MAX), value: xml },

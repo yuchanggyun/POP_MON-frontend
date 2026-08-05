@@ -66,6 +66,53 @@ describe('ReceptionWriteRepository.write', () => {
     expect(seq).toEqual(['rollback']);
   });
 
+  // R3 — 호기/사양(추가정보)은 별도 ItemSave 가 아니라 DataBlock1 로 실려 Save SP 가
+  // EVDM_TSIASCustRecv 에 저장한다(운영 실측). Save/Check XML 에 필드가 실리는지 + 여전히 2단인지 검증.
+  it('호기/사양 필드가 DataBlock1(Check·Save XML)에 실리고, EXEC 는 여전히 Check→Save 2단', async () => {
+    const fakeTx: any = {
+      begin: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      request: () => ({}),
+    };
+    const execSp = jest
+      .fn()
+      .mockResolvedValueOnce({ recordsets: [[{ RecvSeq: 777, RecvNo: 'SI-777', Result: null }]] })
+      .mockResolvedValueOnce({ recordsets: [[]] });
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, {
+      execSp,
+      _mkTx: () => fakeTx,
+    });
+
+    await repo.write(
+      {
+        ...baseInput,
+        suffName: '본체',
+        hogi: 'A-12호기',
+        workOilCapa1: 12.5,
+        accGasPress: 3.2,
+        useTime: '1200',
+        zipCD: '06236',
+      },
+      { rollbackOnly: true },
+    );
+
+    // 여전히 2단(ItemSave 없음)
+    expect(execSp.mock.calls.map((c: any) => c[1])).toEqual([
+      'evdm_SSIASCustRecvCheck',
+      'evdm_SSIASCustRecvSave',
+    ]);
+    const saveXml = execSp.mock.calls[1][2].find((i: any) => i.name === 'xmlDocument').value;
+    expect(saveXml).toContain('<SuffName>본체</SuffName>');
+    expect(saveXml).toContain('<Hogi>A-12호기</Hogi>');
+    expect(saveXml).toContain('<WorkOilCapa1>12.5</WorkOilCapa1>');
+    expect(saveXml).toContain('<AccGasPress>3.2</AccGasPress>');
+    expect(saveXml).toContain('<UseTime>1200</UseTime>');
+    expect(saveXml).toContain('<ZipCD>06236</ZipCD>');
+    // 미지정 숫자 필드는 XML 에서 생략(임시테이블 NULL → 컬럼 nullable 안전)
+    expect(saveXml).not.toContain('<ReliefPress>');
+  });
+
   it('Check 차단(Result에 실제 검증 메시지)이면 Save 호출 없이 throw', async () => {
     const fakeTx: any = {
       begin: async () => {},
