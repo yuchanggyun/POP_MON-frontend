@@ -8,19 +8,22 @@
 //   - 고정 minor 콤보 → <CodeCombo table=U|S major=...>
 //   - F 컴포넌트(커밋 a684871)를 그대로 사용한다(재구현 금지).
 //
-// ⚠ 범위 경계
-//   - 저장 배선(Check→Save→ItemSave 3단, EXEC 위임)은 R5. 여기서는 폼 상태만 관리하고
-//     '저장' 버튼은 자리만(비활성) 둔다.
-//   - 하단 탭 6개(추가정보 R3 / 첨부·판매이력·출고요청부품·딜러부품 R4 / 신품교체 R2)와
-//     마스터 메모탭 3(비고/현상/점검 R2)은 각 태스크에서 배선. R4 입력 그리드 2종(출고요청/
-//     딜러요청)은 저장 계약 미확정으로 UI+상태까지만(저장 R5), 판매이력·첨부는 데이터소스/
-//     업로드 백엔드 미확정으로 UI만(각 탭 컴포넌트 concern 참조).
-//   - 사업부문 BizUnit 은 `_TDABizUnit`(minor 아님)이라 F lookup/combo 미지원 → 후속으로
-//     비활성 표기(추측 배선 금지, 보고 concern 참조).
+// ⚠ 범위 경계 (R5 갱신, 운영 실측 2026-08-05 READ-ONLY)
+//   - 저장 배선: **Check→Save 2단**(마스터+호기/사양+메모/신품교체 전부 DataBlock1) —
+//     saveReception 로 end-to-end 연결 완료. 게이트(SVC_WRITE_ENABLED_RECEPTION) OFF 동안 403.
+//   - 판매이력조회 탭: 원 SP(evdm_SSIASCustRecvItemSalesQuery) 배선 완료(조회 전용).
+//   - 출고요청부품/딜러요청부품 그리드: **원화면(2000040) 138005 스텝 전수에 저장 SP 바인딩이
+//     존재하지 않음**(실측) — 원화면에서도 조회/스테이징 용도라 저장 배선 대상이 아님.
+//     UI+상태 유지(저장 페이로드에 미포함).
+//   - InvoiceDate/보증시작·종료일/ProcSeq 는 운영 Save SP INSERT 목록에 없어(실측) 미저장 —
+//     조회 표시용 입력만 유지하고 저장 페이로드에서 제외한다.
+//   - 사업부문 BizUnit: `_SCACodeHelpBizUnit`(DML-0 실측) lookup 등재 완료 → LookupCombo 배선.
 import { useEffect, useState } from "react";
 import CodeHelpInput from "../../_components/lookup/CodeHelpInput";
 import CodeCombo from "../../_components/lookup/CodeCombo";
 import DependentCombo from "../../_components/lookup/DependentCombo";
+import LookupCombo from "../../_components/lookup/LookupCombo";
+import { saveReception, type ReceptionSaveInput } from "../_lib/api";
 import ReceptionMemoTabs, { type MemoTab } from "./ReceptionMemoTabs";
 import NewPartsReplaceTab from "./NewPartsReplaceTab";
 import ReceptionExtraInfoTab, { type ExtraInfoValues } from "./ReceptionExtraInfoTab";
@@ -55,6 +58,7 @@ interface ReceptionForm {
   sourceKeySerl: string;
   reqName: string;
   reqCall: string;
+  serialNo: string; // 호기(SerialNo) — 신규 접수 필수(_TSIASCustRecv NOT NULL, max 20자)
   // 코드값(코드도움)
   cust: Code;
   buyer: Code;
@@ -74,6 +78,8 @@ interface ReceptionForm {
   ashClass: Code;
   asmClass: Code;
   aslClass: Code;
+  // 사업부문(마스터 lookup — minor 아님, _SCACodeHelpBizUnit)
+  bizUnit: Code;
   // 고정콤보(minor)
   smExpKind: Code; // 내수/수출
   chargeType: Code; // 유무상
@@ -125,6 +131,7 @@ const EMPTY_FORM: ReceptionForm = {
   sourceKeySerl: "",
   reqName: "",
   reqCall: "",
+  serialNo: "",
   cust: EMPTY_CODE,
   buyer: EMPTY_CODE,
   item: EMPTY_CODE,
@@ -142,6 +149,7 @@ const EMPTY_FORM: ReceptionForm = {
   ashClass: EMPTY_CODE,
   asmClass: EMPTY_CODE,
   aslClass: EMPTY_CODE,
+  bizUnit: EMPTY_CODE,
   smExpKind: EMPTY_CODE,
   chargeType: EMPTY_CODE,
   umGuarantType: EMPTY_CODE,
@@ -198,6 +206,118 @@ function todayIso(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+// ── 저장 페이로드 변환 (R5) ──────────────────────────────────────────────────
+// 원 SP 계약(운영 NET-ZERO 실측): 일자 'YYYYMMDD' 8자 / 시간 'HHMM' 4자.
+// <input type=date|time> 값("YYYY-MM-DD"/"HH:MM")에서 구분자를 제거해 변환한다.
+const ymd = (v: string) => v.replaceAll("-", "");
+const hm = (v: string) => v.replace(":", "").slice(0, 4);
+/** 빈 문자열이 아닌 수치 입력만 number 로 (decimal 입력 그리드/압력류) */
+const numOrUndef = (v: string): number | undefined => {
+  const t = v.trim();
+  if (t === "") return undefined;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : undefined;
+};
+const strOrUndef = (v: string): string | undefined => (v.trim() === "" ? undefined : v);
+/** 코드 seq>0 만 전달 (0 = 미선택) */
+const seqOrUndef = (c: Code): number | undefined => (c.seq > 0 ? c.seq : undefined);
+
+/**
+ * 폼 → ReceptionSaveInput. 필수 누락은 사용자 라벨로 모아 에러 반환(백엔드 REQUIRED_KEYS 와
+ * 동일 집합 — 필드명이 아니라 화면 라벨로 안내). lotNo 는 기종/Lot 코드도움의 **name**(문자키
+ * LotNo — F lookup 계약: seqCol=LotSeq, nameCol=LotNo)이다.
+ */
+function buildPayload(form: ReceptionForm): { payload?: ReceptionSaveInput; error?: string } {
+  const missing: string[] = [];
+  const req = (ok: boolean, label: string) => {
+    if (!ok) missing.push(label);
+  };
+  req(form.cust.seq > 0, "거래처");
+  req(form.ashClass.seq > 0, "AS대분류");
+  req(form.asmClass.seq > 0, "AS중분류");
+  req(form.aslClass.seq > 0, "AS소분류");
+  req(form.recvDate !== "", "접수일자");
+  req(form.recvTime !== "", "접수시간");
+  req(form.recvDept.seq > 0, "접수부서");
+  req(form.recvEmp.seq > 0, "접수사원");
+  req(form.reqDate !== "", "요청일자");
+  req(form.reqTime !== "", "요청시간");
+  req(form.reqName.trim() !== "", "요청자");
+  req(form.reqCall.trim() !== "", "연락처");
+  req(form.dept.seq > 0, "담당부서");
+  req(form.emp.seq > 0, "담당사원");
+  req(form.chargeType.seq > 0, "유무상");
+  req(form.item.seq > 0, "품목");
+  req(form.serialNo.trim() !== "", "호기(SerialNo)");
+  req(form.asState.trim() !== "", "현상(ASState)");
+  req(form.bizUnit.seq > 0, "사업부문");
+  req(form.lot.name.trim() !== "", "기종/Lot");
+  if (missing.length > 0) {
+    return { error: `필수 입력 누락: ${missing.join(", ")}` };
+  }
+
+  const payload: ReceptionSaveInput = {
+    custSeq: form.cust.seq,
+    ashClass: form.ashClass.seq,
+    asmClass: form.asmClass.seq,
+    aslClass: form.aslClass.seq,
+    recvDate: ymd(form.recvDate),
+    recvTime: hm(form.recvTime),
+    recvDeptSeq: form.recvDept.seq,
+    recvEmpSeq: form.recvEmp.seq,
+    reqDate: ymd(form.reqDate),
+    reqTime: hm(form.reqTime),
+    reqName: form.reqName.trim(),
+    reqCall: form.reqCall.trim(),
+    deptSeq: form.dept.seq,
+    empSeq: form.emp.seq,
+    chargeType: form.chargeType.seq,
+    itemSeq: form.item.seq,
+    serialNo: form.serialNo.trim(),
+    asState: form.asState,
+    bizUnit: form.bizUnit.seq,
+    lotNo: form.lot.name.trim(),
+    // ── 선택 필드 — 값이 있을 때만 (백엔드가 undefined 는 XML 에서 생략) ──
+    pjtSeq: seqOrUndef(form.project),
+    remark: strOrUndef(form.remark),
+    delvConditionCd: seqOrUndef(form.delvConditionCd),
+    finishExpDate: form.finishExpDate ? ymd(form.finishExpDate) : undefined,
+    smExpKind: seqOrUndef(form.smExpKind),
+    toolSeq: seqOrUndef(form.tool),
+    dvPlaceSeq: seqOrUndef(form.owner),
+    // 추가정보(호기/사양) — DataBlock1 경유(R3)
+    suffName: strOrUndef(form.suffName),
+    hogi: strOrUndef(form.hogi),
+    workOilCapa1: numOrUndef(form.workOilCapa1),
+    workOilCapa2: numOrUndef(form.workOilCapa2),
+    workPress: numOrUndef(form.workPress),
+    accGasPress: numOrUndef(form.accGasPress),
+    bhCasPress1: numOrUndef(form.bhCasPress1),
+    bhCasPress2: numOrUndef(form.bhCasPress2),
+    reliefPress: numOrUndef(form.reliefPress),
+    useTime: strOrUndef(form.useTime),
+    zipCD: strOrUndef(form.zipCD),
+    // 마스터 확장(R5) — 메모/신품교체/코드/일자/원천연결
+    asCheck: strOrUndef(form.asCheck),
+    researchComment: strOrUndef(form.researchComment),
+    qcComment: strOrUndef(form.qcComment),
+    branchComment: strOrUndef(form.branchComment),
+    confComment: strOrUndef(form.confComment),
+    workProcAreaCd: seqOrUndef(form.workProcAreaCd),
+    asProcCd: seqOrUndef(form.asProcCd),
+    umGuarantType: seqOrUndef(form.umGuarantType),
+    buyerSellDate: form.buyerSellDate ? ymd(form.buyerSellDate) : undefined,
+    failDate: form.failDate ? ymd(form.failDate) : undefined,
+    claimedDate: form.claimedDate ? ymd(form.claimedDate) : undefined,
+    buyerCustSeq: seqOrUndef(form.buyer),
+    inOutType: numOrUndef(form.inOutType),
+    sourceKeySeq: numOrUndef(form.sourceKeySeq),
+    sourceKeySerl: numOrUndef(form.sourceKeySerl),
+    // ⚠ invoiceDate/assureDateFr·To/procSeq 는 운영 Save SP INSERT 목록에 없어(실측) 미전송.
+  };
+  return { payload };
+}
+
 // 하단 탭 6 — R2 신품교체 · R3 추가정보 · R4 판매이력조회/출고요청부품/딜러요청부품/첨부파일
 const BOTTOM_TABS = [
   "추가정보",
@@ -215,6 +335,10 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
   // (미확정) DataBlock 이므로 ReceptionForm 이 아니라 독립 상태로 둔다. 탭 전환에도 보존.
   const [shipReqRows, setShipReqRows] = useState<ShipReqPartRow[]>([]);
   const [dealerReqRows, setDealerReqRows] = useState<DealerReqPartRow[]>([]);
+  // 저장 상태(R5) — 게이트 OFF 동안 백엔드가 403("쓰기 비활성")을 돌려준다.
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
 
   // RecvDate 당일 기본 — 서버/클라이언트 시각차로 인한 hydration 불일치를 피하려면
   // 클라이언트 마운트 후에만 today 를 넣어야 한다(초기 HTML엔 빈 값). 이 규칙(effect 내 setState)
@@ -264,6 +388,27 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
   const onPickAsm = (seq: number, name: string) =>
     setForm((f) => ({ ...f, asmClass: { seq, name }, aslClass: EMPTY_CODE }));
 
+  // 저장(R5) — Check→Save 2단은 백엔드 위임. 프론트는 검증→변환→POST.
+  const onSave = async () => {
+    setSaveMsg(null);
+    setSaveErr(null);
+    const { payload, error } = buildPayload(form);
+    if (error || !payload) {
+      setSaveErr(error ?? "페이로드 생성 실패");
+      return;
+    }
+    setSaving(true);
+    try {
+      const r = await saveReception(payload, userSeq);
+      setSaveMsg(`저장 완료 — 접수번호 ${r.recvNo} (RecvSeq ${r.recvSeq})`);
+      setForm((f) => ({ ...f, recvSeq: r.recvSeq }));
+    } catch (e: unknown) {
+      setSaveErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div
       className="rounded-[4px] border bg-white px-4 py-3 shadow-[0_1px_3px_rgba(22,34,47,.08)]"
@@ -274,12 +419,12 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
           접수 입력 (마스터)
         </span>
         <div className="flex items-center gap-2">
-          {/* 버튼: 자리만 — 후속(판매이력조회/최종보증정보) */}
+          {/* 판매이력조회 — 하단 탭으로 이동(탭 안에서 원 SP 조회, R5 배선) */}
           <button
             type="button"
-            disabled
-            className="h-[28px] rounded-[3px] border border-[#c3cedb] px-3 text-[12px] text-[#9aa6b2]"
-            title="후속 태스크"
+            onClick={() => setBottomTab("판매이력조회")}
+            className="h-[28px] rounded-[3px] border border-[#c3cedb] px-3 text-[12px] text-[#33445a] hover:bg-[#eef3f8]"
+            title="하단 판매이력조회 탭으로 이동"
           >
             판매이력조회
           </button>
@@ -360,6 +505,16 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
         <Field label="장비">
           <CodeHelpInput code="tool" valueSeq={form.tool.seq} valueName={form.tool.name} onPick={setCode("tool")} placeholder="장비" />
         </Field>
+        <Field label="호기(SerialNo)">
+          {/* _TSIASCustRecv.SerialNo NOT NULL·max 20자(운영 sys.columns 실측) — 저장 필수 */}
+          <input
+            className={`${DATE_CLS} w-[140px]`}
+            value={form.serialNo}
+            onChange={setStr("serialNo")}
+            maxLength={20}
+            placeholder="호기 번호"
+          />
+        </Field>
       </div>
 
       {/* ── AS 대/중/소 (종속콤보) ── */}
@@ -395,15 +550,9 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
         <Field label="접수형태">
           <CodeCombo table="U" major={2000023} valueSeq={form.asProcCd.seq} onChange={setCode("asProcCd")} width={140} />
         </Field>
-        {/* BizUnit — F 미지원(_TDABizUnit, minor 아님). 후속 배선 전까지 비활성. */}
+        {/* BizUnit — _SCACodeHelpBizUnit lookup(DML-0 실측, R5 등재) 기반 콤보. 저장 필수. */}
         <Field label="사업부문">
-          <input
-            className={`${RO_CLS} w-[140px]`}
-            value=""
-            readOnly
-            placeholder="후속(F 미지원)"
-            title="_TDABizUnit 은 minor 코드가 아니라 F lookup/combo 미지원 — 후속 배선"
-          />
+          <LookupCombo code="bizunit" valueSeq={form.bizUnit.seq} onChange={setCode("bizUnit")} width={140} />
         </Field>
       </div>
 
@@ -542,7 +691,12 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
               onChange={onMemoChange}
             />
           ) : bottomTab === "판매이력조회" ? (
-            <SalesHistoryTab />
+            <SalesHistoryTab
+              custSeq={form.cust.seq}
+              serialNo={form.serialNo}
+              lotNo={form.lot.name}
+              bizUnit={form.bizUnit.seq}
+            />
           ) : bottomTab === "출고요청부품" ? (
             <ShipReqPartsTab rows={shipReqRows} onChange={setShipReqRows} />
           ) : bottomTab === "딜러요청부품" ? (
@@ -557,20 +711,34 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
         </div>
       </div>
 
-      {/* ── 저장 버튼 — 자리만(R5에서 Check→Save→ItemSave 3단 배선) ── */}
-      <div className="mt-4 flex items-center gap-2">
+      {/* ── 저장(R5) — Check→Save 2단 EXEC 위임. 게이트 OFF 동안 403(조회 전용 안내). ── */}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled
-          className="h-[30px] rounded-[3px] px-5 text-[13px] font-bold text-white opacity-60"
+          onClick={() => void onSave()}
+          disabled={saving || form.recvSeq > 0}
+          className="h-[30px] rounded-[3px] px-5 text-[13px] font-bold text-white disabled:opacity-60"
           style={{ backgroundColor: "#1d2f44" }}
-          title="R5에서 저장 배선"
+          title={form.recvSeq > 0 ? "이미 저장된 접수(신규 저장 전용)" : "신규 접수 저장"}
         >
-          저장
+          {saving ? "저장중…" : "저장"}
         </button>
-        <span className="text-[11px] text-[#7c8b9c]">
-          저장 배선은 R5(EXEC 위임 Check→Save→ItemSave)에서 연결됩니다.
-        </span>
+        {saveMsg && (
+          <span className="rounded-[3px] border border-[#bfe0c2] bg-[#eef8ef] px-2.5 py-1 text-[12px] font-bold text-[#1d7a2a]">
+            {saveMsg}
+          </span>
+        )}
+        {saveErr && (
+          <span className="rounded-[3px] border border-[#f3c1c1] bg-[#fdeaea] px-2.5 py-1 text-[12px] font-bold text-[#c22525]">
+            {saveErr}
+          </span>
+        )}
+        {!saveMsg && !saveErr && (
+          <span className="text-[11px] text-[#7c8b9c]">
+            신규 접수(WorkingTag=A) 전용 — 쓰기 게이트 개방 전에는 403(조회 전용) 응답이
+            정상입니다.
+          </span>
+        )}
       </div>
     </div>
   );

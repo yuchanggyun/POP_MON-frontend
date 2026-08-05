@@ -139,7 +139,88 @@ export type ReceptionSaveInput = {
   bizUnit: number;
   lotNo: string;
   remark?: string;
+  // ── 선택(백엔드 ReceptionWriteInput 낙관필드와 1:1 — 운영 Save SP INSERT 실측 필드만) ──
+  pjtSeq?: number;
+  delvConditionCd?: number;
+  finishExpDate?: string;
+  smExpKind?: number;
+  toolSeq?: number;
+  dvPlaceSeq?: number;
+  // 추가정보(호기/사양) — DataBlock1 경유 저장(R3)
+  suffName?: string;
+  hogi?: string;
+  workOilCapa1?: number;
+  workOilCapa2?: number;
+  workPress?: number;
+  accGasPress?: number;
+  bhCasPress1?: number;
+  bhCasPress2?: number;
+  reliefPress?: number;
+  useTime?: string;
+  zipCD?: string;
+  // 마스터 확장(R5) — 메모/신품교체/작업점·접수형태·보증형태/일자/원천연결
+  asCheck?: string;
+  researchComment?: string;
+  qcComment?: string;
+  branchComment?: string;
+  confComment?: string;
+  workProcAreaCd?: number;
+  asProcCd?: number;
+  umGuarantType?: number;
+  buyerSellDate?: string;
+  failDate?: string;
+  claimedDate?: string;
+  buyerCustSeq?: number;
+  inOutType?: number;
+  sourceKeySeq?: number;
+  sourceKeySerl?: number;
 };
+
+/**
+ * 판매이력 탭 조회 — 백엔드 GET /api/svc/reception/sales-history
+ * (원 SP evdm_SSIASCustRecvItemSalesQuery, DML-0 실측·조회 전용).
+ * ⚠ 원 SP 가 SerialNo/LotNo 를 원문 LIKE·BizUnit 등치로 쓰므로 마스터 실값을 그대로 보낸다.
+ *   bizUnit 미지정이면 백엔드가 죽은 조회(0행 확정)를 막으려 빈 배열을 반환한다.
+ */
+export const salesHistoryRowSchema = z
+  .object({
+    InvoiceSeq: numN,
+    InOutDate: strN,
+    SMInOutTypeName: strN,
+    SMInOutType: numN,
+    InOutNo: strN,
+    UMOutKindName: strN,
+    UMOutKind: numN,
+    Spec: strN, // 원 SP 가 LotNo 를 Spec 별칭으로 출력
+    SerialNo: strN,
+    CustSeq: numN,
+    CustName: strN,
+  })
+  .passthrough();
+export type SalesHistoryRow = z.infer<typeof salesHistoryRowSchema>;
+
+const salesHistoryResponseSchema = z.object({
+  data: z.array(salesHistoryRowSchema).catch([]),
+});
+
+export async function fetchSalesHistory(
+  params: { custSeq: number; serialNo: string; lotNo: string; bizUnit: number },
+  apiBase: string | null = null,
+): Promise<SalesHistoryRow[]> {
+  const qs = new URLSearchParams({
+    custSeq: String(params.custSeq),
+    serialNo: params.serialNo,
+    lotNo: params.lotNo,
+    bizUnit: String(params.bizUnit),
+  });
+  const response = await fetch(
+    `${apiUrl(apiBase)}/api/svc/reception/sales-history?${qs.toString()}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) throw new Error(`판매이력 조회 실패 (HTTP ${response.status})`);
+  const body: unknown = await response.json();
+  return salesHistoryResponseSchema.parse(body).data;
+}
 
 const saveResponseSchema = z.object({
   data: z.object({

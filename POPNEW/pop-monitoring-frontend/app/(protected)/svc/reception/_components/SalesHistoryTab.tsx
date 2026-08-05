@@ -1,47 +1,89 @@
 "use client";
 // app/(protected)/svc/reception/_components/SalesHistoryTab.tsx
-// 서비스접수(2000040) 하단 "판매이력조회" 탭 — R4. **조회 전용 그리드**.
+// 서비스접수(2000040) 하단 "판매이력조회" 탭 — R4 UI → R5 배선 완료. **조회 전용 그리드**.
 //
-// 컬럼(설계 §1.2 탭3): 일자/입출고구분/종류/입출고번호/출고장소/입고장소/거래처.
+// 데이터 소스(R5 확정, 운영 실측 2026-08-05 READ-ONLY): 화면 스텝 Svc=2000060/M=6 →
+// `evdm_SSIASCustRecvItemSalesQuery`(DataBlock3 {CustSeq,SerialNo,LotNo,BizUnit}, DML-0).
+// 컬럼은 원 SP 출력 실측과 1:1 — 설계 §1.2 의 출고장소/입고장소는 원 SP 가 출력하지 않아
+// 표시 대상이 아니다(그리드 정의(DataBlock3)에는 있으나 SP SELECT 에 없음 → 원화면도 빈 컬럼).
 //
-// ⚠ 데이터 소스 미확정 — UI 만 구현하고 배선하지 않는다(concern).
-//   백엔드 svc 모듈에 판매이력 조회 엔드포인트가 전무하다(실측: src/api/svc 전체 grep 0건).
-//   원화면 '판매이력조회' 버튼이 EXEC 하는 운영 SP(예: _SSIASCustSaleListQuery 계열)를
-//   운영 실측·DML-0 감사·화이트리스트 등재로 확정하기 전에는 조회 라우트를 만들지 않는다
-//   (추측 배선 금지). 확정 후 F2 lookup 라우트 패턴(GET /api/svc/lookup/*)을 준용해 신규
-//   조회 라우트를 붙이고, RecvSeq/품목 기준으로 이 그리드에 배선한다.
+// ⚠ 원 SP 는 SerialNo/LotNo 를 **원문 LIKE**(와일드카드 미주입)·BizUnit **등치**로 필터한다.
+//   마스터 폼의 실값(기종/Lot·호기·사업부문)이 채워져야 의미 있는 조회가 된다 — 미충족 시
+//   버튼을 비활성해 죽은 조회를 막는다.
 import { useState } from "react";
-
-interface SalesHistoryRow {
-  date: string; // 일자
-  inOutType: string; // 입출고구분
-  kind: string; // 종류
-  inOutNo: string; // 입출고번호
-  shipPlace: string; // 출고장소
-  recvPlace: string; // 입고장소
-  cust: string; // 거래처
-}
+import { fetchSalesHistory, type SalesHistoryRow } from "../_lib/api";
 
 const HEADERS: { key: keyof SalesHistoryRow; label: string; width?: number }[] = [
-  { key: "date", label: "일자", width: 110 },
-  { key: "inOutType", label: "입출고구분", width: 100 },
-  { key: "kind", label: "종류", width: 100 },
-  { key: "inOutNo", label: "입출고번호", width: 150 },
-  { key: "shipPlace", label: "출고장소", width: 140 },
-  { key: "recvPlace", label: "입고장소", width: 140 },
-  { key: "cust", label: "거래처", width: 180 },
+  { key: "InOutDate", label: "일자", width: 110 },
+  { key: "SMInOutTypeName", label: "입출고구분", width: 100 },
+  { key: "UMOutKindName", label: "종류(출고구분)", width: 120 },
+  { key: "InOutNo", label: "입출고번호", width: 150 },
+  { key: "Spec", label: "기종/Lot", width: 130 },
+  { key: "SerialNo", label: "호기", width: 100 },
+  { key: "CustName", label: "거래처", width: 180 },
 ];
 
-export default function SalesHistoryTab() {
-  // 데이터 소스 확정 전까지 항상 빈 목록(조회 미배선). 확정 후 fetch 로 채운다.
-  const [rows] = useState<SalesHistoryRow[]>([]);
+function text(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  return String(v);
+}
+
+export default function SalesHistoryTab({
+  custSeq,
+  serialNo,
+  lotNo,
+  bizUnit,
+}: {
+  custSeq: number;
+  serialNo: string;
+  lotNo: string;
+  bizUnit: number;
+}) {
+  const [rows, setRows] = useState<SalesHistoryRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [searched, setSearched] = useState(false);
+
+  const canSearch = bizUnit > 0 && (serialNo.trim() !== "" || lotNo.trim() !== "");
+
+  const search = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await fetchSalesHistory({ custSeq, serialNo, lotNo, bizUnit });
+      setRows(result);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
+      setRows([]);
+    } finally {
+      setLoading(false);
+      setSearched(true);
+    }
+  };
 
   return (
     <div>
-      <p className="mb-2 rounded-[3px] border border-[#e0d3a8] bg-[#fdf8e8] px-2.5 py-1.5 text-[11px] text-[#8a6d1f]">
-        조회 데이터 소스 미확정 — 원화면 판매이력 조회 SP를 운영 실측·화이트리스트 확정 후
-        조회 라우트를 배선합니다(현재 컬럼/레이아웃만).
-      </p>
+      <div className="mb-2 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void search()}
+          disabled={!canSearch || loading}
+          className="h-[28px] rounded-[3px] px-4 text-[12px] font-bold text-white disabled:opacity-50"
+          style={{ backgroundColor: "#1d2f44" }}
+        >
+          {loading ? "조회중…" : "판매이력 조회"}
+        </button>
+        <span className="text-[11px] text-[#7c8b9c]">
+          {canSearch
+            ? "마스터의 기종/Lot·호기·사업부문 값으로 조회합니다"
+            : "사업부문 + (기종/Lot 또는 호기)를 먼저 입력해 주세요 (원 SP 필터 계약)"}
+        </span>
+      </div>
+      {error && (
+        <p className="mb-2 rounded-[3px] border border-[#f3c1c1] bg-[#fdeaea] px-2.5 py-1.5 text-[11px] font-bold text-[#c22525]">
+          {error}
+        </p>
+      )}
       <div className="overflow-x-auto rounded-[3px] border border-[#d8e0e9]">
         <table className="w-full border-collapse">
           <thead>
@@ -64,7 +106,7 @@ export default function SalesHistoryTab() {
                   colSpan={HEADERS.length}
                   className="px-2 py-6 text-center text-[12px] text-[#9aa6b2]"
                 >
-                  조회 결과가 없습니다
+                  {searched ? "조회 결과가 없습니다" : "조회 버튼을 눌러 판매이력을 불러옵니다"}
                 </td>
               </tr>
             ) : (
@@ -75,7 +117,7 @@ export default function SalesHistoryTab() {
                       key={h.key}
                       className="whitespace-nowrap px-2 py-1 text-[12px] text-[#1c2b3a]"
                     >
-                      {row[h.key]}
+                      {text(row[h.key])}
                     </td>
                   ))}
                 </tr>
