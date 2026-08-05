@@ -36,3 +36,6 @@ POPNEW/pop-monitoring-backend/dist.bak_*/
 POPNEW/pop-monitoring-backend/dist.prev/
 POPNEW/pop-monitoring-backend/dist.new/
 POPNEW/pop-monitoring-backend/*.err
+
+# WMS 운영 스냅샷 CSV — 커밋 금지 (M-4)
+scripts/wms/out/
