@@ -20,7 +20,7 @@ export default function WmsLocations() {
     const r = await fetch(`/api/wms/locations?${q}`);
     const j = await r.json();
     if (j.ok) setRows(j.data.rows);
-    else setMsg(j.error || '조회 실패');
+    else setMsg(j.ok ? '' : `${j.code || 'ERR'}: ${j.error || '조회 실패'}`);
   }, [zone, status]);
   useEffect(() => { load(); }, [load]);
 

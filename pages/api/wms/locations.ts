@@ -17,11 +17,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     r.input('WHSeq', sql.Int, whSeq);
     let where = 'CompanySeq=1 AND WHSeq=@WHSeq';
     if (req.query.status !== undefined && req.query.status !== '') {
-      r.input('Status', sql.Int, Number(req.query.status));
+      const st = Number(req.query.status);
+      if (!Number.isInteger(st)) return res.status(400).json({ ok: false, error: 'status는 정수', code: 'BAD_PARAM' });
+      r.input('Status', sql.Int, st);
       where += ' AND Status=@Status';
     }
     if (req.query.zone) {
-      r.input('Zone', sql.NVarChar(10), String(req.query.zone));
+      const zoneStr = String(req.query.zone);
+      if (zoneStr.length > 10) return res.status(400).json({ ok: false, error: 'zone 길이 초과', code: 'BAD_PARAM' });
+      r.input('Zone', sql.NVarChar(10), zoneStr);
       where += ' AND Zone=@Zone';
     }
     const rs = await r.query(`
