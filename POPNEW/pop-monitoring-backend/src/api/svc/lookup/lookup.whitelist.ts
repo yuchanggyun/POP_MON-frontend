@@ -39,6 +39,11 @@ export interface LookupEntry {
   acceptsUserSeq?: boolean;
   /** param1~4 의 의미 (문서화용) */
   paramDoc?: string;
+  /**
+   * 요청에 param 이 없을 때 적용할 기본 Param — 원화면 컨트롤 메타(CodeHelpParams)가
+   * 고정 파라미터를 박아 두는 코드(예: costtype '8907|1')를 서버측에서 재현한다.
+   */
+  defaultParams?: { param1?: string; param2?: string; param3?: string; param4?: string };
 }
 
 /**
@@ -178,6 +183,36 @@ export const LOOKUP_ENTRIES: Readonly<Record<string, LookupEntry>> = Object.free
     nameCol: 'BizUnitName',
     extra: { accUnit: 'AccUnit', accUnitName: 'AccUnitName' },
     paramDoc: "Param1=회계단위(AccUnit) 필터(''=전체)",
+  },
+  /**
+   * 작업명(AS서비스) — 서비스처리(2000042) 작업시간 그리드 c13/14 실측(CodeHelpConst=89008).
+   * SP 는 기존 감사 완료된 `_SCACodeHelpItem`(위 item 항목과 동일 본문) — CodeHelpSeq 89008
+   * 이 SP 내부 군 분기(AS서비스 품목군)를 결정한다. 신규 SP 감사 불필요(동일 SP 재사용).
+   */
+  workitem: {
+    sp: '_SCACodeHelpItem',
+    codeHelpSeq: 89008, // AS서비스 (_TCACodeHelpData 실측 2026-08-06)
+    defQueryOption: 1,
+    seqCol: 'ItemSeq',
+    nameCol: 'ItemName',
+    extra: { itemNo: 'ItemNo', spec: 'Spec' },
+    acceptsUserSeq: true,
+  },
+  /**
+   * AS비용구분 — 서비스처리(2000042) 투입자재 그리드 c14 실측(CodeHelpConst=2000006,
+   * CodeHelpParams='8907|1'). DML-0 감사: 운영 본문 실측 — 순수 SELECT(_TDAUMinor ⋈
+   * _TDAUMinorValue, MajorSeq=@Param1 AND ValueText=@Param2), 쓰기 0, 중첩 EXEC 없음.
+   * 측정: ERP-DB-MAIN / EVDM · 2026-08-06 10:06 · READ-ONLY (core.prod_readonly).
+   * 단순 U8907 콤보가 아니라 추가항목 ValueText='1'(AS용 플래그) 필터가 걸린 부분집합이다.
+   */
+  costtype: {
+    sp: 'EVDM_SCACodeHelpCostType',
+    codeHelpSeq: 2000006, // 참고용(SP 본문 미사용)
+    defQueryOption: 1,
+    seqCol: 'CostType',
+    nameCol: 'CostTypeName',
+    defaultParams: { param1: '8907', param2: '1' }, // 원화면 CodeHelpParams '8907|1' 재현
+    paramDoc: 'Param1=MajorSeq(8907), Param2=추가항목 ValueText 필터(1=AS용)',
   },
 });
 

@@ -84,10 +84,12 @@ export class SvcLookupService {
       defQueryOption: query.defQueryOption ?? entry.defQueryOption,
       keyword: buildKeyword(query.keyword),
       pageCount: clampPageCount(query.pageCount),
-      param1: query.param1,
-      param2: query.param2,
-      param3: query.param3,
-      param4: query.param4,
+      // 원화면 컨트롤 메타가 고정 파라미터를 갖는 코드(costtype '8907|1' 등)는
+      // 요청 미지정 시 entry.defaultParams 로 재현한다.
+      param1: query.param1 ?? entry.defaultParams?.param1,
+      param2: query.param2 ?? entry.defaultParams?.param2,
+      param3: query.param3 ?? entry.defaultParams?.param3,
+      param4: query.param4 ?? entry.defaultParams?.param4,
       acceptsUserSeq: entry.acceptsUserSeq,
       userSeq: query.userSeq,
     });
