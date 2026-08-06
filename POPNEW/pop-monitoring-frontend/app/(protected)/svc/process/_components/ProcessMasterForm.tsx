@@ -34,6 +34,8 @@ import ExpenseGrid, { type ExpenseRow } from "./ExpenseGrid";
 import WorkOrderGrid, { type WorkOrderRow } from "./WorkOrderGrid";
 import CollectPlanGrid, { type CollectPlanRow } from "./CollectPlanGrid";
 import QcGrid, { type QcRow } from "./QcGrid";
+import ProcessPhotoTab from "./ProcessPhotoTab";
+import ProcessFileTab from "./ProcessFileTab";
 
 type Code = { seq: number; name: string };
 const EMPTY_CODE: Code = { seq: 0, name: "" };
@@ -447,10 +449,12 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
             <CollectPlanGrid rows={collectPlanRows} onChange={setCollectPlanRows} />
           ) : bottomTab === "품질관리" ? (
             <QcGrid rows={qcRows} onChange={setQcRows} />
+          ) : bottomTab === "사진정보" ? (
+            <ProcessPhotoTab />
+          ) : bottomTab === "파일업로드" ? (
+            <ProcessFileTab title="파일업로드" channel="ch2000003" />
           ) : (
-            <div className="py-4 text-center text-[12px] text-[#9aa6b2]">
-              {bottomTab} — P4에서 배선(사진/파일)
-            </div>
+            <ProcessFileTab title="접수_파일" channel="ch2000001" />
           )}
         </div>
       </div>
