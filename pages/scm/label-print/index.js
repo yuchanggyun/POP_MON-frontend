@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import styles from '../Scm.module.css';
+import { LABEL_JUMP_KEY, parseLabelJumpPayload } from '../../../lib/scm/labelJump.mjs';
 
 const FLAGS = [
   { key: 'isUseEA', label: '단위 EA 고정' },
@@ -23,13 +24,19 @@ export default function ScmLabelPrintPage() {
   const [seq, setSeq] = useState('');
   const [flags, setFlags] = useState({});
   const [qty, setQty] = useState({});
+  const [jumped, setJumped] = useState(null); // 점프 컨텍스트(표시 전용 — 권한 판단에 쓰지 않는다)
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!router.isReady) return;
-    if (router.query.seq) setSeq(String(router.query.seq));
+    // 점프 payload 는 **표시용**이다. seq 는 쿼리를 우선하고, 서버가 소유를 다시 검증한다.
+    let p = null;
+    try { p = parseLabelJumpPayload(sessionStorage.getItem(LABEL_JUMP_KEY)); } catch { /* ignore */ }
+    const fromQuery = router.query.seq ? String(router.query.seq) : '';
+    if (p && (!fromQuery || String(p.seq) === fromQuery)) setJumped(p);
+    setSeq(fromQuery || (p ? String(p.seq) : ''));
   }, [router.isReady, router.query.seq]);
 
   const load = useCallback(async (overrideQty) => {
@@ -52,7 +59,7 @@ export default function ScmLabelPrintPage() {
     }
   }, [seq, flags, qty]);
 
-  useEffect(() => { if (router.isReady && router.query.seq) load(); }, [router.isReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (router.isReady && seq) load(); }, [router.isReady, seq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (k) => () => setFlags((f) => ({ ...f, [k]: !f[k] }));
 
@@ -77,6 +84,11 @@ export default function ScmLabelPrintPage() {
           라벨출력
           {data?.scope?.forced && <span className={styles.scopeBadge}>내 거래처 데이터만 표시</span>}
         </h1>
+        {jumped && (
+          <div className={styles.count}>
+            거래명세서현황에서 선택: {jumped.dealNo}{jumped.custName ? ` · ${jumped.custName}` : ''}
+          </div>
+        )}
         <div className={styles.filters}>
           <div className={styles.field}><label>거래명세서 순번(Seq)</label>
             <input className={styles.input} value={seq} onChange={(e) => setSeq(e.target.value)} /></div>

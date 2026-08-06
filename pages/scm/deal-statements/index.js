@@ -2,7 +2,9 @@
 // 데이터는 fetch만 — 서버 모듈 직접 import 금지. 협력사 세션이면 scope.forced 배지 표시.
 import { useCallback, useEffect, useState } from 'react';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import styles from '../Scm.module.css';
+import { LABEL_JUMP_KEY, buildLabelJumpPayload } from '../../../lib/scm/labelJump.mjs';
 
 function ymd(d) {
   const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -32,6 +34,8 @@ export default function ScmDealStatementsPage() {
   const [scope, setScope] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [selectedIdx, setSelectedIdx] = useState(null);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -40,7 +44,7 @@ export default function ScmDealStatementsPage() {
       const r = await fetch(`/api/scm/deal-statements/list?${qs}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-      setRows(j.rows); setScope(j.scope);
+      setRows(j.rows); setScope(j.scope); setSelectedIdx(null);
     } catch (e) {
       setError(e.message); setRows(null);
     } finally {
@@ -51,6 +55,15 @@ export default function ScmDealStatementsPage() {
   useEffect(() => { load(); /* 초기 1회 */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (k) => (e) => setFilters((f) => ({ ...f, [k]: e.target.value }));
+
+  // 선택 행 → 라벨출력 점프. 서버는 payload 를 믿지 않고 seq 로 소유를 다시 검증한다.
+  const selectedPayload = selectedIdx === null || !rows
+    ? null : buildLabelJumpPayload(rows[selectedIdx], Date.now());
+  const jumpToLabelPrint = () => {
+    if (!selectedPayload) return;
+    try { sessionStorage.setItem(LABEL_JUMP_KEY, JSON.stringify(selectedPayload)); } catch { /* ignore */ }
+    router.push(`/scm/label-print?seq=${selectedPayload.seq}`);
+  };
 
   return (
     <div className={styles.page}>
@@ -73,6 +86,7 @@ export default function ScmDealStatementsPage() {
         <div className={styles.field}><label>발주번호</label>
           <input className={styles.input} value={filters.poNo} onChange={set('poNo')} /></div>
         <button className={styles.btn} onClick={load} disabled={loading}>{loading ? '조회 중…' : '조회'}</button>
+        <button className={styles.btn} onClick={jumpToLabelPrint} disabled={!selectedPayload}>라벨출력</button>
       </div>
       {error && <div className={styles.error}>{error}</div>}
       {rows && (
@@ -80,10 +94,13 @@ export default function ScmDealStatementsPage() {
           <div className={styles.count}>{rows.length.toLocaleString()}건</div>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
-              <thead><tr>{COLS.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+              <thead><tr><th /> {COLS.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r, i) => (
-                  <tr key={i}>
+                  <tr key={i} onClick={() => setSelectedIdx(i)}
+                      style={selectedIdx === i ? { background: '#eef4ff' } : undefined}>
+                    <td><input type="radio" name="dealRow" checked={selectedIdx === i}
+                               onChange={() => setSelectedIdx(i)} /></td>
                     {COLS.map((c) => (
                       <td key={c.key} className={c.num ? styles.num : undefined}>
                         {c.num && typeof r[c.key] === 'number' ? r[c.key].toLocaleString() : String(r[c.key] ?? '')}
