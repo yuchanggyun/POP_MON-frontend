@@ -3,6 +3,7 @@ import { SvcMenuEntry } from './types';
 export const SVC_MENU: SvcMenuEntry[] = [
   { route: 'reception', label: '서비스접수', pgmSeq: 2000040, write: true, group: '접수' },
   { route: 'reception-inquiry', label: '서비스접수조회', pgmSeq: 2002624, write: false, group: '접수' },
+  { route: 'process', label: '서비스처리', pgmSeq: 2000042, write: true, group: '정비' },
   { route: 'repair-order-inquiry', label: '서비스정비지시조회', pgmSeq: 2002633, write: false, group: '정비' },
   { route: 'process-inquiry', label: '서비스처리조회', pgmSeq: 2002639, write: false, group: '정비' },
   { route: 'process-inquiry-tc', label: '서비스처리조회TC', pgmSeq: 2003325, write: false, group: '정비' },
