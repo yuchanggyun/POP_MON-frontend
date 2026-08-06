@@ -28,6 +28,8 @@ import CodeHelpInput from "../../_components/lookup/CodeHelpInput";
 import CodeCombo from "../../_components/lookup/CodeCombo";
 import DependentCombo from "../../_components/lookup/DependentCombo";
 import ReceptionMemoTabs, { type MemoTab } from "../../reception/_components/ReceptionMemoTabs";
+import WorkTimeGrid, { type WorkTimeRow } from "./WorkTimeGrid";
+import MaterialGrid, { type MaterialRow } from "./MaterialGrid";
 
 type Code = { seq: number; name: string };
 const EMPTY_CODE: Code = { seq: 0, name: "" };
@@ -176,6 +178,9 @@ function todayIso(): string {
 export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
   const [form, setForm] = useState<ProcessForm>(EMPTY_FORM);
   const [bottomTab, setBottomTab] = useState<string>("작업시간");
+  // P2 편집그리드 — 마스터(DataBlock1)와 별개 DataBlock 이므로 독립 상태. 탭 전환에도 보존.
+  const [workTimeRows, setWorkTimeRows] = useState<WorkTimeRow[]>([]);
+  const [materialRows, setMaterialRows] = useState<MaterialRow[]>([]);
 
   // ProcDate 당일 기본(원화면 DefaultValue='YMD') — hydration-safe: 마운트 후에만 주입.
   useEffect(() => {
@@ -418,8 +423,16 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
             );
           })}
         </div>
-        <div className="rounded-b-[3px] rounded-tr-[3px] border border-[#d8e0e9] bg-white px-3 py-6 text-center text-[12px] text-[#9aa6b2]">
-          {bottomTab} — P2~P4에서 배선(편집 그리드/사진/파일)
+        <div className="rounded-b-[3px] rounded-tr-[3px] border border-[#d8e0e9] bg-white px-3 py-3">
+          {bottomTab === "작업시간" ? (
+            <WorkTimeGrid rows={workTimeRows} onChange={setWorkTimeRows} />
+          ) : bottomTab === "투입자재" ? (
+            <MaterialGrid rows={materialRows} onChange={setMaterialRows} />
+          ) : (
+            <div className="py-4 text-center text-[12px] text-[#9aa6b2]">
+              {bottomTab} — P3~P4에서 배선(편집 그리드/사진/파일)
+            </div>
+          )}
         </div>
       </div>
 

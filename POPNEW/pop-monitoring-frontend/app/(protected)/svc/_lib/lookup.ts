@@ -29,7 +29,9 @@ export type LookupCode =
   | "wh"
   | "cctr"
   | "dvplace"
-  | "bizunit";
+  | "bizunit"
+  | "workitem"
+  | "costtype";
 
 /** :code 로 넘길 수 있는 추가 파라미터 (lot 은 param1=ItemSeq 필수) */
 export interface LookupParams {
