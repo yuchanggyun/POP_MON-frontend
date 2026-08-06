@@ -212,7 +212,21 @@ export const LOOKUP_ENTRIES: Readonly<Record<string, LookupEntry>> = Object.free
     seqCol: 'CostType',
     nameCol: 'CostTypeName',
     defaultParams: { param1: '8907', param2: '1' }, // 원화면 CodeHelpParams '8907|1' 재현
-    paramDoc: 'Param1=MajorSeq(8907), Param2=추가항목 ValueText 필터(1=AS용)',
+    paramDoc:
+      "Param1=MajorSeq(8907), Param2=추가항목 ValueText 필터(투입자재 '1'/부대비 SS3·SS6 '0' — 시트 실측)",
+  },
+  /**
+   * 원인처(품질관리 SS7 c3, CodeHelpConst=2000016 실측) — EVDM 거래처 코드도움 변형.
+   * DML-0 감사: 정적 쓰기 0 + 동적 SQL(sp_executesql) 문자열 리터럴 내 쓰기 키워드 0건
+   * (SELECT 전용 검색 조립). 측정: ERP-DB-MAIN / EVDM · 2026-08-06 10:14 · READ-ONLY.
+   */
+  qccust: {
+    sp: 'EVDM_SCACodeHelpCust',
+    codeHelpSeq: 2000016, // 거래처_EVDM (_TCACodeHelpData 실측)
+    defQueryOption: 1, // CustName LIKE
+    seqCol: 'CustSeq',
+    nameCol: 'CustName',
+    paramDoc: 'Param1=거래처그룹코드, Param2=기준일',
   },
 });
 
