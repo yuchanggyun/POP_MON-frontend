@@ -30,6 +30,10 @@ import DependentCombo from "../../_components/lookup/DependentCombo";
 import ReceptionMemoTabs, { type MemoTab } from "../../reception/_components/ReceptionMemoTabs";
 import WorkTimeGrid, { type WorkTimeRow } from "./WorkTimeGrid";
 import MaterialGrid, { type MaterialRow } from "./MaterialGrid";
+import ExpenseGrid, { type ExpenseRow } from "./ExpenseGrid";
+import WorkOrderGrid, { type WorkOrderRow } from "./WorkOrderGrid";
+import CollectPlanGrid, { type CollectPlanRow } from "./CollectPlanGrid";
+import QcGrid, { type QcRow } from "./QcGrid";
 
 type Code = { seq: number; name: string };
 const EMPTY_CODE: Code = { seq: 0, name: "" };
@@ -178,9 +182,14 @@ function todayIso(): string {
 export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
   const [form, setForm] = useState<ProcessForm>(EMPTY_FORM);
   const [bottomTab, setBottomTab] = useState<string>("작업시간");
-  // P2 편집그리드 — 마스터(DataBlock1)와 별개 DataBlock 이므로 독립 상태. 탭 전환에도 보존.
+  // P2~P3 편집그리드 — 마스터(DataBlock1)와 별개 DataBlock 이므로 독립 상태. 탭 전환에도 보존.
   const [workTimeRows, setWorkTimeRows] = useState<WorkTimeRow[]>([]);
   const [materialRows, setMaterialRows] = useState<MaterialRow[]>([]);
+  const [expSalesRows, setExpSalesRows] = useState<ExpenseRow[]>([]);
+  const [expPurchaseRows, setExpPurchaseRows] = useState<ExpenseRow[]>([]);
+  const [workOrderRows, setWorkOrderRows] = useState<WorkOrderRow[]>([]);
+  const [collectPlanRows, setCollectPlanRows] = useState<CollectPlanRow[]>([]);
+  const [qcRows, setQcRows] = useState<QcRow[]>([]);
 
   // ProcDate 당일 기본(원화면 DefaultValue='YMD') — hydration-safe: 마운트 후에만 주입.
   useEffect(() => {
@@ -428,9 +437,19 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
             <WorkTimeGrid rows={workTimeRows} onChange={setWorkTimeRows} />
           ) : bottomTab === "투입자재" ? (
             <MaterialGrid rows={materialRows} onChange={setMaterialRows} />
+          ) : bottomTab === "부대비매출" ? (
+            <ExpenseGrid variant="sales" rows={expSalesRows} onChange={setExpSalesRows} />
+          ) : bottomTab === "부대비매입" ? (
+            <ExpenseGrid variant="purchase" rows={expPurchaseRows} onChange={setExpPurchaseRows} />
+          ) : bottomTab === "정비지시내역" ? (
+            <WorkOrderGrid rows={workOrderRows} onChange={setWorkOrderRows} />
+          ) : bottomTab === "수금예정사항" ? (
+            <CollectPlanGrid rows={collectPlanRows} onChange={setCollectPlanRows} />
+          ) : bottomTab === "품질관리" ? (
+            <QcGrid rows={qcRows} onChange={setQcRows} />
           ) : (
             <div className="py-4 text-center text-[12px] text-[#9aa6b2]">
-              {bottomTab} — P3~P4에서 배선(편집 그리드/사진/파일)
+              {bottomTab} — P4에서 배선(사진/파일)
             </div>
           )}
         </div>

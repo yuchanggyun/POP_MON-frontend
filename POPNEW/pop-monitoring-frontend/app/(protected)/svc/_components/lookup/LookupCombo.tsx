@@ -3,12 +3,18 @@
 // 데이터 소스가 `GET /api/svc/lookup/:code` 다. minor 코드가 아닌 마스터
 // (예: 사업부문 `_TDABizUnit` → code="bizunit")를 고정 콤보로 표시할 때 쓴다.
 import { useEffect, useState } from "react";
-import { fetchLookup, type LookupCode, type LookupItem } from "../../_lib/lookup";
+import {
+  fetchLookup,
+  type LookupCode,
+  type LookupItem,
+  type LookupParams,
+} from "../../_lib/lookup";
 
 export default function LookupCombo({
   code,
   valueSeq,
   onChange,
+  params,
   disabled = false,
   includeBlank = true,
   blankLabel = "(선택)",
@@ -17,6 +23,8 @@ export default function LookupCombo({
   code: LookupCode;
   valueSeq: number;
   onChange: (seq: number, name: string) => void;
+  /** 코드별 고정 파라미터 오버라이드(예: costtype 부대비 변형 param2='0') */
+  params?: LookupParams;
   disabled?: boolean;
   includeBlank?: boolean;
   blankLabel?: string;
@@ -25,10 +33,12 @@ export default function LookupCombo({
   const [options, setOptions] = useState<LookupItem[]>([]);
   const [err, setErr] = useState<string | null>(null);
 
+  // params 는 객체라 매 렌더 새 참조일 수 있으므로 값으로 안정화
+  const paramsKey = JSON.stringify(params ?? {});
   useEffect(() => {
     let alive = true;
     // 에러 초기화는 응답 콜백에서(효과 본문 동기 setState 금지 — react-hooks/set-state-in-effect)
-    fetchLookup(code)
+    fetchLookup(code, "", params)
       .then((rows) => {
         if (alive) {
           setOptions(rows);
@@ -41,7 +51,8 @@ export default function LookupCombo({
     return () => {
       alive = false;
     };
-  }, [code]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, paramsKey]);
 
   return (
     <span className="inline-flex items-center gap-1">
