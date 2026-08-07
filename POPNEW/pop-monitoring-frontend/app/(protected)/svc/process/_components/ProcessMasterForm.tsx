@@ -36,6 +36,14 @@ import CollectPlanGrid, { type CollectPlanRow } from "./CollectPlanGrid";
 import QcGrid, { type QcRow } from "./QcGrid";
 import ProcessPhotoTab from "./ProcessPhotoTab";
 import ProcessFileTab from "./ProcessFileTab";
+import {
+  saveProcess,
+  type ProcessBuyRowInput,
+  type ProcessItemRowInput,
+  type ProcessQcRowInput,
+  type ProcessSaveInput,
+  type ProcessWorkRowInput,
+} from "../_lib/api";
 
 type Code = { seq: number; name: string };
 const EMPTY_CODE: Code = { seq: 0, name: "" };
@@ -181,6 +189,15 @@ function todayIso(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+// ── 저장 페이로드 변환 (P5) — 원 SP 계약: 일자 'YYYYMMDD' / 시간 'HHMM' ──
+const ymd = (v: string) => v.replaceAll("-", "");
+const hm = (v: string) => v.replace(":", "").slice(0, 4);
+const num = (v: string) => {
+  const n = Number(v.trim());
+  return Number.isFinite(n) ? n : 0;
+};
+const strOrUndef = (v: string): string | undefined => (v.trim() === "" ? undefined : v);
+
 export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
   const [form, setForm] = useState<ProcessForm>(EMPTY_FORM);
   const [bottomTab, setBottomTab] = useState<string>("작업시간");
@@ -192,10 +209,13 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
   const [workOrderRows, setWorkOrderRows] = useState<WorkOrderRow[]>([]);
   const [collectPlanRows, setCollectPlanRows] = useState<CollectPlanRow[]>([]);
   const [qcRows, setQcRows] = useState<QcRow[]>([]);
+  // 저장 상태(P5) — 게이트 OFF 동안 403("쓰기 비활성")이 정상.
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
 
   // ProcDate 당일 기본(원화면 DefaultValue='YMD') — hydration-safe: 마운트 후에만 주입.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setForm((f) => (f.procSeq === 0 && f.procDate === "" ? { ...f, procDate: todayIso() } : f));
   }, []);
 
@@ -229,6 +249,137 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
     setForm((f) => ({ ...f, ashClass: { seq, name }, asmClass: EMPTY_CODE, aslClass: EMPTY_CODE }));
   const onPickAsm = (seq: number, name: string) =>
     setForm((f) => ({ ...f, asmClass: { seq, name }, aslClass: EMPTY_CODE }));
+
+  // ── 저장(P5) — 6체인·12SP는 백엔드 위임. 프론트는 검증→변환→POST. ──
+  const buildPayload = (): { payload?: ProcessSaveInput; error?: string } => {
+    const missing: string[] = [];
+    const req = (ok: boolean, label: string) => {
+      if (!ok) missing.push(label);
+    };
+    // 백엔드 REQUIRED_KEYS(19)와 1:1 — 라벨로 안내
+    req(form.cust.seq > 0, "거래처");
+    req(num(form.recvSeq) > 0, "접수내부순번(RecvSeq)");
+    req(form.procState.seq > 0, "처리상태");
+    req(form.procDate !== "", "처리일");
+    req(form.procTitme !== "", "처리시간");
+    req(form.procDept.seq > 0, "처리부서");
+    req(form.procEmp.seq > 0, "처리사원");
+    req(form.item.seq > 0, "품명");
+    req(form.serialNo.trim() !== "", "호기");
+    req(form.ashClass.seq > 0, "AS대분류");
+    req(form.asmClass.seq > 0, "클레임유형(중)");
+    req(form.aslClass.seq > 0, "클레임유형(소)");
+    req(form.errHClass.seq > 0, "에러코드대분류");
+    req(form.errMClass.seq > 0, "고장상태(중)");
+    req(form.errLClass.seq > 0, "고장원인(소)");
+    if (missing.length > 0) return { error: `필수 입력 누락: ${missing.join(", ")}` };
+    // 부대비매입 행은 거래처가 행 단위 필수(전용 테이블 CustSeq)
+    const buyMissing = expPurchaseRows.some((r) => r.custSeq <= 0);
+    if (buyMissing) return { error: "부대비매입 행에 거래처가 없는 행이 있습니다" };
+    // 작업시간 행은 작업명 필수(EVDM_TSIASCustProcWorkExtraData.ItemSeq NOT NULL 실측)
+    if (workTimeRows.some((r) => r.workItemSeq <= 0)) {
+      return { error: "작업시간 행에 작업명이 없는 행이 있습니다" };
+    }
+
+    const toItem = (r: MaterialRow | ExpenseRow): ProcessItemRowInput => ({
+      costType: r.costTypeSeq,
+      itemSeq: r.itemSeq,
+      unitSeq: r.unitSeq,
+      qty: num(r.qty),
+      chargeType: r.chargeTypeSeq,
+      currSeq: r.currSeq,
+      price: num(r.price),
+      curAmt: num(r.curAmt),
+      curVat: num(r.curVat),
+      totalAmt: num(r.totalAmt),
+      vatRate: num(r.vatRate),
+      isInclusedVAT: r.isInclusedVAT ? 1 : 0,
+      umOutType: r.umOutTypeSeq > 0 ? r.umOutTypeSeq : undefined,
+      cctrSeq: r.cctrSeq > 0 ? r.cctrSeq : undefined,
+    });
+    // ⚠ 작업시간 라벨→원컬럼 역전 매핑(WorkDateTo=작업시작일 라벨 — WorkTimeGrid 주석 근거)
+    const toWork = (r: WorkTimeRow): ProcessWorkRowInput => ({
+      workEmpSeq: r.workEmpSeq,
+      workDateTo: ymd(r.workStartDate),
+      workDateFr: ymd(r.workEndDate),
+      workTimeTo: hm(r.workStartTime),
+      workTimeFr: hm(r.workEndTime),
+      manWork: num(r.manWork),
+      manWorkUnit: r.manWorkUnitSeq,
+      itemSeq: r.workItemSeq, // 필수(위 검증 통과분)
+      remark: strOrUndef(r.remark),
+    });
+    const toBuy = (r: ExpenseRow): ProcessBuyRowInput => ({ ...toItem(r), custSeq: r.custSeq });
+    const toQc = (r: QcRow): ProcessQcRowInput => ({
+      isFin: r.isFinSeq,
+      qcCustSeq: r.qcCustSeq,
+      wergAmt: r.wergAmt.trim() !== "" ? num(r.wergAmt) : undefined,
+      lossCost: r.lossCost.trim() !== "" ? num(r.lossCost) : undefined,
+      expectedLossAmt: r.expectedLossAmt.trim() !== "" ? num(r.expectedLossAmt) : undefined,
+      claimType: strOrUndef(r.claimType),
+      claimContents: strOrUndef(r.claimContents),
+      causeType: strOrUndef(r.causeType),
+      causeDeptSeq: r.causeDeptSeq > 0 ? r.causeDeptSeq : undefined,
+      cause: strOrUndef(r.cause),
+    });
+
+    const payload: ProcessSaveInput = {
+      custSeq: form.cust.seq,
+      recvSeq: num(form.recvSeq),
+      procState: form.procState.seq,
+      procDate: ymd(form.procDate),
+      procTitme: hm(form.procTitme),
+      procDeptSeq: form.procDept.seq,
+      procEmpSeq: form.procEmp.seq,
+      itemSeq: form.item.seq,
+      serialNo: form.serialNo.trim(),
+      ashClass: form.ashClass.seq,
+      asmClass: form.asmClass.seq,
+      aslClass: form.aslClass.seq,
+      errHClass: form.errHClass.seq,
+      errMClass: form.errMClass.seq,
+      errLClass: form.errLClass.seq,
+      // 메모 5종 — NOT NULL·빈문자 허용(원 계약): 항상 전송
+      asState: form.asState,
+      asCause: form.asCause,
+      asMeasure: form.asMeasure,
+      asWorkList: form.asWorkList,
+      asCheck: strOrUndef(form.asCheck),
+      pjtSeq: form.project.seq > 0 ? form.project.seq : undefined,
+      lotNo: strOrUndef(form.lotNo),
+      repairTime: form.repairTime.trim() !== "" ? num(form.repairTime) : undefined,
+      invoiceNoCom: strOrUndef(form.invoiceNoCom),
+      partsShipDate: form.partsShipDate ? ymd(form.partsShipDate) : undefined,
+      asProcCd: form.asProc.seq > 0 ? form.asProc.seq : undefined,
+      materials: materialRows.length > 0 ? materialRows.map(toItem) : undefined,
+      expenses: expSalesRows.length > 0 ? expSalesRows.map(toItem) : undefined,
+      works: workTimeRows.length > 0 ? workTimeRows.map(toWork) : undefined,
+      buys: expPurchaseRows.length > 0 ? expPurchaseRows.map(toBuy) : undefined,
+      qcs: qcRows.length > 0 ? qcRows.map(toQc) : undefined,
+      // 정비지시(SS4)·수금예정(SS5)은 원화면 저장 체인에 없음(실측) — 미전송이 원화면 재현
+    };
+    return { payload };
+  };
+
+  const onSave = async () => {
+    setSaveMsg(null);
+    setSaveErr(null);
+    const { payload, error } = buildPayload();
+    if (error || !payload) {
+      setSaveErr(error ?? "페이로드 생성 실패");
+      return;
+    }
+    setSaving(true);
+    try {
+      const r = await saveProcess(payload, userSeq);
+      setSaveMsg(`저장 완료 — 처리번호 ${r.procNo} (ProcSeq ${r.procSeq})`);
+      setForm((f) => ({ ...f, procSeq: r.procSeq, procNo: r.procNo }));
+    } catch (e: unknown) {
+      setSaveErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div
@@ -459,20 +610,34 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
         </div>
       </div>
 
-      {/* ── 저장 — P5 자리(다단 체인 ItemCheck→ItemSave→Check→Save + sp_getapplock) ── */}
-      <div className="mt-4 flex items-center gap-2">
+      {/* ── 저장(P5) — 6체인·12SP EXEC 위임(결재확정 연쇄 포함). 게이트 OFF 동안 403. ── */}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled
-          className="h-[30px] rounded-[3px] px-5 text-[13px] font-bold text-white opacity-60"
+          onClick={() => void onSave()}
+          disabled={saving || form.procSeq > 0}
+          className="h-[30px] rounded-[3px] px-5 text-[13px] font-bold text-white disabled:opacity-60"
           style={{ backgroundColor: "#1d2f44" }}
-          title="P5에서 저장 다단 체인 배선"
+          title={form.procSeq > 0 ? "이미 저장된 처리(신규 저장 전용)" : "신규 처리 저장"}
         >
-          저장
+          {saving ? "저장중…" : "저장"}
         </button>
-        <span className="text-[11px] text-[#7c8b9c]">
-          저장 배선은 P5(다단 체인 + 채번 직렬화 + NET-ZERO)에서 연결됩니다.
-        </span>
+        {saveMsg && (
+          <span className="rounded-[3px] border border-[#bfe0c2] bg-[#eef8ef] px-2.5 py-1 text-[12px] font-bold text-[#1d7a2a]">
+            {saveMsg}
+          </span>
+        )}
+        {saveErr && (
+          <span className="rounded-[3px] border border-[#f3c1c1] bg-[#fdeaea] px-2.5 py-1 text-[12px] font-bold text-[#c22525]">
+            {saveErr}
+          </span>
+        )}
+        {!saveMsg && !saveErr && (
+          <span className="text-[11px] text-[#7c8b9c]">
+            신규 처리(WorkingTag=A) 전용 — 쓰기 게이트 개방 전에는 403(조회 전용) 응답이
+            정상입니다. 저장 시 결재확정 대기행이 함께 생성됩니다(원화면 동일).
+          </span>
+        )}
       </div>
     </div>
   );
