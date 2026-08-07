@@ -7,6 +7,7 @@ import { SvcWarrantyPeriodModule } from './warranty-period/warranty-period.modul
 import { SvcShipmentModule } from './shipment/shipment.module';
 import { SvcShipmentTcModule } from './shipment-tc/shipment-tc.module';
 import { SvcReceptionModule } from './reception/reception.module';
+import { SvcProcessModule } from './process/process.module';
 import { SvcReceptionInquiryModule } from './reception-inquiry/reception-inquiry.module';
 import { SvcRepairOrderInquiryModule } from './repair-order-inquiry/repair-order-inquiry.module';
 import { SvcProcessInquiryModule } from './process-inquiry/process-inquiry.module';
@@ -25,6 +26,7 @@ import { SvcLookupModule } from './lookup/lookup.module';
     SvcShipmentModule,
     SvcShipmentTcModule,
     SvcReceptionModule,
+    SvcProcessModule,
     SvcReceptionInquiryModule,
     SvcRepairOrderInquiryModule,
     SvcProcessInquiryModule,
