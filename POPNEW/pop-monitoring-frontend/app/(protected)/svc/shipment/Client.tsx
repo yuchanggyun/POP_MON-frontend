@@ -15,10 +15,10 @@ const TH_CLS =
   "sticky top-0 z-10 whitespace-nowrap border-b border-zinc-200 bg-zinc-50 px-2 py-1.5 text-left text-[11.5px] font-semibold text-zinc-600";
 const TD_CLS = "whitespace-nowrap border-b border-zinc-100 px-2 py-1 text-[12.5px] text-zinc-800";
 
-/** 오늘 -N일 (YYYY-MM-DD) */
-function daysAgo(n: number): string {
+/** 1개월 전(롤링, YYYY-MM-DD) — Phase 3 정책: 기본 조회기간 최근 1개월 통일 */
+function monthAgo(): string {
   const d = new Date();
-  d.setDate(d.getDate() - n);
+  d.setMonth(d.getMonth() - 1);
   return d.toISOString().slice(0, 10);
 }
 function today(): string {
@@ -55,7 +55,7 @@ type FormState = {
 };
 
 const EMPTY_FORM: FormState = {
-  invoiceDateFr: daysAgo(30),
+  invoiceDateFr: monthAgo(),
   invoiceDateTo: today(),
   bizUnit: "",
   custNo: "",

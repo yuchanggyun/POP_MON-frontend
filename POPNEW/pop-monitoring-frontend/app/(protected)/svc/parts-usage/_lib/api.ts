@@ -5,6 +5,8 @@
 // RecvDeptName·RecvEmpName)은 NULL 가능성을 열어둔다 (2026-07-24 .206 소스 실측).
 
 import { z } from 'zod';
+// 조회 타임아웃 가드 — Phase 3 정책(35s 상한 + 안내 문구)
+import { isQueryTimeout, QUERY_TIMEOUT_MESSAGE, querySignal } from '../../_lib/query-defaults';
 
 export const partsUsageRowSchema = z
   .object({
@@ -72,10 +74,16 @@ export async function fetchPartsUsage(
     if (value != null && value !== '') qs.set(key, value);
   }
   const suffix = qs.toString();
-  const response = await fetch(
-    `${apiUrl(apiBase)}/api/svc/parts-usage${suffix ? `?${suffix}` : ''}`,
-    { cache: 'no-store' },
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `${apiUrl(apiBase)}/api/svc/parts-usage${suffix ? `?${suffix}` : ''}`,
+      { cache: 'no-store', signal: querySignal() },
+    );
+  } catch (e) {
+    if (isQueryTimeout(e)) throw new Error(QUERY_TIMEOUT_MESSAGE);
+    throw e;
+  }
   if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return partsUsageResponseSchema.parse(body).data;

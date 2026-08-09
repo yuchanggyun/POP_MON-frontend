@@ -27,9 +27,10 @@ function todayStr(): string {
   return d.toISOString().slice(0, 10);
 }
 
-function daysAgoStr(days: number): string {
+// Phase 3 정책 — 기본 조회기간 최근 1개월(롤링) 통일
+function monthAgoStr(): string {
   const d = new Date();
-  d.setDate(d.getDate() - days);
+  d.setMonth(d.getMonth() - 1);
   return d.toISOString().slice(0, 10);
 }
 
@@ -82,7 +83,7 @@ const INITIAL_FILTERS: FilterState = {
   itemName: "",
   recvNo: "",
   lotNo: "",
-  procDateFrom: daysAgoStr(30),
+  procDateFrom: monthAgoStr(),
   procDateTo: todayStr(),
   custSeq: "",
   procDeptSeq: "",

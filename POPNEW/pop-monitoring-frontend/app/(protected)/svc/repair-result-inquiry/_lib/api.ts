@@ -7,6 +7,8 @@
 // laborCost/partAmt가 null일 때 안전하도록 함께 수정.
 
 import { z } from 'zod';
+// 조회 타임아웃 가드 — Phase 3 정책(35s 상한 + 안내 문구)
+import { isQueryTimeout, QUERY_TIMEOUT_MESSAGE, querySignal } from '../../_lib/query-defaults';
 
 const numOrNull = z.number().nullable().catch(null);
 const strOrNull = z.string().nullable().catch(null);
@@ -77,7 +79,13 @@ export async function fetchRepairResultInquiry(
     if (v !== undefined && v !== null && v !== '') qs.set(k, v);
   }
   const url = `${apiUrl()}/api/svc/repair-result-inquiry${qs.toString() ? `?${qs.toString()}` : ''}`;
-  const response = await fetch(url, { cache: 'no-store' });
+  let response: Response;
+  try {
+    response = await fetch(url, { cache: 'no-store', signal: querySignal() });
+  } catch (e) {
+    if (isQueryTimeout(e)) throw new Error(QUERY_TIMEOUT_MESSAGE);
+    throw e;
+  }
   if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return responseSchema.parse(body).data;

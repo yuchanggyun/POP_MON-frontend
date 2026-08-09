@@ -15,6 +15,7 @@ import {
   type WarrantyRow,
   type WarrantyUpdateInput,
 } from './_lib/api';
+import { monthAgoIso, todayIso } from '../_lib/query-defaults';
 
 const IN_OUT_TYPE_OPTIONS = [
   { value: 0, label: '전체' },
@@ -47,8 +48,9 @@ export default function Client({ userSeq }: { userSeq: number }) {
   // 검색조건 (draft)
   const [umInOutType, setUmInOutType] = useState(0);
   const [inOutNo, setInOutNo] = useState('');
-  const [inOutDateFr, setInOutDateFr] = useState('');
-  const [inOutDateTo, setInOutDateTo] = useState('');
+  // Phase 3 정책 — 기본 조회기간(입출고일) 최근 1개월(롤링) 통일
+  const [inOutDateFr, setInOutDateFr] = useState(monthAgoIso());
+  const [inOutDateTo, setInOutDateTo] = useState(todayIso());
   const [itemNo, setItemNo] = useState('');
   const [lotNo, setLotNo] = useState('');
   const [serialNo, setSerialNo] = useState('');

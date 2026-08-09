@@ -7,6 +7,11 @@
 // PK(WorkOrderSeq) 외 전 필드를 numOrNull/strOrNull로 복원력화(svcw-query-fix-brief.md FIX1).
 
 import { z } from 'zod';
+// 조회 타임아웃 가드 — Phase 3 정책. 이 화면 백엔드는 전용 120s 풀(실사고 대응)이므로
+// 클라이언트 상한도 그에 맞춰 넉넉히 둔다(공용 35s 아님).
+import { isQueryTimeout, QUERY_TIMEOUT_MESSAGE } from '../../_lib/query-defaults';
+
+const REPAIR_ORDER_CLIENT_TIMEOUT_MS = 125_000;
 
 const numOrNull = z.number().nullable().catch(null);
 const strOrNull = z.string().nullable().catch(null);
@@ -94,7 +99,16 @@ export async function fetchRepairOrders(
     if (v !== undefined && v !== null && v !== '') qs.set(k, v);
   }
   const url = `${apiUrl(apiBase)}/api/svc/repair-order-inquiry${qs.toString() ? `?${qs.toString()}` : ''}`;
-  const response = await fetch(url, { cache: 'no-store' });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(REPAIR_ORDER_CLIENT_TIMEOUT_MS),
+    });
+  } catch (e) {
+    if (isQueryTimeout(e)) throw new Error(QUERY_TIMEOUT_MESSAGE);
+    throw e;
+  }
   if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return responseSchema.parse(body).data;

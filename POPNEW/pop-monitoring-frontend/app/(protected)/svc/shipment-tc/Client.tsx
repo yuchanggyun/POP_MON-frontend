@@ -23,9 +23,10 @@ function toIsoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+// Phase 3 정책 — 기본 조회기간 최근 1개월(롤링) 통일
 function defaultDateFr(): string {
   const d = new Date();
-  d.setDate(d.getDate() - 30);
+  d.setMonth(d.getMonth() - 1);
   return toIsoDate(d);
 }
 

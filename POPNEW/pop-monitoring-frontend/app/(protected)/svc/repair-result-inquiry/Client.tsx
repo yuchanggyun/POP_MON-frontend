@@ -1,6 +1,8 @@
 'use client';
 import { useCallback, useState } from 'react';
 import { fetchRepairResultInquiry, type RepairResultInquiryRow } from './_lib/api';
+// Phase 3 정책 — 주 기간필터(작업지시일) 기본 최근 1개월(롤링). 완료일 필터는 기본 공란 유지.
+import { monthAgoIso, todayIso } from '../_lib/query-defaults';
 
 /** 'YYYY-MM-DD' → 'YYYYMMDD' (SP 필터 형식). 빈 값은 그대로 빈 값. */
 function toYmd(dateInput: string): string {
@@ -23,8 +25,8 @@ export default function Client() {
   const [bizUnit, setBizUnit] = useState('');
   const [finishDateFrom, setFinishDateFrom] = useState('');
   const [finishDateTo, setFinishDateTo] = useState('');
-  const [workOrderDateFrom, setWorkOrderDateFrom] = useState('');
-  const [workOrderDateTo, setWorkOrderDateTo] = useState('');
+  const [workOrderDateFrom, setWorkOrderDateFrom] = useState(monthAgoIso());
+  const [workOrderDateTo, setWorkOrderDateTo] = useState(todayIso());
 
   const [rows, setRows] = useState<RepairResultInquiryRow[]>([]);
   const [loading, setLoading] = useState(false);

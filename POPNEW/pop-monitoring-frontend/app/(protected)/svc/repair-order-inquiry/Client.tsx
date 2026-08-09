@@ -4,14 +4,17 @@
 
 import { useCallback, useState } from 'react';
 import { fetchRepairOrders, RepairOrderInquiryQuery, RepairOrderRow } from './_lib/api';
+// Phase 3 정책 — 기본 조회기간 최근 1개월(롤링) 통일(기존: 기본값 없음 → 전기간 조회가
+// 30s 풀 타임아웃 실사고의 원인이던 화면. 전용 120s 풀은 유지하되 기본 기간을 좁힌다)
+import { monthAgoIso, todayIso } from '../_lib/query-defaults';
 
 const LABEL = 'shrink-0 text-[12px] font-bold text-[#1b2430]';
 const IN = 'h-[26px] rounded-none border border-[#9db6cf] bg-[#eef6fd] px-1.5 text-[12px] outline-none';
 const BTN = 'h-[28px] border border-[#9db6cf] bg-white px-4 text-[13px] font-bold disabled:opacity-40';
 
 const EMPTY_FILTER: RepairOrderInquiryQuery = {
-  frDate: '',
-  toDate: '',
+  frDate: monthAgoIso(),
+  toDate: todayIso(),
   custSeq: '',
   itemNo: '',
   recvNo: '',

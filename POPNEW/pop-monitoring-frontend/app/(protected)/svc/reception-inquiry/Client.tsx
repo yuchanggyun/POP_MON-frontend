@@ -12,6 +12,8 @@ import {
   type ReceptionInquiryQuery,
   type ReceptionInquiryRow,
 } from "./_lib/api";
+// 기본 조회기간 — Phase 3 정책: 전 svc 조회화면 최근 1개월(롤링) 통일
+import { monthAgoIso, todayIso } from "../_lib/query-defaults";
 
 const LABEL_CLS = "shrink-0 text-[11px] font-semibold text-zinc-500";
 const INPUT_CLS =
@@ -19,16 +21,6 @@ const INPUT_CLS =
 const TH_CLS =
   "sticky top-0 z-10 whitespace-nowrap border-b border-zinc-200 bg-zinc-50 px-2 py-1.5 text-left text-[11.5px] font-semibold text-zinc-600";
 const TD_CLS = "whitespace-nowrap border-b border-zinc-100 px-2 py-1 text-[12.5px] text-zinc-800";
-
-/** 오늘 -N일 (YYYY-MM-DD) */
-function daysAgo(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
-}
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 /** 'YYYYMMDD' → 'YYYY-MM-DD' (빈값/공백은 그대로) */
 function fmtDate(v: string): string {
@@ -43,8 +35,8 @@ function fmtDateOnly(v: string): string {
 }
 
 const EMPTY_QUERY: ReceptionInquiryQuery = {
-  recvDateFr: daysAgo(30),
-  recvDateTo: today(),
+  recvDateFr: monthAgoIso(),
+  recvDateTo: todayIso(),
   recvNo: "",
   reqName: "",
   serialNo: "",

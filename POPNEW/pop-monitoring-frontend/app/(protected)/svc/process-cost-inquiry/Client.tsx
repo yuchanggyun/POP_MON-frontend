@@ -25,9 +25,10 @@ function fromDateInput(v: string): string {
   // YYYY-MM-DD -> YYYYMMDD
   return v.replaceAll("-", "");
 }
+// Phase 3 정책 — 기본 조회기간 최근 1개월(롤링) 통일(기존 90일 → 1개월)
 function defaultFrom(): string {
   const d = new Date();
-  d.setDate(d.getDate() - 90);
+  d.setMonth(d.getMonth() - 1);
   return ymd(d);
 }
 function defaultTo(): string {

@@ -4,6 +4,8 @@
 // 상세: process-inquiry-tc.repository.ts 헤더 주석 참고 (B-2 포트-SELECT, 부분 이식)
 
 import { z } from "zod";
+// 조회 타임아웃 가드 — Phase 3 정책(35s 상한 + 안내 문구)
+import { isQueryTimeout, QUERY_TIMEOUT_MESSAGE, querySignal } from "../../_lib/query-defaults";
 
 // .catch(null): 타입 불일치(숫자 필드에 문자열 등)도 견딘다 — parse throw로 "0건"이 되는 것 방지.
 const strN = z.string().nullable().optional().catch(null);
@@ -102,10 +104,16 @@ export async function fetchProcessInquiryTc(
       qs.set(k, String(v).trim());
     }
   }
-  const response = await fetch(
-    `${apiUrl(apiBase)}/api/svc/process-inquiry-tc${qs.toString() ? `?${qs.toString()}` : ""}`,
-    { cache: "no-store" },
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `${apiUrl(apiBase)}/api/svc/process-inquiry-tc${qs.toString() ? `?${qs.toString()}` : ""}`,
+      { cache: "no-store", signal: querySignal() },
+    );
+  } catch (e) {
+    if (isQueryTimeout(e)) throw new Error(QUERY_TIMEOUT_MESSAGE);
+    throw e;
+  }
   if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return responseSchema.parse(body).data;

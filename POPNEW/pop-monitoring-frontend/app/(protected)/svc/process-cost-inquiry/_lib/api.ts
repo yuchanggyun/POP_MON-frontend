@@ -4,6 +4,8 @@
 // 나머지는 .passthrough()로 보존(스키마 누락으로 인한 데이터 손실 방지).
 
 import { z } from "zod";
+// 조회 타임아웃 가드 — Phase 3 정책(35s 상한 + 안내 문구)
+import { isQueryTimeout, QUERY_TIMEOUT_MESSAGE, querySignal } from "../../_lib/query-defaults";
 
 const numOrNull = z.number().nullable().catch(null);
 const strOrNull = z.string().nullable().catch(null);
@@ -113,10 +115,16 @@ function buildQuery(f: ProcessCostInquiryFilters): string {
 export async function fetchProcessCostInquiry(
   filters: ProcessCostInquiryFilters,
 ): Promise<ProcessCostInquiryResult> {
-  const r = await fetch(
-    `${apiUrl()}/api/svc/process-cost-inquiry${buildQuery(filters)}`,
-    { cache: "no-store" },
-  );
+  let r: Response;
+  try {
+    r = await fetch(
+      `${apiUrl()}/api/svc/process-cost-inquiry${buildQuery(filters)}`,
+      { cache: "no-store", signal: querySignal() },
+    );
+  } catch (e) {
+    if (isQueryTimeout(e)) throw new Error(QUERY_TIMEOUT_MESSAGE);
+    throw e;
+  }
   const body: unknown = await r.json().catch(() => null);
   if (!r.ok) {
     const msg = (body as { message?: string | string[] } | null)?.message;

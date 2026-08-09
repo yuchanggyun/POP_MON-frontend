@@ -3,6 +3,8 @@
 // 조회 SP evdm_SSIASAssureQuery 최종 SELECT * FROM #EVDM_TSIASAssure (23열) 원본 컬럼명 그대로.
 
 import { z } from 'zod';
+// 조회 타임아웃 가드 — Phase 3 정책(35s 상한 + 안내 문구). 조회 fetch 에만 적용(쓰기 제외).
+import { isQueryTimeout, QUERY_TIMEOUT_MESSAGE, querySignal } from '../../_lib/query-defaults';
 
 const strN = z.string().nullable().optional();
 const numN = z.number().nullable().optional();
@@ -73,10 +75,16 @@ export async function fetchWarrantyRows(
     if (v === undefined || v === '' || v === 0) continue;
     qs.set(k, String(v));
   }
-  const response = await fetch(
-    `${apiUrl(apiBase)}/api/svc/warranty-period${qs.size ? `?${qs.toString()}` : ''}`,
-    { cache: 'no-store' },
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `${apiUrl(apiBase)}/api/svc/warranty-period${qs.size ? `?${qs.toString()}` : ''}`,
+      { cache: 'no-store', signal: querySignal() },
+    );
+  } catch (e) {
+    if (isQueryTimeout(e)) throw new Error(QUERY_TIMEOUT_MESSAGE);
+    throw e;
+  }
   if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return listResponseSchema.parse(body).data;

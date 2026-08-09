@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { fetchPartsUsage, type PartsUsageRow } from './_lib/api';
+import { monthAgoYmd } from '../_lib/query-defaults';
 
 const INK = '#16222f';
 const LINE = '#d8e0e9';
@@ -55,7 +56,8 @@ type FormState = {
 
 const initialForm: FormState = {
   recvNo: '',
-  recvDateFr: ymd(30),
+  // Phase 3 정책 — 기본 조회기간 최근 1개월(롤링) 통일
+  recvDateFr: monthAgoYmd(),
   recvDateTo: ymd(0),
   itemNo: '',
   serialNo: '',

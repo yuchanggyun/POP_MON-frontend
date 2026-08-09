@@ -7,6 +7,8 @@
 // 패턴(svcw-query-fix-brief.md FIX1)을 적용해 PK(recvSeq) 외 전 필드를 null-tolerant화.
 
 import { z } from "zod";
+// 조회 타임아웃 가드 — Phase 3 정책(35s 상한 + 안내 문구)
+import { isQueryTimeout, QUERY_TIMEOUT_MESSAGE, querySignal } from "../../_lib/query-defaults";
 
 const numOrNull = z.number().nullable().catch(null);
 const strOrNull = z.string().nullable().catch(null);
@@ -122,10 +124,16 @@ export async function fetchReceptionInquiry(
   if (query.itemNo.trim()) qs.set("itemNo", query.itemNo.trim());
   if (query.custSeq.trim()) qs.set("custSeq", query.custSeq.trim());
 
-  const response = await fetch(
-    `${apiUrl(apiBase)}/api/svc/reception-inquiry${qs.toString() ? `?${qs.toString()}` : ""}`,
-    { cache: "no-store" },
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `${apiUrl(apiBase)}/api/svc/reception-inquiry${qs.toString() ? `?${qs.toString()}` : ""}`,
+      { cache: "no-store", signal: querySignal() },
+    );
+  } catch (e) {
+    if (isQueryTimeout(e)) throw new Error(QUERY_TIMEOUT_MESSAGE);
+    throw e;
+  }
   if (!response.ok) throw new Error(`조회 실패 (HTTP ${response.status})`);
   const body: unknown = await response.json();
   return responseSchema.parse(body).data;
