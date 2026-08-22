@@ -129,7 +129,7 @@ export default function WmsHome() {
               <span style={{ fontSize: 12, color: '#888' }}>{row.entryTime ? String(row.entryTime).slice(11, 19) : ''}</span>
               {row.cancelled && <span style={{ fontSize: 12 }}>(취소됨)</span>}
               {row.refTransSeq != null && <span style={{ fontSize: 12, color: '#a55' }}>정정 · 원거래 #{row.refTransSeq}</span>}
-              {!row.cancelled && CANCELABLE.has(row.transType) && (
+              {!row.cancelled && row.refTransSeq == null && CANCELABLE.has(row.transType) && (
                 <button onClick={() => handleCancel(row)} disabled={cancelingSeq === row.transSeq} style={{ marginLeft: 'auto' }}>
                   {cancelingSeq === row.transSeq ? '취소 중...' : '취소'}
                 </button>
