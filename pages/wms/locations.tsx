@@ -1,5 +1,7 @@
-// /wms/locations — 로케이션 마스터 관리 + 라벨 인쇄(M1: 텍스트 라벨, QR은 의존성 승인 후).
+// /wms/locations — 로케이션 마스터 관리 + 라벨 인쇄(QR 병기).
 import { useCallback, useEffect, useMemo, useState } from 'react';
+// @ts-ignore - qrcode 패키지에 타입 선언 없음
+import QRCode from 'qrcode';
 
 type Row = { LocationSeq: number; LocationCode: string; Zone: string; Rack: string; Cell: string; LevelNo: string; LocationType: number; Status: number; SortOrder: number };
 const STATUS_LABEL: Record<number, string> = { 0: '초안', 1: '확정', 9: '폐기' };
@@ -80,12 +82,17 @@ export default function WmsLocations() {
           ))}
         </tbody>
       </table>
-      {/* 라벨 시트 — 인쇄 시에만 표시. 100x50mm 라벨 기준 큰 텍스트 */}
+      {/* 라벨 시트 — 인쇄 시에만 표시. 100x50mm 라벨 기준 큰 텍스트 + QR */}
       <div className="label-sheet">
         {printRows.map(r => (
           <div key={r.LocationSeq} className="label">
-            <div className="label-code">{r.LocationCode}</div>
-            <div className="label-sub">{r.Zone}존 · 렉{r.Rack} · {r.Cell} · {r.LevelNo}단</div>
+            <div className="label-row">
+              <QrImg text={r.LocationCode} />
+              <div>
+                <div className="label-code">{r.LocationCode}</div>
+                <div className="label-sub">{r.Zone}존 · 렉{r.Rack} · {r.Cell} · {r.LevelNo}단</div>
+              </div>
+            </div>
           </div>
         ))}
       </div>
@@ -96,10 +103,17 @@ export default function WmsLocations() {
           .label-sheet { display: block; }
           .label { width: 100mm; height: 50mm; border: 1px dashed #999; padding: 6mm;
                    page-break-inside: avoid; display: flex; flex-direction: column; justify-content: center; }
+          .label-row { display: flex; gap: 6mm; align-items: center; }
           .label-code { font-family: monospace; font-size: 26pt; font-weight: bold; }
           .label-sub { font-size: 12pt; margin-top: 4mm; }
         }
       `}</style>
     </div>
   );
+}
+
+function QrImg({ text }: { text: string }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => { QRCode.toDataURL(text, { margin: 0, width: 120 }).then(setSrc); }, [text]);
+  return src ? <img src={src} alt={text} style={{ width: '28mm', height: '28mm' }} /> : null;
 }
