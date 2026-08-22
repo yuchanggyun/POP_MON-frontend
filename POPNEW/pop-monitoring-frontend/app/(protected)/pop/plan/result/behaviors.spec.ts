@@ -23,18 +23,24 @@ describe('화면10 behaviors', () => {
     expect(out[2].ModelName).toBe('M2');
     expect(out[1].ProdPlanSeq).toBe(100); // 비병합 컬럼 불변
   });
-  it('buildShiftAllPayload: 체크행 계획단위 dedupe + AddDate 주입 + 내부필드 strip', () => {
+  it('buildShiftAllPayload: 체크행 계획단위 dedupe + 계약 5필드만 방출(프로브 실증 봉투와 문자 동일)', () => {
     const checked = withResultRowKey([row(), row({ TemplatProcNo: '9' }), row({ ProdPlanSeq: 101 })]);
     const { rows, error } = buildShiftAllPayload(checked, 3);
     expect(error).toBeNull();
     expect(rows).toHaveLength(2); // (900,100)×2 → 1 + (900,101)
-    expect(rows[0]).toMatchObject({ PoPProcSeq: 900, ProdPlanSeq: 100, AddDate: 3 });
+    expect(rows[0]).toMatchObject({ PoPProcSeq: 900, ProdPlanSeq: 100, AddDate: 3, CompanySeq: 1, WorkingTag: '' });
+    expect(Object.keys(rows[0]).sort()).toEqual(
+      ['AddDate', 'CompanySeq', 'PoPProcSeq', 'ProdPlanSeq', 'WorkingTag'].sort(),
+    ); // ★5필드만 — MergeColumns blank값·Select·ISO 날짜·_rowKey 등 전부 배제
     expect(rows[0]._rowKey).toBeUndefined();
   });
-  it('buildShiftAllPayload: AddDate 무효 시 error(0/-61), -60 허용', () => {
+  it('buildShiftAllPayload: AddDate 무효 시 error(0/-61/1.5/366), -60/365 허용', () => {
     expect(buildShiftAllPayload([row()], 0).error).not.toBeNull();
     expect(buildShiftAllPayload([row()], -61).error).not.toBeNull();
     expect(buildShiftAllPayload([row()], -60).error).toBeNull();
+    expect(buildShiftAllPayload([row()], 1.5).error).not.toBeNull(); // 정수 아님
+    expect(buildShiftAllPayload([row()], 366).error).not.toBeNull(); // 상한 초과
+    expect(buildShiftAllPayload([row()], 365).error).toBeNull(); // 상한 허용
   });
   it('validateAddDateInput / stripInternalFields', () => {
     expect(validateAddDateInput(3)).toBeNull();

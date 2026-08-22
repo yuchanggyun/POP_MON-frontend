@@ -31,14 +31,18 @@ export function stripInternalFields(rows: Row[]): Row[] {
   return rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))));
 }
 
-/** AddDate 검증(화면9 동일 규칙). null=유효, 문자열=오류. */
+/** AddDate 검증(화면9 동일 규칙 + 정수·상한 강제). null=유효, 문자열=오류. */
 export function validateAddDateInput(v: number): string | null {
   if (!Number.isFinite(v) || v === 0) return '미룰 일수(AddDate)를 입력하세요 (0 제외)';
+  if (!Number.isInteger(v)) return '정수 일수를 입력하세요';
   if (v < -60) return '-60일보다 과거로 미룰 수 없습니다';
+  if (v > 365) return '365일을 초과할 수 없습니다';
   return null;
 }
 
-/** ★교정 핵심 — 체크행을 (PoPProcSeq,ProdPlanSeq) 계획단위로 dedupe + AddDate 주입 + 내부필드 strip.
+/** ★교정 핵심 — 체크행을 (PoPProcSeq,ProdPlanSeq) 계획단위로 dedupe 후 계약 5필드만 방출.
+ *  NET-ZERO 프로브가 실증한 봉투와 문자 그대로 동일해야 한다 — MergeColumns blank된 표시값·Select·
+ *  ISO 날짜 등 미검증 필드는 전부 배제한다(`{...r}` spread 금지).
  *  원본 화면10은 공정행 전행 제출로 반복 시프트 위험(recon §0-2) — 웹은 계획당 1행만 보낸다(DTO도 이중 방어). */
 export function buildShiftAllPayload(checkedRows: Row[], addDate: number): { rows: Row[]; error: string | null } {
   if (checkedRows.length === 0) return { rows: [], error: null };
@@ -47,12 +51,14 @@ export function buildShiftAllPayload(checkedRows: Row[], addDate: number): { row
   const seen = new Set<string>();
   const rows: Row[] = [];
   for (const r of checkedRows) {
-    const key = `${num(r.PoPProcSeq)}|${num(r.ProdPlanSeq)}`;
+    const poPProcSeq = num(r.PoPProcSeq);
+    const prodPlanSeq = num(r.ProdPlanSeq);
+    const key = `${poPProcSeq}|${prodPlanSeq}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    rows.push({ ...r, AddDate: addDate, WorkingTag: '' });
+    rows.push({ WorkingTag: '', CompanySeq: 1, PoPProcSeq: poPProcSeq, ProdPlanSeq: prodPlanSeq, AddDate: addDate });
   }
-  return { rows: stripInternalFields(rows), error: null };
+  return { rows, error: null };
 }
 
 /** 웹 신설 Select 체크 열(원본은 전행 제출 — 교정 포팅에서 명시적 선택으로, 결정 #4).

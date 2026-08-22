@@ -73,6 +73,7 @@ export default function Client() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [shiftDays, setShiftDays] = useState("");
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [busy, setBusy] = useState(false); // ★더블서브밋 가드(I3) — 일정변경 write 재진입 차단
 
   useEffect(() => {
     getObject<Lookups>(`${API}/lookups`, lookupsSchema as unknown as z.ZodType<Lookups>)
@@ -123,6 +124,8 @@ export default function Client() {
     if (error) { setDialog({ title: DIALOG_TITLE, message: error }); return; }
     if (rows.length === 0) { setDialog({ title: DIALOG_TITLE, message: "선택된 계획이 없습니다" }); return; }
     const runShiftAll = async () => {
+      if (busy) return; // ★더블서브밋 가드(I3) — 확인 다이얼로그 onYes 경유도 여기를 통과하므로 커버됨
+      setBusy(true);
       try {
         const res = await postShiftAll(rows);
         if (!res.ok) { setDialog({ title: DIALOG_TITLE, message: extractServerMessage(res.result) }); return; }
@@ -130,6 +133,8 @@ export default function Client() {
         await queryList();
       } catch (e) {
         setDialog({ title: DIALOG_TITLE, message: `일정변경 실패: ${(e as Error).message}` });
+      } finally {
+        setBusy(false);
       }
     };
     setDialog({
@@ -179,7 +184,7 @@ export default function Client() {
                 onChange={(e) => setShiftDays(e.target.value)}
               />
             </label>
-            <button type="button" disabled={checkedRows.length === 0} onClick={() => void doShiftAll()} className="h-8 rounded border px-3 text-sm disabled:opacity-40">일정변경</button>
+            <button type="button" disabled={busy || checkedRows.length === 0} onClick={() => void doShiftAll()} className="h-8 rounded border px-3 text-sm disabled:opacity-40">일정변경</button>
           </div>
         </div>
         <EditableGrid columns={columns}

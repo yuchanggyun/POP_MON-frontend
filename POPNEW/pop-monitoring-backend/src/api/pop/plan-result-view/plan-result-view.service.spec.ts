@@ -47,15 +47,17 @@ describe('PlanResultViewService.shiftAll', () => {
     expect(res.ok).toBe(true);
   });
 
-  it('★같은 계획 3중복 입력 → dedupe된 1행으로 execWriteChain 호출됨', async () => {
+  it('★같은 계획 3중복 입력 → dedupe된 1행으로 execWriteChain 호출됨(첫 행 유지, 계약 5필드만)', async () => {
     const { executor, calls } = makeExecutor({ ok: true, rows: [] });
     const svc = new PlanResultViewService(executor, repo, config('true'));
     await svc.shiftAll({
-      rows: [SHIFT_ALL_ROW, { ...SHIFT_ALL_ROW, ProcSeq: 2 }, { ...SHIFT_ALL_ROW, ProcSeq: 3 }],
+      rows: [SHIFT_ALL_ROW, { ...SHIFT_ALL_ROW, ProcSeq: 2, AddDate: 5 }, { ...SHIFT_ALL_ROW, ProcSeq: 3, AddDate: 7 }],
     });
     expect(calls).toHaveLength(1);
     expect(calls[0].rows).toHaveLength(1);
-    expect(calls[0].rows[0]).toMatchObject({ PoPProcSeq: 900, ProdPlanSeq: 100, ProcSeq: 1 });
+    // 첫 행(AddDate=3) 유지 확인 + ProcSeq 등 여분 필드는 계약 5필드 화이트리스트에서 배제됨
+    expect(calls[0].rows[0]).toMatchObject({ PoPProcSeq: 900, ProdPlanSeq: 100, AddDate: 3 });
+    expect((calls[0].rows[0] as Row).ProcSeq).toBeUndefined();
   });
 
   it('저장 실패 시 ok:false', async () => {
