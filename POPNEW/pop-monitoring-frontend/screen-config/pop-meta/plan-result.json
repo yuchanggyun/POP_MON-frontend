@@ -379,7 +379,7 @@
     {
       "event": "저장",
       "visible": true,
-      "kind": "query",
+      "kind": "write",
       "steps": [
         {
           "sp": "evdm_SPDPOPProcPlanResultUpdate",
