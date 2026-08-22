@@ -28,10 +28,13 @@ export default function CodeCombo({
 
   useEffect(() => {
     let alive = true;
-    setErr(null);
+    // 에러 초기화는 응답 콜백에서(효과 본문 동기 setState 금지 — react-hooks/set-state-in-effect)
     fetchCombo(table, major)
       .then((rows) => {
-        if (alive) setOptions(rows);
+        if (alive) {
+          setOptions(rows);
+          setErr(null);
+        }
       })
       .catch((e: unknown) => {
         if (alive) setErr(e instanceof Error ? e.message : "콤보 로드 실패");

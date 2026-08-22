@@ -344,7 +344,6 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
   // 클라이언트 마운트 후에만 today 를 넣어야 한다(초기 HTML엔 빈 값). 이 규칙(effect 내 setState)
   // 은 이 hydration-safe 기본값 패턴에는 오탐이므로 국소 비활성.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setForm((f) => (f.recvSeq === 0 && f.recvDate === "" ? { ...f, recvDate: todayIso() } : f));
   }, []);
 

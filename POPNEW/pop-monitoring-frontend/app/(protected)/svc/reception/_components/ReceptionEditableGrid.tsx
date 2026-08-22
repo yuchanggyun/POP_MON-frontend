@@ -105,7 +105,7 @@ export default function ReceptionEditableGrid<R extends GridRowBase>({
       </div>
 
       <div className="overflow-x-auto rounded-[3px] border border-[#d8e0e9]">
-        <table className="w-full border-collapse">
+        <table className="w-full border-collapse" aria-label={ariaLabel}>
           <thead>
             <tr className="bg-[#f5f7fa]">
               <th className="w-10 border-b border-[#e1e7ee] px-1 py-1.5 text-center text-[11px] font-bold text-[#5b6b7c]">

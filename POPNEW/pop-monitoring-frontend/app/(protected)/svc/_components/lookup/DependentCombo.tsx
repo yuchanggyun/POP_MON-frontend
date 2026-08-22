@@ -31,15 +31,16 @@ export default function DependentCombo({
   const parentReady = !needsParent || (parentSeq !== undefined && parentSeq > 0);
 
   useEffect(() => {
-    if (!parentReady) {
-      setOptions([]);
-      return;
-    }
+    // 효과 본문 동기 setState 금지(react-hooks/set-state-in-effect) — 상위 미선택 시
+    // 목록 비우기는 렌더 파생값(shownOptions)으로 처리하고, 여기선 fetch 만 한다.
+    if (!parentReady) return;
     let alive = true;
-    setErr(null);
     fetchSiasClass(level, needsParent ? parentSeq : undefined)
       .then((rows) => {
-        if (alive) setOptions(rows);
+        if (alive) {
+          setOptions(rows);
+          setErr(null);
+        }
       })
       .catch((e: unknown) => {
         if (alive) setErr(e instanceof Error ? e.message : "분류 로드 실패");
@@ -48,6 +49,9 @@ export default function DependentCombo({
       alive = false;
     };
   }, [level, parentSeq, needsParent, parentReady]);
+
+  // 상위 미선택이면 이전 목록을 보여주지 않는다(종속 무결성 — 파생값이라 재렌더에 안전)
+  const shownOptions = parentReady ? options : [];
 
   return (
     <span className="inline-flex items-center gap-1">
@@ -58,14 +62,14 @@ export default function DependentCombo({
         value={valueSeq > 0 ? String(valueSeq) : ""}
         onChange={(e) => {
           const seq = Number(e.target.value) || 0;
-          const opt = options.find((o) => o.seq === seq);
+          const opt = shownOptions.find((o) => o.seq === seq);
           onChange(seq, opt?.name ?? "");
         }}
       >
         {includeBlank && (
           <option value="">{parentReady ? blankLabel : "상위 선택 필요"}</option>
         )}
-        {options.map((o) => (
+        {shownOptions.map((o) => (
           <option key={o.seq} value={String(o.seq)}>
             {o.name ?? ""}
           </option>

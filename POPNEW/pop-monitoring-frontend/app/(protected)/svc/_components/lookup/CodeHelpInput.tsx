@@ -35,6 +35,8 @@ export default function CodeHelpInput({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // params 는 객체라 매 렌더 새 참조일 수 있으므로 값으로 안정화(deps 는 단순 식만 허용)
+  const paramsKey = JSON.stringify(params ?? {});
   const runSearch = useCallback(
     (kw: string) => {
       setBusy(true);
@@ -49,8 +51,8 @@ export default function CodeHelpInput({
         )
         .finally(() => setBusy(false));
     },
-    // params 는 객체라 매 렌더 새 참조일 수 있으므로 값으로 안정화
-    [code, JSON.stringify(params ?? {})], // eslint-disable-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [code, paramsKey],
   );
 
   // 모달 열릴 때 초기 조회(전체 상한) + 검색 인풋 포커스

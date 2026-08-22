@@ -57,8 +57,9 @@ export default function DealerReqPartsTab({ rows, onChange }: Props) {
   return (
     <div>
       <p className="mb-2 text-[11px] text-[#7c8b9c]">
-        딜러요청부품. 설계서 확정 8컬럼만 배선(나머지 "등" 컬럼·파츠북 FIG/KEY 외부연동·저장은
-        운영 실측 확정 후 R5/후속). 총액은 저장 배선 시 가격×수량 파생계산 재현 필요.
+        딜러요청부품. 설계서 확정 8컬럼만 배선(나머지 &ldquo;등&rdquo; 컬럼·파츠북 FIG/KEY
+        외부연동·저장은 운영 실측 확정 후 R5/후속 — R5 실측 결과 원화면에도 이 그리드의 저장
+        바인딩은 없음). 총액은 저장 배선 시 가격×수량 파생계산 재현 필요.
       </p>
       <ReceptionEditableGrid
         columns={COLUMNS}
