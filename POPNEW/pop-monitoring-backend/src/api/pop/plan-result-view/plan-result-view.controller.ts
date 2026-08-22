@@ -1,5 +1,7 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { PlanResultViewService } from './plan-result-view.service';
+import type { SaveBody } from './plan-result-view.service';
 
 // 기본 7일 창(화면9 결정 재사용). YYYYMMDD.
 function ymd(d: Date): string {
@@ -9,7 +11,7 @@ function ymd(d: Date): string {
 const YMD_RE = /^\d{8}$/;
 
 /**
- * 화면10(2003597) — GET 조회 2엔드포인트. POST(shiftAll)는 Task 3.
+ * 화면10(2003597) — GET 조회 2엔드포인트 + POST 쓰기 1종(shiftAll/Task 3).
  * ★라우트는 slash(`/api/pop/plan/result`) — batch1 구현(`src/api/pop/plan-result/`)의
  *   dash 라우트(`/api/pop/plan-result`)와 상이해 충돌 없음(총괄 결정 2026-08-23).
  */
@@ -43,4 +45,8 @@ export class PlanResultViewController {
 
   @Get('/lookups')
   lookups() { return this.service.lookups(); }
+
+  @Post('/shift-all')
+  @UseGuards(PopSessionGuard)
+  shiftAll(@Body() body: SaveBody) { return this.service.shiftAll(body); }
 }

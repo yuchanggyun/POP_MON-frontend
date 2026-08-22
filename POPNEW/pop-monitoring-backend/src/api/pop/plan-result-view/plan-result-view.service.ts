@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { MetaCrudExecutor, WriteChainResult } from '../meta-crud/meta-crud.executor';
 import { PLAN_RESULT_VIEW_REGISTRY } from './plan-result-view.registry';
 import { PlanResultViewRepository } from './plan-result-view.repository';
+import { validateShiftAllRows } from './dto/shift.dto';
 
 // 시작일자 | 종료일자 (UMinor MajorSeq=2000282). SP WHERE는 이 두 값 외엔 전체가 거짓 → 0행(recon §3).
 export const IF_DATE_VALUES = ['2000282001', '2000282002'] as const;
@@ -42,7 +43,16 @@ export class PlanResultViewService {
     return { factUnits, templates, procTypes };
   }
 
-  // shiftAll()은 Task 3에서 구현(assertWriteEnabled/writeUserSeq만 미리 포함 — 화면9 서식, tsc 파손 방지 위해 POST 미노출).
+  /** ★direct 쓰기 — 게이트+세션+DTO(dedupe)가 방어선. 프론트는 성공 후 재조회(mtd6_exec5 재현). */
+  async shiftAll(body: SaveBody): Promise<SaveResult> {
+    this.assertWriteEnabled();
+    const rows = validateShiftAllRows(body?.rows ?? []);
+    if (rows.length === 0) return { ok: true, result: null };
+    const result = await this.executor.execWriteChain(
+      PLAN_RESULT_VIEW_REGISTRY, 'shiftAll', rows as unknown as Record<string, unknown>[], this.writeUserSeq());
+    return { ok: result.ok, result };
+  }
+
   private assertWriteEnabled(): void {
     if (this.config.get<string>(PLAN_RESULT_VIEW_REGISTRY.writeGateEnvKey) !== 'true') {
       throw new ForbiddenException(
