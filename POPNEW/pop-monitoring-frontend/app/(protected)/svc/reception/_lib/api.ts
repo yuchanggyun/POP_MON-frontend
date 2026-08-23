@@ -140,6 +140,8 @@ export type ReceptionSaveInput = {
   lotNo: string;
   remark?: string;
   // ── 선택(백엔드 ReceptionWriteInput 낙관필드와 1:1 — 운영 Save SP INSERT 실측 필드만) ──
+  recvName?: string; // 접수명 — ★충실도 대조(2026-08-23)로 발견된 타입 누락 보강
+  address?: string; // 주소(→Addr)
   pjtSeq?: number;
   delvConditionCd?: number;
   finishExpDate?: string;
@@ -174,6 +176,11 @@ export type ReceptionSaveInput = {
   inOutType?: number;
   sourceKeySeq?: number;
   sourceKeySerl?: number;
+  // ── U/D 확장(백엔드 실측 계약과 1:1) ──
+  /** 'A'(기본)=신규 / 'U'=수정(recvSeq·recvNo 필수) / 'D'=삭제(recvSeq 필수) */
+  workingTag?: "A" | "U" | "D";
+  recvSeq?: number;
+  recvNo?: string;
 };
 
 /**
@@ -273,4 +280,26 @@ export async function saveReception(
   }
   const body: unknown = await response.json();
   return saveResponseSchema.parse(body).data;
+}
+
+/**
+ * 서비스접수 삭제(WorkingTag='D') — 키 봉투만 전송. 연결 처리/정비지시가 있으면 원 Check 가
+ * 차단한다("AS처리으로 진행된 데이터는 삭제할 수 없습니다" — dev71 실증). 보증행·업무일지는
+ * 원화면도 지우지 않으므로 잔존이 정상.
+ */
+export async function deleteReception(
+  recvSeq: number,
+  userSeq: number,
+  apiBase: string | null = null,
+): Promise<void> {
+  const response = await fetch(`${apiUrl(apiBase)}/api/svc/reception/save`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ workingTag: "D", recvSeq, userSeq }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(await extractErrorMessage(response));
+  }
 }

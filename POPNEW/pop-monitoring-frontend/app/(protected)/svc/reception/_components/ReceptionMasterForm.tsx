@@ -23,7 +23,13 @@ import CodeHelpInput from "../../_components/lookup/CodeHelpInput";
 import CodeCombo from "../../_components/lookup/CodeCombo";
 import DependentCombo from "../../_components/lookup/DependentCombo";
 import LookupCombo from "../../_components/lookup/LookupCombo";
-import { saveReception, type ReceptionSaveInput } from "../_lib/api";
+import {
+  deleteReception,
+  saveReception,
+  type ReceptionItem,
+  type ReceptionMaster,
+  type ReceptionSaveInput,
+} from "../_lib/api";
 import ReceptionMemoTabs, { type MemoTab } from "./ReceptionMemoTabs";
 import NewPartsReplaceTab from "./NewPartsReplaceTab";
 import ReceptionExtraInfoTab, { type ExtraInfoValues } from "./ReceptionExtraInfoTab";
@@ -39,6 +45,7 @@ const EMPTY_CODE: Code = { seq: 0, name: "" };
 interface ReceptionForm {
   // 키(숨김)
   recvSeq: number; // 0 = 신규
+  recvNo: string; // 수정(U) 시 필수 — Save U 분기가 XML 값으로 갱신
   // 일자/시간 (비-코드, date/time input)
   recvDate: string;
   recvTime: string;
@@ -59,6 +66,8 @@ interface ReceptionForm {
   reqName: string;
   reqCall: string;
   serialNo: string; // 호기(SerialNo) — 신규 접수 필수(_TSIASCustRecv NOT NULL, max 20자)
+  recvName: string; // 접수명(RecvName, max 100) — ★충실도 대조로 발견된 누락 입력(2026-08-23)
+  address: string; // 주소(→_TSIASCustRecv.Addr) — ★동일 대조로 발견된 누락 입력
   // 코드값(코드도움)
   cust: Code;
   buyer: Code;
@@ -114,6 +123,7 @@ interface ReceptionForm {
 
 const EMPTY_FORM: ReceptionForm = {
   recvSeq: 0,
+  recvNo: "",
   recvDate: "",
   recvTime: "",
   reqDate: "",
@@ -132,6 +142,8 @@ const EMPTY_FORM: ReceptionForm = {
   reqName: "",
   reqCall: "",
   serialNo: "",
+  recvName: "",
+  address: "",
   cust: EMPTY_CODE,
   buyer: EMPTY_CODE,
   item: EMPTY_CODE,
@@ -175,6 +187,96 @@ const EMPTY_FORM: ReceptionForm = {
   useTime: "",
   zipCD: "",
 };
+
+// ── 수정 모드 로드(U) — 조회 결과(master+시트 1행) → 폼 상태 매핑 ─────────────
+// 조회 SP evdm_SSIASCustRecvQuery 는 폼 바인딩 필드 대부분을 SEQ+NAME 으로 반환한다
+// (운영 본문 실측 2026-08-23). ⚠예외: FailDate/ClaimedDate 는 조회 SP 미반환 — 원화면도
+// 같은 SP 를 쓰므로 수정 화면에 빈 값으로 뜨고 저장 시 빈 값으로 덮인다(원화면 동일 동작,
+// 운영 실사용 5/200 미만). 이 재현 특성은 원장에 기록.
+const s = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
+const n = (v: unknown): number => {
+  const x = Number(v);
+  return Number.isFinite(x) ? x : 0;
+};
+/** 'YYYYMMDD' | 'YYYY-MM-DD...' → date input 값. 1900-01-01(미지정 센티널)은 공란. */
+const isoDate = (v: unknown): string => {
+  const t = s(v).trim();
+  if (/^\d{8}$/.test(t)) return `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`;
+  const d = t.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d !== "1900-01-01" ? d : "";
+};
+/** 'HHMM' → 'HH:MM' (공백/빈값은 공란) */
+const isoTime = (v: unknown): string => {
+  const t = s(v).trim();
+  return /^\d{4}$/.test(t) ? `${t.slice(0, 2)}:${t.slice(2, 4)}` : "";
+};
+const code = (seq: unknown, name: unknown): Code => ({ seq: n(seq), name: s(name).trim() });
+
+export function formFromMaster(m: ReceptionMaster, item?: ReceptionItem): ReceptionForm {
+  const mm = m as Record<string, unknown>; // passthrough 필드(스키마 밖 실측 컬럼) 접근
+  return {
+    ...EMPTY_FORM,
+    recvSeq: n(m.RecvSeq),
+    recvNo: s(m.RecvNo),
+    recvDate: isoDate(m.RecvDate),
+    recvTime: isoTime(m.RecvTime),
+    reqDate: isoDate(m.ReqDate),
+    reqTime: isoTime(m.ReqTime),
+    invoiceDate: isoDate(mm.InvoiceDate),
+    finishExpDate: isoDate(m.FinishExpDate),
+    assureDateFr: isoDate(m.AssureDateFr),
+    assureDateTo: isoDate(m.AssureDateTo),
+    buyerSellDate: isoDate(mm.BuyerSellDate),
+    reqName: s(m.ReqName),
+    reqCall: s(m.ReqCall),
+    serialNo: s(m.SerialNo),
+    recvName: s(m.RecvName),
+    address: s(m.Address),
+    cust: code(m.CustSeq, m.CustName),
+    buyer: code(mm.BuyerCustSeq, mm.BuyerCustName),
+    item: code(mm.ItemSeq, m.ItemName),
+    itemNo: s(m.ItemNo),
+    itemName: s(m.ItemName),
+    spec: s(m.Spec),
+    lot: { seq: n(mm.LotSeq), name: s(m.LotNo).trim() },
+    tool: code(mm.ToolSeq, mm.ToolNo),
+    recvDept: code(mm.RecvDeptSeq, m.RecvDeptName),
+    recvEmp: code(mm.RecvEmpSeq, m.RecvEmpName),
+    dept: code(mm.DeptSeq, m.DeptName),
+    emp: code(mm.EmpSeq, m.EmpName),
+    owner: code(mm.DVPlaceSeq, m.DVPlaceName),
+    project: code(mm.PJTseq ?? mm.PJTSeq, m.PJTName),
+    ashClass: code(m.ASHClass, m.ASHClassName),
+    asmClass: code(m.ASMClass, m.ASMClassName),
+    aslClass: code(m.ASLClass, m.ASLClassName),
+    bizUnit: code(mm.BizUnit, m.BizUnitName),
+    smExpKind: code(mm.SMExpKind, m.SMExpKindName),
+    chargeType: code(mm.ChargeType, m.ChargeTypeName),
+    umGuarantType: code(mm.UMGuarantType, m.UMGuarantTypeName),
+    workProcAreaCd: code(mm.WorkProcAreaCd, mm.WorkProcAreaName),
+    delvConditionCd: code(mm.DelvConditionCd, m.DelvConditionName),
+    asProcCd: code(mm.ASProcCd, mm.ASProcName),
+    remark: s(m.Remark),
+    asState: s(m.ASState),
+    asCheck: s(m.ASCheck),
+    researchComment: s(mm.ResearchComment),
+    qcComment: s(mm.QCComment),
+    branchComment: s(mm.BranchComment),
+    confComment: s(mm.ConfComment),
+    // 추가정보(호기/사양) — 마스터에도 있으나 시트 1행이 정본(ItemQuery 14열)
+    suffName: s(item?.SuffName ?? mm.SuffName),
+    hogi: s(item?.Hogi ?? mm.Hogi),
+    workOilCapa1: s(item?.WorkOilCapa1 ?? ""),
+    workOilCapa2: s(item?.WorkOilCapa2 ?? ""),
+    workPress: s(item?.WorkPress ?? ""),
+    accGasPress: s(item?.AccGasPress ?? ""),
+    bhCasPress1: s(item?.BHCasPress1 ?? ""),
+    bhCasPress2: s(item?.BHCasPress2 ?? ""),
+    reliefPress: s(item?.ReliefPress ?? ""),
+    useTime: s(item?.UseTime ?? "").trim(),
+    zipCD: s(item?.ZipCD ?? "").trim(),
+  };
+}
 
 // ── 메모탭 정의 (키=폼 컬럼명, 라벨=화면 표기) ──────────────────────────────
 const MASTER_MEMO_TABS: MemoTab[] = [
@@ -297,6 +399,8 @@ function buildPayload(form: ReceptionForm): { payload?: ReceptionSaveInput; erro
     reliefPress: numOrUndef(form.reliefPress),
     useTime: strOrUndef(form.useTime),
     zipCD: strOrUndef(form.zipCD),
+    recvName: strOrUndef(form.recvName),
+    address: strOrUndef(form.address),
     // 마스터 확장(R5) — 메모/신품교체/코드/일자/원천연결
     asCheck: strOrUndef(form.asCheck),
     researchComment: strOrUndef(form.researchComment),
@@ -315,6 +419,12 @@ function buildPayload(form: ReceptionForm): { payload?: ReceptionSaveInput; erro
     sourceKeySerl: numOrUndef(form.sourceKeySerl),
     // ⚠ invoiceDate/assureDateFr·To/procSeq 는 운영 Save SP INSERT 목록에 없어(실측) 미전송.
   };
+  // 수정 모드(U) — 기존 키를 실어 Save U 분기(UPDATE)로 위임
+  if (form.recvSeq > 0) {
+    payload.workingTag = "U";
+    payload.recvSeq = form.recvSeq;
+    payload.recvNo = form.recvNo;
+  }
   return { payload };
 }
 
@@ -328,8 +438,18 @@ const BOTTOM_TABS = [
   "딜러요청부품",
 ] as const;
 
-export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
-  const [form, setForm] = useState<ReceptionForm>(EMPTY_FORM);
+export default function ReceptionMasterForm({
+  userSeq,
+  initial,
+  onDeleted,
+}: {
+  userSeq: number;
+  /** 수정 모드 초기값 — Client 조회 결과를 불러온다(부모가 key={recvSeq}로 리마운트). */
+  initial?: ReceptionForm;
+  /** 삭제 성공 콜백(부모가 조회 결과/수정 모드 해제) */
+  onDeleted?: () => void;
+}) {
+  const [form, setForm] = useState<ReceptionForm>(initial ?? EMPTY_FORM);
   const [bottomTab, setBottomTab] = useState<string>("신품교체");
   // R4 입력 그리드 — UI+상태만(저장 미연결, R5 이월). DataBlock1(마스터폼)과 별개의
   // (미확정) DataBlock 이므로 ReceptionForm 이 아니라 독립 상태로 둔다. 탭 전환에도 보존.
@@ -398,9 +518,31 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
     }
     setSaving(true);
     try {
+      const isUpdate = form.recvSeq > 0;
       const r = await saveReception(payload, userSeq);
-      setSaveMsg(`저장 완료 — 접수번호 ${r.recvNo} (RecvSeq ${r.recvSeq})`);
-      setForm((f) => ({ ...f, recvSeq: r.recvSeq }));
+      setSaveMsg(
+        `${isUpdate ? "수정" : "저장"} 완료 — 접수번호 ${r.recvNo} (RecvSeq ${r.recvSeq})`,
+      );
+      setForm((f) => ({ ...f, recvSeq: r.recvSeq, recvNo: r.recvNo }));
+    } catch (e: unknown) {
+      setSaveErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // 삭제(D) — 연결 처리/정비지시가 있으면 원 Check 가 차단(메시지 그대로 표기)
+  const onDelete = async () => {
+    if (form.recvSeq <= 0) return;
+    if (!window.confirm(`접수 ${form.recvNo}(RecvSeq ${form.recvSeq})를 삭제할까요?`)) return;
+    setSaveMsg(null);
+    setSaveErr(null);
+    setSaving(true);
+    try {
+      await deleteReception(form.recvSeq, userSeq);
+      setSaveMsg(`삭제 완료 — 접수번호 ${form.recvNo}`);
+      setForm(EMPTY_FORM);
+      onDeleted?.();
     } catch (e: unknown) {
       setSaveErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -415,7 +557,7 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
     >
       <div className="mb-3 flex items-center justify-between">
         <span className="text-[13px] font-bold text-[#26324a]">
-          접수 입력 (마스터)
+          {form.recvSeq > 0 ? `접수 수정 — ${form.recvNo} (RecvSeq ${form.recvSeq})` : "접수 입력 (신규)"}
         </span>
         <div className="flex items-center gap-2">
           {/* 판매이력조회 — 하단 탭으로 이동(탭 안에서 원 SP 조회, R5 배선) */}
@@ -595,10 +737,16 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
       {/* ── 요청자/기타 스칼라 (비-코드) ── */}
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
         <Field label="요청자">
-          <input className={DATE_CLS} value={form.reqName} onChange={setStr("reqName")} />
+          <input className={DATE_CLS} value={form.reqName} onChange={setStr("reqName")} maxLength={100} />
         </Field>
         <Field label="연락처">
-          <input className={DATE_CLS} value={form.reqCall} onChange={setStr("reqCall")} />
+          <input className={DATE_CLS} value={form.reqCall} onChange={setStr("reqCall")} maxLength={100} />
+        </Field>
+        <Field label="접수명">
+          <input className={DATE_CLS} value={form.recvName} onChange={setStr("recvName")} maxLength={100} />
+        </Field>
+        <Field label="주소">
+          <input className={DATE_CLS} value={form.address} onChange={setStr("address")} />
         </Field>
         <Field label="ProcSeq">
           <input className={DATE_CLS} value={form.procSeq} onChange={setStr("procSeq")} inputMode="numeric" />
@@ -710,18 +858,29 @@ export default function ReceptionMasterForm({ userSeq }: { userSeq: number }) {
         </div>
       </div>
 
-      {/* ── 저장(R5) — Check→Save 2단 EXEC 위임. 게이트 OFF 동안 403(조회 전용 안내). ── */}
+      {/* ── 저장(A/U)·삭제(D) — Check→Save 2단 EXEC 위임. 게이트 OFF 동안 403. ── */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => void onSave()}
-          disabled={saving || form.recvSeq > 0}
+          disabled={saving}
           className="h-[30px] rounded-[3px] px-5 text-[13px] font-bold text-white disabled:opacity-60"
           style={{ backgroundColor: "#1d2f44" }}
-          title={form.recvSeq > 0 ? "이미 저장된 접수(신규 저장 전용)" : "신규 접수 저장"}
+          title={form.recvSeq > 0 ? "기존 접수 수정 저장(WorkingTag=U)" : "신규 접수 저장(WorkingTag=A)"}
         >
-          {saving ? "저장중…" : "저장"}
+          {saving ? "저장중…" : form.recvSeq > 0 ? "수정 저장" : "저장"}
         </button>
+        {form.recvSeq > 0 && (
+          <button
+            type="button"
+            onClick={() => void onDelete()}
+            disabled={saving}
+            className="h-[30px] rounded-[3px] border border-[#e6b3b3] px-4 text-[13px] font-bold text-[#b4453e] hover:bg-[#fbeeee] disabled:opacity-60"
+            title="접수 삭제(WorkingTag=D) — 연결 처리/정비지시가 있으면 원 Check가 차단"
+          >
+            삭제
+          </button>
+        )}
         {saveMsg && (
           <span className="rounded-[3px] border border-[#bfe0c2] bg-[#eef8ef] px-2.5 py-1 text-[12px] font-bold text-[#1d7a2a]">
             {saveMsg}

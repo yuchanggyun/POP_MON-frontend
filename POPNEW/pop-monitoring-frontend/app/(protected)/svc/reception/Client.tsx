@@ -11,7 +11,7 @@ import {
   type ReceptionItem,
   type ReceptionMaster,
 } from "./_lib/api";
-import ReceptionMasterForm from "./_components/ReceptionMasterForm";
+import ReceptionMasterForm, { formFromMaster } from "./_components/ReceptionMasterForm";
 
 const LABEL_CLS =
   "shrink-0 text-[11px] font-bold uppercase tracking-[0.06em] text-[#5b6b7c]";
@@ -88,6 +88,8 @@ export default function ReceptionClient({ userSeq }: { userSeq: number }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
+  // 수정 모드 대상(U/D) — 조회 결과를 폼으로 불러온 시점의 스냅샷. key 리마운트로 초기화.
+  const [editTarget, setEditTarget] = useState<{ master: ReceptionMaster; item?: ReceptionItem } | null>(null);
 
   const search = useCallback(async () => {
     if (!recvSeqInput.trim()) {
@@ -163,7 +165,19 @@ export default function ReceptionClient({ userSeq }: { userSeq: number }) {
           className="rounded-[4px] border bg-white px-4 py-3 shadow-[0_1px_3px_rgba(22,34,47,.08)]"
           style={{ borderColor: "#c2cdd9" }}
         >
-          <div className="mb-2 text-[13px] font-bold text-[#26324a]">접수 정보</div>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-[13px] font-bold text-[#26324a]">접수 정보</span>
+            {master && (
+              <button
+                type="button"
+                onClick={() => setEditTarget({ master, item: items[0] })}
+                className="h-[26px] rounded-[3px] border border-[#c3cedb] bg-[#eef3f8] px-3 text-[12px] font-bold text-[#1e5fb4] hover:bg-[#e2ebf4]"
+                title="조회된 접수를 아래 폼으로 불러와 수정/삭제합니다"
+              >
+                수정 모드로 불러오기
+              </button>
+            )}
+          </div>
           {master ? (
             <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 lg:grid-cols-4">
               {MASTER_FIELDS.map((f) => (
@@ -221,10 +235,31 @@ export default function ReceptionClient({ userSeq }: { userSeq: number }) {
           </div>
         )}
 
-        {/* 신규/수정 접수 입력 — 마스터폼(R1). 코드값은 SEQ 숨김·NAME 표시.
-            저장 배선(Check→Save→ItemSave 3단)은 R5, 하단 탭·메모탭은 R2~R4
-            (ReceptionMasterForm 내부에 자리만 확보). */}
-        <ReceptionMasterForm userSeq={userSeq} />
+        {/* 신규/수정 접수 입력 — 코드값은 SEQ 숨김·NAME 표시. 수정 모드는 조회 결과를
+            key 리마운트로 로드(U/D — 저장 Check→Save 2단, 삭제는 원 Check 차단 검증 경유). */}
+        {editTarget ? (
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => setEditTarget(null)}
+              className="h-[26px] rounded-[3px] border border-[#c3cedb] px-3 text-[12px] text-[#5b6b7c] hover:bg-[#eef3f8]"
+            >
+              ← 신규 입력 모드로 전환
+            </button>
+            <ReceptionMasterForm
+              key={`edit-${String(editTarget.master.RecvSeq)}`}
+              userSeq={userSeq}
+              initial={formFromMaster(editTarget.master, editTarget.item)}
+              onDeleted={() => {
+                setEditTarget(null);
+                setMaster(null);
+                setItems([]);
+              }}
+            />
+          </div>
+        ) : (
+          <ReceptionMasterForm key="new" userSeq={userSeq} />
+        )}
 
       </div>
     </div>
