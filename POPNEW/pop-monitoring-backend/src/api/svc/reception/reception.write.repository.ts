@@ -266,44 +266,53 @@ export class ReceptionWriteRepository {
           BizUnit: input.bizUnit,
           LotNo: input.lotNo,
         };
-        if (input.pjtSeq !== undefined) row.PJTSeq = input.pjtSeq;
-        if (input.remark !== undefined) row.Remark = input.remark;
-        if (input.recvName !== undefined) row.RecvName = input.recvName;
-        if (input.delvConditionCd !== undefined) row.DelvConditionCd = input.delvConditionCd;
-        if (input.finishExpDate !== undefined) row.FinishExpDate = input.finishExpDate;
-        if (input.smExpKind !== undefined) row.SMExpKind = input.smExpKind;
-        if (input.toolSeq !== undefined) row.ToolSeq = input.toolSeq;
-        if (input.dvPlaceSeq !== undefined) row.DVPlaceSeq = input.dvPlaceSeq;
-        if (input.address !== undefined) row.Address = input.address;
-        // 추가정보(호기/사양) — R3. DataBlock1 에 실어 Save SP 가 EVDM_TSIASCustRecv 로 저장.
-        // (미지정 필드는 OPENXML 미매핑 → 임시테이블 NULL → 컬럼 nullable 이라 안전.)
-        if (input.suffName !== undefined) row.SuffName = input.suffName;
-        if (input.hogi !== undefined) row.Hogi = input.hogi;
-        if (input.workOilCapa1 !== undefined) row.WorkOilCapa1 = input.workOilCapa1;
-        if (input.workOilCapa2 !== undefined) row.WorkOilCapa2 = input.workOilCapa2;
-        if (input.workPress !== undefined) row.WorkPress = input.workPress;
-        if (input.accGasPress !== undefined) row.AccGasPress = input.accGasPress;
-        if (input.bhCasPress1 !== undefined) row.BHCasPress1 = input.bhCasPress1;
-        if (input.bhCasPress2 !== undefined) row.BHCasPress2 = input.bhCasPress2;
-        if (input.reliefPress !== undefined) row.ReliefPress = input.reliefPress;
-        if (input.useTime !== undefined) row.UseTime = input.useTime;
-        if (input.zipCD !== undefined) row.ZipCD = input.zipCD;
+        // ── 낙관 필드 — ★게이트 개방 전 검토(2026-08-23, 운영 최근 200건 NULL율 전수 실측)로
+        //    "미전송(→NULL)"에서 "항상 전송(기본 0/'')"으로 전환. 원화면은 모든 바인딩 필드를
+        //    빈 값이어도 0/''로 채워 저장한다(NULL 0건 — nchar 는 '' 전송 시 자동 공백패딩).
+        //    NULL 을 남기면 하류 조회/집계와 데이터 표현이 달라져 "데이터 흐름 동일" 원칙 위반.
+        //    예외(원화면도 NULL 200/200 실측): ZipCD·BuyerSellDate — 입력 시에만 전송. ──
+        row.PJTSeq = input.pjtSeq ?? 0;
+        row.Remark = input.remark ?? '';
+        row.RecvName = input.recvName ?? '';
+        row.DelvConditionCd = input.delvConditionCd ?? 0;
+        row.FinishExpDate = input.finishExpDate ?? '';
+        row.SMExpKind = input.smExpKind ?? 0;
+        row.ToolSeq = input.toolSeq ?? 0;
+        row.DVPlaceSeq = input.dvPlaceSeq ?? 0;
+        row.Address = input.address ?? '';
+        // 추가정보(호기/사양) — R3. 압력류도 원화면은 0 저장(실측).
+        row.SuffName = input.suffName ?? '';
+        row.Hogi = input.hogi ?? '';
+        row.WorkOilCapa1 = input.workOilCapa1 ?? 0;
+        row.WorkOilCapa2 = input.workOilCapa2 ?? 0;
+        row.WorkPress = input.workPress ?? 0;
+        row.AccGasPress = input.accGasPress ?? 0;
+        row.BHCasPress1 = input.bhCasPress1 ?? 0;
+        row.BHCasPress2 = input.bhCasPress2 ?? 0;
+        row.ReliefPress = input.reliefPress ?? 0;
+        row.UseTime = input.useTime ?? '';
+        if (input.zipCD !== undefined) row.ZipCD = input.zipCD; // 원화면도 NULL — 예외 유지
         // 마스터 확장 — R5. Save SP 가 DataBlock1 에서 EVDM_TSIASCustRecv 로 직접 저장(실측).
-        if (input.asCheck !== undefined) row.ASCheck = input.asCheck;
-        if (input.researchComment !== undefined) row.ResearchComment = input.researchComment;
-        if (input.qcComment !== undefined) row.QCComment = input.qcComment;
-        if (input.branchComment !== undefined) row.BranchComment = input.branchComment;
-        if (input.confComment !== undefined) row.ConfComment = input.confComment;
-        if (input.workProcAreaCd !== undefined) row.WorkProcAreaCd = input.workProcAreaCd;
-        if (input.asProcCd !== undefined) row.ASProcCd = input.asProcCd;
-        if (input.umGuarantType !== undefined) row.UMGuarantType = input.umGuarantType;
-        if (input.buyerSellDate !== undefined) row.BuyerSellDate = input.buyerSellDate;
-        if (input.failDate !== undefined) row.FailDate = input.failDate;
-        if (input.claimedDate !== undefined) row.ClaimedDate = input.claimedDate;
-        if (input.buyerCustSeq !== undefined) row.BuyerCustSeq = input.buyerCustSeq;
-        if (input.inOutType !== undefined) row.InOutType = input.inOutType;
-        if (input.sourceKeySeq !== undefined) row.SourceKeySeq = input.sourceKeySeq;
-        if (input.sourceKeySerl !== undefined) row.SourceKeySerl = input.sourceKeySerl;
+        row.ASCheck = input.asCheck ?? '';
+        row.ResearchComment = input.researchComment ?? '';
+        row.QCComment = input.qcComment ?? '';
+        row.BranchComment = input.branchComment ?? '';
+        row.ConfComment = input.confComment ?? '';
+        row.WorkProcAreaCd = input.workProcAreaCd ?? 0;
+        row.ASProcCd = input.asProcCd ?? 0;
+        row.UMGuarantType = input.umGuarantType ?? 0;
+        if (input.buyerSellDate !== undefined) row.BuyerSellDate = input.buyerSellDate; // 원화면도 NULL — 예외 유지
+        row.FailDate = input.failDate ?? '';
+        row.ClaimedDate = input.claimedDate ?? '';
+        row.BuyerCustSeq = input.buyerCustSeq ?? 0;
+        row.InOutType = input.inOutType ?? 0;
+        row.SourceKeySeq = input.sourceKeySeq ?? 0;
+        row.SourceKeySerl = input.sourceKeySerl ?? 0;
+        // 입력 UI 없는 바인딩 필드 4종 — 원화면 항상 채움(실측) → 상수 직렬화
+        row.WorkArea = '';
+        row.BSSeq = 0;
+        row.OrderSeq = 0;
+        row.FileSeq = 0;
 
         const mkStdIn = (xml: string) => [
           { name: 'xmlDocument', type: sql.NVarChar(sql.MAX), value: xml },

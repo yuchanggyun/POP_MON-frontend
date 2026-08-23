@@ -71,6 +71,11 @@ describe('ProcessWriteRepository.write', () => {
     expect(saveXml).toContain('<ProcSeq>555</ProcSeq>');
     expect(saveXml).toContain('<ProcNo>SI-P555</ProcNo>');
     expect(saveXml).toContain('<ProcPhoto></ProcPhoto>');
+    // ★계약 전환(게이트 개방 전 검토): 미지정 확장필드도 원화면과 동일하게 0/'' 항상 직렬화
+    expect(saveXml).toContain('<RepairTime>0</RepairTime>');
+    expect(saveXml).toContain('<InvoiceNoCom></InvoiceNoCom>');
+    expect(saveXml).toContain('<LotNo></LotNo>');
+    expect(saveXml).toContain('<FileSeq>0</FileSeq>');
     expect(r).toEqual({ procSeq: 555, procNo: 'SI-P555' });
   });
 
@@ -118,6 +123,9 @@ describe('ProcessWriteRepository.write', () => {
     const expXml = execSp.mock.calls[7][2].find((p: any) => p.name === 'xmlDocument').value;
     expect(expXml).toContain('<ProcItemSeq>3</ProcItemSeq>');
     expect(expXml).not.toContain('<ProcItemSeq>1</ProcItemSeq>');
+    // ★Dom* 는 원화면이 항상 0 저장(운영 400행 실측) — 미지정도 0 직렬화
+    expect(matXml).toContain('<DomAmt>0</DomAmt>');
+    expect(matXml).toContain('<DomVat>0</DomVat>');
   });
 
   it('작업시간/부대비매입/품질관리: 각 @ServiceSeq·봉투(DataBlock9 포함) 검증', async () => {

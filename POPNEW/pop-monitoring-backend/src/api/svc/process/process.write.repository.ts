@@ -268,14 +268,18 @@ export class ProcessWriteRepository {
           // (사진 저장 상세는 1차 범위 밖 — P4 주석 참조).
           ProcPhoto: '',
         };
-        if (input.pjtSeq !== undefined) header.PJTSeq = input.pjtSeq;
-        if (input.remark !== undefined) header.Remark = input.remark;
-        if (input.lotNo !== undefined) header.LotNo = input.lotNo;
-        if (input.asCheck !== undefined) header.ASCheck = input.asCheck;
-        if (input.repairTime !== undefined) header.RepairTime = input.repairTime;
-        if (input.invoiceNoCom !== undefined) header.InvoiceNoCom = input.invoiceNoCom;
-        if (input.partsShipDate !== undefined) header.PartsShipDate = input.partsShipDate;
-        if (input.asProcCd !== undefined) header.ASProcCd = input.asProcCd;
+        // ★게이트 개방 전 검토(2026-08-23, 운영 최근 200건 NULL율 실측): 원화면은 확장 헤더
+        //   (EVDM_TSIASCustProc) 필드 전부와 LotNo/PJTSeq/Remark 를 빈 값이어도 0/''로 채운다
+        //   (NULL 0건) — "미전송→NULL"이면 데이터 표현이 원화면과 달라지므로 항상 직렬화한다.
+        header.PJTSeq = input.pjtSeq ?? 0;
+        header.Remark = input.remark ?? '';
+        header.LotNo = input.lotNo ?? '';
+        header.ASCheck = input.asCheck ?? '';
+        header.RepairTime = input.repairTime ?? 0;
+        header.InvoiceNoCom = input.invoiceNoCom ?? '';
+        header.PartsShipDate = input.partsShipDate ?? '';
+        header.ASProcCd = input.asProcCd ?? 0;
+        header.FileSeq = 0; // 입력 UI 없는 바인딩 필드 — 원화면 항상 0(실측)
 
         const checkResult = await execSp(
           tx,
@@ -341,9 +345,11 @@ export class ProcessWriteRepository {
             // (원화면 빈 셀 = 0). undefined 로 두면 OPENXML NULL → INSERT 가 죽는다.
             UMOutType: r.umOutType ?? 0,
             CCtrSeq: r.cctrSeq ?? 0,
+            // ★원화면은 DomAmt/DomVat 를 계산 없이 항상 0 저장(운영 400행 실측 — 유상 포함
+            //   전건 0) — 미전송(NULL)이면 원화면과 달라지므로 0 으로 직렬화한다.
+            DomAmt: r.domAmt ?? 0,
+            DomVat: r.domVat ?? 0,
           };
-          if (r.domAmt !== undefined) row.DomAmt = r.domAmt;
-          if (r.domVat !== undefined) row.DomVat = r.domVat;
           return row;
         };
 

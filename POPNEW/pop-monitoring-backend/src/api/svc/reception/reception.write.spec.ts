@@ -62,6 +62,13 @@ describe('ReceptionWriteRepository.write', () => {
     const saveXml = execSp.mock.calls[1][2].find((i: any) => i.name === 'xmlDocument').value;
     expect(saveXml).toContain('<RecvSeq>999</RecvSeq>');
     expect(saveXml).toContain('<RecvNo>SI-999</RecvNo>');
+    // ★계약 전환: 미지정 낙관필드도 원화면과 동일하게 0/'' 항상 직렬화(운영 NULL율 실측)
+    expect(saveXml).toContain('<SuffName></SuffName>');
+    expect(saveXml).toContain('<WorkOilCapa1>0</WorkOilCapa1>');
+    expect(saveXml).toContain('<FailDate></FailDate>');
+    // 예외 2종은 원화면도 NULL — 미지정 시 미전송 유지
+    expect(saveXml).not.toContain('<ZipCD>');
+    expect(saveXml).not.toContain('<BuyerSellDate>');
     expect(r).toEqual({ recvSeq: 999, recvNo: 'SI-999' });
     expect(seq).toEqual(['rollback']);
   });
@@ -109,8 +116,9 @@ describe('ReceptionWriteRepository.write', () => {
     expect(saveXml).toContain('<AccGasPress>3.2</AccGasPress>');
     expect(saveXml).toContain('<UseTime>1200</UseTime>');
     expect(saveXml).toContain('<ZipCD>06236</ZipCD>');
-    // 미지정 숫자 필드는 XML 에서 생략(임시테이블 NULL → 컬럼 nullable 안전)
-    expect(saveXml).not.toContain('<ReliefPress>');
+    // ★계약 전환(게이트 개방 전 검토): 미지정 필드도 원화면과 동일하게 0/'' 로 항상 직렬화
+    //   (운영 실측 — 원화면 저장분 NULL 0건. NULL 을 남기면 데이터 표현 불일치)
+    expect(saveXml).toContain('<ReliefPress>0</ReliefPress>');
   });
 
   // R5 — 마스터 확장(메모/신품교체/작업점·접수형태·보증형태/일자/원천연결) DataBlock1 반영 검증.
@@ -166,8 +174,11 @@ describe('ReceptionWriteRepository.write', () => {
     expect(saveXml).toContain('<FailDate>20260801</FailDate>');
     expect(saveXml).toContain('<ClaimedDate>20260802</ClaimedDate>');
     expect(saveXml).toContain('<BuyerCustSeq>555</BuyerCustSeq>');
-    // 미지정 원천연결 필드는 생략(임시테이블 NULL → nullable 안전)
-    expect(saveXml).not.toContain('<SourceKeySeq>');
+    // ★계약 전환: 미지정 원천연결 필드도 0 으로 항상 직렬화(원화면 동일 — 운영 실측)
+    expect(saveXml).toContain('<SourceKeySeq>0</SourceKeySeq>');
+    // 입력 UI 없는 바인딩 4종도 상수 직렬화(원화면 항상 채움 실측)
+    expect(saveXml).toContain('<WorkArea></WorkArea>');
+    expect(saveXml).toContain('<BSSeq>0</BSSeq>');
   });
 
   // R5 — 문자 상한(운영 max_chars 실측) 초과는 OPENXML 무예외 절단 전에 400 으로 차단.
