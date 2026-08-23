@@ -54,9 +54,15 @@ export default function OrderInfoGrid({
   return (
     <div className={styles.pane}>
       <div className={styles.paneTitle}>
-        수주정보{rows ? ` (${rows.length}${addedRows.length ? `+${addedRows.length}` : ''})` : ''}
-        <button className={styles.toolBtn} disabled={!editable || !rows || busy} onClick={onAddRow}>행추가</button>
-        <button className={styles.primaryBtn} disabled={!editable || busy || dirtyCount === 0} onClick={onSave}>저장</button>
+        <span className={styles.paneTitleText}>
+          수주정보
+          {rows && <span className={styles.paneCount}>({rows.length}{addedRows.length ? `+${addedRows.length}` : ''})</span>}
+        </span>
+        <span className={styles.paneTitleActions}>
+          {dirtyCount > 0 && <span className={styles.dirtyBadge}>{dirtyCount}건 변경</span>}
+          <button className={styles.toolBtn} disabled={!editable || !rows || busy} onClick={onAddRow}>행추가</button>
+          <button className={styles.primaryBtn} disabled={!editable || busy || dirtyCount === 0} onClick={onSave}>저장</button>
+        </span>
       </div>
       <div className={styles.paneBody}>
         {error && <div className={styles.error}>{error}</div>}
@@ -83,7 +89,7 @@ export default function OrderInfoGrid({
                         onClick={(e) => e.stopPropagation()} onChange={() => onToggleCheck(r.OrderInfoSeq)} />
                     </td>
                     {COLS.map((c) => {
-                      if (c.readOnly) return <td key={c.key}>{r[c.key]}</td>;
+                      if (c.readOnly) return <td key={c.key} className={styles.num}>{r[c.key]}</td>;
                       const cur = patch && Object.prototype.hasOwnProperty.call(patch, c.key) ? patch[c.key] : r[c.key];
                       const dirty = !!(patch && Object.prototype.hasOwnProperty.call(patch, c.key));
                       if (!editable || checked) return <td key={c.key}>{c.type === 'flag' ? (String(r[c.key]).trim() === '1' ? '●' : '○') : String(r[c.key] ?? '')}</td>;

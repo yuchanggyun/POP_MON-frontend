@@ -339,40 +339,60 @@ export default function BomHubMgmtPage() {
   return (
     <>
       <Head><title>BOMHub 관리</title></Head>
-      <div className={styles.layout}>
+      <div className={styles.shell}>
+        <div className={styles.pageHeader}>
+          <div className={styles.pageHeaderLeft}>
+            <h1 className={styles.pageTitle}>BOMHub 관리<span className={styles.pageSubtitle}>일반</span></h1>
+            <div className={styles.pageBreadcrumb}>
+              {selectedSpec
+                ? <>사업부문 <b>{selectedSpec.BizUnit}</b> · 사양 <b>{selectedSpec.SpecSeq}</b>
+                    {selectedOrderInfo ? <> · 호기 <b>{selectedOrderInfo.SerialNo}</b></> : null}</>
+                : '마스터에서 사양을 선택하세요'}
+            </div>
+          </div>
+          <div className={styles.pageHeaderRight}>
+            <span className={writeEnabled ? styles.gateOn : styles.gateOff} style={{ marginLeft: 0 }}>
+              {writeEnabled ? '쓰기 가능' : '조회 전용'}
+            </span>
+          </div>
+        </div>
+
         {!writeEnabled && (
           <div className={styles.gateBanner}>
             쓰기 게이트가 닫혀 있습니다(BOMHUB_MGMT_WRITE_ENABLED=false) — 조회만 가능합니다.
           </div>
         )}
-        <MasterPane bizUnit={bizUnit} onBizUnit={setBizUnit} onSearch={searchSpecs}
-          specs={specs} loading={specsLoading} error={specsError}
-          selectedSpec={selectedSpec} onSelect={onSelectSpec} />
 
-        <div className={styles.middlePane}>
-          <OrderInfoGrid
-            rows={orderInfoRows} addedRows={orderInfoAddedRows}
-            edits={orderInfoEdits} checks={orderInfoChecks}
-            onEdit={onOrderInfoEdit} onEditAdded={onEditAddedOrderInfo}
-            onToggleCheck={onOrderInfoToggleCheck} onRemoveAdded={onRemoveAddedOrderInfo}
-            onAddRow={onAddOrderInfoRow}
-            activeKey={selectedOrderInfo?.OrderInfoSeq} onRowClick={onOrderInfoRowClick}
-            editable={writeEnabled} busy={busy} dirtyCount={orderInfoDirtyCount} onSave={onOrderInfoSave}
-            loading={orderInfoLoading} error={orderInfoError} />
-          <StructureGrid
-            rows={structureRows} checks={structureChecks} onToggleCheck={onStructureToggleCheck}
-            editable={writeEnabled} busy={busy} onDelete={onStructureDelete}
-            loading={structureLoading} error={structureError} />
-        </div>
+        <div className={styles.layout}>
+          <MasterPane bizUnit={bizUnit} onBizUnit={setBizUnit} onSearch={searchSpecs}
+            specs={specs} loading={specsLoading} error={specsError}
+            selectedSpec={selectedSpec} onSelect={onSelectSpec} />
 
-        <div className={styles.rightPane}>
-          <ItemGrid
-            rows={itemRows} edits={itemEdits} onEdit={onItemEdit}
-            commentEdits={commentEdits} onCommentEdit={onCommentEdit}
-            editable={writeEnabled} busy={busy}
-            dirtyCount={itemDirtyCount} onSave={onItemSave}
-            commentDirtyCount={commentDirtyCount} onCommentSave={onCommentSave}
-            onEbom={onEbom} loading={itemLoading} error={itemError} />
+          <div className={styles.middlePane}>
+            <OrderInfoGrid
+              rows={orderInfoRows} addedRows={orderInfoAddedRows}
+              edits={orderInfoEdits} checks={orderInfoChecks}
+              onEdit={onOrderInfoEdit} onEditAdded={onEditAddedOrderInfo}
+              onToggleCheck={onOrderInfoToggleCheck} onRemoveAdded={onRemoveAddedOrderInfo}
+              onAddRow={onAddOrderInfoRow}
+              activeKey={selectedOrderInfo?.OrderInfoSeq} onRowClick={onOrderInfoRowClick}
+              editable={writeEnabled} busy={busy} dirtyCount={orderInfoDirtyCount} onSave={onOrderInfoSave}
+              loading={orderInfoLoading} error={orderInfoError} />
+            <StructureGrid
+              rows={structureRows} checks={structureChecks} onToggleCheck={onStructureToggleCheck}
+              editable={writeEnabled} busy={busy} onDelete={onStructureDelete}
+              loading={structureLoading} error={structureError} />
+          </div>
+
+          <div className={styles.rightPane}>
+            <ItemGrid
+              rows={itemRows} edits={itemEdits} onEdit={onItemEdit}
+              commentEdits={commentEdits} onCommentEdit={onCommentEdit}
+              editable={writeEnabled} busy={busy}
+              dirtyCount={itemDirtyCount} onSave={onItemSave}
+              commentDirtyCount={commentDirtyCount} onCommentSave={onCommentSave}
+              onEbom={onEbom} loading={itemLoading} error={itemError} />
+          </div>
         </div>
       </div>
       <EbomModal target={ebomTarget} onClose={() => setEbomTarget(null)} />

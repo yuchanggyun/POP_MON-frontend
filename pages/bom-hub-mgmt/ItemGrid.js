@@ -52,9 +52,16 @@ export default function ItemGrid({
   return (
     <div className={styles.pane}>
       <div className={styles.paneTitle}>
-        공정품번{rows ? ` (${rows.length})` : ''}
-        <button className={styles.primaryBtn} disabled={!editable || busy || dirtyCount === 0} onClick={onSave}>저장</button>
-        <button className={styles.toolBtn} disabled={!editable || busy || commentDirtyCount === 0} onClick={onCommentSave}>코멘트 저장</button>
+        <span className={styles.paneTitleText}>
+          공정품번
+          {rows && <span className={styles.paneCount}>({rows.length})</span>}
+        </span>
+        <span className={styles.paneTitleActions}>
+          {dirtyCount > 0 && <span className={styles.dirtyBadge}>{dirtyCount}건 변경</span>}
+          {commentDirtyCount > 0 && <span className={styles.dirtyBadge}>코멘트 {commentDirtyCount}건</span>}
+          <button className={styles.primaryBtn} disabled={!editable || busy || dirtyCount === 0} onClick={onSave}>저장</button>
+          <button className={styles.toolBtn} disabled={!editable || busy || commentDirtyCount === 0} onClick={onCommentSave}>코멘트 저장</button>
+        </span>
       </div>
       <div className={styles.paneBody}>
         {error && <div className={styles.error}>{error}</div>}
@@ -77,9 +84,16 @@ export default function ItemGrid({
                 const cpatch = commentEdits.get(r.ItemNo);
                 return (
                   <tr key={r.SpecSerl}>
-                    {IDENTITY_COLS.map((c) => <td key={c.key}>{String(r[c.key] ?? '')}</td>)}
+                    {IDENTITY_COLS.map((c) => (
+                      <td key={c.key} className={typeof r[c.key] === 'number' ? styles.num : undefined}>
+                        {String(r[c.key] ?? '')}
+                      </td>
+                    ))}
                     {EDIT_COLS.map((c) => {
-                      if (!editable) return <td key={c.key}>{c.type === 'flag' ? (String(r[c.key]).trim() === '1' ? '●' : '○') : String(r[c.key] ?? '')}</td>;
+                      if (!editable) {
+                        const display = c.type === 'flag' ? (String(r[c.key]).trim() === '1' ? '●' : '○') : String(r[c.key] ?? '');
+                        return <td key={c.key} className={c.type === 'num' || c.type === 'int' ? styles.num : undefined}>{display}</td>;
+                      }
                       const cur = patch && Object.prototype.hasOwnProperty.call(patch, c.key) ? patch[c.key] : r[c.key];
                       const dirty = !!(patch && Object.prototype.hasOwnProperty.call(patch, c.key));
                       return <CellInput key={c.key} col={c} value={cur} dirty={dirty}

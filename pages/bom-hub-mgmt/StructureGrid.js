@@ -20,10 +20,16 @@ export default function StructureGrid({ rows, checks, onToggleCheck, editable, b
   return (
     <div className={styles.pane}>
       <div className={styles.paneTitle}>
-        사양구조{rows ? ` (${rows.length})` : ''}
-        <button className={styles.dangerBtn} disabled={!editable || busy || checks.size === 0} onClick={onDelete}>
-          사양구조 삭제
-        </button>
+        <span className={styles.paneTitleText}>
+          사양구조
+          {rows && <span className={styles.paneCount}>({rows.length})</span>}
+        </span>
+        <span className={styles.paneTitleActions}>
+          {checks.size > 0 && <span className={styles.dirtyBadge}>{checks.size}건 선택</span>}
+          <button className={styles.dangerBtn} disabled={!editable || busy || checks.size === 0} onClick={onDelete}>
+            사양구조 삭제
+          </button>
+        </span>
       </div>
       <div className={styles.paneBody}>
         {error && <div className={styles.error}>{error}</div>}
@@ -44,7 +50,11 @@ export default function StructureGrid({ rows, checks, onToggleCheck, editable, b
                     <input type="checkbox" checked={checks.has(r.SpecSerl)} disabled={!editable}
                       onChange={() => onToggleCheck(r.SpecSerl)} />
                   </td>
-                  {COLS.map((c) => <td key={c.key}>{String(r[c.key] ?? '')}</td>)}
+                  {COLS.map((c) => (
+                    <td key={c.key} className={typeof r[c.key] === 'number' ? styles.num : undefined}>
+                      {String(r[c.key] ?? '')}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>

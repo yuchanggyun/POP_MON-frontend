@@ -1,57 +1,126 @@
 /* frontend/pages/bom-hub-mgmt/BomHubMgmt.module.css — BOMHub 관리(2003430) 웹.
-   레이아웃: bom-hub-query/BomHubQuery.module.css 복제 후 3단(마스터/SS1/SS2) grid로 변형.
-   그리드 셀 편집(cellEdit/cellDirty)·툴바(toolBtn/gateBadge)는 bom-hub-mrp/BomHubMrp.module.css 관행 차용. */
-.layout { display: grid; grid-template-columns: 300px 1fr 1fr; gap: 12px; height: calc(100vh - 24px); padding: 12px; background: #f4f5f7; font-size: 12px; }
+   [2026-08-23 디자인 개선] 레이아웃/위계/가독성 재작업. 클래스명은 대부분 유지해 JS 변경을 최소화했고,
+   accent 컬러는 같은 화면군인 bom-hub-query(#1660c9)에 맞춰 통일했다(기존 mgmt/mrp는 #4a6fb5 계열이었음).
+   grid 3단(마스터/SS1/SS2) 구조·cellEdit/cellDirty 관행은 유지, 카드화·페이지 헤더·존재감 있는 빈상태만 추가. */
 
-.gateBanner { grid-column: 1 / -1; padding: 6px 10px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; font-size: 12px; font-weight: 700; }
+/* ── 페이지 셸 ─────────────────────────────────────────────────────────── */
+.shell {
+  display: flex; flex-direction: column; height: 100vh; padding: 14px 16px; gap: 10px;
+  background: #eef1f6; font-size: 12px; box-sizing: border-box; overflow: hidden;
+}
 
-.masterPane, .middlePane, .rightPane { display: flex; flex-direction: column; gap: 8px; overflow: hidden; min-width: 0; min-height: 0; }
-.middlePane { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; min-height: 0; }
+.pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 0; flex: none; flex-wrap: wrap; }
+.pageHeaderLeft { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex-wrap: wrap; }
+.pageTitle { margin: 0; font-size: 19px; font-weight: 800; color: #151b26; letter-spacing: -0.2px; white-space: nowrap; }
+.pageTitle .pageSubtitle { margin-left: 6px; font-size: 12px; font-weight: 600; color: #8a93a3; }
+.pageBreadcrumb { font-size: 12px; color: #64707f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pageBreadcrumb b { color: #1660c9; font-weight: 700; }
+.pageHeaderRight { display: flex; align-items: center; gap: 8px; flex: none; }
 
-.pane { background: #fff; border: 1px solid #d5d9e0; border-radius: 4px; display: flex; flex-direction: column; min-height: 0; }
-.paneTitle { padding: 4px 8px; font-weight: 700; color: #3b4252; border-bottom: 1px solid #e4e7ec; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* ── 게이트 배너 ───────────────────────────────────────────────────────── */
+.gateBanner {
+  flex: none; padding: 8px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1;
+  border-radius: 8px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px;
+}
+
+/* ── 3단 보드 ──────────────────────────────────────────────────────────── */
+.layout { flex: 1; display: grid; grid-template-columns: 280px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-height: 0; min-width: 0; }
+
+.masterPane, .middlePane, .rightPane { display: flex; flex-direction: column; gap: 10px; overflow: hidden; min-width: 0; min-height: 0; }
+.middlePane { display: grid; grid-template-rows: 1fr 1fr; gap: 10px; min-height: 0; }
+
+/* ── 패널 카드 ─────────────────────────────────────────────────────────── */
+.pane {
+  background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; display: flex; flex-direction: column;
+  min-height: 0; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 30, 60, 0.05);
+}
+.paneTitle {
+  padding: 9px 12px; font-weight: 700; color: #1c2433; border-bottom: 1px solid #edf0f4;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  background: linear-gradient(180deg, #fbfcfe, #f6f8fb); flex: none;
+}
+.paneTitleText { display: flex; align-items: baseline; gap: 6px; }
+.paneTitleText::before { content: ''; align-self: center; width: 4px; height: 13px; border-radius: 2px; background: #1660c9; margin-right: 2px; }
+.paneCount { font-weight: 600; color: #8a93a3; font-size: 11px; }
+.paneTitleActions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dirtyBadge { padding: 1px 7px; border-radius: 9px; background: #fff3cd; color: #8a6100; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .paneBody { flex: 1; overflow: auto; min-height: 0; }
 
 .toolbar { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #d5d9e0; border-radius: 4px; padding: 6px 8px; flex-wrap: wrap; }
-.toolBtn { padding: 4px 10px; border: 1px solid #c6ccd6; border-radius: 3px; background: #fff; cursor: pointer; font-size: 12px; }
-.toolBtn:hover:not(:disabled) { background: #eef2f8; }
-.toolBtn:disabled { opacity: 0.45; cursor: not-allowed; }
-.dangerBtn { composes: toolBtn; border-color: #d9534f; color: #c9302c; }
-.primaryBtn { composes: toolBtn; border-color: #4a6fb5; color: #2f4f9e; font-weight: 700; }
-.gateBadge { margin-left: auto; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+
+/* ── 버튼 위계 ─────────────────────────────────────────────────────────── */
+.toolBtn {
+  padding: 5px 12px; border: 1px solid #cfd6e0; border-radius: 6px; background: #fff; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: #3d4758; transition: background 0.12s, border-color 0.12s;
+}
+.toolBtn:hover:not(:disabled) { background: #f0f4fa; border-color: #b9c4d4; }
+.toolBtn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+.dangerBtn { composes: toolBtn; border-color: #ecc7c7; color: #c9302c; background: #fff6f6; }
+.dangerBtn:hover:not(:disabled) { background: #fdeaea; border-color: #e3a0a0; }
+.dangerBtn:disabled { opacity: 0.42; }
+
+.primaryBtn { composes: toolBtn; border-color: #1660c9; color: #fff; background: #1660c9; font-weight: 700; }
+.primaryBtn:hover:not(:disabled) { background: #124f9f; border-color: #124f9f; }
+.primaryBtn:disabled { background: #b9cdec; border-color: #b9cdec; color: #fff; opacity: 0.75; }
+
+.gateBadge { margin-left: auto; padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .gateOff { composes: gateBadge; background: #f0f1f4; color: #666; }
 .gateOn { composes: gateBadge; background: #e2f4e5; color: #1e7a2e; }
 
-.filterBar { display: flex; align-items: center; gap: 8px; padding: 6px 8px; flex-wrap: wrap; }
-.filterBar input, .filterBar select { border: 1px solid #c6ccd6; border-radius: 3px; padding: 3px 6px; font-size: 12px; }
+/* ── 필터바 (마스터 검색) ─────────────────────────────────────────────── */
+.filterBar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; flex-wrap: wrap; border-bottom: 1px solid #edf0f4; background: #fbfcfe; flex: none; }
+.filterBar label { font-weight: 600; color: #5b6577; }
+.filterBar input, .filterBar select { border: 1px solid #cfd6e0; border-radius: 6px; padding: 5px 8px; font-size: 12px; }
+.filterBar input:focus, .filterBar select:focus { outline: none; border-color: #1660c9; box-shadow: 0 0 0 3px rgba(22, 96, 201, 0.12); }
 .filterBar input[type='number'] { width: 90px; }
 
-.grid { border-collapse: collapse; width: max-content; min-width: 100%; }
-.grid th { position: sticky; top: 0; background: #eceef2; border: 1px solid #d5d9e0; padding: 3px 6px; white-space: nowrap; z-index: 1; }
-.grid td { border: 1px solid #e4e7ec; padding: 2px 6px; white-space: nowrap; }
+/* ── 그리드 ────────────────────────────────────────────────────────────── */
+.grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+.grid th {
+  position: sticky; top: 0; background: #eef2f8; border-bottom: 1px solid #d7dee8; border-right: 1px solid #edf0f4;
+  padding: 6px 10px; white-space: nowrap; z-index: 1; font-weight: 700; color: #3d4758;
+}
+.grid td { border-bottom: 1px solid #eef1f5; border-right: 1px solid #f3f5f8; padding: 5px 10px; white-space: nowrap; color: #28303f; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.grid tbody tr:nth-child(even) { background: #fafbfd; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .rowClickable { cursor: pointer; }
-.rowClickable:hover { background: #f2f6fc; }
-.rowActive { background: #dbe7f8 !important; }
-.rowAdded { background: #eaf7ee !important; }
+.rowClickable:hover { background: #eaf1fc; }
+.rowActive { background: #dbe9fb !important; }
+.rowActive:hover { background: #d2e3fa !important; }
+.rowAdded { background: #e9f8ee !important; }
 
-.cellEdit input[type='number'], .cellEdit input[type='text'], .cellEdit textarea { border: 1px solid #9db3d6; border-radius: 2px; padding: 1px 4px; font-size: 12px; }
+.cellEdit input[type='number'], .cellEdit input[type='text'], .cellEdit textarea {
+  border: 1px solid #c3ccda; border-radius: 4px; padding: 3px 6px; font-size: 12px; background: #fff;
+}
+.cellEdit input:focus, .cellEdit textarea:focus { outline: none; border-color: #1660c9; box-shadow: 0 0 0 2px rgba(22, 96, 201, 0.15); }
 .cellEdit input[type='number'] { width: 72px; text-align: right; }
 .cellEdit input[type='text'] { width: 110px; text-align: left; }
 .cellEdit textarea { width: 160px; height: 32px; resize: vertical; }
-.cellDirty { background: #fff3cd !important; }
+.cellDirty { background: #fff8e1 !important; box-shadow: inset 3px 0 0 #f0b429; }
 .badgeOn { color: #1e7a2e; font-weight: 700; }
 .badgeOff { color: #c0c4cc; }
 
-.empty { padding: 24px; text-align: center; color: #888; }
-.error { padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 6px; }
-.loading { padding: 24px; text-align: center; color: #4a6fb5; }
-.spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #c6d4ee; border-top-color: #4a6fb5; border-radius: 50%; animation: bhmspin 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+/* ── 상태 표시(빈 상태/로딩/에러) ──────────────────────────────────────── */
+.empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 40px 20px; color: #97a0af; min-height: 160px; text-align: center; font-weight: 500;
+}
+.empty::before {
+  content: ''; width: 42px; height: 42px; border-radius: 11px; border: 2px dashed #cdd5e0;
+  background: linear-gradient(135deg, #f4f6f9, #ffffff);
+}
+.error { margin: 10px; padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 8px; }
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 40px 20px; color: #1660c9; font-weight: 600; min-height: 160px; }
+.spinner { display: inline-block; width: 20px; height: 20px; border: 3px solid #d6e4f7; border-top-color: #1660c9; border-radius: 50%; animation: bhmspin 0.8s linear infinite; }
 @keyframes bhmspin { to { transform: rotate(360deg); } }
 
+/* ── 모달(EBOM 요약) ───────────────────────────────────────────────────── */
 .modalOverlay { position: fixed; inset: 0; background: rgba(20, 26, 34, 0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
-.modalBox { display: flex; flex-direction: column; width: 90vw; max-width: 1000px; max-height: 80vh; background: #fff; border-radius: 8px; box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28); overflow: hidden; }
-.modalHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #d9dee5; background: #f7f9fb; }
-.modalTitle { font-weight: 700; font-size: 14px; color: #223; }
-.modalHeader button { border: none; background: transparent; cursor: pointer; font-size: 16px; color: #667; }
+.modalBox { display: flex; flex-direction: column; width: 90vw; max-width: 1000px; max-height: 80vh; background: #fff; border-radius: 10px; box-shadow: 0 16px 40px rgba(10, 16, 30, 0.3); overflow: hidden; }
+.modalHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #e1e5ec; background: linear-gradient(180deg, #fbfcfe, #f6f8fb); }
+.modalTitle { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; color: #1c2433; }
+.modalTitle::before { content: ''; width: 4px; height: 15px; border-radius: 2px; background: #1660c9; }
+.modalHeader button { border: none; background: transparent; cursor: pointer; font-size: 16px; color: #667; border-radius: 6px; padding: 2px 8px; }
+.modalHeader button:hover { background: #eef2f8; color: #1c2433; }
 .modalBody { flex: 1; overflow: auto; padding: 12px 16px; }

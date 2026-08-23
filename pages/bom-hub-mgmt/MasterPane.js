@@ -32,7 +32,11 @@ export default function MasterPane({ bizUnit, onBizUnit, onSearch, specs, loadin
                   <tr key={r.SpecSeq ?? i}
                     className={`${styles.rowClickable} ${selectedSpec?.SpecSeq === r.SpecSeq ? styles.rowActive : ''}`}
                     onClick={() => onSelect(r)}>
-                    {cols.map((c) => <td key={c}>{String(r[c] ?? '')}</td>)}
+                    {cols.map((c) => (
+                      <td key={c} className={typeof r[c] === 'number' ? styles.num : undefined}>
+                        {String(r[c] ?? '')}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
