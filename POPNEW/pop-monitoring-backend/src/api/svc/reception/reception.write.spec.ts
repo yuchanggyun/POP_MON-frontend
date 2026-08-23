@@ -240,6 +240,58 @@ describe('ReceptionWriteRepository.write', () => {
     expect(userSeqDefault).toBe(0);
   });
 
+  // ── U/D 확장(2026-08-23 정밀 재감사: Save D 분기 별칭 실측·Check D 차단 검증) ──
+  it("U: Check→Save 2단 유지, 채번 스킵(입력 키 사용), 봉투 WorkingTag='U'+키 포함", async () => {
+    const fakeTx: any = { begin: async () => {}, commit: async () => {}, rollback: async () => {}, request: () => ({}) };
+    const execSp = jest.fn().mockResolvedValue({ recordsets: [[{ Result: null }]] });
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, { execSp, _mkTx: () => fakeTx });
+
+    const r = await repo.write(
+      { ...baseInput, workingTag: 'U', recvSeq: 777, recvNo: 'AS777' },
+      { rollbackOnly: true },
+    );
+
+    expect(execSp.mock.calls.map((c: any) => c[1])).toEqual([
+      'evdm_SSIASCustRecvCheck',
+      'evdm_SSIASCustRecvSave',
+    ]);
+    const checkXml = execSp.mock.calls[0][2].find((i: any) => i.name === 'xmlDocument').value;
+    expect(checkXml).toContain('<WorkingTag>U</WorkingTag>');
+    expect(checkXml).toContain('<RecvSeq>777</RecvSeq>');
+    expect(checkXml).toContain('<RecvNo>AS777</RecvNo>');
+    const tagParam = execSp.mock.calls[0][2].find((i: any) => i.name === 'WorkingTag').value;
+    expect(tagParam).toBe('U');
+    expect(r).toEqual({ recvSeq: 777, recvNo: 'AS777' });
+  });
+
+  it("D: 키 봉투만으로 Check(차단검증)→Save, recvSeq=0 이면 400(Check 의 A 강제전환 함정 차단)", async () => {
+    const fakeTx: any = { begin: async () => {}, commit: async () => {}, rollback: async () => {}, request: () => ({}) };
+    const execSp = jest.fn().mockResolvedValue({ recordsets: [[{ Result: null }]] });
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, { execSp, _mkTx: () => fakeTx });
+
+    await repo.write({ workingTag: 'D', recvSeq: 777 } as any, { rollbackOnly: true });
+    const delXml = execSp.mock.calls[0][2].find((i: any) => i.name === 'xmlDocument').value;
+    expect(delXml).toContain('<WorkingTag>D</WorkingTag>');
+    expect(delXml).toContain('<RecvSeq>777</RecvSeq>');
+    expect(delXml).not.toContain('<CustSeq>'); // 키 봉투만
+
+    // recvSeq 미지정/0 — Check 가 WorkingTag 를 'A' 로 강제 전환해 신규 INSERT 로 뒤바뀌는
+    // 함정(원문 실측) → 리포지토리가 선차단
+    await expect(repo.write({ workingTag: 'D' } as any, {})).rejects.toThrow(/recvSeq/);
+    await expect(repo.write({ workingTag: 'D', recvSeq: 0 } as any, {})).rejects.toThrow(/recvSeq/);
+  });
+
+  it('D: Check 차단(연결 처리 존재 메시지) 시 Save 미호출', async () => {
+    const fakeTx: any = { begin: async () => {}, commit: async () => {}, rollback: async () => {}, request: () => ({}) };
+    const execSp = jest.fn().mockResolvedValueOnce({
+      recordsets: [[{ Result: '정비 처리 내역이 존재하여 삭제할 수 없습니다.' }]],
+    });
+    const repo = new ReceptionWriteRepository({ getPool: () => ({}) } as any, { execSp, _mkTx: () => fakeTx });
+
+    await expect(repo.write({ workingTag: 'D', recvSeq: 777 } as any, {})).rejects.toThrow(/삭제 검증 실패/);
+    expect(execSp).toHaveBeenCalledTimes(1);
+  });
+
   it('필수 필드(custSeq) 누락 시 트랜잭션 진입 전 즉시 throw, execSp 미호출', async () => {
     const fakeTx: any = {
       begin: async () => {},

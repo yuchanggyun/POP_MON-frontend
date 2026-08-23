@@ -203,6 +203,22 @@ export interface ReceptionWriteInput {
   sourceKeySerl?: number;
   /** 세션 사용자(감사 귀속) — E2 개방 전 수정 FIX2. 미지정 시 0(기존 동작과 동일, 안전 기본값). */
   userSeq?: number;
+  /**
+   * 작업 구분 — U/D 확장(2026-08-23 정밀 재감사로 체인 확정):
+   * - 'A'(기본): 신규. Check 가 공식 채번.
+   * - 'U': 수정 — recvSeq/recvNo 필수. Save U 분기(_TSIASCustRecv UPDATE + EVDM UPDATE/INSERT
+   *   폴백). 트리거(AFTER INSERT,UPDATE)는 `not exists(보증행)` 가드가 있어(원문 실측 —
+   *   초기 감사에서 누락했던 조건) 수정 시 보증행이 중복 생성되지 않는다(운영 중복그룹 0건 정합).
+   * - 'D': 삭제 — recvSeq 필수. Check D 검증(연결 처리(_TSIASCustProc)·정비지시
+   *   (EVDM_TSIASCustWorkOder) 존재 시 _SCOMMessage 차단 → Result 로 400). Save D 분기가
+   *   원장+EVDM 확장을 별칭 DELETE(초기 감사의 "D 분기 없음"은 별칭 미역추적 오판 — 정정).
+   *   보증행·업무일지는 원화면도 지우지 않으므로(트리거 AFTER DELETE 없음·Save D 에 미포함)
+   *   잔존이 원화면 재현이다.
+   */
+  workingTag?: 'A' | 'U' | 'D';
+  /** U/D 대상 키. U 는 recvNo 도 필수(Save U 분기가 XML 값으로 갱신). */
+  recvSeq?: number;
+  recvNo?: string;
 }
 
 @Injectable()
@@ -216,11 +232,27 @@ export class ReceptionWriteRepository {
     input: ReceptionWriteInput,
     opts: { rollbackOnly?: boolean } = {},
   ): Promise<{ recvSeq: number; recvNo: string }> {
-    const missing = REQUIRED_KEYS.filter(
-      (k) => (input as unknown as Record<string, unknown>)[k] === undefined,
-    );
-    if (missing.length > 0) {
-      throw new BadRequestException(`신규접수 필수 필드 누락: ${missing.join(',')}`);
+    const tag = input.workingTag ?? 'A';
+    // U/D 는 대상 키 필수. ⚠D 에서 RecvSeq=0 이면 Check 가 WorkingTag 를 'A' 로 강제 전환해
+    // (원문 실측: `IF (SELECT RecvSeq...)=0 UPDATE #temp SET WorkingTag='A'`) 삭제 요청이
+    // 신규 채번-INSERT 로 뒤바뀐다 — 반드시 여기서 차단한다.
+    if (tag !== 'A') {
+      if (!Number.isInteger(input.recvSeq) || (input.recvSeq as number) <= 0) {
+        throw new BadRequestException(`${tag === 'U' ? '수정' : '삭제'}에는 recvSeq(양수)가 필수입니다`);
+      }
+      if (tag === 'U' && (input.recvNo == null || String(input.recvNo).trim() === '')) {
+        throw new BadRequestException('수정에는 recvNo 가 필수입니다(Save U 분기가 XML 값으로 갱신)');
+      }
+    }
+    if (tag !== 'D') {
+      const missing = REQUIRED_KEYS.filter(
+        (k) => (input as unknown as Record<string, unknown>)[k] === undefined,
+      );
+      if (missing.length > 0) {
+        throw new BadRequestException(
+          `${tag === 'A' ? '신규' : '수정'}접수 필수 필드 누락: ${missing.join(',')}`,
+        );
+      }
     }
     // 문자 상한 검증 — OPENXML 무예외 절단(silent truncation) 사전 차단.
     const overflow = Object.entries(MAX_CHARS)
@@ -237,13 +269,40 @@ export class ReceptionWriteRepository {
     return runInTx(
       this.mssql,
       async (tx) => {
+        const mkStdIn = (xml: string) => [
+          { name: 'xmlDocument', type: sql.NVarChar(sql.MAX), value: xml },
+          { name: 'xmlFlags', type: sql.Int(), value: XML_FLAGS },
+          { name: 'ServiceSeq', type: sql.Int(), value: SERVICE_SEQ },
+          { name: 'WorkingTag', type: sql.NVarChar(20), value: tag },
+          { name: 'CompanySeq', type: sql.Int(), value: COMPANY_SEQ },
+          { name: 'LanguageSeq', type: sql.Int(), value: 1 },
+          { name: 'UserSeq', type: sql.Int(), value: input.userSeq ?? 0 },
+          { name: 'PgmSeq', type: sql.Int(), value: PGM_SEQ },
+        ];
+        const assertPass = (result: { recordsets: unknown[][] }, label: string) => {
+          const out = parseCheckOut(result, ['Result']);
+          const msg = out.Result != null ? String(out.Result).trim() : '';
+          if (msg !== '') {
+            throw new BadRequestException(`서비스접수 ${label} 실패: ${msg}`);
+          }
+        };
+
+        // ── 삭제(D): 키 봉투만 — Check(연결 처리·정비지시 차단 검증) → Save(D 분기 DELETE) ──
+        if (tag === 'D') {
+          const delRow = { WorkingTag: 'D', Status: 0, RecvSeq: input.recvSeq };
+          const delXml = buildRootXml({ DataBlock1: [delRow] });
+          assertPass(await execSp(tx, 'evdm_SSIASCustRecvCheck', mkStdIn(delXml)), '삭제 검증');
+          await execSp(tx, 'evdm_SSIASCustRecvSave', mkStdIn(delXml));
+          return { recvSeq: input.recvSeq as number, recvNo: input.recvNo ?? '' };
+        }
+
         // 실측(db206, Check SP 143~161행): RecvSeq/RecvNo 채번 UPDATE가 전부
         // `WHERE WorkingTag='A' AND Status=0` 게이트 뒤에 있다 — XML에 <Status>를
         // 안 실으면(OPENXML 미매핑 컬럼은 NULL) 채번은 내부적으로 진행되지만(카운터 소모)
         // 임시테이블 행엔 반영되지 않아 SELECT * 결과의 RecvSeq/RecvNo가 NULL로 나온다
         // (B1 Status 게이트 함정과 동일 패턴). 반드시 Status=0 명시.
         const row: Record<string, unknown> = {
-          WorkingTag: 'A',
+          WorkingTag: tag,
           Status: 0,
           CustSeq: input.custSeq,
           ASHClass: input.ashClass,
@@ -313,20 +372,15 @@ export class ReceptionWriteRepository {
         row.BSSeq = 0;
         row.OrderSeq = 0;
         row.FileSeq = 0;
-
-        const mkStdIn = (xml: string) => [
-          { name: 'xmlDocument', type: sql.NVarChar(sql.MAX), value: xml },
-          { name: 'xmlFlags', type: sql.Int(), value: XML_FLAGS },
-          { name: 'ServiceSeq', type: sql.Int(), value: SERVICE_SEQ },
-          { name: 'WorkingTag', type: sql.NVarChar(20), value: 'A' },
-          { name: 'CompanySeq', type: sql.Int(), value: COMPANY_SEQ },
-          { name: 'LanguageSeq', type: sql.Int(), value: 1 },
-          { name: 'UserSeq', type: sql.Int(), value: input.userSeq ?? 0 },
-          { name: 'PgmSeq', type: sql.Int(), value: PGM_SEQ },
-        ];
+        // 수정(U): 대상 키를 Check XML 부터 싣는다(채번 구간은 WorkingTag='A' 전용이라 미발동)
+        if (tag === 'U') {
+          row.RecvSeq = input.recvSeq;
+          row.RecvNo = input.recvNo;
+        }
 
         // (1) Check 先 EXEC — 채번(RecvSeq/RecvNo)은 Check 내부에서만 발생(_SCOMCreateSeq/
-        // _SCOMCreateNo, 143~161행). Save는 채번하지 않으므로 여기서 받은 값을 Save XML에 실어야 한다.
+        // _SCOMCreateNo, 143~161행, WorkingTag='A' 한정). Save는 채번하지 않으므로 A 는 여기서
+        // 받은 값을, U 는 입력 키를 Save XML에 싣는다.
         const checkXml = buildRootXml({ DataBlock1: [row] });
         const checkResult = await execSp(tx, 'evdm_SSIASCustRecvCheck', mkStdIn(checkXml));
         const checkOut = parseCheckOut(checkResult, ['RecvSeq', 'RecvNo', 'Result']);
@@ -338,8 +392,9 @@ export class ReceptionWriteRepository {
         if (resultMsg !== '') {
           throw new BadRequestException(`서비스접수 검증 실패: ${resultMsg}`);
         }
-        const recvSeq = Number(checkOut.RecvSeq);
-        const recvNo = checkOut.RecvNo != null ? String(checkOut.RecvNo) : '';
+        const recvSeq = tag === 'U' ? (input.recvSeq as number) : Number(checkOut.RecvSeq);
+        const recvNo =
+          tag === 'U' ? (input.recvNo as string) : checkOut.RecvNo != null ? String(checkOut.RecvNo) : '';
         if (!Number.isInteger(recvSeq) || recvSeq <= 0) {
           throw new BadRequestException('서비스접수 채번 실패: RecvSeq 생성되지 않음');
         }

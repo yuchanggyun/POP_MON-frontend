@@ -190,6 +190,75 @@ describe('ProcessWriteRepository.write', () => {
     expect(qcXml).toContain('<ProcQcSeq>1</ProcQcSeq>');
   });
 
+  // ── U/D 확장(2026-08-23 실측: 원화면 Del=헤더 체인 단일 스텝·자식 4종 A/U/D 분기) ──
+  it("D: 헤더 체인만 4-EXEC(Check→ConfirmDelete→Save→ConfirmCreate), 키 봉투 WorkingTag='D'", async () => {
+    const execSp = jest.fn().mockResolvedValue(passOk);
+    const repo = mkRepo(execSp);
+
+    const r = await repo.write(
+      { workingTag: 'D', procSeq: 888, materials: [{} as any] } as any,
+      { rollbackOnly: true },
+    );
+
+    expect(execSp.mock.calls.map((c: any) => c[1])).toEqual([
+      'EVDM_SSIASCustProcCheck',
+      '_SCOMConfirmDelete',
+      'EVDM_SSIASCustProcSave',
+      '_SCOMConfirmCreate',
+    ]);
+    const delXml = execSp.mock.calls[0][2].find((p: any) => p.name === 'xmlDocument').value;
+    expect(delXml).toContain('<WorkingTag>D</WorkingTag>');
+    expect(delXml).toContain('<ProcSeq>888</ProcSeq>');
+    expect(delXml).not.toContain('<CustSeq>');
+    expect(r).toEqual({ procSeq: 888, procNo: '' });
+    // procSeq 누락 차단
+    await expect(repo.write({ workingTag: 'D' } as any, {})).rejects.toThrow(/procSeq/);
+  });
+
+  it('U: 채번 스킵(입력 키), 자식 행별 rowSeq/workingTag 반영 — rowSeq 누락 시 400', async () => {
+    const execSp = jest.fn().mockResolvedValue(passOk);
+    const repo = mkRepo(execSp);
+    const row = {
+      costType: 8907001, itemSeq: 1, unitSeq: 2, qty: 1, chargeType: 1061001, currSeq: 1,
+      price: 1000, curAmt: 1000, curVat: 100, totalAmt: 1100, vatRate: 10, isInclusedVAT: 0,
+    };
+
+    await repo.write(
+      {
+        ...baseInput,
+        workingTag: 'U',
+        procSeq: 888,
+        procNo: 'AS888',
+        materials: [
+          { ...row, workingTag: 'U', rowSeq: 2 },
+          { ...row, workingTag: 'D', rowSeq: 5 },
+          { ...row, workingTag: 'A', rowSeq: 7 },
+        ],
+      },
+      { rollbackOnly: true },
+    );
+
+    const headerXml = execSp.mock.calls[0][2].find((p: any) => p.name === 'xmlDocument').value;
+    expect(headerXml).toContain('<WorkingTag>U</WorkingTag>');
+    expect(headerXml).toContain('<ProcSeq>888</ProcSeq>');
+    expect(headerXml).toContain('<ProcNo>AS888</ProcNo>');
+    const itemXml = execSp.mock.calls[5][2].find((p: any) => p.name === 'xmlDocument').value;
+    expect(itemXml).toContain('<WorkingTag>U</WorkingTag><Status>0</Status><ProcSeq>888</ProcSeq>');
+    expect(itemXml).toContain('<ProcItemSeq>2</ProcItemSeq>');
+    expect(itemXml).toContain('<WorkingTag>D</WorkingTag>');
+    expect(itemXml).toContain('<ProcItemSeq>5</ProcItemSeq>');
+    expect(itemXml).toContain('<WorkingTag>A</WorkingTag>');
+    expect(itemXml).toContain('<ProcItemSeq>7</ProcItemSeq>');
+
+    // U 모드 자식 rowSeq 누락 → 400
+    await expect(
+      repo.write(
+        { ...baseInput, workingTag: 'U', procSeq: 888, procNo: 'AS888', materials: [row] },
+        {},
+      ),
+    ).rejects.toThrow(/rowSeq/);
+  });
+
   it('헤더 Check 차단(Result 메시지) 시 이후 EXEC 없음', async () => {
     const execSp = jest.fn().mockResolvedValueOnce({
       recordsets: [[{ ProcSeq: 0, ProcNo: '', Result: '필수입력 항목을 입력하지 않았습니다.' }]],

@@ -93,7 +93,15 @@ const MAX_CHARS: Readonly<Record<string, number>> = Object.freeze({
   lotNo: 30,
 });
 
-export interface ProcessItemRow {
+/** 그리드 행 공통 — U 모드에서 행별 작업 구분(A=추가/U=수정/D=삭제)과 기존 키를 싣는다.
+ * (자식 Save 4종 전부 A/U/D 분기 보유 — 2026-08-23 본문 실측) */
+export interface GridRowTag {
+  workingTag?: 'A' | 'U' | 'D';
+  /** U/D 행의 기존 키(ProcItemSeq/ProcWorkSeq/ProcQcSeq). A 행은 서버가 채번 이어붙임. */
+  rowSeq?: number;
+}
+
+export interface ProcessItemRow extends GridRowTag {
   costType: number;
   itemSeq: number;
   unitSeq: number;
@@ -116,7 +124,7 @@ export interface ProcessBuyRow extends ProcessItemRow {
   custSeq: number; // 부대비매입 전용 — 거래처
 }
 
-export interface ProcessWorkRow {
+export interface ProcessWorkRow extends GridRowTag {
   workEmpSeq: number;
   /** ⚠ 원화면 시트 메타의 필드↔라벨 역전(실측): WorkDateTo=작업시작일 라벨. 이 계약은
    * **원 컬럼명 기준**이다 — 프론트가 라벨 상태를 To=시작/Fr=종료로 매핑해 보낸다. */
@@ -132,7 +140,7 @@ export interface ProcessWorkRow {
   remark?: string;
 }
 
-export interface ProcessQcRow {
+export interface ProcessQcRow extends GridRowTag {
   isFin: number;
   qcCustSeq: number;
   wergAmt?: number;
@@ -185,6 +193,21 @@ export interface ProcessWriteInput {
   qcs?: ProcessQcRow[]; // 품질관리(SS7) — @2000410 DataBlock9
   /** 세션 사용자(감사 귀속) */
   userSeq?: number;
+  /**
+   * 작업 구분 — U/D 확장(2026-08-23 실측):
+   * - 'A'(기본): 신규 — 기존 동작.
+   * - 'U': 수정 — procSeq/procNo 필수. 헤더 U 분기(_TSIASCustProc/EVDM UPDATE) + 자식은
+   *   행별 workingTag(A/U/D — 자식 Save 4종 전부 분기 보유 실측)로 처리. Confirm 은 원화면
+   *   순서 그대로 Delete→(Save)→Create(확정행 재생성).
+   * - 'D': 삭제 — procSeq 필수. **헤더 체인만** 실행(원화면 Del=PgmMethodSeq 4 가
+   *   Svc=2000173/M=2 단일 스텝 실측). Save D 분기가 자식(_TSIASCustProcWork/Item/EVDM/
+   *   ItemBuy)을 일괄 DELETE — ⚠Qc(evdm_TSIASCustProcQc)는 D 분기에 없어 잔존(원화면 동일).
+   *   ConfirmDelete 가 확정행 삭제, ConfirmCreate 는 WorkingTag='D'면 조기 RETURN(실측).
+   */
+  workingTag?: 'A' | 'U' | 'D';
+  /** U/D 대상 키. U 는 procNo 도 필수. */
+  procSeq?: number;
+  procNo?: string;
 }
 
 @Injectable()
@@ -198,20 +221,45 @@ export class ProcessWriteRepository {
     input: ProcessWriteInput,
     opts: { rollbackOnly?: boolean } = {},
   ): Promise<{ procSeq: number; procNo: string }> {
-    const missing = REQUIRED_KEYS.filter(
-      (k) => (input as unknown as Record<string, unknown>)[k] === undefined,
-    );
-    if (missing.length > 0) {
-      throw new BadRequestException(`서비스처리 필수 필드 누락: ${missing.join(',')}`);
+    const tag = input.workingTag ?? 'A';
+    if (tag !== 'A') {
+      if (!Number.isInteger(input.procSeq) || (input.procSeq as number) <= 0) {
+        throw new BadRequestException(`${tag === 'U' ? '수정' : '삭제'}에는 procSeq(양수)가 필수입니다`);
+      }
+      if (tag === 'U' && (input.procNo == null || String(input.procNo).trim() === '')) {
+        throw new BadRequestException('수정에는 procNo 가 필수입니다');
+      }
     }
-    const overflow = Object.entries(MAX_CHARS)
-      .filter(([k, max]) => {
-        const v = (input as unknown as Record<string, unknown>)[k];
-        return typeof v === 'string' && v.length > max;
-      })
-      .map(([k, max]) => `${k}(≤${max}자)`);
-    if (overflow.length > 0) {
-      throw new BadRequestException(`입력 길이 초과: ${overflow.join(', ')}`);
+    if (tag !== 'D') {
+      const missing = REQUIRED_KEYS.filter(
+        (k) => (input as unknown as Record<string, unknown>)[k] === undefined,
+      );
+      if (missing.length > 0) {
+        throw new BadRequestException(`서비스처리 필수 필드 누락: ${missing.join(',')}`);
+      }
+      const overflow = Object.entries(MAX_CHARS)
+        .filter(([k, max]) => {
+          const v = (input as unknown as Record<string, unknown>)[k];
+          return typeof v === 'string' && v.length > max;
+        })
+        .map(([k, max]) => `${k}(≤${max}자)`);
+      if (overflow.length > 0) {
+        throw new BadRequestException(`입력 길이 초과: ${overflow.join(', ')}`);
+      }
+      // U 모드 자식 행: 서버가 기존 키 최대값을 모른다 — 모든 행에 rowSeq(기존 키 또는
+      // 신규 부여 키) 명시 필수(원화면 그리드 DataSeq 방식과 동일하게 호출자가 채번).
+      if (tag === 'U') {
+        const allRows = [
+          ...(input.materials ?? []),
+          ...(input.expenses ?? []),
+          ...(input.works ?? []),
+          ...(input.buys ?? []),
+          ...(input.qcs ?? []),
+        ];
+        if (allRows.some((r) => !Number.isInteger(r.rowSeq) || (r.rowSeq as number) <= 0)) {
+          throw new BadRequestException('수정 모드에서는 모든 그리드 행에 rowSeq(양수)가 필수입니다');
+        }
+      }
     }
 
     const execSp = this.deps.execSp ?? realExecSp;
@@ -222,7 +270,7 @@ export class ProcessWriteRepository {
           { name: 'xmlDocument', type: sql.NVarChar(sql.MAX), value: xml },
           { name: 'xmlFlags', type: sql.Int(), value: XML_FLAGS },
           { name: 'ServiceSeq', type: sql.Int(), value: serviceSeq },
-          { name: 'WorkingTag', type: sql.NVarChar(20), value: 'A' },
+          { name: 'WorkingTag', type: sql.NVarChar(20), value: tag },
           { name: 'CompanySeq', type: sql.Int(), value: 1 },
           { name: 'LanguageSeq', type: sql.Int(), value: 1 },
           { name: 'UserSeq', type: sql.Int(), value: input.userSeq ?? 0 },
@@ -237,11 +285,34 @@ export class ProcessWriteRepository {
           }
         };
 
-        // ── ① 헤더 Check — 공식 채번(ProcSeq/ProcNo) ──
+        // ── 삭제(D): 키 봉투만으로 헤더 체인 실행(원화면 Del 스텝 그대로) ──
+        if (tag === 'D') {
+          const delRow = { WorkingTag: 'D', Status: 0, ProcSeq: input.procSeq };
+          const delXml = buildRootXml({ DataBlock1: [delRow] });
+          const delConfirm = buildRootXml({
+            DataBlock1: [
+              { WorkingTag: 'D', Status: 0, TableName: CONFIRM_TABLE, CfmSeq: input.procSeq, CfmSerl: 0, CfmSubSerl: 0 },
+            ],
+          });
+          assertPass(
+            await execSp(tx, 'EVDM_SSIASCustProcCheck', mkStdIn(delXml, HEADER_SERVICE_SEQ)),
+            '삭제',
+          );
+          assertPass(
+            await execSp(tx, '_SCOMConfirmDelete', mkStdIn(delConfirm, CONFIRM_SERVICE_SEQ)),
+            '확정해제',
+          );
+          await execSp(tx, 'EVDM_SSIASCustProcSave', mkStdIn(delXml, HEADER_SERVICE_SEQ));
+          // ConfirmCreate 는 WorkingTag='D'면 조기 RETURN(실측) — 원화면 스텝 그대로 호출
+          await execSp(tx, '_SCOMConfirmCreate', mkStdIn(delConfirm, CONFIRM_SERVICE_SEQ));
+          return { procSeq: input.procSeq as number, procNo: input.procNo ?? '' };
+        }
+
+        // ── ① 헤더 Check — 공식 채번(ProcSeq/ProcNo, WorkingTag='A' 한정) ──
         // ⚠ 접수와 달리 처리 Check 는 `ProcSeq = @Seq + DataSeq`(실측 — 접수는 `= @Seq`)라
         //   DataSeq 를 싣지 않으면 ProcSeq 가 NULL 로 채번된다(dev71 리허설 실증). 단건이라 1.
         const header: Record<string, unknown> = {
-          WorkingTag: 'A',
+          WorkingTag: tag,
           Status: 0,
           DataSeq: 1,
           CustSeq: input.custSeq,
@@ -281,6 +352,11 @@ export class ProcessWriteRepository {
         header.ASProcCd = input.asProcCd ?? 0;
         header.FileSeq = 0; // 입력 UI 없는 바인딩 필드 — 원화면 항상 0(실측)
 
+        // 수정(U): 대상 키를 Check XML 부터 싣는다(채번 구간은 WorkingTag='A' 전용)
+        if (tag === 'U') {
+          header.ProcSeq = input.procSeq;
+          header.ProcNo = input.procNo;
+        }
         const checkResult = await execSp(
           tx,
           'EVDM_SSIASCustProcCheck',
@@ -291,15 +367,16 @@ export class ProcessWriteRepository {
         if (resultMsg !== '') {
           throw new BadRequestException(`서비스처리 검증 실패: ${resultMsg}`);
         }
-        const procSeq = Number(checkOut.ProcSeq);
-        const procNo = checkOut.ProcNo != null ? String(checkOut.ProcNo) : '';
+        const procSeq = tag === 'U' ? (input.procSeq as number) : Number(checkOut.ProcSeq);
+        const procNo =
+          tag === 'U' ? (input.procNo as string) : checkOut.ProcNo != null ? String(checkOut.ProcNo) : '';
         if (!Number.isInteger(procSeq) || procSeq <= 0) {
           throw new BadRequestException('서비스처리 채번 실패: ProcSeq 생성되지 않음');
         }
 
         // ── ① 헤더: ConfirmDelete → Save → ConfirmCreate (원화면 KWF O=4,5,6 순서) ──
         const confirmRow = {
-          WorkingTag: 'A',
+          WorkingTag: tag,
           Status: 0,
           TableName: CONFIRM_TABLE,
           CfmSeq: procSeq,
@@ -318,10 +395,14 @@ export class ProcessWriteRepository {
 
         await execSp(tx, '_SCOMConfirmCreate', mkStdIn(confirmXml, CONFIRM_SERVICE_SEQ));
 
+        // 행 태그/키 해석 — A 모드: 자동 채번·전행 'A'. U 모드: rowSeq(호출자 채번) + 행별 태그.
+        const rowTag = (r: GridRowTag) => (tag === 'U' ? (r.workingTag ?? 'U') : 'A');
+        const rowKey = (r: GridRowTag, auto: number) => (tag === 'U' ? (r.rowSeq as number) : auto);
+
         // ── ② 투입자재(SS2) + 부대비매출(SS3) — 같은 테이블·ProcItemSeq 통합 채번 ──
         const mkItemRow = (r: ProcessItemRow, procItemSeq: number): Record<string, unknown> => {
           const row: Record<string, unknown> = {
-            WorkingTag: 'A',
+            WorkingTag: rowTag(r),
             Status: 0,
             ProcSeq: procSeq,
             ProcNo: procNo,
@@ -357,7 +438,7 @@ export class ProcessWriteRepository {
         const materials = input.materials ?? [];
         const expenses = input.expenses ?? [];
         if (materials.length > 0) {
-          const rows = materials.map((r) => mkItemRow(r, ++itemSeqCounter));
+          const rows = materials.map((r) => mkItemRow(r, rowKey(r, ++itemSeqCounter)));
           const xml = buildRootXml({ DataBlock1: rows });
           assertPass(
             await execSp(tx, 'EVDM_SSIASCustProcItemCheck', mkStdIn(xml, ITEM_SERVICE_SEQ)),
@@ -366,7 +447,7 @@ export class ProcessWriteRepository {
           await execSp(tx, 'EVDM_SSIASCustProcItemSave', mkStdIn(xml, ITEM_SERVICE_SEQ));
         }
         if (expenses.length > 0) {
-          const rows = expenses.map((r) => mkItemRow(r, ++itemSeqCounter));
+          const rows = expenses.map((r) => mkItemRow(r, rowKey(r, ++itemSeqCounter)));
           const xml = buildRootXml({ DataBlock1: rows });
           assertPass(
             await execSp(
@@ -391,10 +472,10 @@ export class ProcessWriteRepository {
         if (works.length > 0) {
           const rows = works.map((r, i) => {
             const row: Record<string, unknown> = {
-              WorkingTag: 'A',
+              WorkingTag: rowTag(r),
               Status: 0,
               ProcSeq: procSeq,
-              ProcWorkSeq: i + 1,
+              ProcWorkSeq: rowKey(r, i + 1),
               WorkEmpSeq: r.workEmpSeq,
               WorkDateTo: r.workDateTo,
               WorkDateFr: r.workDateFr,
@@ -420,7 +501,7 @@ export class ProcessWriteRepository {
         const buys = input.buys ?? [];
         if (buys.length > 0) {
           const rows = buys.map((r, i) => ({
-            ...mkItemRow(r, i + 1),
+            ...mkItemRow(r, rowKey(r, i + 1)),
             CustSeq: r.custSeq, // 매입 거래처(헤더 거래처 아님)
           }));
           const xml = buildRootXml({ DataBlock1: rows });
@@ -436,10 +517,10 @@ export class ProcessWriteRepository {
         if (qcs.length > 0) {
           const rows = qcs.map((r, i) => {
             const row: Record<string, unknown> = {
-              WorkingTag: 'A',
+              WorkingTag: rowTag(r),
               Status: 0,
               ProcSeq: procSeq,
-              ProcQcSeq: i + 1,
+              ProcQcSeq: rowKey(r, i + 1),
               IsFin: r.isFin,
               QCCustSeq: r.qcCustSeq,
             };
