@@ -15,6 +15,8 @@
 
 # next.js
 /.next/
+# tailwind v4 자동 소스스캔이 gitignore 미등재 빌드산출물을 긁어 CssSyntaxError 유발(08-05·08-23 실사고) — 전 변형 차단
+/.next*/
 /out/
 
 # production
