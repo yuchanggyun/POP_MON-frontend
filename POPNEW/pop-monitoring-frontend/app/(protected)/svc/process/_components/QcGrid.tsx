@@ -10,6 +10,13 @@ import CodeHelpInput from "../../_components/lookup/CodeHelpInput";
 import CodeCombo from "../../_components/lookup/CodeCombo";
 
 export interface QcRow extends GridRowBase {
+  /** 수정 로드된 기존 행의 ProcQcSeq. 신규 행은 없음. */
+  rowSeq?: number;
+  /** ★U/D 필수 패스스루 — QcSave 의 U/D 는 ProcSeq+ProcQcSeq+ProcItemSeq 3키 조인(실측).
+   * 누락 시 조용한 no-op. 운영 1,801/1,801행 전부 보유. 웹 신규 행은 없음(문서화된 한계). */
+  procItemSeq?: number;
+  /** 로드된 품목행 ItemSeq(표시·저장 패스스루) */
+  qcItemSeq?: number;
   isFinSeq: number; // 고품접수여부 (SMinor 1070)
   isFinName: string;
   qcCustSeq: number; // 원인처

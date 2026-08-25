@@ -15,6 +15,8 @@ import CodeHelpInput from "../../_components/lookup/CodeHelpInput";
 import CodeCombo from "../../_components/lookup/CodeCombo";
 
 export interface WorkTimeRow extends GridRowBase {
+  /** 수정 로드된 기존 행의 ProcWorkSeq. 신규 행은 없음. */
+  rowSeq?: number;
   workEmpSeq: number; // 작업자 SEQ(숨김)
   workEmpName: string;
   workStartDate: string; // → 저장 시 WorkDateTo (원화면 라벨-필드 역전, 상단 주석)

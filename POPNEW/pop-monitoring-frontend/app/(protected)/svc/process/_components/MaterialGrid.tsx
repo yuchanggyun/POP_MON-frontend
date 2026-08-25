@@ -16,6 +16,8 @@ import LookupCombo from "../../_components/lookup/LookupCombo";
 import { computeMaterialAmounts } from "../_lib/calc";
 
 export interface MaterialRow extends GridRowBase {
+  /** 수정 로드된 기존 행의 ProcItemSeq(투입자재+부대비매출 통합 채번 공간). 신규 행은 없음. */
+  rowSeq?: number;
   itemSeq: number;
   itemName: string;
   itemNo: string;

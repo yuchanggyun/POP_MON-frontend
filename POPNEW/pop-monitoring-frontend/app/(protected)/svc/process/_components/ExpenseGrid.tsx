@@ -15,6 +15,8 @@ import LookupCombo from "../../_components/lookup/LookupCombo";
 import { computeMaterialAmounts } from "../_lib/calc";
 
 export interface ExpenseRow extends GridRowBase {
+  /** 수정 로드된 기존 행 키 — 매출(SS3)은 ProcItemSeq(투입자재와 통합 공간), 매입(SS6)은 자체 ProcItemSeq. */
+  rowSeq?: number;
   custSeq: number; // 매입(SS6) 전용 — 매출(SS3)에서는 미표시
   custName: string;
   costTypeSeq: number;

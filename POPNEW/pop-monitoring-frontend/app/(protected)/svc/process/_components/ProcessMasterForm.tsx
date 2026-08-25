@@ -37,6 +37,7 @@ import QcGrid, { type QcRow } from "./QcGrid";
 import ProcessPhotoTab from "./ProcessPhotoTab";
 import ProcessFileTab from "./ProcessFileTab";
 import {
+  deleteProcess,
   saveProcess,
   type ProcessBuyRowInput,
   type ProcessItemRowInput,
@@ -44,6 +45,11 @@ import {
   type ProcessSaveInput,
   type ProcessWorkRowInput,
 } from "../_lib/api";
+import {
+  makeSeqAllocator,
+  tagRowsForUpdate,
+  type ProcessEditInitial,
+} from "../_lib/load-map";
 
 type Code = { seq: number; name: string };
 const EMPTY_CODE: Code = { seq: 0, name: "" };
@@ -198,17 +204,30 @@ const num = (v: string) => {
 };
 const strOrUndef = (v: string): string | undefined => (v.trim() === "" ? undefined : v);
 
-export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
-  const [form, setForm] = useState<ProcessForm>(EMPTY_FORM);
+export default function ProcessMasterForm({
+  userSeq,
+  initial,
+  onDeleted,
+}: {
+  userSeq: number;
+  /** 수정 모드 — 조회 로드 결과(폼+그리드+패스스루). key 리마운트로 주입한다(Client). */
+  initial?: ProcessEditInitial;
+  onDeleted?: () => void;
+}) {
+  // 수정 모드 여부 — initial 이 있으면 U/D(로드된 procSeq/procNo 를 키로 쓴다)
+  const isEdit = initial !== undefined;
+  const [form, setForm] = useState<ProcessForm>(initial ? { ...initial.form } : EMPTY_FORM);
   const [bottomTab, setBottomTab] = useState<string>("작업시간");
   // P2~P3 편집그리드 — 마스터(DataBlock1)와 별개 DataBlock 이므로 독립 상태. 탭 전환에도 보존.
-  const [workTimeRows, setWorkTimeRows] = useState<WorkTimeRow[]>([]);
-  const [materialRows, setMaterialRows] = useState<MaterialRow[]>([]);
-  const [expSalesRows, setExpSalesRows] = useState<ExpenseRow[]>([]);
-  const [expPurchaseRows, setExpPurchaseRows] = useState<ExpenseRow[]>([]);
+  const [workTimeRows, setWorkTimeRows] = useState<WorkTimeRow[]>(initial?.workTimeRows ?? []);
+  const [materialRows, setMaterialRows] = useState<MaterialRow[]>(initial?.materialRows ?? []);
+  const [expSalesRows, setExpSalesRows] = useState<ExpenseRow[]>(initial?.expSalesRows ?? []);
+  const [expPurchaseRows, setExpPurchaseRows] = useState<ExpenseRow[]>(
+    initial?.expPurchaseRows ?? [],
+  );
   const [workOrderRows, setWorkOrderRows] = useState<WorkOrderRow[]>([]);
   const [collectPlanRows, setCollectPlanRows] = useState<CollectPlanRow[]>([]);
-  const [qcRows, setQcRows] = useState<QcRow[]>([]);
+  const [qcRows, setQcRows] = useState<QcRow[]>(initial?.qcRows ?? []);
   // 저장 상태(P5) — 게이트 OFF 동안 403("쓰기 비활성")이 정상.
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
@@ -273,15 +292,19 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
     req(form.errMClass.seq > 0, "고장상태(중)");
     req(form.errLClass.seq > 0, "고장원인(소)");
     if (missing.length > 0) return { error: `필수 입력 누락: ${missing.join(", ")}` };
-    // 부대비매입 행은 거래처가 행 단위 필수(전용 테이블 CustSeq)
-    const buyMissing = expPurchaseRows.some((r) => r.custSeq <= 0);
+    // 부대비매입 행은 거래처가 행 단위 필수(전용 테이블 CustSeq).
+    // ⚠ 단 수정 로드된 기존 행은 예외 — 운영 45/50행이 CustSeq 0(원화면 실태, ISNULL 0 조회)이라
+    //   기존 행까지 막으면 재저장 자체가 불가하다(신규 행만 강제).
+    const buyMissing = expPurchaseRows.some((r) => r.custSeq <= 0 && !(r.rowSeq && r.rowSeq > 0));
     if (buyMissing) return { error: "부대비매입 행에 거래처가 없는 행이 있습니다" };
     // 작업시간 행은 작업명 필수(EVDM_TSIASCustProcWorkExtraData.ItemSeq NOT NULL 실측)
     if (workTimeRows.some((r) => r.workItemSeq <= 0)) {
       return { error: "작업시간 행에 작업명이 없는 행이 있습니다" };
     }
 
+    // rowSeq 는 수정 로드된 기존 행 키(U 모드 행 태깅에 사용) — 신규 모드에서는 실리지 않는다.
     const toItem = (r: MaterialRow | ExpenseRow): ProcessItemRowInput => ({
+      rowSeq: r.rowSeq,
       costType: r.costTypeSeq,
       itemSeq: r.itemSeq,
       unitSeq: r.unitSeq,
@@ -299,6 +322,7 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
     });
     // ⚠ 작업시간 라벨→원컬럼 역전 매핑(WorkDateTo=작업시작일 라벨 — WorkTimeGrid 주석 근거)
     const toWork = (r: WorkTimeRow): ProcessWorkRowInput => ({
+      rowSeq: r.rowSeq,
       workEmpSeq: r.workEmpSeq,
       workDateTo: ymd(r.workStartDate),
       workDateFr: ymd(r.workEndDate),
@@ -311,6 +335,10 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
     });
     const toBuy = (r: ExpenseRow): ProcessBuyRowInput => ({ ...toItem(r), custSeq: r.custSeq });
     const toQc = (r: QcRow): ProcessQcRowInput => ({
+      rowSeq: r.rowSeq,
+      // ★U/D 3키 패스스루(QcSave 는 ProcSeq+ProcQcSeq+ProcItemSeq 조인 — 누락=조용한 no-op)
+      procItemSeq: r.procItemSeq,
+      itemSeq: r.qcItemSeq,
       isFin: r.isFinSeq,
       qcCustSeq: r.qcCustSeq,
       wergAmt: r.wergAmt.trim() !== "" ? num(r.wergAmt) : undefined,
@@ -358,7 +386,60 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
       qcs: qcRows.length > 0 ? qcRows.map(toQc) : undefined,
       // 정비지시(SS4)·수금예정(SS5)은 원화면 저장 체인에 없음(실측) — 미전송이 원화면 재현
     };
-    return { payload };
+    if (!isEdit || !initial) return { payload };
+
+    // ── 수정(U) — 행별 A/U/D 태깅: 현재 그리드 vs 로드 스냅샷(initial) 비교 ──
+    // 백엔드 계약: U 모드는 모든 행에 rowSeq(양수) 필수. 삭제된 기존 행은 스냅샷 데이터로
+    // workingTag='D' 재구성(자식 Save 의 D 분기가 키로 삭제). ★투입자재+부대비매출은 같은
+    // 테이블(ProcItemSeq 통합 공간)이라 신규 행 키 할당기를 공유한다(PK 충돌 방지).
+    const withSeq = <T,>(rows: T[]): (T & { rowSeq: number })[] =>
+      rows as (T & { rowSeq: number })[];
+    const origMaterials = withSeq(initial.materialRows.map(toItem));
+    const origExpenses = withSeq(initial.expSalesRows.map(toItem));
+    const origWorks = withSeq(initial.workTimeRows.map(toWork));
+    const origBuys = withSeq(initial.expPurchaseRows.map(toBuy));
+    const origQcs = withSeq(initial.qcRows.map(toQc));
+
+    const itemAlloc = makeSeqAllocator(
+      [...origMaterials, ...origExpenses].map((r) => r.rowSeq),
+    );
+    const taggedMaterials = tagRowsForUpdate(materialRows.map(toItem), origMaterials, itemAlloc);
+    const taggedExpenses = tagRowsForUpdate(expSalesRows.map(toItem), origExpenses, itemAlloc);
+    const taggedWorks = tagRowsForUpdate(
+      workTimeRows.map(toWork),
+      origWorks,
+      makeSeqAllocator(origWorks.map((r) => r.rowSeq)),
+    );
+    const taggedBuys = tagRowsForUpdate(
+      expPurchaseRows.map(toBuy),
+      origBuys,
+      makeSeqAllocator(origBuys.map((r) => r.rowSeq)),
+    );
+    // QC: 웹 신규(A) 행은 ProcItemSeq 미보유(원화면은 품목행 기반이라 항상 보유) — 저장은 되나
+    // 이후 U/D 3키 조인 대상이 아니게 된다(문서화된 한계, 운영 기존행 1,801/1,801 전부 보유).
+    const taggedQcs = tagRowsForUpdate(
+      qcRows.map(toQc),
+      origQcs,
+      makeSeqAllocator(origQcs.map((r) => r.rowSeq)),
+    );
+
+    const editPayload: ProcessSaveInput = {
+      ...payload,
+      workingTag: "U",
+      procSeq: form.procSeq,
+      procNo: form.procNo,
+      // ★패스스루 — Save SP U 분기가 XML 값으로 무조건 덮어쓰는 필드(로드값 미반송 시 소실):
+      //   Remark(운영 비공백 33,133건)·ProcPhoto(20건)·FileSeq(≠0 6,853건)
+      remark: initial.passthrough.remark,
+      procPhoto: initial.passthrough.procPhoto,
+      fileSeq: initial.passthrough.fileSeq,
+      materials: taggedMaterials.length > 0 ? taggedMaterials : undefined,
+      expenses: taggedExpenses.length > 0 ? taggedExpenses : undefined,
+      works: taggedWorks.length > 0 ? taggedWorks : undefined,
+      buys: taggedBuys.length > 0 ? taggedBuys : undefined,
+      qcs: taggedQcs.length > 0 ? taggedQcs : undefined,
+    };
+    return { payload: editPayload };
   };
 
   const onSave = async () => {
@@ -372,8 +453,37 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
     setSaving(true);
     try {
       const r = await saveProcess(payload, userSeq);
-      setSaveMsg(`저장 완료 — 처리번호 ${r.procNo} (ProcSeq ${r.procSeq})`);
+      setSaveMsg(
+        isEdit
+          ? `수정 저장 완료 — 처리번호 ${r.procNo} (ProcSeq ${r.procSeq}) ※ 최신 상태 반영은 재조회`
+          : `저장 완료 — 처리번호 ${r.procNo} (ProcSeq ${r.procSeq})`,
+      );
       setForm((f) => ({ ...f, procSeq: r.procSeq, procNo: r.procNo }));
+    } catch (e: unknown) {
+      setSaveErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // 삭제(D) — 헤더 체인만 실행(원화면 Del 스텝). Save D 분기가 자식(작업/자재/매입) 일괄 삭제,
+  // Qc 잔존(원화면 동일). 연결 데이터가 있으면 원 Check 가 차단 메시지로 막는다.
+  const onDelete = async () => {
+    if (!isEdit || form.procSeq <= 0) return;
+    if (
+      !window.confirm(
+        `처리번호 ${form.procNo || form.procSeq} 를 삭제합니다.\n` +
+          `작업시간/투입자재/부대비 행이 함께 삭제됩니다(원화면 동일). 계속할까요?`,
+      )
+    ) {
+      return;
+    }
+    setSaveMsg(null);
+    setSaveErr(null);
+    setSaving(true);
+    try {
+      await deleteProcess(form.procSeq, userSeq);
+      onDeleted?.();
     } catch (e: unknown) {
       setSaveErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -387,7 +497,9 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
       style={{ borderColor: "#c2cdd9" }}
     >
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[13px] font-bold text-[#26324a]">처리 입력 (마스터)</span>
+        <span className="text-[13px] font-bold text-[#26324a]">
+          {isEdit ? `처리 수정 (${form.procNo || `ProcSeq ${form.procSeq}`})` : "처리 입력 (마스터)"}
+        </span>
         <div className="flex items-center gap-2">
           {/* 원화면 버튼 3종 — Lua/점프 계약 미확정, 자리만(추측 배선 금지) */}
           {["이전내역 복사", "이동요청자재 가져오기", "가용재고"].map((b) => (
@@ -610,18 +722,35 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
         </div>
       </div>
 
-      {/* ── 저장(P5) — 6체인·12SP EXEC 위임(결재확정 연쇄 포함). 게이트 OFF 동안 403. ── */}
+      {/* ── 저장/삭제 — 6체인·12SP EXEC 위임(결재확정 연쇄 포함). 게이트 OFF 동안 403. ── */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => void onSave()}
-          disabled={saving || form.procSeq > 0}
+          disabled={saving || (!isEdit && form.procSeq > 0)}
           className="h-[30px] rounded-[3px] px-5 text-[13px] font-bold text-white disabled:opacity-60"
           style={{ backgroundColor: "#1d2f44" }}
-          title={form.procSeq > 0 ? "이미 저장된 처리(신규 저장 전용)" : "신규 처리 저장"}
+          title={
+            isEdit
+              ? "수정 저장(WorkingTag=U) — 그리드 행은 추가/수정/삭제가 행별 반영됩니다"
+              : form.procSeq > 0
+                ? "이미 저장된 처리(신규 저장 전용)"
+                : "신규 처리 저장"
+          }
         >
-          {saving ? "저장중…" : "저장"}
+          {saving ? "저장중…" : isEdit ? "수정 저장" : "저장"}
         </button>
+        {isEdit && (
+          <button
+            type="button"
+            onClick={() => void onDelete()}
+            disabled={saving}
+            className="h-[30px] rounded-[3px] border border-[#e0a9a9] bg-[#fdf3f3] px-4 text-[13px] font-bold text-[#c22525] hover:bg-[#fbe7e7] disabled:opacity-60"
+            title="삭제(WorkingTag=D) — 자식 행 일괄 삭제, 연결 데이터가 있으면 원화면 검증이 차단"
+          >
+            삭제
+          </button>
+        )}
         {saveMsg && (
           <span className="rounded-[3px] border border-[#bfe0c2] bg-[#eef8ef] px-2.5 py-1 text-[12px] font-bold text-[#1d7a2a]">
             {saveMsg}
@@ -634,8 +763,9 @@ export default function ProcessMasterForm({ userSeq }: { userSeq: number }) {
         )}
         {!saveMsg && !saveErr && (
           <span className="text-[11px] text-[#7c8b9c]">
-            신규 처리(WorkingTag=A) 전용 — 쓰기 게이트 개방 전에는 403(조회 전용) 응답이
-            정상입니다. 저장 시 결재확정 대기행이 함께 생성됩니다(원화면 동일).
+            {isEdit
+              ? "수정 모드(WorkingTag=U) — 결재확정 대기행이 재생성됩니다(원화면 동일). 게이트 개방 전에는 403(조회 전용)이 정상입니다."
+              : "신규 처리(WorkingTag=A) — 쓰기 게이트 개방 전에는 403(조회 전용) 응답이 정상입니다. 저장 시 결재확정 대기행이 함께 생성됩니다(원화면 동일)."}
           </span>
         )}
       </div>
