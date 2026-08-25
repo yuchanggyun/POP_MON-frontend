@@ -103,6 +103,19 @@ describe('daily-work-list.util', () => {
       });
     });
 
+    it('화면11 delta: ProdPlanSeq(#DynamicFixDataSet, DataBlock5 계약 필드)를 prodPlanSeq로 통과시킨다 (행 식별 컬럼 병기 근거)', () => {
+      const cellRows: RawCellRow[] = [
+        { RowIDX: 0, ColIDX: 0, StatusValue: 'A' },
+        { RowIDX: 1, ColIDX: 0, StatusValue: 'B' },
+      ];
+      const { rows } = assembleDailyWorkListPivot(
+        columnRows,
+        fixedRows,
+        cellRows,
+      );
+      expect(rows.map((r) => r.prodPlanSeq)).toEqual([561237, 524513]);
+    });
+
     it('RowIDX/ColIDX null 셀은 무시한다', () => {
       const cellRows: RawCellRow[] = [
         { RowIDX: null, ColIDX: 0, StatusValue: 'X' },
