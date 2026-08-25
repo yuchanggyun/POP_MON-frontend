@@ -1,4 +1,12 @@
-import { Body, Controller, ForbiddenException, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
 import { SvcProcessService } from './process.service';
@@ -14,6 +22,17 @@ import type { ProcessWriteInput } from './process.write.repository';
 @Controller('/api/svc/process')
 export class SvcProcessController {
   constructor(private readonly service: SvcProcessService) {}
+
+  /**
+   * 서비스처리 단건 상세(수정 로드) — 마스터(포트-SELECT, 원 SP isprog UPDATE 부작용 회피) +
+   * 그리드 5종(EXEC, DML-0 실측). 조회는 reception detail 과 동일하게 무가드(svc 조회 관례 —
+   * 가드는 메서드 단위, 쓰기에만).
+   */
+  @Get()
+  @ApiOperation({ summary: '서비스처리 단건 상세 (ProcSeq 기준 — 수정 로드용)' })
+  detail(@Query() query: Record<string, string>) {
+    return this.service.detail(query ?? {});
+  }
 
   @Post('/save')
   @UseGuards(PopSessionGuard)

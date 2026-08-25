@@ -185,6 +185,14 @@ export interface ProcessWriteInput {
   invoiceNoCom?: string;
   partsShipDate?: string; // YYYYMMDD
   asProcCd?: number;
+  /**
+   * U 모드 패스스루(2026-08-25 실측) — Save SP U 분기가 EVDM_TSIASCustProc.ProcPhoto/FileSeq 를
+   * XML 값으로 **무조건 덮어쓴다**. 미전송('' / 0 고정)이면 기존 값이 소실된다
+   * (운영 FileSeq≠0 6,853건·ProcPhoto 비공백 20건 — ERP-DB-MAIN/EVDM · 2026-08-25 · READ-ONLY).
+   * 프론트가 조회 로드값을 그대로 되돌려 보낸다. 신규(A)는 원화면과 동일하게 ''/0.
+   */
+  procPhoto?: string;
+  fileSeq?: number;
   // 그리드(전부 선택 — 빈 배열이면 해당 체인 생략. 원화면 Lua도 행 0건이면 체인 스킵)
   materials?: ProcessItemRow[]; // 투입자재(SS2) — @2000175
   expenses?: ProcessItemRow[]; // 부대비매출(SS3) — @2000210, ProcItemSeq는 materials와 통합 채번
@@ -335,9 +343,9 @@ export class ProcessWriteRepository {
           ASMeasure: input.asMeasure,
           ASWorkList: input.asWorkList,
           // EVDM_TSIASCustProc.ProcPhoto 는 NOT NULL 인데 Save SP 가 ISNULL 로 감싸지 않는다
-          // (실측) — XML 에서 생략하면 NULL 로 INSERT 가 죽는다. 항상 빈 문자열을 싣는다
-          // (사진 저장 상세는 1차 범위 밖 — P4 주석 참조).
-          ProcPhoto: '',
+          // (실측) — XML 에서 생략하면 NULL 로 INSERT 가 죽는다. 항상 값을 싣는다.
+          // U 모드는 조회 로드값 패스스루(미전송 시 기존 값이 '' 로 소실 — 인터페이스 주석).
+          ProcPhoto: input.procPhoto ?? '',
         };
         // ★게이트 개방 전 검토(2026-08-23, 운영 최근 200건 NULL율 실측): 원화면은 확장 헤더
         //   (EVDM_TSIASCustProc) 필드 전부와 LotNo/PJTSeq/Remark 를 빈 값이어도 0/''로 채운다
@@ -350,7 +358,8 @@ export class ProcessWriteRepository {
         header.InvoiceNoCom = input.invoiceNoCom ?? '';
         header.PartsShipDate = input.partsShipDate ?? '';
         header.ASProcCd = input.asProcCd ?? 0;
-        header.FileSeq = 0; // 입력 UI 없는 바인딩 필드 — 원화면 항상 0(실측)
+        // 신규는 원화면 항상 0(실측) — U 는 조회 로드값 패스스루(FileSeq≠0 운영 6,853건 소실 방지)
+        header.FileSeq = input.fileSeq ?? 0;
 
         // 수정(U): 대상 키를 Check XML 부터 싣는다(채번 구간은 WorkingTag='A' 전용)
         if (tag === 'U') {

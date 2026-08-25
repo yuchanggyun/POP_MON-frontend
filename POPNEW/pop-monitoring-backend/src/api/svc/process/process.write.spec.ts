@@ -259,6 +259,38 @@ describe('ProcessWriteRepository.write', () => {
     ).rejects.toThrow(/rowSeq/);
   });
 
+  it("U 패스스루: procPhoto/fileSeq/remark 로드값이 헤더 봉투에 실린다(미지정 시 A 계약 ''/0 유지)", async () => {
+    // Save SP U 분기는 ProcPhoto/FileSeq/Remark 를 XML 값으로 무조건 덮어쓴다(2026-08-25 실측)
+    // — 운영 FileSeq≠0 6,853건·Remark 비공백 33,133건이라 패스스루 누락은 실데이터 소실이다.
+    const execSp = jest.fn().mockResolvedValue(passOk);
+    const repo = mkRepo(execSp);
+
+    await repo.write(
+      {
+        ...baseInput,
+        workingTag: 'U',
+        procSeq: 888,
+        procNo: 'AS888',
+        remark: '기존 비고',
+        procPhoto: 'photo/2020/img.jpg',
+        fileSeq: 4321,
+      },
+      { rollbackOnly: true },
+    );
+    const saveXml = execSp.mock.calls[2][2].find((p: any) => p.name === 'xmlDocument').value;
+    expect(saveXml).toContain('<Remark>기존 비고</Remark>');
+    expect(saveXml).toContain('<ProcPhoto>photo/2020/img.jpg</ProcPhoto>');
+    expect(saveXml).toContain('<FileSeq>4321</FileSeq>');
+
+    // 신규(A)는 기존 계약 그대로 — 미지정이면 ''/0 직렬화(원화면 신규 실측)
+    execSp.mockClear();
+    execSp.mockResolvedValue(passOk).mockResolvedValueOnce(checkOk);
+    await repo.write(baseInput, { rollbackOnly: true });
+    const newXml = execSp.mock.calls[2][2].find((p: any) => p.name === 'xmlDocument').value;
+    expect(newXml).toContain('<ProcPhoto></ProcPhoto>');
+    expect(newXml).toContain('<FileSeq>0</FileSeq>');
+  });
+
   it('헤더 Check 차단(Result 메시지) 시 이후 EXEC 없음', async () => {
     const execSp = jest.fn().mockResolvedValueOnce({
       recordsets: [[{ ProcSeq: 0, ProcNo: '', Result: '필수입력 항목을 입력하지 않았습니다.' }]],
