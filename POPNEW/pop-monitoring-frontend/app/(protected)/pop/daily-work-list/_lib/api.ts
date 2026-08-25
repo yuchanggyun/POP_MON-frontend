@@ -20,6 +20,8 @@ const pivotRowSchema = z.object({
   rowIdx: z.number(),
   modelSeq: z.number(),
   prodPlanSeq: z.number(),
+  // 생산계획번호(_TPDMPSDailyProdPlan.ProdPlanNo) — 화면11 리뷰 픽스. 미매칭 시 백엔드가 빈 문자열로 채운다.
+  prodPlanNo: z.string(),
   modelName: z.string(),
   serialNo: z.string(),
   cells: z.record(z.string(), z.string()),

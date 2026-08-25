@@ -213,7 +213,7 @@ export default function DailyWorkListClient() {
             loading={loading}
             queried={queried}
             multiline={tab === "tab2"}
-            showProdPlanSeq={tab === "tab1"}
+            showProdPlanNo={tab === "tab1"}
           />
         </div>
       </div>

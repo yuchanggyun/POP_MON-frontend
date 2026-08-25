@@ -14,11 +14,16 @@ import {
   DAILY_WORK_LIST_PGM_SEQ,
   DAILY_WORK_LIST_SP_WHITELIST,
   DailyWorkListWhitelistedSp,
+  mergeProdPlanNo,
   PivotResult,
   RawCellRow,
   RawColumnRow,
   RawFixedRow,
 } from './daily-work-list.util';
+
+const COMPANY_SEQ = 1;
+/** SQL Server 파라미터 상한(2100) 대비 여유 청크 크기 — 화면11 리뷰 픽스 보조조회 */
+const PRODPLANNO_CHUNK_SIZE = 1000;
 
 @Injectable()
 export class DailyWorkListProcRepository extends DailyWorkListRepository {
@@ -121,7 +126,7 @@ export class DailyWorkListProcRepository extends DailyWorkListRepository {
       ModelSeq: query.modelSeq ?? 0,
       SerialNo: query.serialNo ?? '',
     });
-    return this.assembleFromResult(result);
+    return this.assembleWithProdPlanNo(result);
   }
 
   async fetchTab2(query: DailyWorkListTab2QueryDto): Promise<PivotResult> {
@@ -134,7 +139,7 @@ export class DailyWorkListProcRepository extends DailyWorkListRepository {
         SerialNo: query.serialNo ?? '',
       },
     );
-    return this.assembleFromResult(result);
+    return this.assembleWithProdPlanNo(result);
   }
 
   private assembleFromResult(
@@ -150,5 +155,65 @@ export class DailyWorkListProcRepository extends DailyWorkListRepository {
       fixedRows ?? [],
       cellRows ?? [],
     );
+  }
+
+  /**
+   * 리뷰 픽스(2026-08-25): 조회 SP는 ProdPlanNo를 출력하지 않는다(#DynamicFixDataSet엔
+   * ProdPlanSeq만 존재, recon §7). 라벨 "생산계획번호"=값 ProdPlanSeq는 오답이므로
+   * distinct ProdPlanSeq로 _TPDMPSDailyProdPlan을 별도 READ-ONLY 조회해 ProdPlanNo를
+   * 채운다. SP·서비스(Svc2003127) 무변경 — 이 조회는 그 바깥의 순수 보조 조회다.
+   */
+  private async assembleWithProdPlanNo(
+    result: sql.IProcedureResult<unknown>,
+  ): Promise<PivotResult> {
+    const pivot = this.assembleFromResult(result);
+    const prodPlanNoBySeq = await this.fetchProdPlanNoMap(
+      pivot.rows.map((r) => r.prodPlanSeq),
+    );
+    return { columns: pivot.columns, rows: mergeProdPlanNo(pivot.rows, prodPlanNoBySeq) };
+  }
+
+  /** distinct ProdPlanSeq → ProdPlanNo. 청크 분할(파라미터 상한 대비) + 파라미터화 IN. */
+  private async fetchProdPlanNoMap(
+    prodPlanSeqs: number[],
+  ): Promise<Map<number, string>> {
+    const uniqueSeqs = Array.from(
+      new Set(prodPlanSeqs.filter((n) => Number.isInteger(n) && n > 0)),
+    );
+    const map = new Map<number, string>();
+    if (uniqueSeqs.length === 0) return map;
+
+    for (let i = 0; i < uniqueSeqs.length; i += PRODPLANNO_CHUNK_SIZE) {
+      const chunk = uniqueSeqs.slice(i, i + PRODPLANNO_CHUNK_SIZE);
+      const request = this.mssql.request();
+      request.input('CompanySeq', sql.Int, COMPANY_SEQ);
+      const placeholders = chunk.map((seq, idx) => {
+        const paramName = `s${idx}`;
+        request.input(paramName, sql.Int, seq);
+        return `@${paramName}`;
+      });
+      const startedAt = Date.now();
+      const result = await request.query(`
+        SELECT ProdPlanSeq, ProdPlanNo
+        FROM _TPDMPSDailyProdPlan WITH(NOLOCK)
+        WHERE CompanySeq = @CompanySeq AND ProdPlanSeq IN (${placeholders.join(', ')})
+      `);
+      this.logger.debug(
+        {
+          event: 'pop-daily-work-list.prodplanno',
+          chunkSize: chunk.length,
+          elapsedMs: Date.now() - startedAt,
+          rows: result.recordset?.length ?? 0,
+        },
+        'ProdPlanNo lookup executed',
+      );
+      for (const row of (result.recordset ?? []) as {
+        ProdPlanSeq: number;
+        ProdPlanNo: string | null;
+      }[]) {
+        map.set(row.ProdPlanSeq, (row.ProdPlanNo ?? '').trim());
+      }
+    }
+    return map;
   }
 }

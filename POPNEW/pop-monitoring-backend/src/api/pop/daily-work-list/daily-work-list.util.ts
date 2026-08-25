@@ -85,6 +85,14 @@ export interface PivotRow {
   rowIdx: number;
   modelSeq: number;
   prodPlanSeq: number;
+  /**
+   * 생산계획번호(_TPDMPSDailyProdPlan.ProdPlanNo) — 현업이 소통하는 실제 식별자.
+   * 리뷰 픽스(2026-08-25): evdm_TPDPOPDailyWorkQuery/ProdPlanQuery 자체는 이 컬럼을
+   * 출력하지 않아(#DynamicFixDataSet엔 ProdPlanSeq만 존재) 조회 SP 밖에서 별도
+   * read-only 보조조회(mergeProdPlanNo)로 채운다. assembleDailyWorkListPivot 단계에선
+   * 항상 빈 문자열 — 최종 채움은 repository가 mergeProdPlanNo 호출 후 수행한다.
+   */
+  prodPlanNo: string;
   modelName: string;
   serialNo: string;
   /** colIdx(string) → 셀 값(StatusValue). Tab2는 CHAR(13) 개행 포함 가능(멀티라인, 브리프 E) */
@@ -140,10 +148,27 @@ export function assembleDailyWorkListPivot(
       rowIdx: r.RowIDX,
       modelSeq: r.ModelSeq,
       prodPlanSeq: r.ProdPlanSeq,
+      prodPlanNo: '',
       modelName: r.ModelName ?? '',
       serialNo: r.SerialNo ?? '',
       cells: cellsByRow.get(r.RowIDX) ?? {},
     }));
 
   return { columns, rows };
+}
+
+/**
+ * 화면11 리뷰 픽스: distinct ProdPlanSeq → ProdPlanNo 보조조회 결과(Map)를 행에 병합한다.
+ * 순수 함수(유닛 테스트 대상) — DB 접근은 repository가 fetchProdPlanNoMap으로 수행하고
+ * 그 결과만 여기서 병합한다. 매칭 실패(Map에 없음)는 빈 문자열 유지
+ * (PivotGrid가 렌더링 시 prodPlanSeq로 폴백 표시).
+ */
+export function mergeProdPlanNo(
+  rows: PivotRow[],
+  prodPlanNoBySeq: Map<number, string>,
+): PivotRow[] {
+  return rows.map((r) => ({
+    ...r,
+    prodPlanNo: prodPlanNoBySeq.get(r.prodPlanSeq) ?? '',
+  }));
 }

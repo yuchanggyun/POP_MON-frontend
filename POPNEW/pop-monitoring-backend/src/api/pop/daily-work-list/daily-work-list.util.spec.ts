@@ -3,6 +3,8 @@ import {
   assertDailyWorkListSpWhitelisted,
   buildEnvelope,
   DAILY_WORK_LIST_SP_WHITELIST,
+  mergeProdPlanNo,
+  PivotRow,
   RawCellRow,
   RawColumnRow,
   RawFixedRow,
@@ -103,7 +105,7 @@ describe('daily-work-list.util', () => {
       });
     });
 
-    it('화면11 delta: ProdPlanSeq(#DynamicFixDataSet, DataBlock5 계약 필드)를 prodPlanSeq로 통과시킨다 (행 식별 컬럼 병기 근거)', () => {
+    it('화면11 delta: ProdPlanSeq(#DynamicFixDataSet)를 prodPlanSeq로 통과시키고, prodPlanNo는 이 단계에선 빈 문자열이다 (보조조회 병합은 mergeProdPlanNo가 담당, 리뷰 픽스)', () => {
       const cellRows: RawCellRow[] = [
         { RowIDX: 0, ColIDX: 0, StatusValue: 'A' },
         { RowIDX: 1, ColIDX: 0, StatusValue: 'B' },
@@ -114,6 +116,7 @@ describe('daily-work-list.util', () => {
         cellRows,
       );
       expect(rows.map((r) => r.prodPlanSeq)).toEqual([561237, 524513]);
+      expect(rows.map((r) => r.prodPlanNo)).toEqual(['', '']);
     });
 
     it('RowIDX/ColIDX null 셀은 무시한다', () => {
@@ -142,6 +145,54 @@ describe('daily-work-list.util', () => {
         cellRows,
       );
       expect(rows[0].cells['0']).toBe('나중');
+    });
+  });
+
+  describe('mergeProdPlanNo (리뷰 픽스 — _TPDMPSDailyProdPlan.ProdPlanNo 보조조회 병합)', () => {
+    const baseRow = (over: Partial<PivotRow>): PivotRow => ({
+      rowIdx: 0,
+      modelSeq: 20012215,
+      prodPlanSeq: 561237,
+      prodPlanNo: '',
+      modelName: 'ERL18C',
+      serialNo: '0000',
+      cells: {},
+      ...over,
+    });
+
+    it('Map에 매칭되는 ProdPlanSeq는 ProdPlanNo로 채운다', () => {
+      const rows = [baseRow({ prodPlanSeq: 561237 })];
+      const map = new Map([[561237, 'PP-2026-0001']]);
+      const merged = mergeProdPlanNo(rows, map);
+      expect(merged[0].prodPlanNo).toBe('PP-2026-0001');
+    });
+
+    it('Map에 없는 ProdPlanSeq(보조조회 미매칭)는 빈 문자열을 유지한다 (PivotGrid가 prodPlanSeq로 폴백 표시)', () => {
+      const rows = [baseRow({ prodPlanSeq: 999999 })];
+      const merged = mergeProdPlanNo(rows, new Map());
+      expect(merged[0].prodPlanNo).toBe('');
+    });
+
+    it('행마다 서로 다른 ProdPlanSeq를 각각 올바르게 매핑한다 (다건 병합)', () => {
+      const rows = [
+        baseRow({ rowIdx: 0, prodPlanSeq: 561237 }),
+        baseRow({ rowIdx: 1, prodPlanSeq: 524513, modelName: 'ERL33C', serialNo: '2025006' }),
+      ];
+      const map = new Map([
+        [561237, 'PP-2026-0001'],
+        [524513, 'PP-2026-0002'],
+      ]);
+      const merged = mergeProdPlanNo(rows, map);
+      expect(merged.map((r) => r.prodPlanNo)).toEqual(['PP-2026-0001', 'PP-2026-0002']);
+    });
+
+    it('원본 rows 배열/객체를 변경하지 않는다 (불변성)', () => {
+      const rows = [baseRow({ prodPlanSeq: 561237 })];
+      const map = new Map([[561237, 'PP-2026-0001']]);
+      const merged = mergeProdPlanNo(rows, map);
+      expect(rows[0].prodPlanNo).toBe('');
+      expect(merged).not.toBe(rows);
+      expect(merged[0]).not.toBe(rows[0]);
     });
   });
 
