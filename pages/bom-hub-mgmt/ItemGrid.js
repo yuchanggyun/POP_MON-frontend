@@ -91,7 +91,11 @@ export default function ItemGrid({
                     ))}
                     {EDIT_COLS.map((c) => {
                       if (!editable) {
-                        const display = c.type === 'flag' ? (String(r[c.key]).trim() === '1' ? '●' : '○') : String(r[c.key] ?? '');
+                        // Qty=0은 빈칸 표시 — 원본 화면 표시 관행 유지(2026-08-25, SP는 이제 원값을
+                        // 반환하므로 표시 가공을 UI로 옮김. 편집 모드(CellInput)는 실값 0 그대로 노출).
+                        const isBlankZeroQty = c.key === 'Qty' && (r[c.key] === 0 || r[c.key] === null || r[c.key] === undefined);
+                        const display = c.type === 'flag' ? (String(r[c.key]).trim() === '1' ? '●' : '○')
+                          : isBlankZeroQty ? '' : String(r[c.key] ?? '');
                         return <td key={c.key} className={c.type === 'num' || c.type === 'int' ? styles.num : undefined}>{display}</td>;
                       }
                       const cur = patch && Object.prototype.hasOwnProperty.call(patch, c.key) ? patch[c.key] : r[c.key];
