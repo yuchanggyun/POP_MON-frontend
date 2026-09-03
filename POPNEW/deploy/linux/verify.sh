@@ -11,7 +11,7 @@ EXPECT_SHA="${EXPECT_SHA:-}"
 T="${CURL_TIMEOUT:-15}"
 fail=0
 
-code() { curl -s -o /dev/null -w '%{http_code}' --max-time "$T" "$@" || echo "000"; }
+code() { local c; c="$(curl -s -o /dev/null -w '%{http_code}' --max-time "$T" "$@" 2>/dev/null)"; echo "${c:-000}"; }
 check() {
   local name="$1" got="$2" want="$3"
   if [ "$got" = "$want" ]; then echo "PASS $name ($got)"
