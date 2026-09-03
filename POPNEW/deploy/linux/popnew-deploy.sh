@@ -72,7 +72,7 @@ build_release() {  # $1 = sha, $2 = ref, $3 = release dir ; runs in a subshell w
     (cd "$FE" && NEXT_TELEMETRY_DISABLED=1 npx next build)
     # artifact gates (spec §5 step 6)
     [ -f "$BE/dist/main.js" ] || die "gate: dist/main.js missing"
-    local aliases; aliases="$(grep -rl 'require("src/' "$BE/dist" | wc -l)"
+    local aliases; aliases="$( { grep -rl 'require("src/' "$BE/dist" || true; } | wc -l)"
     [ "$aliases" = "0" ] || die "gate: $aliases dist files still require(\"src/...\") (path alias not rewritten)"
     [ -f "$FE/.next/BUILD_ID" ] || die "gate: .next/BUILD_ID missing"
     printf 'sha=%s\nref=%s\nbuilt_at=%s\nnode=%s\n' "$sha" "$ref" "$(date -Iseconds)" "$(node -v)" > "$R/RELEASE"
