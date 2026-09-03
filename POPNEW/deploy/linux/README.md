@@ -31,7 +31,7 @@ journalctl -u popnew-backend -f          # 백엔드 로그
 journalctl -u popnew-frontend -n 200     # 프론트 로그
 RELEASE_FILE=/srv/popnew/current/RELEASE \
 EXPECT_SHA=$(sed -n 's/^sha=//p' /srv/popnew/current/RELEASE) \
-BUILD_ID_FILE=/srv/popnew/current/POPNEW/pop-monitoring-frontend/.next/BUILD_ID \
+STATIC_DIR=/srv/popnew/current/POPNEW/pop-monitoring-frontend/.next/static \
 bash /srv/popnew/bin/verify.sh                # 검증만 재실행 (V5/V5b까지 포함)
 ```
 인자 없이 `bash /srv/popnew/bin/verify.sh` 만 실행하면 V5/V5b는 `SKIP` 된다.

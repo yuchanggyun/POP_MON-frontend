@@ -64,7 +64,7 @@ restart_services() {  # returns 1 on any failure; callers run it in a test conte
 run_verify() {  # $1 = expected sha (may be empty -> V5 skipped). Uses the installed (known-good) verify.sh in $BIN.
   [ -f "$BIN/verify.sh" ] || die "missing $BIN/verify.sh (run bootstrap.sh first)"
   RELEASE_FILE="$CUR/RELEASE" EXPECT_SHA="${1:-}" \
-    BUILD_ID_FILE="$CUR/POPNEW/pop-monitoring-frontend/.next/BUILD_ID" \
+    STATIC_DIR="$CUR/POPNEW/pop-monitoring-frontend/.next/static" \
     bash "$BIN/verify.sh"
 }
 

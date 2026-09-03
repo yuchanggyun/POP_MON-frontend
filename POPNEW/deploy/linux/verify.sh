@@ -6,17 +6,17 @@
 #   V6  backend-data       GET $BE/api/pop/base/location/biz-units             == 200 + non-empty data[] (proves live MSSQL; /docs is Swagger and answers 200 regardless of DB state)
 #   V4  chunks             every /_next/static/chunks/*.js referenced by /login HTML == 200
 #   V5  release-sha        sha recorded in $RELEASE_FILE == $EXPECT_SHA
-#   V5b build-id           build id in $BUILD_ID_FILE == build id served in /login HTML's /_next/static/<buildId>/ path
+#   V5b served-build       every chunk served in /login HTML exists in $STATIC_DIR/chunks (this release's build output)
 #   BE_URL / FE_URL           override targets (default 127.0.0.1:3003 / :3002)
 #   RELEASE_FILE + EXPECT_SHA enable V5  (sha recorded at release == origin/<ref>)
-#   BUILD_ID_FILE             enable V5b (proves the running frontend is actually serving this release)
+#   STATIC_DIR                enable V5b (proves the running frontend is actually serving this release)
 set -uo pipefail
 
 BE="${BE_URL:-http://127.0.0.1:3003}"
 FE="${FE_URL:-http://127.0.0.1:3002}"
 RELEASE_FILE="${RELEASE_FILE:-}"
 EXPECT_SHA="${EXPECT_SHA:-}"
-BUILD_ID_FILE="${BUILD_ID_FILE:-}"
+STATIC_DIR="${STATIC_DIR:-}"
 T="${CURL_TIMEOUT:-15}"
 fail=0
 
@@ -63,21 +63,27 @@ else
 fi
 
 # V5b: the frontend is actually SERVING this release, not just that RELEASE says so (V5 alone
-# compares $EXPECT_SHA against the file this same deploy run just wrote — a tautology). Next
-# embeds its build id in the served chunk paths as /_next/static/<buildId>/; compare that against
-# the BUILD_ID file inside the release this run built.
-if [ -n "$BUILD_ID_FILE" ]; then
-  expected_build_id="$(cat "$BUILD_ID_FILE" 2>/dev/null | tr -d '[:space:]' || true)"
-  served="$(printf '%s' "$html" | grep -o '/_next/static/[^/"]*/_buildManifest' | head -1 | cut -d/ -f4)"
-  if [ -z "$expected_build_id" ]; then
-    echo "FAIL V5b-build-id (unreadable BUILD_ID_FILE: $BUILD_ID_FILE)"; fail=1
-  elif [ -z "$served" ]; then
-    echo "FAIL V5b-build-id (no build id extractable from /login HTML; expected '$expected_build_id')"; fail=1
+# compares $EXPECT_SHA against the file this same deploy run just wrote — a tautology).
+# Next 16 does NOT put the build id in served paths (only /_next/static/{chunks,media}/ exist), so
+# identity is proven by content: every chunk the running server references must exist as a file in
+# THIS release's build output. A server still running an older release references chunk hashes that
+# release never produced.
+if [ -n "$STATIC_DIR" ]; then
+  if [ ! -d "$STATIC_DIR/chunks" ]; then
+    echo "FAIL V5b-served-build (no chunks dir: $STATIC_DIR/chunks)"; fail=1
+  elif [ -z "$chunks" ]; then
+    echo "FAIL V5b-served-build (no chunk references in /login HTML)"; fail=1
   else
-    check V5b-build-id "$served" "$expected_build_id"
+    n=0; missing=0
+    while IFS= read -r c; do
+      n=$((n+1))
+      [ -f "$STATIC_DIR/chunks/${c##*/chunks/}" ] || { missing=$((missing+1)); echo "  not in release: $c"; }
+    done <<<"$chunks"
+    if [ "$missing" -eq 0 ]; then echo "PASS V5b-served-build ($n/$n chunks are this release's)"
+    else echo "FAIL V5b-served-build ($missing/$n served chunks absent from this release — the running server is on a different build)"; fail=1; fi
   fi
 else
-  echo "SKIP V5b-build-id (BUILD_ID_FILE unset)"
+  echo "SKIP V5b-served-build (STATIC_DIR unset)"
 fi
 
 if [ "$fail" -eq 0 ]; then echo "VERIFY OK"; exit 0
