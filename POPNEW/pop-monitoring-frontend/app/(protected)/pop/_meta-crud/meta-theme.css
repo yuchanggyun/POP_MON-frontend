@@ -140,6 +140,20 @@
 .pmx-grid tbody tr:hover {
   background: #f6f9fb;
 }
+/* 저장된 행 표시(화면9 요청 2026-09-03, additive) — info 톤 배경. 선택(pmx-selected)이 아래에서 우선한다. */
+.pmx-grid tbody tr.pmx-row-saved {
+  background: var(--pmx-info-soft);
+}
+.pmx-grid tbody tr.pmx-row-saved:hover {
+  background: #dfeaf7;
+}
+/* 작업이 시작된 행(최초작업일시 입력) — amber 톤 배경. */
+.pmx-grid tbody tr.pmx-row-worked {
+  background: var(--pmx-amber-soft);
+}
+.pmx-grid tbody tr.pmx-row-worked:hover {
+  background: #f9e9d3;
+}
 .pmx-grid tbody tr.pmx-selected {
   background: var(--pmx-primary-soft);
   box-shadow: inset 3px 0 0 var(--pmx-primary);

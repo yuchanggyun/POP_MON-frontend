@@ -13,6 +13,7 @@ import {
   buildSavePlanPayload, buildBatchPayload, buildShiftProcPayload, buildShiftAllPayload,
   cascadeCheckKeys, validateAddDateInput, previewReady, withEditableDetailDates,
   LOCKED_ON_EXISTING, CODEHELP_MAP, Lookups,
+  masterRowClass, masterRowBadge, detailRowClass, detailRowBadge,
 } from "./behaviors";
 
 const screen = config as unknown as ScreenConfig;
@@ -391,6 +392,7 @@ export default function Client() {
         <section className="flex min-w-0 flex-col gap-2 lg:w-2/5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="pmx-section">생산계획 (더블클릭/셀편집 → 공정 미리보기 · 체크 → 일괄처리)</h2>
+            <span className="text-[11px] text-[var(--pmx-muted)]">행 색상: <span className="pmx-chip pmx-chip-info">저장됨</span> = 저장된 계획</span>
             <div className="flex items-center gap-2">
               <label className="flex items-center gap-1 text-[13px]">
                 일정미루기(일)
@@ -409,11 +411,13 @@ export default function Client() {
           <EditableGrid columns={masterColumns}
             rows={masterRowsForGrid} selectedKey={masterSel} onSelect={setMasterSel}
             onRowDoubleClick={(k) => void onMasterDblClick(k)} onCellChange={onMasterCellChange} comboItems={comboItems}
-            isCellLocked={(row, col) => isExistingPlan(row.data) && LOCKED_ON_EXISTING.has(col.dataField)} />
+            isCellLocked={(row, col) => isExistingPlan(row.data) && LOCKED_ON_EXISTING.has(col.dataField)}
+            rowClassName={(row) => masterRowClass(row.data)} rowBadge={(row) => masterRowBadge(row.data)} />
         </section>
         <section className="flex min-w-0 flex-col gap-2 lg:w-3/5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="pmx-section">공정계획 (편집)</h2>
+            <span className="text-[11px] text-[var(--pmx-muted)]">행 색상: <span className="pmx-chip pmx-chip-mod">작업시작</span> = 최초작업일시 입력</span>
             <div className="flex gap-2">
               <button type="button" disabled={!masterSel || checkedDetailRows.length === 0} onClick={() => void doShiftProc()} className="h-8 rounded border px-3 text-sm disabled:opacity-40">개별일정변경</button>
               <button type="button" disabled={savePlanRows.length === 0} onClick={() => void doSavePlan()} className="h-8 rounded bg-emerald-600 px-4 text-sm text-white disabled:opacity-40">저장{savePlanRows.length > 0 ? ` (${savePlanRows.length})` : ""}</button>
@@ -422,7 +426,8 @@ export default function Client() {
           <EditableGrid columns={detailColumns}
             rows={detailRowsForGrid} selectedKey={detailSel} onSelect={setDetailSel}
             onRowDoubleClick={() => undefined} onCellChange={onDetailCellChange} comboItems={comboItems}
-            isCellLocked={(row) => isGroupHeader(row.data)} />
+            isCellLocked={(row) => isGroupHeader(row.data)}
+            rowClassName={(row) => detailRowClass(row.data)} rowBadge={(row) => detailRowBadge(row.data)} />
         </section>
       </div>
       <MessageDialog state={dialog} onClose={() => setDialog(null)} />

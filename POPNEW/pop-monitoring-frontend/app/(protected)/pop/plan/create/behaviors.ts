@@ -143,6 +143,20 @@ export function previewReady(draft: { TemplateSeq: unknown; ProcSrtDate: unknown
 
 /** 기존계획 마스터 행 잠금 컬럼(mtd3_exec4·mtd6_exec6) — EditableGrid isCellLocked 소비. */
 export const LOCKED_ON_EXISTING = new Set(['TemplateName', 'ProcSrtDate']);
+
+/** 마스터(생산계획) 행 표시 — 저장된 계획(PoPProcSeq>0)만 info 톤 배경 + '저장됨' 배지(요청 2026-09-03). */
+export function masterRowClass(row: Row): string { return isExistingPlan(row) ? 'pmx-row-saved' : ''; }
+export function masterRowBadge(row: Row): { label: string; cls: string } | null {
+  return isExistingPlan(row) ? { label: '저장됨', cls: 'pmx-chip pmx-chip-info' } : null;
+}
+/** 상세(공정계획) 행 — 최초작업일시(MinWT)가 입력된 행 = 실적이 시작된 공정. 그룹헤더는 제외. */
+export function hasWorkStarted(row: Row): boolean {
+  return !isGroupHeader(row) && String(row.MinWT ?? '').trim() !== '';
+}
+export function detailRowClass(row: Row): string { return hasWorkStarted(row) ? 'pmx-row-worked' : ''; }
+export function detailRowBadge(row: Row): { label: string; cls: string } | null {
+  return hasWorkStarted(row) ? { label: '작업시작', cls: 'pmx-chip pmx-chip-mod' } : null;
+}
 /** 코드헬프 seqField 링크: 마스터 TemplateName(2000141, param=ItemClassSeq는 Client가 필터), 디테일 ProcLocName(2000140). */
 export const CODEHELP_MAP: Record<string, { seqField: string }> = {
   TemplateName: { seqField: 'TemplateSeq' },

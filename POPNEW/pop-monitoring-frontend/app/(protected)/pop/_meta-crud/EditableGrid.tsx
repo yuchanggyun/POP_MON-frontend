@@ -21,6 +21,10 @@ interface Props {
   comboItems: Record<number, ComboItem[]>;
   // 애디티브 옵셔널: 미지정 시(화면1-6) 동작 무변경. 지정 시 해당 셀은 잠금(비편집·음영) 표시.
   isCellLocked?: (row: CrudRow, col: ScreenColumn) => boolean;
+  // 애디티브 옵셔널(화면9 요청 2026-09-03): 행 단위 표시 클래스·상태칸 보조 배지. 미지정 시 동작 무변경.
+  // rowBadge는 CRUD 상태(A/U/D) 배지가 없는 행에만 표시된다(상태 배지 우선).
+  rowClassName?: (row: CrudRow) => string;
+  rowBadge?: (row: CrudRow) => { label: string; cls: string } | null;
 }
 
 const STATE_BADGE: Record<string, { label: string; cls: string }> = {
@@ -47,6 +51,8 @@ export default function EditableGrid({
   onCellChange,
   comboItems,
   isCellLocked,
+  rowClassName,
+  rowBadge,
 }: Props) {
   const visibleCols = columns.filter((c) => !c.hidden).sort((a, b) => a.col - b.col);
 
@@ -148,17 +154,21 @@ export default function EditableGrid({
               className={[
                 row.key === selectedKey ? "pmx-selected" : "",
                 row.state === "D" ? "pmx-deleted" : "",
+                rowClassName?.(row) ?? "",
               ].join(" ")}
             >
               <td className="text-center font-mono text-[11px] tabular-nums text-[var(--pmx-faint)]">
                 {i + 1}
               </td>
               <td className="text-center">
-                {row.state && (
+                {row.state ? (
                   <span className={STATE_BADGE[row.state].cls}>
                     {STATE_BADGE[row.state].label}
                   </span>
-                )}
+                ) : (() => {
+                  const b = rowBadge?.(row);
+                  return b ? <span className={b.cls}>{b.label}</span> : null;
+                })()}
               </td>
               {visibleCols.map((c) => (
                 <td key={c.dataField}>{renderCell(row, c)}</td>

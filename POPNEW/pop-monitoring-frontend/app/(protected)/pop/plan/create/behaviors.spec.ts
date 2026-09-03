@@ -3,6 +3,7 @@ import {
   isExistingPlan, isGroupHeader, withDetailRowKey, stampMasterContext, stripInternalFields,
   buildSavePlanPayload, buildBatchPayload, buildShiftProcPayload, cascadeCheckKeys,
   validateAddDateInput, previewReady, buildShiftAllPayload, withEditableDetailDates,
+  masterRowClass, masterRowBadge, hasWorkStarted, detailRowClass, detailRowBadge,
 } from './behaviors';
 
 const master = { ProdPlanSeq: 100, PoPProcSeq: 0, TemplateSeq: 5, ItemClassSeq: 9, ModelSeq: 3, SerialNo: 'SN', ProcSrtDate: '20260803' };
@@ -12,6 +13,24 @@ const header = { ProcTypeSeq: 0, PoPProcSerl: 0, ProcName: '  용접그룹' };
 const proc = { ProcTypeSeq: 7, PoPProcSeq: 900, PoPProcSerl: 1, ProdPlanSeq: 100, TemplatProcNo: '1', ProcTypeProcNo: '2', SrtDate: '20260803', EndDate: '20260803' };
 
 describe('화면9 behaviors', () => {
+  it('masterRowClass / masterRowBadge: 저장된 계획(PoPProcSeq>0)만 색·배지, 신규 초안은 무표시', () => {
+    expect(masterRowClass(masterOld)).toBe('pmx-row-saved');
+    expect(masterRowClass(master)).toBe('');
+    expect(masterRowBadge(masterOld)).toEqual({ label: '저장됨', cls: 'pmx-chip pmx-chip-info' });
+    expect(masterRowBadge(master)).toBeNull();
+  });
+  it('hasWorkStarted / detailRowClass / detailRowBadge: 최초작업일시(MinWT) 입력 행만 색·배지 — 공백·null·그룹헤더는 무표시', () => {
+    const worked = { ...proc, MinWT: '2026-09-03 08:31' };
+    expect(hasWorkStarted(worked)).toBe(true);
+    expect(hasWorkStarted(proc)).toBe(false);
+    expect(hasWorkStarted({ ...proc, MinWT: '   ' })).toBe(false);
+    expect(hasWorkStarted({ ...proc, MinWT: null })).toBe(false);
+    expect(detailRowClass(worked)).toBe('pmx-row-worked');
+    expect(detailRowClass(proc)).toBe('');
+    expect(detailRowClass({ ...header, MinWT: '2026-09-03 08:31' })).toBe('');
+    expect(detailRowBadge(worked)).toEqual({ label: '작업시작', cls: 'pmx-chip pmx-chip-mod' });
+    expect(detailRowBadge(proc)).toBeNull();
+  });
   it('isExistingPlan / isGroupHeader', () => {
     expect(isExistingPlan(masterOld)).toBe(true);
     expect(isExistingPlan(master)).toBe(false);
