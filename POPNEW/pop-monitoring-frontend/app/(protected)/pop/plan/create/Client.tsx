@@ -72,7 +72,17 @@ const withCodehelp = (cols: ScreenColumn[]): ScreenColumn[] =>
 export default function Client() {
   const [g0, g1] = [screen.grids[0], screen.grids[1]]; // SSNew(마스터)/SSNew2(공정상세)
   // 검색폼 7필드는 DataBlock1 소속만(DataBlock2는 선택 마스터행의 신규계획 초안 필드 — 그리드 셀 편집으로 채운다).
-  const searchControls = useMemo(() => screen.searchControls.filter((c) => c.dataBlock === "DataBlock1"), []);
+  // 조회조건 순서 보정: config 배열은 EndDate("~")가 2번째·SrtDate("생산계획시작일")가 맨 끝이라 "시작일 ~ 종료일"
+  // 한 쌍이 갈라져 렌더된다(컨트롤 메타에 좌표 없음). SrtDate를 EndDate 바로 앞으로 옮겨 원본 화면처럼 붙인다.
+  // config·SearchBar 엔진 무변경 — 조회 파라미터는 dataField 기준이라 순서와 무관.
+  const searchControls = useMemo(() => {
+    const db1 = screen.searchControls.filter((c) => c.dataBlock === "DataBlock1");
+    const srt = db1.find((c) => c.dataField === "SrtDate");
+    const rest = db1.filter((c) => c.dataField !== "SrtDate");
+    const endIdx = rest.findIndex((c) => c.dataField === "EndDate");
+    if (!srt || endIdx < 0) return db1;
+    return [...rest.slice(0, endIdx), srt, ...rest.slice(endIdx)];
+  }, []);
 
   const masterColumns = useMemo<ScreenColumn[]>(
     () => withCodehelp(g0.columns).map((c) => (c.dataField === "ProcSrtDate" ? { ...c, cellType: 0 } : c)),
