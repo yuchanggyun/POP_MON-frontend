@@ -86,3 +86,30 @@ export function defaultVisibleVersion(
 ): StudioTemplateVersionEntry | undefined {
   return group.versions.find((v) => v.status === "A") ?? group.versions[0];
 }
+
+/** 입력 상한 — 운영 .206 실측(2026-09-03 10:06): TemplateName nvarchar(100)·봉투 NVARCHAR(200) → min 100,
+ *  RevisionNote nvarchar(400). 초과분은 OPENXML이 조용히 절단하므로 입력 단계에서 막는다. */
+export const TEMPLATE_NAME_MAX = 100;
+export const REVISION_NOTE_MAX = 400;
+
+const norm = (s: string): string => s.trim().toLocaleLowerCase();
+
+/** 계보 필터 — 키워드 공백이면 원본 배열 그대로. 계보 안 어떤 버전 이름이든 부분일치하면 계보 전체 유지
+ *  (개정판은 `[vN]` 접미로 이름이 달라지므로 버전 단위가 아니라 계보 단위로 판정). */
+export function filterGroups(groups: StudioTemplateGroup[], keyword: string): StudioTemplateGroup[] {
+  const k = norm(keyword);
+  if (k === "") return groups;
+  return groups.filter((g) => g.versions.some((v) => norm(v.templateName).includes(k)));
+}
+
+/** 복제 다이얼로그 기본 이름 — 원본명(접미 포함 그대로) + " (복제)". */
+export function defaultCloneName(name: string): string {
+  return `${name} (복제)`;
+}
+
+/** 이름 중복 사전 판정(UX 선차단) — 최종 판정은 화면5 Check SP(evdm_SPDPOPProcTemplateCheck, 메시지 6). */
+export function isDuplicateName(groups: StudioTemplateGroup[], name: string): boolean {
+  const n = norm(name);
+  if (n === "") return false;
+  return groups.some((g) => g.versions.some((v) => norm(v.templateName) === n));
+}
