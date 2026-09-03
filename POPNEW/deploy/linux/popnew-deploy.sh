@@ -42,13 +42,13 @@ wait_ready() {  # $1 = unit, $2 = port. Poll up to 60s until the unit is active 
   # Type=simple units are 'active' the moment the process is forked, long before the app listens.
   local unit="$1" port="$2" i code
   for i in $(seq 1 30); do
-    if sudo systemctl is-active --quiet "$unit"; then
+    if systemctl is-active --quiet "$unit"; then
       code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$port/" 2>/dev/null || true)"
       if [ -n "$code" ] && [ "$code" != "000" ]; then return 0; fi
     fi
     sleep 2
   done
-  log "$unit not ready on :$port after 60s (state: $(sudo systemctl is-active "$unit" 2>/dev/null || true))"
+  log "$unit not ready on :$port after 60s (state: $(systemctl is-active "$unit" 2>/dev/null || true))"
   return 1
 }
 
@@ -63,7 +63,9 @@ restart_services() {  # returns 1 on any failure; callers run it in a test conte
 
 run_verify() {  # $1 = expected sha (may be empty -> V5 skipped). Uses the installed (known-good) verify.sh in $BIN.
   [ -f "$BIN/verify.sh" ] || die "missing $BIN/verify.sh (run bootstrap.sh first)"
-  RELEASE_FILE="$CUR/RELEASE" EXPECT_SHA="${1:-}" bash "$BIN/verify.sh"
+  RELEASE_FILE="$CUR/RELEASE" EXPECT_SHA="${1:-}" \
+    BUILD_ID_FILE="$CUR/POPNEW/pop-monitoring-frontend/.next/BUILD_ID" \
+    bash "$BIN/verify.sh"
 }
 
 build_release() {  # $1 = sha, $2 = ref, $3 = release dir ; runs in a subshell with errexit.
@@ -78,16 +80,27 @@ build_release() {  # $1 = sha, $2 = ref, $3 = release dir ; runs in a subshell w
     local BE="$R/POPNEW/pop-monitoring-backend" FE="$R/POPNEW/pop-monitoring-frontend"
     [ -f "$SHARED/backend.env" ]        || die "missing $SHARED/backend.env"
     [ -f "$SHARED/frontend.env.local" ] || die "missing $SHARED/frontend.env.local"
+    local k
+    for k in POPNEW_SESSION_SECRET MSSQL_HOST MSSQL_PORT MSSQL_DB MSSQL_USER MSSQL_PASSWORD; do
+      grep -qE "^$k=.+" "$SHARED/backend.env" || die "shared/backend.env: $k is missing or empty"
+    done
+    for k in NEXT_PUBLIC_API_URL POPNEW_SESSION_SECRET; do
+      grep -qE "^$k=.+" "$SHARED/frontend.env.local" || die "shared/frontend.env.local: $k is missing or empty"
+    done
+    # the two apps mirror the same HMAC secret; a mismatch makes every authenticated request fail
+    [ "$(sed -n 's/^POPNEW_SESSION_SECRET=//p' "$SHARED/backend.env")" \
+      = "$(sed -n 's/^POPNEW_SESSION_SECRET=//p' "$SHARED/frontend.env.local")" ] \
+      || die "POPNEW_SESSION_SECRET differs between backend.env and frontend.env.local"
     ln -s "$SHARED/backend.env"        "$BE/.env"          # before build: ConfigModule reads ./.env
     ln -s "$SHARED/frontend.env.local" "$FE/.env.local"    # before build: NEXT_PUBLIC_* is inlined at build time
     log "backend: npm ci"
-    (cd "$BE" && npm ci --no-audit --no-fund --loglevel=error)
+    (cd "$BE" && npm ci --include=dev --no-audit --no-fund --loglevel=error)
     log "backend: nest build (dist inside this release only)"
-    (cd "$BE" && npx nest build)
+    (cd "$BE" && "$BE/node_modules/.bin/nest" build)
     log "frontend: npm ci"
-    (cd "$FE" && npm ci --no-audit --no-fund --loglevel=error)
+    (cd "$FE" && npm ci --include=dev --no-audit --no-fund --loglevel=error)
     log "frontend: next build"
-    (cd "$FE" && NEXT_TELEMETRY_DISABLED=1 npx next build)
+    (cd "$FE" && NEXT_TELEMETRY_DISABLED=1 env -u NEXT_DIST_DIR "$FE/node_modules/.bin/next" build)
     # artifact gates (spec §5 step 6)
     [ -f "$BE/dist/main.js" ] || die "gate: dist/main.js missing"
     local aliases; aliases="$( { grep -rl 'require("src/' "$BE/dist" || true; } | wc -l)"
@@ -121,6 +134,15 @@ install_tools() {  # keep /srv/popnew/bin in sync with the deployed release
 deploy() {
   local ref="${1:-master}"
   take_lock
+  local SWITCHED_FROM=""
+  trap 'if [ -n "${SWITCHED_FROM:-}" ] && [ -d "$SWITCHED_FROM" ]; then log "interrupted after switch — restoring current -> $SWITCHED_FROM"; ln -sfn "$SWITCHED_FROM" "$CUR.tmp" && mv -T "$CUR.tmp" "$CUR"; fi' INT TERM
+  local avail; avail="$(df --output=avail -k "$ROOT" | tail -1 | tr -d ' ')"
+  [ "$avail" -ge 2097152 ] || die "less than 2 GiB free under $ROOT (${avail} KiB) — clean up before deploying"
+  for d in $(ls -1d "$RELEASES"/*.failed/ 2>/dev/null | sed 's#/$##' | sort -r | tail -n +3 || true); do
+    log "prune $d"; rm -rf "$d"
+  done
+  mkdir -p "$ROOT/log"
+  exec > >(tee -a "$ROOT/log/deploy-$(date +%Y%m%d_%H%M%S).log") 2>&1
   log "fetch origin"
   git -C "$REPO" fetch -q origin --prune
   local sha; sha="$(git -C "$REPO" rev-parse --verify "origin/$ref^{commit}")" || die "unknown ref origin/$ref"
@@ -131,31 +153,39 @@ deploy() {
   set +e; build_release "$sha" "$ref" "$R"; rc=$?; set -e
   if [ "$rc" -ne 0 ]; then
     mv "$R" "$R.failed" 2>/dev/null || true
+    printf '%s %s %s %s %s\n' "$(date -Iseconds)" "$(id -un)" "$ref" "$sha" FAILED >> "$ROOT/deploy-history" 2>/dev/null || true
     die "build failed (rc=$rc); current untouched. inspect $R.failed"
   fi
   local prev; prev="$(current_target)"
   local prev_prev; prev_prev="$(cat "$PREV_FILE" 2>/dev/null || true)"
   switch_current "$R"
+  SWITCHED_FROM="$prev"
   if [ -n "$prev" ]; then printf '%s\n' "$prev" > "$PREV_FILE"; else rm -f "$PREV_FILE"; fi   # #6: no stale .previous on first deploy
   log "current -> $R (prev: ${prev:-none})"
   local ok=1
   if ! restart_services; then ok=0; log "restart failed"; fi
   if [ "$ok" -eq 1 ] && ! run_verify "$sha"; then ok=0; log "verify failed"; fi
   if [ "$ok" -eq 1 ]; then
-    install_tools "$R"
+    install_tools "$R" || log "WARNING: bin refresh failed (deploy itself is fine)"
     prune_releases
+    SWITCHED_FROM=""; trap - INT TERM
+    printf '%s %s %s %s %s\n' "$(date -Iseconds)" "$(id -un)" "$ref" "$sha" OK >> "$ROOT/deploy-history" 2>/dev/null || true
     log "DEPLOY OK $sha"
     return 0
   fi
   if [ -n "$prev" ] && [ -d "$prev" ]; then
     log "rolling back to $prev"
+    SWITCHED_FROM=""; trap - INT TERM
     switch_current "$prev"
     if [ -n "$prev_prev" ]; then printf '%s\n' "$prev_prev" > "$PREV_FILE"; else rm -f "$PREV_FILE"; fi
     restart_services || log "WARNING: rollback restart failed"
     run_verify "" || log "WARNING: rollback verify also failed"
     mv "$R" "$R.failed" 2>/dev/null || true
+    printf '%s %s %s %s %s\n' "$(date -Iseconds)" "$(id -un)" "$ref" "$sha" FAILED >> "$ROOT/deploy-history" 2>/dev/null || true
     die "DEPLOY FAILED; rolled back to $prev"
   fi
+  SWITCHED_FROM=""; trap - INT TERM
+  printf '%s %s %s %s %s\n' "$(date -Iseconds)" "$(id -un)" "$ref" "$sha" FAILED >> "$ROOT/deploy-history" 2>/dev/null || true
   die "DEPLOY FAILED and no previous release to roll back to (current -> $R)"
 }
 

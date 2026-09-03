@@ -2,6 +2,8 @@
 Description=POPNEW frontend (Next.js) on :3002
 After=network-online.target popnew-backend.service
 Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -10,7 +12,15 @@ Group=everdigm
 WorkingDirectory=/srv/popnew/current/POPNEW/pop-monitoring-frontend
 Environment=NODE_ENV=production
 Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStartPre=/usr/bin/test -f .next/BUILD_ID
 ExecStart=/usr/local/bin/node node_modules/next/dist/bin/next start -p 3002 -H 0.0.0.0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/popnew
 Restart=always
 RestartSec=3
 KillSignal=SIGTERM

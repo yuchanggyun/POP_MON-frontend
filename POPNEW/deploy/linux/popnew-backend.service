@@ -2,6 +2,8 @@
 Description=POPNEW backend (NestJS) on :3003
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -11,7 +13,15 @@ Group=everdigm
 WorkingDirectory=/srv/popnew/current/POPNEW/pop-monitoring-backend
 Environment=NODE_ENV=production
 Environment=PORT=3003
+ExecStartPre=/usr/bin/test -f dist/main.js
 ExecStart=/usr/local/bin/node dist/main.js
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/popnew
 Restart=always
 RestartSec=3
 KillSignal=SIGTERM

@@ -60,12 +60,15 @@ sudo install -m 644 "$SELF_DIR/popnew-backend.service" "$SELF_DIR/popnew-fronten
 sudo systemctl daemon-reload
 sudo systemctl enable -q popnew-backend popnew-frontend
 
+for t in curl tar xz ufw systemctl git; do command -v "$t" >/dev/null || die "missing required tool: $t"; done
+
 # 6. firewall (internal /16 only)
 for p in 3002 3003; do sudo ufw allow from 172.18.0.0/16 to any port "$p" proto tcp >/dev/null; done
+sudo ufw status | head -1 | grep -q "Status: active" || log "WARNING: ufw is NOT active — 3002/3003 are open to every network"
 
 log "done"
 log "  node      : $(/usr/local/bin/node -v) / npm $(/usr/local/bin/npm -v)"
 log "  repo      : $(git -C "$ROOT/repo" rev-parse --short origin/master) (origin/master)"
 log "  units     : $(systemctl is-enabled popnew-backend) / $(systemctl is-enabled popnew-frontend)"
-log "  ufw       : $(sudo ufw status | grep -cE '300[23]/tcp') rules for 3002/3003"
+log "  ufw       : $(sudo ufw status | head -1 | sed 's/^Status: //') / $(sudo ufw status | grep -cE '300[23]/tcp') rules for 3002/3003"
 log "next: create $ROOT/shared/backend.env and frontend.env.local, then run: popnew-deploy master"
