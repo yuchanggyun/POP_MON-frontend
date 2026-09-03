@@ -15,17 +15,21 @@ import { getJson, getObject } from "../../_meta-crud/api";
 import { LineageRow } from "./_components/LineageRow";
 import { ReadOnlyGrid, type ReadOnlyColumn } from "./_components/ReadOnlyGrid";
 import { ReviseDialog } from "./_components/ReviseDialog";
+import { CloneDialog } from "./_components/CloneDialog";
 import {
   activateResultSchema,
+  cloneResultSchema,
   detailSchema,
   groupSchema,
   postObject,
   reviseResultSchema,
 } from "./_lib/api";
 import {
+  defaultCloneName,
   defaultVisibleVersion,
   filterGroups,
   formatUsage,
+  isDuplicateName,
   renderViolation,
   statusBadge,
   type PredecessorAction,
@@ -76,6 +80,11 @@ export default function Client() {
   const [reviseBusy, setReviseBusy] = useState(false);
   const [activateBusy, setActivateBusy] = useState(false);
   const [lastRevised, setLastRevised] = useState<StudioReviseResult | null>(null);
+
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const [cloneName, setCloneName] = useState("");
+  const [cloneNote, setCloneNote] = useState("");
+  const [cloneBusy, setCloneBusy] = useState(false);
 
   const loadTemplates = async () => {
     setLoadingList(true);
@@ -138,6 +147,37 @@ export default function Client() {
   }, [groups, selectedTemplateSeq]);
 
   const violations: RuleViolation[] = detail?.violations ?? [];
+
+  // 복제 이름 중복 사전 판정(UX 선차단) — 최종 판정은 화면5 Check SP.
+  const cloneDuplicate = useMemo(() => isDuplicateName(groups, cloneName), [groups, cloneName]);
+
+  const openClone = () => {
+    if (!selectedEntry) return;
+    setCloneName(defaultCloneName(selectedEntry.templateName));
+    setCloneNote("");
+    setCloneOpen(true);
+  };
+
+  const submitClone = async () => {
+    if (selectedTemplateSeq <= 0 || cloneName.trim() === "" || cloneDuplicate) return;
+    setCloneBusy(true);
+    try {
+      const result = await postObject(
+        `/api/pop/meta/studio/templates/${selectedTemplateSeq}/clone`,
+        { templateName: cloneName.trim(), note: cloneNote.trim() === "" ? null : cloneNote },
+        cloneResultSchema as unknown as z.ZodType<StudioReviseResult>,
+      );
+      setCloneOpen(false);
+      setMessage(`복제 완료 — TemplateSeq ${result.newTemplateSeq} (v1 초안)`);
+      await loadTemplates();
+      setSelectedTemplateSeq(result.newTemplateSeq);
+      await loadDetail(result.newTemplateSeq);
+    } catch (e) {
+      setMessage(`복제 실패: ${(e as Error).message}`);
+    } finally {
+      setCloneBusy(false);
+    }
+  };
 
   const openRevise = () => {
     setReviseNote("");
@@ -295,6 +335,14 @@ export default function Client() {
                 <button
                   type="button"
                   disabled={selectedTemplateSeq <= 0}
+                  onClick={openClone}
+                  className="pmx-btn"
+                >
+                  복제
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedTemplateSeq <= 0}
                   onClick={openRevise}
                   className="pmx-btn"
                 >
@@ -396,6 +444,19 @@ export default function Client() {
         onChangeAction={setReviseAction}
         onSubmit={submitRevise}
         onClose={() => setReviseOpen(false)}
+      />
+
+      <CloneDialog
+        open={cloneOpen}
+        sourceName={selectedEntry?.templateName ?? ""}
+        name={cloneName}
+        note={cloneNote}
+        duplicate={cloneDuplicate}
+        busy={cloneBusy}
+        onChangeName={setCloneName}
+        onChangeNote={setCloneNote}
+        onSubmit={submitClone}
+        onClose={() => setCloneOpen(false)}
       />
 
       <MessageDialog

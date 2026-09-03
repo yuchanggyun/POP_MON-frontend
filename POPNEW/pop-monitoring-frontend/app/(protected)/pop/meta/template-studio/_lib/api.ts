@@ -43,6 +43,9 @@ export const reviseResultSchema = z.object({
 
 export const activateResultSchema = z.object({ activated: z.literal(true) });
 
+/** 복제 응답 — 개정과 동일 형태({newTemplateSeq, version:1}). */
+export const cloneResultSchema = reviseResultSchema;
+
 /**
  * 총괄 9회차(R-26) S-13 선행 — `credentials: "include"` 신설.
  * 이 함수는 /revise · /activate(둘 다 쓰기)의 유일한 통로다. apiBase()가 절대 URL이라
