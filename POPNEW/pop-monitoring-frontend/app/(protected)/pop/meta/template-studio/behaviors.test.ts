@@ -40,6 +40,13 @@ test("filterGroups: 계보 안 어느 버전이든 일치하면 계보 전체 �
   assert.equal(r[0].versions.length, 2);
 });
 
+test("filterGroups: ERP 관용 와일드카드 %·*는 무시(전체/부분일치)", () => {
+  assert.equal(filterGroups(GROUPS, "%"), GROUPS);
+  assert.equal(filterGroups(GROUPS, "*"), GROUPS);
+  assert.deepEqual(filterGroups(GROUPS, "%essv%").map((g) => g.rootSeq), [2]);
+  assert.deepEqual(filterGroups(GROUPS, "boom*").map((g) => g.rootSeq), [3]);
+});
+
 test("filterGroups: 0건이면 빈 배열", () => {
   assert.deepEqual(filterGroups(GROUPS, "없는이름"), []);
 });

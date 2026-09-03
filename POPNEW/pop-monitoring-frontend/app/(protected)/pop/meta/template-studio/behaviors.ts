@@ -94,10 +94,13 @@ export const REVISION_NOTE_MAX = 400;
 
 const norm = (s: string): string => s.trim().toLocaleLowerCase();
 
+/** ERP 사용자는 조회조건에 `%`·`*` 와일드카드를 습관적으로 넣는다 — 부분일치 필터라 제거해도 의미가 같다. */
+const stripWildcards = (s: string): string => s.replace(/[%*]/g, "");
+
 /** 계보 필터 — 키워드 공백이면 원본 배열 그대로. 계보 안 어떤 버전 이름이든 부분일치하면 계보 전체 유지
  *  (개정판은 `[vN]` 접미로 이름이 달라지므로 버전 단위가 아니라 계보 단위로 판정). */
 export function filterGroups(groups: StudioTemplateGroup[], keyword: string): StudioTemplateGroup[] {
-  const k = norm(keyword);
+  const k = norm(stripWildcards(keyword));
   if (k === "") return groups;
   return groups.filter((g) => g.versions.some((v) => norm(v.templateName).includes(k)));
 }
