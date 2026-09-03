@@ -38,23 +38,27 @@ switch_current() {  # atomic: new symlink then rename over the old one
   mv -T "$CUR.tmp" "$CUR"
 }
 
-wait_active() {  # $1 = unit ; poll up to ~30s for active (systemctl is-active returns 3 while 'activating')
-  local unit="$1" i
-  for i in $(seq 1 15); do
-    if sudo systemctl is-active --quiet "$unit"; then return 0; fi
+wait_ready() {  # $1 = unit, $2 = port. Poll up to 60s until the unit is active AND the port answers HTTP.
+  # Type=simple units are 'active' the moment the process is forked, long before the app listens.
+  local unit="$1" port="$2" i code
+  for i in $(seq 1 30); do
+    if sudo systemctl is-active --quiet "$unit"; then
+      code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$port/" 2>/dev/null || true)"
+      if [ -n "$code" ] && [ "$code" != "000" ]; then return 0; fi
+    fi
     sleep 2
   done
-  log "$unit not active after 30s (state: $(sudo systemctl is-active "$unit" 2>/dev/null || true))"
+  log "$unit not ready on :$port after 60s (state: $(sudo systemctl is-active "$unit" 2>/dev/null || true))"
   return 1
 }
 
 restart_services() {  # returns 1 on any failure; callers run it in a test context, so every step is explicit
   log "restart popnew-backend"
   sudo systemctl restart popnew-backend || return 1
-  wait_active popnew-backend || return 1
+  wait_ready popnew-backend 3003 || return 1
   log "restart popnew-frontend"
   sudo systemctl restart popnew-frontend || return 1
-  wait_active popnew-frontend || return 1
+  wait_ready popnew-frontend 3002 || return 1
 }
 
 run_verify() {  # $1 = expected sha (may be empty -> V5 skipped). Uses the installed (known-good) verify.sh in $BIN.
