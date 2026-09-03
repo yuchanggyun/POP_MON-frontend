@@ -38,18 +38,27 @@ switch_current() {  # atomic: new symlink then rename over the old one
   mv -T "$CUR.tmp" "$CUR"
 }
 
-restart_services() {  # caller invokes this in a test context (errexit disabled); every failure path returns 1 explicitly
-  log "restart popnew-backend"
-  sudo systemctl restart popnew-backend || return 1
-  sleep 3
-  sudo systemctl is-active --quiet popnew-backend || { log "popnew-backend not active after restart"; return 1; }
-  log "restart popnew-frontend"
-  sudo systemctl restart popnew-frontend || return 1
-  sleep 5
-  sudo systemctl is-active --quiet popnew-frontend || { log "popnew-frontend not active after restart"; return 1; }
+wait_active() {  # $1 = unit ; poll up to ~30s for active (systemctl is-active returns 3 while 'activating')
+  local unit="$1" i
+  for i in $(seq 1 15); do
+    if sudo systemctl is-active --quiet "$unit"; then return 0; fi
+    sleep 2
+  done
+  log "$unit not active after 30s (state: $(sudo systemctl is-active "$unit" 2>/dev/null || true))"
+  return 1
 }
 
-run_verify() {  # $1 = expected sha (may be empty -> V5 skipped)
+restart_services() {  # returns 1 on any failure; callers run it in a test context, so every step is explicit
+  log "restart popnew-backend"
+  sudo systemctl restart popnew-backend || return 1
+  wait_active popnew-backend || return 1
+  log "restart popnew-frontend"
+  sudo systemctl restart popnew-frontend || return 1
+  wait_active popnew-frontend || return 1
+}
+
+run_verify() {  # $1 = expected sha (may be empty -> V5 skipped). Uses the installed (known-good) verify.sh in $BIN.
+  [ -f "$BIN/verify.sh" ] || die "missing $BIN/verify.sh (run bootstrap.sh first)"
   RELEASE_FILE="$CUR/RELEASE" EXPECT_SHA="${1:-}" bash "$BIN/verify.sh"
 }
 
@@ -154,7 +163,7 @@ rollback() {
   log "rollback: current $cur -> $prev"
   switch_current "$prev"
   printf '%s\n' "$cur" > "$PREV_FILE"   # allow rolling forward again
-  restart_services
+  restart_services || die "ROLLBACK restart failed (current -> $prev)"
   run_verify "" && log "ROLLBACK OK" || die "ROLLBACK verify failed"
 }
 
