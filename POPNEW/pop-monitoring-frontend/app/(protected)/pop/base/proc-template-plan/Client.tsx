@@ -97,7 +97,7 @@ export default function Client() {
 
   const dirtyCount = useMemo(() => buildSavePayload(grid.dirtyRows).length, [grid.dirtyRows]);
   const groupCount = useMemo(() => grid.rows.filter((r) => r.state !== "A" && isGroupHeader(r.data)).length, [grid.rows]);
-  const loadedName = lk.templates.find((t) => t.seq === loadedSeq)?.name ?? "";
+  const loadedName = lk.templates.find((t) => t.seq === loadedSeq)?.name ?? `템플릿 ${loadedSeq}`;
 
   const onQuery = () => {
     if (templateSeq <= 0) {
@@ -163,7 +163,7 @@ export default function Client() {
 
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--pmx-line)] border-t-2 border-t-[var(--pmx-primary)] bg-[var(--pmx-surface)] px-3 py-2 shadow-[0_1px_2px_rgba(24,32,43,0.05)]">
         <div className="flex items-center gap-1.5">
-          <button type="button" className="pmx-btn" onClick={onNew} disabled={loadedSeq <= 0 || saving}>
+          <button type="button" className="pmx-btn" onClick={onNew} disabled={loadedSeq <= 0 || saving || loading}>
             신규
           </button>
           <button type="button" className="pmx-btn" onClick={onQuery} disabled={loading || saving}>
@@ -185,7 +185,12 @@ export default function Client() {
         <label
           className="flex items-center gap-2"
           onKeyDown={(e) => {
-            if (e.key === "Enter") onQuery();
+            // SearchSelect 내부(필터 입력·옵션)의 Enter는 preventDefault 되어 올라온다 → 무시.
+            // 닫힌 트리거 버튼에서의 Enter만 조회로 연결하고, 버튼 기본 동작(클릭→드롭다운 열림)은 막는다.
+            if (e.key !== "Enter" || e.defaultPrevented) return;
+            if ((e.target as HTMLElement).tagName !== "BUTTON") return;
+            e.preventDefault();
+            onQuery();
           }}
         >
           <span className="pmx-label">공정템플릿</span>
