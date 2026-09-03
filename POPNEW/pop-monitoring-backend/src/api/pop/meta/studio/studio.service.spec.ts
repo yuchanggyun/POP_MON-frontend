@@ -515,3 +515,84 @@ describe('StudioService.templates — DDL 백필 게이트', () => {
     expect(result[0].versions.map((v) => v.version)).toEqual([2, 1]);
   });
 });
+
+describe('StudioService.clone — 게이트/입력 검증', () => {
+  it('게이트 미개방이면 403, DB 접근 0건', async () => {
+    const { svc, calls } = makeService({}, 'false');
+    await expect(svc.clone(33, { templateName: '복제본' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ['누락', {}],
+    ['공백', { templateName: '   ' }],
+    ['101자', { templateName: 'a'.repeat(101) }],
+    ['note 401자', { templateName: '복제본', note: 'n'.repeat(401) }],
+  ])('templateName/note 검증 실패(%s) → 400, DB 접근 0건', async (_n, body) => {
+    const { svc, calls } = makeService({});
+    await expect(svc.clone(33, body)).rejects.toBeInstanceOf(BadRequestException);
+    expect(calls).toEqual([]);
+  });
+
+  it('DDL 백필 전(tableExists=false)이면 400', async () => {
+    const { svc } = makeService({ tableExists: false });
+    await expect(svc.clone(33, { templateName: '복제본' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('Ver 행이 없으면 404', async () => {
+    const { svc } = makeService({ curVer: null });
+    await expect(svc.clone(33, { templateName: '복제본' })).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('StudioService.clone — 순서·페이로드·개정과의 차이', () => {
+  it('saveMaster(A, 입력명·원본 Class/Remark) → Item → insertVer(rootSeq=newSeq, v1, D) → 스케줄; findLineage·updateStatus 미호출', async () => {
+    const { svc, executor, verRepo, calls } = makeService({});
+    const result = await svc.clone(33, { templateName: ' 복제본 ', note: '사유' });
+
+    expect(calls).toEqual([
+      'verRepo.tableExists',
+      'verRepo.findByTemplate',
+      'execQuery:masterList',
+      'execWriteChain:saveMaster:A',
+      'procTemplateService.detail',
+      'procTemplateService.save',
+      'verRepo.insertVer',
+      'procTemplatePlanService.schedule',
+      'procTemplatePlanService.save',
+    ]);
+    expect(result).toEqual({ newTemplateSeq: NEW_SEQ, version: 1 });
+
+    const masterRows = (executor.execWriteChain as jest.Mock).mock.calls[0][2];
+    expect(masterRows[0]).toMatchObject({
+      WorkingTag: 'A', TemplateSeq: 0, ClassSeq: 11, ClassName: 'C', TemplateName: '복제본', Remark: 'r',
+    });
+    expect((verRepo.insertVer as jest.Mock).mock.calls[0][0]).toMatchObject({
+      templateSeq: NEW_SEQ, rootSeq: NEW_SEQ, version: 1, sourceSeq: 33, status: 'D', note: '사유',
+    });
+  });
+
+  it('비최신 버전(v1, 계보 최신 v2)에서도 복제는 성공한다(개정 H-2 제약 없음)', async () => {
+    const { svc } = makeService({
+      lineage: [{ ...CUR_VER, TemplateSeq: 34, Version: 2 }, CUR_VER],
+    });
+    await expect(svc.clone(33, { templateName: '복제본' })).resolves.toEqual({
+      newTemplateSeq: NEW_SEQ, version: 1,
+    });
+  });
+
+  it('스케줄 복제 실패 시 D 계단삭제 + deleteVer 보상 후 원 예외 전파', async () => {
+    const { svc, calls, verRepo } = makeService({ scheduleSaveOk: false });
+    await expect(svc.clone(33, { templateName: '복제본' })).rejects.toMatchObject({
+      message: expect.stringContaining('스케줄 복제 실패'),
+    });
+    expect(calls).toContain('execWriteChain:saveMaster:D');
+    expect(verRepo.deleteVer).toHaveBeenCalledWith(NEW_SEQ);
+  });
+
+  it('마스터 복제 거부(Check SP 이름 중복 등, mres.ok=false)면 보상 없이 400', async () => {
+    const { svc, calls } = makeService({ mresOk: false });
+    await expect(svc.clone(33, { templateName: '복제본' })).rejects.toBeInstanceOf(BadRequestException);
+    expect(calls.filter((c) => c.startsWith('execWriteChain:saveMaster'))).toHaveLength(1);
+  });
+});

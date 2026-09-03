@@ -16,10 +16,12 @@ import { TemplateVerRepository } from '../template-ver/template-ver.repository';
 import { RuleViolation, validateItems, validateSchedule, versionedName } from '../rules/template-rules';
 import {
   ReviseDto,
+  StudioCloneResult,
   StudioDetailResult,
   StudioReviseResult,
   StudioTemplateGroup,
   StudioTemplateVersionEntry,
+  validateCloneDto,
   validateReviseDto,
 } from './dto/studio.dto';
 
@@ -33,6 +35,18 @@ const REQUIRED_WRITE_GATE_ENV_KEYS = [
   PROC_TEMPLATE_REGISTRY.writeGateEnvKey,
   PROC_TEMPLATE_PLAN_REGISTRY.writeGateEnvKey,
 ] as const;
+
+/** 개정·복제 공유 파이프라인 입력(cloneTemplate). */
+interface CloneTemplateParams {
+  sourceSeq: number;
+  /** 새 마스터 이름 — 문자열 또는 원본 마스터명을 받아 만드는 함수(개정: versionedName). */
+  newName: string | ((sourceName: string) => string);
+  /** 'self' = 새 TemplateSeq 자신이 RootSeq(복제 = 새 계보) / number = 기존 계보 RootSeq(개정). */
+  rootSeq: number | 'self';
+  version: number;
+  note: string | null;
+  userSeq: number;
+}
 
 /**
  * POP 공정 템플릿 스튜디오 백엔드 — 개정(다음 버전 복제) 플로우.
@@ -152,18 +166,69 @@ export class StudioService {
       throw new BadRequestException(`최신 버전(v${maxVersion})에서만 개정할 수 있습니다`);
     }
 
+    const newSeq = await this.cloneTemplate({
+      sourceSeq: templateSeq,
+      newName: (sourceName) => versionedName(sourceName, cur.Version + 1),
+      rootSeq: cur.RootSeq,
+      version: cur.Version + 1,
+      note: dto.note,
+      userSeq,
+    });
+
+    if (dto.predecessorAction === 'retire') {
+      await this.verRepo.updateStatus(templateSeq, 'R', userSeq);
+    }
+
+    return { newTemplateSeq: newSeq, version: cur.Version + 1 };
+  }
+
+  /**
+   * 복제(2026-09-03 스펙 §2.2): 선택 버전을 **새 계보**(RootSeq=신규 TemplateSeq, v1, 초안 D)로 통째 복사한다.
+   * 개정과의 차이 — 최신 버전 제약(H-2) 없음(어느 버전이든 복제 가능), 구버전 처리(predecessorAction) 없음,
+   * 이름은 사용자 입력(화면5 Check SP가 중복 차단 → mres.ok=false → 400). 파이프라인·보상은 cloneTemplate 공유.
+   */
+  async clone(templateSeq: number, body: unknown): Promise<StudioCloneResult> {
+    this.assertWriteEnabled();
+    const dto = validateCloneDto(body);
+    const userSeq = this.writeUserSeq();
+
+    if (!(await this.verRepo.tableExists())) {
+      throw new BadRequestException(DDL_NOT_READY_MESSAGE);
+    }
+    const cur = await this.verRepo.findByTemplate(templateSeq);
+    if (!cur) {
+      throw new NotFoundException(`TemplateSeq=${templateSeq}에 해당하는 버전 정보가 없습니다`);
+    }
+
+    const newSeq = await this.cloneTemplate({
+      sourceSeq: templateSeq,
+      newName: dto.templateName,
+      rootSeq: 'self',
+      version: 1,
+      note: dto.note,
+      userSeq,
+    });
+    return { newTemplateSeq: newSeq, version: 1 };
+  }
+
+  /**
+   * 개정·복제 공유 파이프라인 — ① 마스터 복제(saveMaster A, Check SP 채번) → ② Item 복제 → ③ Ver INSERT(status='D')
+   * → ④ 스케줄 복제. 순서·보상 근거는 revise() 도크 참조(Ver INSERT를 스케줄보다 앞세워 레이스 고아행 방지).
+   * ②~④ 실패 시 compensateRevise(계단삭제 + 조건부 deleteVer) 후 원 예외를 그대로 던진다.
+   */
+  private async cloneTemplate(p: CloneTemplateParams): Promise<number> {
     const masterRows = await this.executor.execQuery(
       PROC_TEMPLATE_REGISTRY,
       'masterList',
       { TemplateName: '' },
-      userSeq,
+      p.userSeq,
     );
-    const master = masterRows.find((r) => Number(r['TemplateSeq']) === templateSeq);
+    const master = masterRows.find((r) => Number(r['TemplateSeq']) === p.sourceSeq);
     if (!master) throw new BadRequestException('template not found');
 
-    const newName = versionedName(String(master['TemplateName']), cur.Version + 1);
+    const sourceName = String(master['TemplateName']);
+    const newName = typeof p.newName === 'function' ? p.newName(sourceName) : p.newName;
 
-    // ① 마스터 복제 — Check SP가 신규 TemplateSeq 채번(화면5 saveMaster 체인 그대로).
     const mres = await this.executor.execWriteChain(
       PROC_TEMPLATE_REGISTRY,
       'saveMaster',
@@ -177,7 +242,7 @@ export class StudioService {
           Remark: master['Remark'] ?? '',
         },
       ],
-      userSeq,
+      p.userSeq,
     );
     if (!mres.ok) {
       throw new BadRequestException(`마스터 복제 실패: ${JSON.stringify(mres.rows)}`);
@@ -186,29 +251,23 @@ export class StudioService {
 
     let verInserted = false;
     try {
-      // ② Item 복제 → ③ Ver INSERT(스케줄보다 선행 — 리뷰 High: orphan 방지) → ④ 스케줄 복제
-      await this.cloneItems(templateSeq, newSeq);
+      await this.cloneItems(p.sourceSeq, newSeq);
       await this.verRepo.insertVer({
         templateSeq: newSeq,
-        rootSeq: cur.RootSeq,
-        version: cur.Version + 1,
-        sourceSeq: templateSeq,
+        rootSeq: p.rootSeq === 'self' ? newSeq : p.rootSeq,
+        version: p.version,
+        sourceSeq: p.sourceSeq,
         status: 'D',
-        note: dto.note,
-        userSeq,
+        note: p.note,
+        userSeq: p.userSeq,
       });
       verInserted = true;
-      await this.cloneSchedule(templateSeq, newSeq);
+      await this.cloneSchedule(p.sourceSeq, newSeq);
     } catch (e) {
-      await this.compensateRevise(newSeq, verInserted, userSeq);
+      await this.compensateRevise(newSeq, verInserted, p.userSeq);
       throw e;
     }
-
-    if (dto.predecessorAction === 'retire') {
-      await this.verRepo.updateStatus(templateSeq, 'R', userSeq);
-    }
-
-    return { newTemplateSeq: newSeq, version: cur.Version + 1 };
+    return newSeq;
   }
 
   /**
