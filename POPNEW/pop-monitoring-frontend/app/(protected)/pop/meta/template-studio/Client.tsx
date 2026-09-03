@@ -24,6 +24,7 @@ import {
 } from "./_lib/api";
 import {
   defaultVisibleVersion,
+  filterGroups,
   formatUsage,
   renderViolation,
   statusBadge,
@@ -60,6 +61,7 @@ export default function Client() {
   const [groups, setGroups] = useState<StudioTemplateGroup[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [expandedRoots, setExpandedRoots] = useState<Set<number>>(new Set());
+  const [keyword, setKeyword] = useState("");
 
   const [selectedTemplateSeq, setSelectedTemplateSeq] = useState<number>(0);
   const [detail, setDetail] = useState<StudioDetailResult | null>(null);
@@ -123,6 +125,9 @@ export default function Client() {
       return next;
     });
   };
+
+  // 계보 조회조건 — 42건 규모라 서버 재조회 없이 즉시 필터(behaviors.filterGroups). 선택 상태는 필터와 무관하게 유지.
+  const visibleGroups = useMemo(() => filterGroups(groups, keyword), [groups, keyword]);
 
   const selectedEntry = useMemo<StudioTemplateVersionEntry | null>(() => {
     for (const g of groups) {
@@ -203,11 +208,35 @@ export default function Client() {
         {/* ① 계보 목록 — 3패널 레이아웃이라 MetaPanel 대신 동형 시각 레시피만 적용 */}
         <section className="flex min-w-0 flex-col gap-2 lg:w-1/3">
           <div className="rounded-[4px] border border-[var(--pmx-line)] border-t-2 border-t-[var(--pmx-primary)] bg-[var(--pmx-surface)]">
-            <header className="flex min-h-[38px] items-center border-b border-[var(--pmx-line)] px-3">
+            <header className="flex min-h-[38px] items-center justify-between gap-2 border-b border-[var(--pmx-line)] px-3">
               <h2 className="pmx-section">템플릿 계보</h2>
+              <span className="font-mono text-[11px] tabular-nums text-[var(--pmx-faint)]">
+                {keyword.trim() ? `${visibleGroups.length} / ${groups.length}` : `${groups.length}`}
+              </span>
             </header>
+            <form
+              className="flex items-end gap-2 border-b border-[var(--pmx-line)] bg-[#f9fafb] px-2.5 py-2"
+              onSubmit={(e) => e.preventDefault()}
+            >
+              <label className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="pmx-label">템플릿명</span>
+                <input
+                  type="text"
+                  className="pmx-control w-full"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder="키워드 입력 — 즉시 필터"
+                  aria-label="템플릿명 키워드"
+                />
+              </label>
+              {keyword ? (
+                <button type="button" onClick={() => setKeyword("")} className="pmx-btn px-3">
+                  지우기
+                </button>
+              ) : null}
+            </form>
             <div className="flex flex-col gap-2 p-2.5">
-              {groups.map((g) => {
+              {visibleGroups.map((g) => {
                 const primary = defaultVisibleVersion(g);
                 const expanded = expandedRoots.has(g.rootSeq);
                 const older = g.versions.filter((v) => v.templateSeq !== primary?.templateSeq);
@@ -246,6 +275,11 @@ export default function Client() {
               {groups.length === 0 && !loadingList ? (
                 <p className="px-2 py-6 text-center text-[12px] text-[var(--pmx-faint)]">
                   계보 데이터가 없습니다 (DDL 백필 필요 가능)
+                </p>
+              ) : null}
+              {groups.length > 0 && visibleGroups.length === 0 ? (
+                <p className="px-2 py-6 text-center text-[12px] text-[var(--pmx-faint)]">
+                  일치하는 템플릿이 없습니다
                 </p>
               ) : null}
             </div>
