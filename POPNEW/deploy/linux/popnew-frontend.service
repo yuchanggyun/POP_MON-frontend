@@ -1,0 +1,23 @@
+[Unit]
+Description=POPNEW frontend (Next.js) on :3002
+After=network-online.target popnew-backend.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=everdigm
+Group=everdigm
+WorkingDirectory=/srv/popnew/current/POPNEW/pop-monitoring-frontend
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/local/bin/node node_modules/next/dist/bin/next start -p 3002 -H 0.0.0.0
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=popnew-frontend
+
+[Install]
+WantedBy=multi-user.target

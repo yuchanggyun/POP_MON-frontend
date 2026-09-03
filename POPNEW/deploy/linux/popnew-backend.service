@@ -1,0 +1,24 @@
+[Unit]
+Description=POPNEW backend (NestJS) on :3003
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=everdigm
+Group=everdigm
+# ConfigModule envFilePath='./.env' is cwd-relative -> WorkingDirectory must be the app root
+WorkingDirectory=/srv/popnew/current/POPNEW/pop-monitoring-backend
+Environment=NODE_ENV=production
+Environment=PORT=3003
+ExecStart=/usr/local/bin/node dist/main.js
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=popnew-backend
+
+[Install]
+WantedBy=multi-user.target
