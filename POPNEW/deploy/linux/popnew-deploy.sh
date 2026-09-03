@@ -38,20 +38,25 @@ switch_current() {  # atomic: new symlink then rename over the old one
   mv -T "$CUR.tmp" "$CUR"
 }
 
-restart_services() {
+restart_services() {  # caller invokes this in a test context (errexit disabled); every failure path returns 1 explicitly
   log "restart popnew-backend"
-  sudo systemctl restart popnew-backend
+  sudo systemctl restart popnew-backend || return 1
   sleep 3
+  sudo systemctl is-active --quiet popnew-backend || { log "popnew-backend not active after restart"; return 1; }
   log "restart popnew-frontend"
-  sudo systemctl restart popnew-frontend
+  sudo systemctl restart popnew-frontend || return 1
   sleep 5
+  sudo systemctl is-active --quiet popnew-frontend || { log "popnew-frontend not active after restart"; return 1; }
 }
 
 run_verify() {  # $1 = expected sha (may be empty -> V5 skipped)
   RELEASE_FILE="$CUR/RELEASE" EXPECT_SHA="${1:-}" bash "$BIN/verify.sh"
 }
 
-build_release() {  # $1 = sha, $2 = ref, $3 = release dir ; runs in a subshell with errexit
+build_release() {  # $1 = sha, $2 = ref, $3 = release dir ; runs in a subshell with errexit.
+                    # caller MUST invoke this outside a test context (if/!/&&/||) — those disable
+                    # errexit for the whole command, including inside this subshell (bash rule),
+                    # so a failure would be swallowed. Capture rc explicitly instead (see deploy()).
   local sha="$1" ref="$2" R="$3"
   (
     set -euo pipefail
@@ -79,12 +84,15 @@ build_release() {  # $1 = sha, $2 = ref, $3 = release dir ; runs in a subshell w
   )
 }
 
-prune_releases() {  # keep newest $KEEP plus current and previous
-  local keep_cur keep_prev
-  keep_cur="$(current_target)"; keep_prev="$(cat "$PREV_FILE" 2>/dev/null || true)"
-  ls -1d "$RELEASES"/*/ 2>/dev/null | sed 's#/$##' | sort -r | tail -n +$((KEEP + 1)) | while read -r d; do
-    [ "$d" = "$keep_cur" ] && continue
-    [ "$d" = "$keep_prev" ] && continue
+prune_releases() {  # keep newest $KEEP good releases plus current and previous; keep newest 2 .failed dirs
+  local keep_cur keep_prev d
+  keep_cur="$(current_target)"; keep_prev="$(readlink -f "$(cat "$PREV_FILE" 2>/dev/null || echo /nonexistent)" 2>/dev/null || true)"
+  for d in $(ls -1d "$RELEASES"/*/ 2>/dev/null | sed 's#/$##' | grep -v '\.failed$' | sort -r | tail -n +$((KEEP + 1)) || true); do
+    [ "$(readlink -f "$d")" = "$keep_cur" ] && continue
+    [ "$(readlink -f "$d")" = "$keep_prev" ] && continue
+    log "prune $d"; rm -rf "$d"
+  done
+  for d in $(ls -1d "$RELEASES"/*.failed/ 2>/dev/null | sed 's#/$##' | sort -r | tail -n +3 || true); do
     log "prune $d"; rm -rf "$d"
   done
 }
@@ -92,6 +100,8 @@ prune_releases() {  # keep newest $KEEP plus current and previous
 install_tools() {  # keep /srv/popnew/bin in sync with the deployed release
   local src="$1/POPNEW/deploy/linux"
   [ -d "$src" ] || return 0
+  # GNU install unlinks and recreates the target (new inode); the running bash keeps reading the
+  # old inode. Do NOT replace with cp (in-place truncate would corrupt the running script).
   install -m 755 "$src/popnew-deploy.sh" "$src/verify.sh" "$BIN/"
 }
 
@@ -104,30 +114,36 @@ deploy() {
   local stamp; stamp="$(date +%Y%m%d_%H%M%S)"
   local R="$RELEASES/$stamp"
   log "deploy origin/$ref = $sha -> $R"
-  if ! build_release "$sha" "$ref" "$R"; then
+  local rc=0
+  set +e; build_release "$sha" "$ref" "$R"; rc=$?; set -e
+  if [ "$rc" -ne 0 ]; then
     mv "$R" "$R.failed" 2>/dev/null || true
-    die "build failed; current untouched. inspect $R.failed"
+    die "build failed (rc=$rc); current untouched. inspect $R.failed"
   fi
   local prev; prev="$(current_target)"
+  local prev_prev; prev_prev="$(cat "$PREV_FILE" 2>/dev/null || true)"
   switch_current "$R"
-  [ -n "$prev" ] && printf '%s\n' "$prev" > "$PREV_FILE"
+  if [ -n "$prev" ]; then printf '%s\n' "$prev" > "$PREV_FILE"; else rm -f "$PREV_FILE"; fi   # #6: no stale .previous on first deploy
   log "current -> $R (prev: ${prev:-none})"
-  restart_services
-  if run_verify "$sha"; then
+  local ok=1
+  if ! restart_services; then ok=0; log "restart failed"; fi
+  if [ "$ok" -eq 1 ] && ! run_verify "$sha"; then ok=0; log "verify failed"; fi
+  if [ "$ok" -eq 1 ]; then
     install_tools "$R"
     prune_releases
     log "DEPLOY OK $sha"
-  else
-    if [ -n "$prev" ] && [ -d "$prev" ]; then
-      log "verify failed -> rolling back to $prev"
-      switch_current "$prev"
-      restart_services
-      run_verify "" || log "WARNING: rollback verify also failed"
-      mv "$R" "$R.failed" 2>/dev/null || true
-      die "DEPLOY FAILED; rolled back to $prev"
-    fi
-    die "DEPLOY FAILED and no previous release to roll back to (current -> $R)"
+    return 0
   fi
+  if [ -n "$prev" ] && [ -d "$prev" ]; then
+    log "rolling back to $prev"
+    switch_current "$prev"
+    if [ -n "$prev_prev" ]; then printf '%s\n' "$prev_prev" > "$PREV_FILE"; else rm -f "$PREV_FILE"; fi
+    restart_services || log "WARNING: rollback restart failed"
+    run_verify "" || log "WARNING: rollback verify also failed"
+    mv "$R" "$R.failed" 2>/dev/null || true
+    die "DEPLOY FAILED; rolled back to $prev"
+  fi
+  die "DEPLOY FAILED and no previous release to roll back to (current -> $R)"
 }
 
 rollback() {
@@ -158,8 +174,8 @@ main() {
     --help|-h) usage ;;
     --list)    list_releases ;;
     --rollback) rollback ;;
-    --*)       usage; die "unknown option $1" ;;
+    -*)        usage; die "unknown option $1" ;;
     *)         deploy "${1:-master}" ;;
   esac
 }
-main "$@"
+main "$@"; exit $?
