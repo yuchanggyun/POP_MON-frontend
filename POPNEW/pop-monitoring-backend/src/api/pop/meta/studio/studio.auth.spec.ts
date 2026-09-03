@@ -30,6 +30,7 @@ describe('studio 쓰기 인증 (PopSessionGuard) + 쓰기 게이트', () => {
     templates: jest.fn().mockResolvedValue([]),
     detail: jest.fn().mockResolvedValue({ items: [], violations: [] }),
     revise: jest.fn().mockResolvedValue({ newTemplateSeq: 2, version: 2 }),
+    clone: jest.fn().mockResolvedValue({ newTemplateSeq: 3, version: 1 }),
     activate: jest.fn().mockResolvedValue({ activated: true }),
   };
 
@@ -60,6 +61,7 @@ describe('studio 쓰기 인증 (PopSessionGuard) + 쓰기 게이트', () => {
   const WRITES: [name: string, path: string][] = [
     ['POST /templates/:seq/revise', `${BASE}/templates/1/revise`],
     ['POST /templates/:seq/activate', `${BASE}/templates/1/activate`],
+    ['POST /templates/:seq/clone', `${BASE}/templates/1/clone`],
   ];
 
   it.each(WRITES)(
@@ -68,6 +70,7 @@ describe('studio 쓰기 인증 (PopSessionGuard) + 쓰기 게이트', () => {
       await request(app.getHttpServer()).post(path).send({}).expect(401);
       expect(service.revise).not.toHaveBeenCalled();
       expect(service.activate).not.toHaveBeenCalled();
+      expect(service.clone).not.toHaveBeenCalled();
     },
   );
 
@@ -81,6 +84,7 @@ describe('studio 쓰기 인증 (PopSessionGuard) + 쓰기 게이트', () => {
         .expect(403);
       expect(service.revise).not.toHaveBeenCalled();
       expect(service.activate).not.toHaveBeenCalled();
+      expect(service.clone).not.toHaveBeenCalled();
     },
   );
 

@@ -57,4 +57,12 @@ export class StudioController {
     assertWriteEnabled();
     return this.service.activate(Number(templateSeq));
   }
+
+  /** 복제(2026-09-03) — 선택 버전을 새 계보(v1 초안)로 통째 복사. 개정·승격과 동일한 가드+게이트. */
+  @Post('/templates/:templateSeq/clone')
+  @UseGuards(PopSessionGuard)
+  clone(@Param('templateSeq') templateSeq: string, @Body() body: unknown) {
+    assertWriteEnabled();
+    return this.service.clone(Number(templateSeq), body);
+  }
 }
