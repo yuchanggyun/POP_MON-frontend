@@ -416,7 +416,11 @@ export default function Client() {
             title="공정계획 (읽기전용)"
             actions={
               <Link
-                href="/pop/base/proc-template-plan"
+                href={
+                  selectedTemplateSeq > 0
+                    ? `/pop/base/proc-template-plan?templateSeq=${selectedTemplateSeq}`
+                    : "/pop/base/proc-template-plan"
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[12px] text-[var(--pmx-primary-hi)] hover:underline"
