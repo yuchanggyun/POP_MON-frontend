@@ -63,7 +63,7 @@ export default function PlanGrid({ columns, rows, procLocs, selectedKey, onSelec
         );
       case "StdWorkTime":
         return (
-          <span className={`block text-right tabular-nums ${locked ? "text-[var(--pmx-faint)]" : ""}`}>{text(v)}</span>
+          <span className={`block text-right tabular-nums ${locked ? "text-[var(--pmx-faint)]" : ""}`}>{locked ? "0" : text(v)}</span>
         );
       case "AllManHour":
         return (
