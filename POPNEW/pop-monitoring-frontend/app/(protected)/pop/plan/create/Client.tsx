@@ -367,7 +367,7 @@ export default function Client() {
   );
 
   return (
-    <main className="mx-auto flex max-w-[1700px] flex-col gap-4 p-6">
+    <main className="mx-auto flex max-w-[1900px] flex-col gap-4 p-6">
       <h1 className="text-[19px] font-bold">{screen.caption.replace("_evdm", "")}</h1>
       <SearchBar
         controls={searchControls}
@@ -376,9 +376,10 @@ export default function Client() {
         comboItems={comboItems}
         onSubmit={() => void queryList()}
       />
-      <div className="flex flex-col gap-4">
-        <section>
-          <div className="flex items-center justify-between">
+      {/* 좌우 마스터(40%)·디테일(60%) — 화면3/화면5 선례(a9a6cc4·4d9bb31)와 동일. lg 미만은 상하 폴백. */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <section className="flex min-w-0 flex-col gap-2 lg:w-2/5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="pmx-section">생산계획 (더블클릭/셀편집 → 공정 미리보기 · 체크 → 일괄처리)</h2>
             <div className="flex items-center gap-2">
               <label className="flex items-center gap-1 text-[13px]">
@@ -400,8 +401,8 @@ export default function Client() {
             onRowDoubleClick={(k) => void onMasterDblClick(k)} onCellChange={onMasterCellChange} comboItems={comboItems}
             isCellLocked={(row, col) => isExistingPlan(row.data) && LOCKED_ON_EXISTING.has(col.dataField)} />
         </section>
-        <section>
-          <div className="flex items-center justify-between">
+        <section className="flex min-w-0 flex-col gap-2 lg:w-3/5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="pmx-section">공정계획 (편집)</h2>
             <div className="flex gap-2">
               <button type="button" disabled={!masterSel || checkedDetailRows.length === 0} onClick={() => void doShiftProc()} className="h-8 rounded border px-3 text-sm disabled:opacity-40">개별일정변경</button>
