@@ -187,6 +187,8 @@ export default function Client() {
     }
   };
 
+  const dirtyCount = master.dirtyRows.length + detail.dirtyRows.length;
+
   const nextProcNo = useMemo(
     () => Math.max(0, ...detail.rows.map((r) => Number(r.data.ProcNo) || 0)) + 1,
     [detail.rows],
@@ -242,12 +244,16 @@ export default function Client() {
   return (
     <main className="mx-auto flex max-w-[1600px] flex-col gap-4 p-6">
       <h1 className="text-[19px] font-bold tracking-tight text-[var(--pmx-ink)]">{screen.caption.replace("_evdm", "")}</h1>
+      {/* [2026-09-03] 조건 변경 시 자동 조회(디바운스). 편집 중 행이 있으면 재적재로 편집이 사라지므로 정지. */}
       <SearchBar
         controls={searchControls}
         values={search}
         onChange={(field, v) => setSearch((prev) => ({ ...prev, [field]: v }))}
         comboItems={comboItems}
         onSubmit={queryMaster}
+        autoSubmit
+        autoSubmitPaused={dirtyCount > 0}
+        autoSubmitHint={`변경사항 ${dirtyCount}건 — 저장 후 자동조회 재개`}
       />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
@@ -261,7 +267,7 @@ export default function Client() {
               }
               onDeleteRow={() => masterSel && master.toggleDelete(masterSel)}
               onSave={save}
-              dirtyCount={master.dirtyRows.length + detail.dirtyRows.length}
+              dirtyCount={dirtyCount}
               writeEnabled={WRITE_ENABLED}
             />
           </div>
