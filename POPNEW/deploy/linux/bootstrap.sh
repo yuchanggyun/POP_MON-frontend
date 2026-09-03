@@ -25,6 +25,7 @@ if [ "$(/usr/local/bin/node -v 2>/dev/null || true)" = "$NODE_VERSION" ]; then
   log "node $NODE_VERSION already installed"
 else
   tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
   log "download $NODE_DIST"
   curl -fsSL -o "$tmp/$NODE_DIST.tar.xz" "https://nodejs.org/dist/$NODE_VERSION/$NODE_DIST.tar.xz"
   curl -fsSL -o "$tmp/SHASUMS256.txt" "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt"
@@ -43,9 +44,10 @@ mkdir -p "$ROOT/releases" "$ROOT/shared" "$ROOT/bin"
 chmod 700 "$ROOT/shared"
 
 # 3. repo clone (read-only deploy key via ~/.ssh/config Host github.com)
-if [ -d "$ROOT/repo/.git" ]; then
+if [ -d "$ROOT/repo/.git" ] && git -C "$ROOT/repo" rev-parse --verify -q HEAD >/dev/null 2>&1; then
   log "repo exists, fetching"; git -C "$ROOT/repo" fetch -q origin --prune
 else
+  if [ -e "$ROOT/repo" ]; then log "repo incomplete (no HEAD) — removing and re-cloning"; rm -rf "$ROOT/repo"; fi
   log "clone $REPO_URL"; git clone -q "$REPO_URL" "$ROOT/repo"
 fi
 
