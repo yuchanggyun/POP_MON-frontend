@@ -46,6 +46,12 @@ async function postSave(rows: unknown): Promise<{ ok: boolean; result: unknown }
   return saveResponseSchema.parse(raw).data ?? { ok: false, result: null };
 }
 
+/** 다이얼로그용 오류 문구: zod 경계 위반은 원문(JSON 이슈 목록) 대신 고정 문구, 비-Error throw도 안전하게. */
+function errorMessage(e: unknown): string {
+  if (e instanceof z.ZodError) return "응답 형식 오류";
+  return e instanceof Error ? e.message : String(e);
+}
+
 export default function Client() {
   const gridDef = screen.grids[1]; // SSNew2 — 원화면에 실존하는 유일한 그리드
   const params = useSearchParams();
@@ -61,9 +67,9 @@ export default function Client() {
   const deepLinked = useRef(false);
 
   const fail = (prefix: string, e: unknown) =>
-    setDialog({ title: DIALOG_TITLE, message: `${prefix}: ${(e as Error).message}` });
+    setDialog({ title: DIALOG_TITLE, message: `${prefix}: ${errorMessage(e)}` });
 
-  const loadSchedule = async (seq: number) => {
+  const loadSchedule = async (seq: number, opts: { rethrow?: boolean } = {}) => {
     setLoading(true);
     try {
       const data = await getJson(`${API}/schedule?templateSeq=${seq}`, anyRow);
@@ -71,6 +77,7 @@ export default function Client() {
       setLoadedSeq(seq);
       setSelKey(null);
     } catch (e) {
+      if (opts.rethrow) throw e;
       fail("조회 실패", e);
     } finally {
       setLoading(false);
@@ -100,6 +107,7 @@ export default function Client() {
   const loadedName = lk.templates.find((t) => t.seq === loadedSeq)?.name ?? `템플릿 ${loadedSeq}`;
 
   const onQuery = () => {
+    if (loading || saving) return;
     if (templateSeq <= 0) {
       setDialog({ title: DIALOG_TITLE, message: "공정템플릿을 선택하세요." });
       return;
@@ -136,7 +144,12 @@ export default function Client() {
         return;
       }
       setDialog({ title: DIALOG_TITLE, message: "저장되었습니다." });
-      await loadSchedule(loadedSeq); // Lua mtd5_exec7: 저장 후 자동 재조회
+      // Lua mtd5_exec7: 저장 후 자동 재조회. 저장은 이미 반영됐으므로 재조회 실패는 별도 문구로 구분한다.
+      try {
+        await loadSchedule(loadedSeq, { rethrow: true });
+      } catch (e) {
+        setDialog({ title: DIALOG_TITLE, message: `저장은 완료되었습니다. 재조회 실패: ${errorMessage(e)}` });
+      }
     } catch (e) {
       fail("저장 실패", e);
     } finally {
