@@ -1,0 +1,150 @@
+// SetPanel — 3단계 위저드 ②: 세트 등록(Evdm_TPDProcItemAutoSetM/D, action='setCreate'/'setDelete').
+// 표준 원장(jsonl, ksystem_cli std_proctype 도구 산출) 텍스트를 붙여넣으면 클라이언트에서
+// `{event:'save', stage:'std_proctype', rows:[{temp,real,...}]}` 행을 찾아 temp→real 로 stdMap(S01~S06)을
+// 구성한다(브리프 Step5). 파싱은 순수 클라이언트 로직 — 실패해도 네트워크 호출 없이 즉시 인라인 오류를 낸다.
+import { useState } from 'react';
+import styles from './CpBoomFab.module.css';
+import { STD_KEYS_NEW } from '../../lib/cpBoomRules.mjs';
+
+/** std 원장(jsonl) 텍스트 → stdMap({S01:real,...}). 실패 시 throw(호출자가 인라인 오류로 표시). */
+export function parseStdLedger(text) {
+  const lines = (text ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length === 0) throw new Error('원장 텍스트가 비어 있습니다');
+  let target = null;
+  for (const line of lines) {
+    let obj;
+    try {
+      obj = JSON.parse(line);
+    } catch {
+      continue; // jsonl 각 줄 단위 파싱 — 관련 없는 줄(event:'open' 등)은 건너뛴다
+    }
+    if (obj && obj.event === 'save' && obj.stage === 'std_proctype' && Array.isArray(obj.rows)) {
+      target = obj; // 여러 줄이 있으면 마지막(최신) 저장을 채택
+    }
+  }
+  if (!target) throw new Error("std_proctype 저장 라인을 찾지 못했습니다(jsonl의 {event:'save', stage:'std_proctype', rows:[...]} 형식 확인)");
+  const map = {};
+  for (const row of target.rows) {
+    if (typeof row?.temp !== 'string' || !Number.isInteger(row?.real)) {
+      throw new Error(`행 형식 오류(temp/real 필요): ${JSON.stringify(row)}`);
+    }
+    map[row.temp] = row.real;
+  }
+  const missing = STD_KEYS_NEW.filter((k) => !Number.isInteger(map[k]) || map[k] <= 0);
+  if (missing.length > 0) {
+    throw new Error(`stdMap에 필요한 키가 없습니다(S01~S06): ${missing.join(', ')}`);
+  }
+  return map;
+}
+
+export default function SetPanel({
+  locked, modelSeq, set, setLoading, setError,
+  preview, onPreview, onRegister, onDelete,
+  writeEnabled, busy,
+}) {
+  const [ledgerText, setLedgerText] = useState('');
+  const [stdMap, setStdMap] = useState(null);
+  const [parseError, setParseError] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const onLedgerChange = (text) => {
+    setLedgerText(text);
+    if (!text.trim()) { setStdMap(null); setParseError(null); return; }
+    try {
+      setStdMap(parseStdLedger(text));
+      setParseError(null);
+    } catch (e) {
+      setStdMap(null);
+      setParseError(e?.message ?? String(e));
+    }
+  };
+
+  const previewOk = preview?.ok === true && preview?.dryRun === true;
+  const previewFailed = !!preview && preview.ok === false;
+  const canPreview = !locked && !!stdMap && !!modelSeq && !busy;
+  const canRegister = !locked && writeEnabled && previewOk && !busy;
+
+  const setRowCount = set?.rows?.length ?? 0;
+  const status = set?.setM ? (setRowCount === 8 ? '등록됨' : '부분') : '미등록';
+  const statusClass = set?.setM
+    ? (setRowCount === 8 ? styles.statusRegistered : styles.statusPartial)
+    : styles.statusUnregistered;
+
+  return (
+    <div className={`${styles.stepPane} ${locked ? styles.stepPaneLocked : ''}`}>
+      <div className={styles.stepHeader}>
+        <span className={styles.stepTitle}>
+          <span className={styles.stepNumber}>2</span>
+          세트 등록
+          <span className={statusClass}>{status}</span>
+        </span>
+        <span className={styles.stepActions}>
+          <button className={styles.toolBtn} disabled={!canPreview} onClick={() => onPreview(stdMap)}>미리보기(dry-run)</button>
+          <button className={styles.primaryBtn} disabled={!canRegister} onClick={() => onRegister(stdMap)}>등록</button>
+        </span>
+      </div>
+      <div className={styles.stepBody}>
+        {locked && <div className={styles.empty}>품목을 먼저 등록하세요</div>}
+        {!locked && (
+          <>
+            <div className={styles.fieldGroup}>
+              <label className={styles.fieldLabel}>표준 원장(jsonl) 붙여넣기</label>
+              <textarea
+                className={styles.ledgerInput}
+                rows={5}
+                value={ledgerText}
+                onChange={(e) => onLedgerChange(e.target.value)}
+                placeholder='{"event":"save","stage":"std_proctype","table":"_TPDProcType","rows":[{"temp":"S01","real":1965,...}]}'
+              />
+              {parseError && <div className={styles.error}>{parseError}</div>}
+              {stdMap && !parseError && (
+                <div className={styles.stdMapPreview}>
+                  {STD_KEYS_NEW.map((k) => <span key={k} className={styles.stdMapChip}>{k}→{stdMap[k]}</span>)}
+                </div>
+              )}
+            </div>
+
+            {previewFailed && (
+              <div className={styles.error}>미리보기 실패: {preview.message ?? preview.error ?? preview.code}</div>
+            )}
+            {previewOk && <div className={styles.previewOk}>미리보기 통과 — 등록 가능</div>}
+
+            <div className={styles.resultTitle}>현재 세트{setLoading ? ' (조회 중…)' : ''}</div>
+            {setError && <div className={styles.error}>{setError}</div>}
+            {!setError && set && !set.setM && <div className={styles.empty}>등록된 세트가 없습니다</div>}
+            {!setError && set?.setM && (
+              <>
+                <table className={styles.grid}>
+                  <thead><tr><th>Sort</th><th>품번</th><th>품명</th><th>자산구분</th><th>공정유형</th></tr></thead>
+                  <tbody>
+                    {(set.rows ?? []).map((r) => (
+                      <tr key={r.Serl}>
+                        <td className={styles.num}>{r.Sort}</td>
+                        <td>{r.ItemNo}</td>
+                        <td>{r.ItemName}</td>
+                        <td className={styles.num}>{r.AssetSeq}</td>
+                        <td>{r.ProcTypeName}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!confirmDelete && (
+                  <button className={styles.dangerBtn} disabled={!writeEnabled || busy}
+                    onClick={() => setConfirmDelete(true)}>세트 삭제</button>
+                )}
+                {confirmDelete && (
+                  <span className={styles.confirmInline}>
+                    정말 삭제?
+                    <button className={styles.dangerBtn} disabled={busy}
+                      onClick={() => { setConfirmDelete(false); onDelete(); }}>예</button>
+                    <button className={styles.toolBtn} onClick={() => setConfirmDelete(false)}>취소</button>
+                  </span>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

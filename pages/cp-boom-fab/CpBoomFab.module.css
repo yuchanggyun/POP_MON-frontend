@@ -1,0 +1,146 @@
+/* frontend/pages/cp-boom-fab/CpBoomFab.module.css — CP 붐 제관 등록 웹(P3 T2).
+   BomHubMgmt.module.css(2003430)의 색·간격·표 스타일을 그대로 차용해 복사한 뒤, 이 화면 전용 구조
+   (3단계 순차 위저드 — 품목/세트/호기)에 맞춰 레이아웃·상태뱃지·인라인확인 클래스를 새로 얹었다.
+   accent 컬러(#1660c9)·pane/grid/toolBtn 계열 토큰은 BOMHub 화면군과 동일하게 유지한다. */
+
+/* ── 페이지 셸 ─────────────────────────────────────────────────────────── */
+.shell {
+  display: flex; flex-direction: column; min-height: 100vh; padding: 14px 16px; gap: 10px;
+  background: #eef1f6; font-size: 12px; box-sizing: border-box;
+}
+
+.pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 0; flex: none; flex-wrap: wrap; }
+.pageHeaderLeft { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex-wrap: wrap; }
+.pageTitle { margin: 0; font-size: 19px; font-weight: 800; color: #151b26; letter-spacing: -0.2px; white-space: nowrap; }
+.pageTitle .pageSubtitle { margin-left: 6px; font-size: 12px; font-weight: 600; color: #8a93a3; }
+.pageBreadcrumb { font-size: 12px; color: #64707f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pageBreadcrumb b { color: #1660c9; font-weight: 700; }
+.pageHeaderRight { display: flex; align-items: center; gap: 8px; flex: none; }
+
+/* ── 게이트 배너 ───────────────────────────────────────────────────────── */
+.gateBanner {
+  flex: none; padding: 8px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1;
+  border-radius: 8px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px;
+}
+
+/* ── 3단계 위저드 레이아웃 ─────────────────────────────────────────────── */
+.stepsLayout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 1100px) { .stepsLayout { grid-template-columns: 1fr; } }
+
+.stepPane {
+  background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; display: flex; flex-direction: column;
+  min-height: 0; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 30, 60, 0.05);
+}
+.stepPaneLocked { opacity: 0.55; filter: grayscale(0.3); }
+.stepPaneLocked .stepBody { pointer-events: none; }
+
+.stepHeader {
+  padding: 9px 12px; font-weight: 700; color: #1c2433; border-bottom: 1px solid #edf0f4;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  background: linear-gradient(180deg, #fbfcfe, #f6f8fb); flex: none;
+}
+.stepTitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stepNumber {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+  border-radius: 50%; background: #1660c9; color: #fff; font-size: 11px; font-weight: 800; flex: none;
+}
+.stepActions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.stepBody { flex: 1; overflow: auto; min-height: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+
+/* ── 상태 뱃지 ─────────────────────────────────────────────────────────── */
+.statusBadge { padding: 1px 8px; border-radius: 9px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.statusUnregistered { composes: statusBadge; background: #f0f1f4; color: #666; }
+.statusRegistered { composes: statusBadge; background: #e2f4e5; color: #1e7a2e; }
+.statusPartial { composes: statusBadge; background: #fff3cd; color: #8a6100; }
+
+/* ── 버튼 위계(BomHubMgmt 동형) ────────────────────────────────────────── */
+.toolBtn {
+  padding: 5px 12px; border: 1px solid #cfd6e0; border-radius: 6px; background: #fff; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: #3d4758; transition: background 0.12s, border-color 0.12s;
+}
+.toolBtn:hover:not(:disabled) { background: #f0f4fa; border-color: #b9c4d4; }
+.toolBtn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+.dangerBtn { composes: toolBtn; border-color: #ecc7c7; color: #c9302c; background: #fff6f6; }
+.dangerBtn:hover:not(:disabled) { background: #fdeaea; border-color: #e3a0a0; }
+.dangerBtn:disabled { opacity: 0.42; }
+
+.primaryBtn { composes: toolBtn; border-color: #1660c9; color: #fff; background: #1660c9; font-weight: 700; }
+.primaryBtn:hover:not(:disabled) { background: #124f9f; border-color: #124f9f; }
+.primaryBtn:disabled { background: #b9cdec; border-color: #b9cdec; color: #fff; opacity: 0.75; }
+
+.gateBadge { padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.gateOff { composes: gateBadge; background: #f0f1f4; color: #666; }
+.gateOn { composes: gateBadge; background: #e2f4e5; color: #1e7a2e; }
+
+/* ── 인라인 2단 확인(브라우저 confirm() 대체) ─────────────────────────── */
+.confirmInline { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #a22; }
+
+/* ── 미리보기 상태 문구 ────────────────────────────────────────────────── */
+.previewOk { padding: 6px 10px; background: #e2f4e5; color: #1e7a2e; border: 1px solid #b9e0c1; border-radius: 6px; font-weight: 700; }
+
+/* ── 필드 그룹(기종 정보 / 입력폼) ─────────────────────────────────────── */
+.fieldGroup { display: flex; flex-direction: column; gap: 6px; }
+.fieldLabel { font-weight: 600; color: #5b6577; }
+.fieldGroup input[type='text'], .fieldGroup input[type='number'] {
+  border: 1px solid #cfd6e0; border-radius: 6px; padding: 5px 8px; font-size: 12px; width: 90px;
+}
+.fieldGroup input:focus { outline: none; border-color: #1660c9; box-shadow: 0 0 0 3px rgba(22, 96, 201, 0.12); }
+
+.ledgerInput {
+  width: 100%; box-sizing: border-box; border: 1px solid #cfd6e0; border-radius: 6px; padding: 6px 8px;
+  font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical;
+}
+.ledgerInput:focus { outline: none; border-color: #1660c9; box-shadow: 0 0 0 3px rgba(22, 96, 201, 0.12); }
+
+.stdMapPreview { display: flex; flex-wrap: wrap; gap: 6px; }
+.stdMapChip { padding: 2px 8px; border-radius: 9px; background: #eaf1fc; color: #1660c9; font-weight: 700; font-size: 11px; }
+
+.modelInfo { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.infoLabel { display: inline-block; min-width: 92px; font-weight: 600; color: #5b6577; }
+.infoValue { color: #1c2433; font-weight: 700; }
+
+.loadingInline { display: inline-flex; align-items: center; gap: 6px; color: #1660c9; font-weight: 600; }
+
+.resultBlock { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px dashed #e1e5ec; }
+.resultTitle { font-weight: 700; color: #1c2433; }
+
+/* ── 필터바(기종 드롭다운) ─────────────────────────────────────────────── */
+.filterBar { display: flex; align-items: center; gap: 8px; padding: 9px 12px; flex-wrap: wrap; border-bottom: 1px solid #edf0f4; background: #fbfcfe; }
+.filterBar label { font-weight: 600; color: #5b6577; }
+.filterBar select { border: 1px solid #cfd6e0; border-radius: 6px; padding: 5px 8px; font-size: 12px; min-width: 220px; }
+.filterBar select:focus { outline: none; border-color: #1660c9; box-shadow: 0 0 0 3px rgba(22, 96, 201, 0.12); }
+
+/* ── 패널 카드(기종 선택 pane) ─────────────────────────────────────────── */
+.pane {
+  background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; display: flex; flex-direction: column;
+  min-height: 0; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 30, 60, 0.05); flex: none;
+}
+.paneTitle {
+  padding: 9px 12px; font-weight: 700; color: #1c2433; border-bottom: 1px solid #edf0f4;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  background: linear-gradient(180deg, #fbfcfe, #f6f8fb);
+}
+.paneTitleText { display: flex; align-items: baseline; gap: 6px; }
+.paneTitleText::before { content: ''; align-self: center; width: 4px; height: 13px; border-radius: 2px; background: #1660c9; margin-right: 2px; }
+.paneBody { padding: 8px 12px 12px; }
+
+/* ── 그리드(표) ────────────────────────────────────────────────────────── */
+.grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+.grid th {
+  position: sticky; top: 0; background: #eef2f8; border-bottom: 1px solid #d7dee8; border-right: 1px solid #edf0f4;
+  padding: 6px 10px; white-space: nowrap; z-index: 1; font-weight: 700; color: #3d4758;
+}
+.grid td { border-bottom: 1px solid #eef1f5; border-right: 1px solid #f3f5f8; padding: 5px 10px; white-space: nowrap; color: #28303f; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.grid tbody tr:nth-child(even) { background: #fafbfd; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── 상태 표시(빈 상태/로딩/에러) ──────────────────────────────────────── */
+.empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 24px 16px; color: #97a0af; min-height: 60px; text-align: center; font-weight: 500;
+}
+.error { margin: 0; padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 8px; }
+.loading { display: flex; align-items: center; gap: 10px; padding: 16px; color: #1660c9; font-weight: 600; }
+.spinner { display: inline-block; width: 16px; height: 16px; border: 3px solid #d6e4f7; border-top-color: #1660c9; border-radius: 50%; animation: cbfspin 0.8s linear infinite; }
+@keyframes cbfspin { to { transform: rotate(360deg); } }
