@@ -41,4 +41,11 @@ POPNEW/pop-monitoring-backend/*.err
 scripts/wms/out/
 
 # CP 붐 제관 웹 P2 — 쓰기 실행 원장(jsonl, cpBoomFabLedger.mjs 기본 출력 디렉터리)
-runs/
+# ★ 실사고(T6, 2026-09-04): `runs/`(트레일링 슬래시, 와일드카드 없음)는 디렉터리 노드 자체를 "제외됨"으로
+#   표시해 git 이 그 아래로 아예 내려가지 않는다 — 하위에 어떤 `!재포함` 패턴을 적어도 적용되지 않는다
+#   (gitignore 공식 동작: "부모 디렉터리가 제외되면 그 안의 파일을 재포함할 수 없다"). `runs/*`(내용물만
+#   제외)로 바꿔야 아래 계단식 재포함이 실제로 동작한다 — `git check-ignore -v` 로 직접 재현·확정.
+runs/*
+!runs/cp-boom-fab/
+runs/cp-boom-fab/*
+!runs/cp-boom-fab/report_*.json
