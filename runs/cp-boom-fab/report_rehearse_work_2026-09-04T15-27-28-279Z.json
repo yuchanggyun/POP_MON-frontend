@@ -1,0 +1,66 @@
+{
+  "args": {
+    "keep": false,
+    "viaApi": true,
+    "modelSeq": 1,
+    "boomCode": "CP21ZX-BOOM",
+    "modelName": "CP21ZX",
+    "stdLedger": "tools/fe_ladder_register/runs/ledger_std_cp_work_20260905_002711.jsonl",
+    "serial": "0993"
+  },
+  "serial": "0993",
+  "steps": {},
+  "db": {
+    "s": "ERP-DEV",
+    "d": "EVDMDEV",
+    "u": "evdm"
+  },
+  "substitution1843": {
+    "reuse1843": 1504,
+    "name": "FE-FUNCTION UNIT GROUP",
+    "original1843Present": false
+  },
+  "checklist_b_factUnitGroups": [
+    {
+      "FactUnit": 2,
+      "n": 3
+    },
+    {
+      "FactUnit": 3,
+      "n": 5
+    }
+  ],
+  "narrow": {
+    "boomMaster_afterEnsure": 1
+  },
+  "boomMaster": {
+    "boomCode": "CP21ZX-BOOM",
+    "minorSeq": 20013818,
+    "created": true,
+    "columnsChecked": 11,
+    "columnNames": [
+      "CompanySeq",
+      "MinorSeq",
+      "MajorSeq",
+      "MinorName",
+      "MinorSort",
+      "Remark",
+      "WordSeq",
+      "LastUserSeq",
+      "LastDateTime",
+      "IsUse",
+      "MinorNo"
+    ]
+  },
+  "boomMasterSafetyNetCleanup": {
+    "minorSeq": 20013818,
+    "ok": true
+  },
+  "exception": {
+    "message": "표본 없음(공허 통과 금지) — 기종 존재(_TDAUMinor MajorSeq=2001 MinorSeq=1) — 중단",
+    "stack": "Error: 표본 없음(공허 통과 금지) — 기종 존재(_TDAUMinor MajorSeq=2001 MinorSeq=1) — 중단\n    at mustHave (file:///G:/ksystem_agent/frontend/lib/__smoke__/cpBoomFab.rehearse.mjs:146:11)\n    at main (file:///G:/ksystem_agent/frontend/lib/__smoke__/cpBoomFab.rehearse.mjs:454:20)\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)"
+  },
+  "completed": false,
+  "failures": [],
+  "generatedAt": "2026-09-04T15:27:28.279Z"
+}
