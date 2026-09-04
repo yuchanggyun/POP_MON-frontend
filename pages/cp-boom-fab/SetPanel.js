@@ -5,6 +5,15 @@
 import { useState } from 'react';
 import styles from './CpBoomFab.module.css';
 import { STD_KEYS_NEW } from '../../lib/cpBoomRules.mjs';
+import { isPreviewValid } from '../../lib/cpBoomFabPreview.mjs';
+
+/** I-5(리뷰) — 확인 문구에 쓸 "선두 3 + 외 n건" 대표 라벨. rows 가 3건 이하면 전부 나열한다. */
+function repLabel(labels) {
+  const list = (labels ?? []).filter(Boolean);
+  if (list.length === 0) return '';
+  if (list.length <= 3) return list.join(', ');
+  return `${list.slice(0, 3).join(', ')} 외 ${list.length - 3}건`;
+}
 
 /** std 원장(jsonl) 텍스트 → stdMap({S01:real,...}). 실패 시 throw(호출자가 인라인 오류로 표시). */
 export function parseStdLedger(text) {
@@ -38,7 +47,7 @@ export function parseStdLedger(text) {
 }
 
 export default function SetPanel({
-  locked, modelSeq, set, setLoading, setError,
+  locked, modelSeq, boomCode, modelName, set, setLoading, setError,
   preview, onPreview, onRegister, onDelete,
   writeEnabled, busy,
 }) {
@@ -59,7 +68,10 @@ export default function SetPanel({
     }
   };
 
-  const previewOk = preview?.ok === true && preview?.dryRun === true;
+  // C-1(리뷰) — index.js 가 보낸 payload({modelSeq, boomCode, modelName, stdMap})와 정확히 같은 형태로
+  // "지금" 입력을 재구성해 previewKey 를 대조한다. 원장을 다시 붙여넣어 stdMap 이 바뀌면 무효가 된다.
+  const currentPayload = { modelSeq, boomCode, modelName, stdMap };
+  const previewOk = isPreviewValid(preview, 'setCreate', currentPayload);
   const previewFailed = !!preview && preview.ok === false;
   const canPreview = !locked && !!stdMap && !!modelSeq && !busy;
   const canRegister = !locked && writeEnabled && previewOk && !busy;
@@ -134,7 +146,7 @@ export default function SetPanel({
                 )}
                 {confirmDelete && (
                   <span className={styles.confirmInline}>
-                    정말 삭제?
+                    정말 삭제? ({setRowCount}건 — {repLabel((set.rows ?? []).map((r) => r.ItemNo))})
                     <button className={styles.dangerBtn} disabled={busy}
                       onClick={() => { setConfirmDelete(false); onDelete(); }}>예</button>
                     <button className={styles.toolBtn} onClick={() => setConfirmDelete(false)}>취소</button>

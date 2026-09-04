@@ -9,6 +9,7 @@ import ModelPane from './ModelPane';
 import ItemsPanel from './ItemsPanel';
 import SetPanel from './SetPanel';
 import SerialsPanel from './SerialsPanel';
+import { withPreviewKey } from '../../lib/cpBoomFabPreview.mjs';
 
 /** 응답 코드 → 사용자 안내 문구(브리프 §Interfaces 에러 매핑 표). */
 function errorMessage(body) {
@@ -21,6 +22,10 @@ function errorMessage(body) {
       const msg = Array.isArray(body.rows) ? body.rows.map((r) => r.Result).filter(Boolean).join('\n') : '';
       return `저장 거부:\n${msg || body.message || body.error || body.code}`;
     }
+    case 'ROLLBACK_FAILED':
+      // 리뷰 I-2: 이 화면의 삭제 SP는 가드 검사 전에 자기삭제 3테이블을 먼저 지운다(EVDM_SPDProcItemAutoCreateDelete_WEB).
+      // "저장 거부"(=아무 일도 안 일어났다)로 읽히면 정반대다 — 잔재가 남았을 수 있음을 명시한다.
+      return '저장이 중단됐으나 일부 변경이 남아 있을 수 있습니다(롤백 실패) — 반드시 데이터를 확인하세요.';
     case 'EXISTS':
       return '이미 세트가 있습니다.';
     case 'NO_SESSION':
@@ -46,6 +51,7 @@ export default function CpBoomFabPage() {
   const [model, setModel] = useState(null); // {MinorSeq, MinorName}
   const [template, setTemplate] = useState(null); // 승계원 {ItemSeq, ItemNo} | null
   const [templateLoading, setTemplateLoading] = useState(false);
+  const [templateError, setTemplateError] = useState(null); // I-4: 조회 실패를 "없음"과 구분
 
   // 파생: MinorName 에서 '-BOOM' 제거 = 완제품 기종명, boomCode = modelName + '-BOOM'(정확일치 필요, N-2)
   const modelName = model ? model.MinorName.replace(/-BOOM$/, '') : '';
@@ -71,6 +77,17 @@ export default function CpBoomFabPage() {
   // 요청 시퀀스 토큰(bom-hub-mgmt/index.js:54 정본 패턴) — 기종을 빠르게 바꿀 때 늦게 도착한 이전
   // 컨텍스트 응답이 최신 상태를 덮지 않게 한다.
   const reqSeq = useRef(0);
+
+  // C-2(리뷰) — modelRef 는 렌더마다 동기 갱신되는 "지금" 기종. doWrite 는 await 로 서버 응답을
+  // 기다리는 동안 사용자가 드롭다운으로 다른 기종을 선택할 수 있다(쓰기 버튼은 busy 로 막히지만
+  // ModelPane select 는 그렇지 않았다 — 아래 ModelPane busy 전달과 짝). reqSeq 토큰만으로는 막지
+  // 못한다: reloadSet() 이 그 응답 처리 중에 새 토큰을 발급하면 "가장 최신 토큰"이 되어 버려
+  // 화면에 이미 전환된 새 기종 위에 이전 기종의 결과가 덮어써진다(bom-hub-mgmt/index.js:272-295 와
+  // 동일 결함 클래스 — 그 선례의 해법인 Ref 대조를 그대로 이식한다).
+  const modelRef = useRef(model);
+  modelRef.current = model;
+  /** 응답을 적용해도 되는지 — 요청을 보낼 때의(클로저) 기종과 "지금" 화면의 기종이 같아야 한다. */
+  const sameModel = (requestModel) => modelRef.current?.MinorSeq === requestModel?.MinorSeq;
 
   // ── 기종 목록 로드(최초 1회) ────────────────────────────────────────────
   useEffect(() => {
@@ -98,6 +115,10 @@ export default function CpBoomFabPage() {
   };
   const reloadSet = () => {
     if (!model) return;
+    // C-2 방어 2/2(선례 bom-hub-mgmt/index.js:278-289 동형) — 호출측이 이미 sameModel()로 확인했더라도,
+    // reloadSet 자신도 "지금" 기종과 자기 closure 의 기종을 대조한다. 그 사이 다른 기종으로 넘어갔다면
+    // 재조회 자체를 건너뛴다(재조회하면 그 응답이 새 reqSeq 토큰의 "최신"이 되어 다른 방어를 무력화한다).
+    if (modelRef.current?.MinorSeq !== model.MinorSeq) return;
     loadSet(model.MinorSeq, ++reqSeq.current);
   };
 
@@ -110,13 +131,23 @@ export default function CpBoomFabPage() {
     setCreatedSerialRows(null);
     setSet(null); setSetError(null);
     setTemplate(null);
+    setTemplateError(null);
 
     if (!m) return;
     const mn = m.MinorName.replace(/-BOOM$/, '');
     setTemplateLoading(true);
     fetch(`/api/cp-boom-fab/models?model=${encodeURIComponent(mn)}`)
       .then((r) => r.json())
-      .then((j) => { if (seq === reqSeq.current && j.ok) setTemplate(j.template ?? null); })
+      .then((j) => {
+        if (seq !== reqSeq.current) return;
+        if (j.ok) setTemplate(j.template ?? null);
+        else setTemplateError(j.error ?? '승계원 조회 실패');
+      })
+      // I-4(리뷰) — 이 fetch 에 .catch 가 없어 네트워크/파싱 실패가 unhandled rejection 으로 새고,
+      // 화면은 template===null 인 채 "없음"을 표시했다. "미조회"(승계원이 실제로 없음)와
+      // "조회 실패"가 구분되지 않으면, 승계원 표시(P2 최종리뷰 §A 미이행 항목)를 검증하는 사람이
+      // "없음"을 사실로 오기록한다. 실패는 실패로 보여준다.
+      .catch(() => { if (seq === reqSeq.current) setTemplateError('승계원 조회 실패'); })
       .finally(() => { if (seq === reqSeq.current) setTemplateLoading(false); });
 
     loadSet(m.MinorSeq, seq);
@@ -147,12 +178,17 @@ export default function CpBoomFabPage() {
   // ── ① 품목 ──────────────────────────────────────────────────────────────
   const onPreviewItems = async () => {
     if (!boomCode || !modelName) return;
-    const body = await doWrite('items', { boomCode, modelName }, { dryRun: true });
-    setPreview((p) => ({ ...p, items: body }));
+    const requestModel = model; // C-2 — 요청 시점 기종(클로저). 응답 적용 전 modelRef.current 와 대조.
+    const payload = { boomCode, modelName };
+    const body = await doWrite('items', payload, { dryRun: true });
+    if (!sameModel(requestModel)) return; // 응답 도착 시점에 다른 기종으로 전환됨 — 폐기
+    setPreview((p) => ({ ...p, items: withPreviewKey(body, 'items', payload) })); // C-1 — 검증한 입력 서명을 함께 저장
   };
   const onRegisterItems = async () => {
     if (!boomCode || !modelName) return;
+    const requestModel = model;
     const body = await doWrite('items', { boomCode, modelName }, { dryRun: false });
+    if (!sameModel(requestModel)) return; // C-2 — A 기종의 등록 결과가 B 화면에 표시되는 것을 차단
     if (body.ok) {
       const rows = body.rows ?? [];
       const itemSeqs = rows.map((r) => r.ItemSeq).filter((v) => Number.isInteger(v));
@@ -163,19 +199,26 @@ export default function CpBoomFabPage() {
   const onRollbackItems = async () => {
     const itemSeqs = itemsResult?.itemSeqs ?? [];
     if (itemSeqs.length === 0) return;
+    const requestModel = model;
     const body = await doWrite('rollbackItems', { itemSeqs }, {});
+    if (!sameModel(requestModel)) return;
     if (body.ok) setItemsResult(null);
   };
 
   // ── ② 세트 ──────────────────────────────────────────────────────────────
   const onPreviewSetCreate = async (stdMap) => {
     if (!model || !stdMap) return;
-    const body = await doWrite('setCreate', { modelSeq: model.MinorSeq, boomCode, modelName, stdMap }, { dryRun: true });
-    setPreview((p) => ({ ...p, setCreate: body }));
+    const requestModel = model;
+    const payload = { modelSeq: model.MinorSeq, boomCode, modelName, stdMap };
+    const body = await doWrite('setCreate', payload, { dryRun: true });
+    if (!sameModel(requestModel)) return;
+    setPreview((p) => ({ ...p, setCreate: withPreviewKey(body, 'setCreate', payload) }));
   };
   const onRegisterSetCreate = async (stdMap) => {
     if (!model || !stdMap) return;
+    const requestModel = model;
     const body = await doWrite('setCreate', { modelSeq: model.MinorSeq, boomCode, modelName, stdMap }, { dryRun: false });
+    if (!sameModel(requestModel)) return;
     if (body.ok) {
       setPreview((p) => ({ ...p, setCreate: null }));
       reloadSet();
@@ -183,9 +226,14 @@ export default function CpBoomFabPage() {
   };
   const onSetDelete = async () => {
     if (!set?.setM) return;
+    const requestModel = model;
     const body = await doWrite('setDelete', { seq: set.setM.Seq }, {});
+    if (!sameModel(requestModel)) return;
     if (body.ok) {
-      setPreview((p) => ({ ...p, setCreate: null }));
+      // C-1b — 세트가 삭제되면 그 세트에 대해 통과했던 호기 미리보기(preview.serials)도 함께 죽는다.
+      // 재생성되는 세트는 새 Seq 를 받으므로 previewKey(입력 서명에 seq 포함) 대조만으로도 자동
+      // 무효화되지만, "세트가 없어졌다"는 사실 자체로도 명시적으로 지워 둔다(방어 중복).
+      setPreview((p) => ({ ...p, setCreate: null, serials: null }));
       reloadSet();
     }
   };
@@ -193,12 +241,17 @@ export default function CpBoomFabPage() {
   // ── ③ 호기 ──────────────────────────────────────────────────────────────
   const onPreviewSerials = async (serialFrom, serialTo) => {
     if (!set?.setM) return;
-    const body = await doWrite('serials', { seq: set.setM.Seq, serialFrom, serialTo }, { dryRun: true });
-    setPreview((p) => ({ ...p, serials: body }));
+    const requestModel = model;
+    const payload = { seq: set.setM.Seq, serialFrom, serialTo };
+    const body = await doWrite('serials', payload, { dryRun: true });
+    if (!sameModel(requestModel)) return;
+    setPreview((p) => ({ ...p, serials: withPreviewKey(body, 'serials', payload) }));
   };
   const onRegisterSerials = async (serialFrom, serialTo) => {
     if (!set?.setM) return;
+    const requestModel = model;
     const body = await doWrite('serials', { seq: set.setM.Seq, serialFrom, serialTo }, { dryRun: false });
+    if (!sameModel(requestModel)) return;
     if (body.ok) {
       setCreatedSerialRows(body.rows ?? []);
       setPreview((p) => ({ ...p, serials: null }));
@@ -206,7 +259,9 @@ export default function CpBoomFabPage() {
   };
   const onSerialsDelete = async (itemSeqs) => {
     if (!itemSeqs || itemSeqs.length === 0) return;
+    const requestModel = model;
     const body = await doWrite('serialsDelete', { itemSeqs }, {});
+    if (!sameModel(requestModel)) return;
     if (body.ok) setCreatedSerialRows(null);
   };
 
@@ -243,25 +298,33 @@ export default function CpBoomFabPage() {
 
         <ModelPane
           models={models} loading={modelsLoading} error={modelsError}
-          model={model} onSelect={onSelectModel}
+          model={model} onSelect={onSelectModel} busy={busy}
           modelName={modelName} boomCode={boomCode}
-          template={template} templateLoading={templateLoading}
+          template={template} templateLoading={templateLoading} templateError={templateError}
         />
 
+        {/* I-1(리뷰) — 각 패널에 key={기종} 을 줘 기종이 바뀌면 통째로 리마운트한다. 패널 로컬 state
+            (confirmRollback/confirmDelete 인라인 2단 확인, 원장 텍스트/stdMap, 호기 From/To 입력)가
+            기종을 넘어 살아남으면 "정말 삭제?"를 연 채 기종을 바꿨을 때 새 기종의 대상을 지우는
+            버튼이 그대로 남는다. 리마운트가 가장 단순하고 확실한 초기화다. */}
         <div className={styles.stepsLayout}>
           <ItemsPanel
+            key={model?.MinorSeq ?? 'none'}
             locked={!model} done={itemsDone}
             boomCode={boomCode} modelName={modelName}
             preview={preview.items} onPreview={onPreviewItems} onRegister={onRegisterItems} onRollback={onRollbackItems}
             registeredRows={itemsResult?.rows} writeEnabled={writeEnabled} busy={busy}
           />
           <SetPanel
+            key={model?.MinorSeq ?? 'none'}
             locked={!model || !itemsDone} modelSeq={model?.MinorSeq}
+            boomCode={boomCode} modelName={modelName}
             set={set} setLoading={setLoading} setError={setError}
             preview={preview.setCreate} onPreview={onPreviewSetCreate} onRegister={onRegisterSetCreate} onDelete={onSetDelete}
             writeEnabled={writeEnabled} busy={busy}
           />
           <SerialsPanel
+            key={model?.MinorSeq ?? 'none'}
             locked={!model || !setDone} set={set}
             preview={preview.serials} onPreview={onPreviewSerials} onRegister={onRegisterSerials} onDelete={onSerialsDelete}
             createdRows={createdSerialRows} writeEnabled={writeEnabled} busy={busy}

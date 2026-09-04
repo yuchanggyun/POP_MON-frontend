@@ -99,6 +99,7 @@
 .modelInfo { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
 .infoLabel { display: inline-block; min-width: 92px; font-weight: 600; color: #5b6577; }
 .infoValue { color: #1c2433; font-weight: 700; }
+.infoValueError { composes: infoValue; color: #a22; } /* I-4: 승계원 조회 "실패"를 "없음"과 시각적으로도 구분 */
 
 .loadingInline { display: inline-flex; align-items: center; gap: 6px; color: #1660c9; font-weight: 600; }
 
@@ -141,6 +142,6 @@
   padding: 24px 16px; color: #97a0af; min-height: 60px; text-align: center; font-weight: 500;
 }
 .error { margin: 0; padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 8px; }
-.loading { display: flex; align-items: center; gap: 10px; padding: 16px; color: #1660c9; font-weight: 600; }
+/* N-1(리뷰) — .loading 은 미사용(실제로 쓰이는 건 .loadingInline). 데드 CSS 제거. */
 .spinner { display: inline-block; width: 16px; height: 16px; border: 3px solid #d6e4f7; border-top-color: #1660c9; border-radius: 50%; animation: cbfspin 0.8s linear infinite; }
 @keyframes cbfspin { to { transform: rotate(360deg); } }
