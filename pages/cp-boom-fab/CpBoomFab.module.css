@@ -78,6 +78,8 @@
 
 /* ── 미리보기 상태 문구 ────────────────────────────────────────────────── */
 .previewOk { padding: 6px 10px; background: #e2f4e5; color: #1e7a2e; border: 1px solid #b9e0c1; border-radius: 6px; font-weight: 700; }
+/* M-1(재리뷰) — 미리보기 통과 후 입력을 바꿔 서명이 낡아진 상태를 "미실행"과 구분해 알린다. */
+.previewStale { padding: 6px 10px; background: #fff3cd; color: #8a6100; border: 1px solid #f0dfa0; border-radius: 6px; font-weight: 700; }
 
 /* ── 필드 그룹(기종 정보 / 입력폼) ─────────────────────────────────────── */
 .fieldGroup { display: flex; flex-direction: column; gap: 6px; }

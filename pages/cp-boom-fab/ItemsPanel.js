@@ -46,12 +46,22 @@ export default function ItemsPanel({
   // 다른 두 패널과 동일하게 입력 서명 대조로 통일한다.
   const previewOk = isPreviewValid(preview, 'items', { boomCode, modelName });
   const previewFailed = !!preview && preview.ok === false;
-  const canPreview = !locked && calc.ok && !busy;
+  // M-1(재리뷰)은 여기 적용하지 않는다 — 이 패널의 서명 입력({boomCode, modelName})은 오직 기종
+  // 선택으로만 바뀌고, 기종이 바뀌면 index.js:129 가 preview 를 즉시 null 로 리셋한다. 즉 "미리보기
+  // 통과 후 입력만 바뀌어 서명이 낡는" 경로 자체가 이 패널에는 없다(SetPanel의 stdMap, SerialsPanel의
+  // From/To 처럼 모델 변경과 무관하게 바뀌는 필드가 없음). 재현 불가능한 상태에 대한 분기를 넣지 않는다.
+  // M-3(재리뷰) — dry-run 도 GATE_OFF 를 그대로 통과시키지 않는다(cpBoomFabWrite.mjs:507
+  // validateSeqEntry 가 dryRun 여부와 무관하게 게이트를 먼저 본다). 게이트 OFF 상태에서 미리보기
+  // 버튼만 활성이면 누를 때마다 403 이 반복된다.
+  const canPreview = !locked && writeEnabled && calc.ok && !busy;
   const canRegister = !locked && writeEnabled && previewOk && !busy;
 
   const status = done ? '등록됨' : '미등록';
   const statusClass = done ? styles.statusRegistered : styles.statusUnregistered;
-  const rollbackTargets = (registeredRows ?? []).map((r) => r.ItemSeq).filter((v) => Number.isInteger(v));
+  // M-2(재리뷰) — 확인 문구의 건수(rollbackTargets)와 라벨이 서로 다른 소스면 일부 행에 ItemSeq 가
+  // 없을 때 어긋난다(I-5 가 지적한 괴리 유형). SerialsPanel의 deleteTargetRows 방식으로 통일한다.
+  const rollbackTargetRows = (registeredRows ?? []).filter((r) => Number.isInteger(r.ItemSeq));
+  const rollbackTargets = rollbackTargetRows.map((r) => r.ItemSeq);
 
   return (
     <div className={`${styles.stepPane} ${locked ? styles.stepPaneLocked : ''}`}>
@@ -112,7 +122,7 @@ export default function ItemsPanel({
             )}
             {confirmRollback && (
               <span className={styles.confirmInline}>
-                정말 삭제? ({rollbackTargets.length}건 — {repLabel((registeredRows ?? []).map((r) => r.ItemNo))})
+                정말 삭제? ({rollbackTargets.length}건 — {repLabel(rollbackTargetRows.map((r) => r.ItemNo))})
                 <button className={styles.dangerBtn} disabled={busy}
                   onClick={() => { setConfirmRollback(false); onRollback(); }}>예</button>
                 <button className={styles.toolBtn} onClick={() => setConfirmRollback(false)}>취소</button>

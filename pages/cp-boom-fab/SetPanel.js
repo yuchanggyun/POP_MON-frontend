@@ -73,7 +73,12 @@ export default function SetPanel({
   const currentPayload = { modelSeq, boomCode, modelName, stdMap };
   const previewOk = isPreviewValid(preview, 'setCreate', currentPayload);
   const previewFailed = !!preview && preview.ok === false;
-  const canPreview = !locked && !!stdMap && !!modelSeq && !busy;
+  // M-1(재리뷰) — 미리보기 통과 후 원장을 다시 붙여넣어 stdMap 이 바뀌면(모델 변경 없이도 가능)
+  // previewOk 만 조용히 false 가 된다. "한 번도 미리보기 안 함"과 구분되는 안내가 필요하다.
+  const previewStale = !!preview && preview.ok === true && !previewOk;
+  // M-3(재리뷰) — dry-run 도 GATE_OFF 를 그대로 통과시키지 않는다(cpBoomFabWrite.mjs:507
+  // validateSeqEntry). 게이트 OFF 상태에서 미리보기 버튼만 활성이면 누를 때마다 403 이 반복된다.
+  const canPreview = !locked && writeEnabled && !!stdMap && !!modelSeq && !busy;
   const canRegister = !locked && writeEnabled && previewOk && !busy;
 
   const setRowCount = set?.rows?.length ?? 0;
@@ -120,6 +125,9 @@ export default function SetPanel({
               <div className={styles.error}>미리보기 실패: {preview.message ?? preview.error ?? preview.code}</div>
             )}
             {previewOk && <div className={styles.previewOk}>미리보기 통과 — 등록 가능</div>}
+            {previewStale && (
+              <div className={styles.previewStale}>입력이 변경되었습니다 — 미리보기를 다시 실행하세요</div>
+            )}
 
             <div className={styles.resultTitle}>현재 세트{setLoading ? ' (조회 중…)' : ''}</div>
             {setError && <div className={styles.error}>{setError}</div>}

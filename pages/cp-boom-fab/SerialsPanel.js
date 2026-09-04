@@ -6,9 +6,13 @@
 import { useState } from 'react';
 import styles from './CpBoomFab.module.css';
 import { isPreviewValid } from '../../lib/cpBoomFabPreview.mjs';
+// NI-1(재리뷰) — 생성 상한(1회 최대 8호기)을 삭제 상한(64건)에서 역산하는 판정을 순수 함수로
+// 분리해 node --test 로 덮는다(cpBoomFabSerialsCap.test.mjs). 여기서는 그 결과만 소비한다.
+import {
+  SERIALS_DELETE_MAX, SERIALS_MAX_UNITS, serialsUnitCount, isOverSerialsCreateCap,
+} from '../../lib/cpBoomFabSerialsCap.mjs';
 
 const SERIAL_RE = /^\d{4}$/;
-const SERIALS_DELETE_MAX = 64; // I-3(리뷰) — validateSerialsDeletePayload(cpBoomFabApi.mjs:249)의 1~64건 상한과 동기
 
 /** I-5(리뷰) — 확인 문구에 쓸 "선두 3 + 외 n건" 대표 라벨. rows 가 3건 이하면 전부 나열한다. */
 function repLabel(labels) {
@@ -27,13 +31,22 @@ export default function SerialsPanel({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const validRange = SERIAL_RE.test(serialFrom) && SERIAL_RE.test(serialTo);
+  // NI-1(재리뷰) — from>to 역전 범위는 unitCount 가 0 이하가 되어 이 상한 계산에서 걸리지 않는다
+  // (범위 순서 자체를 막는 검증은 N-2 로 별도 보류돼 있다 — 여기서는 상한 초과만 차단한다).
+  const unitCount = serialsUnitCount(serialFrom, serialTo);
+  const overCreateCap = isOverSerialsCreateCap(serialFrom, serialTo);
   // C-1a(리뷰, 가장 위험한 경우) — 미리보기 통과 후 From/To 를 바꿔도 previewOk 가 true 로 남으면
   // "지금" 입력이 아닌 옛 범위로 검증됐던 미리보기가 새 범위의 실쓰기를 승인해 버린다. seq(=현재
   // 세트)까지 포함해 서명을 대조하므로 세트가 삭제·재생성돼도(C-1b) 자동으로 무효가 된다.
   const previewOk = isPreviewValid(preview, 'serials', { seq: set?.setM?.Seq, serialFrom, serialTo });
   const previewFailed = !!preview && preview.ok === false;
-  const canPreview = !locked && validRange && !!set?.setM && !busy;
-  const canRegister = !locked && writeEnabled && previewOk && !busy;
+  // M-1(재리뷰) — 미리보기를 통과했던 입력을 바꿔 서명이 낡아진 상태("한 번도 미리보기 안 함"과는
+  // 달리, 등록이 재실행을 기다리는 중임을 알려야 한다).
+  const previewStale = !!preview && preview.ok === true && !previewOk;
+  // M-3(재리뷰) — dry-run 도 GATE_OFF 를 그대로 통과시키지 않는다(cpBoomFabWrite.mjs:507
+  // validateSeqEntry). 게이트 OFF 상태에서 미리보기 버튼만 활성이면 누를 때마다 403 이 반복된다.
+  const canPreview = !locked && writeEnabled && validRange && !!set?.setM && !busy && !overCreateCap;
+  const canRegister = !locked && writeEnabled && previewOk && !busy && !overCreateCap;
 
   const done = Array.isArray(createdRows) && createdRows.length > 0;
   const status = done ? '등록됨' : '미등록';
@@ -84,6 +97,14 @@ export default function SerialsPanel({
               </div>
             </div>
             {!validRange && (serialFrom || serialTo) && <div className={styles.error}>호기는 4자리 숫자로 입력하세요</div>}
+            {validRange && overCreateCap && (
+              // NI-1(재리뷰) — 삭제 상한(64건=8호기)을 넘는 등록을 애초에 막는다. 초과분은 이 화면
+              // 안에서 되돌릴(부분 삭제) 방법이 없기 때문.
+              <div className={styles.error}>
+                {unitCount}호기 요청 — 한 번에 최대 {SERIALS_MAX_UNITS}호기(삭제 상한 {SERIALS_DELETE_MAX}건과 동일 기준)까지만
+                등록할 수 있습니다. 범위를 좁혀 나눠서 등록하세요.
+              </div>
+            )}
             {!set?.setM && <div className={styles.empty}>세트가 등록되어 있어야 호기를 생성할 수 있습니다</div>}
 
             {previewFailed && (
@@ -91,6 +112,9 @@ export default function SerialsPanel({
             )}
             {previewOk && (
               <div className={styles.previewOk}>미리보기 통과({(preview.rows ?? []).length}행) — 등록 가능</div>
+            )}
+            {previewStale && (
+              <div className={styles.previewStale}>입력이 변경되었습니다 — 미리보기를 다시 실행하세요</div>
             )}
 
             {done && (
