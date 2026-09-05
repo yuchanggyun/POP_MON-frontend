@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import TodayMonitor from './Todaymonitor';
-import LiveMonitor from './LiveMonitor';
+import LiveMonitor from './Livemonitor';
 import FeMonitor from './todayfe';
 
 const SWITCH_INTERVAL = 10_000; // 10초
