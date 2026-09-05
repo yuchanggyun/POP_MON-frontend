@@ -2,10 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { MENU_GROUPS } from './menu';
 
 describe('MENU_GROUPS', () => {
-  it('총 링크 65개', () => {
+  it('총 링크 70개', () => {
     const total = MENU_GROUPS.reduce((n, g) => n + g.links.length, 0);
-    // 50 + PD 15. PD 는 16화면을 구현했지만 2003393 은 정본이 ERP 웹(:3000)이라 메뉴에서 뺐다.
-    expect(total).toBe(65);
+    // 50 + PD 15 + 공정실적등록 라인 전용 5. PD 는 16화면을 구현했지만 2003393 은 정본이 ERP 웹(:3000)이라 메뉴에서 뺐다.
+    expect(total).toBe(70);
+  });
+  it('공정실적등록 라인 전용 5링크가 POP 실적·발주에 있다', () => {
+    const g = MENU_GROUPS.find((x) => x.fn === 'POP 실적·발주');
+    const paths = g?.links.map((l) => l.path) ?? [];
+    for (const k of ['fe', 'cp-assy', 'cp-fab', 'rd', 'at']) expect(paths).toContain(`/pop/work-entry/${k}`);
   });
 
   /* 중복 구현 정리(2026-07-29) 고정 — 다시 추가되면 두 앱이 같은 SP 를 각자 부르는 상태로 되돌아간다. */

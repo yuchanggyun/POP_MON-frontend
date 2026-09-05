@@ -50,6 +50,11 @@ export const MENU_GROUPS: MenuGroup[] = [
   ]},
   { fn: 'POP 실적·발주', links: [
     { label: '공정실적등록(N)', path: '/pop/work-entry' },
+    { label: '공정실적등록 · FE', path: '/pop/work-entry/fe' },
+    { label: '공정실적등록 · CP 조립', path: '/pop/work-entry/cp-assy' },
+    { label: '공정실적등록 · CP 제관', path: '/pop/work-entry/cp-fab' },
+    { label: '공정실적등록 · RD 조립', path: '/pop/work-entry/rd' },
+    { label: '공정실적등록 · AT', path: '/pop/work-entry/at' },
     { label: '발주등록', path: '/pop/order-entry' },
     { label: '가상지시 실적등록', path: '/pop/virt-work-entry' },
     { label: '가상지시 계획연결(관리자)', path: '/pop/virt-plan-link' },
