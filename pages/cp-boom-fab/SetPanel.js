@@ -4,7 +4,7 @@
 // 운영자에게 친화적이지 않았다). 아래 parseStdLedger 는 그 옛 경로의 파서로, 화면에서는 더 쓰지 않는다.
 import { useEffect, useState } from 'react';
 import styles from './CpBoomFab.module.css';
-import { STD_KEYS_NEW } from '../../lib/cpBoomRules.mjs';
+import { STD_KEYS_NEW, SET_ORDER } from '../../lib/cpBoomRules.mjs';
 import { isPreviewValid } from '../../lib/cpBoomFabPreview.mjs';
 
 /** I-5(리뷰) — 확인 문구에 쓸 "선두 3 + 외 n건" 대표 라벨. rows 가 3건 이하면 전부 나열한다. */
@@ -91,9 +91,9 @@ export default function SetPanel({
   const canRegister = !locked && writeEnabled && previewOk && !busy;
 
   const setRowCount = set?.rows?.length ?? 0;
-  const status = set?.setM ? (setRowCount === 8 ? '등록됨' : '부분') : '미등록';
+  const status = set?.setM ? (setRowCount === SET_ORDER.length ? '등록됨' : '부분') : '미등록';
   const statusClass = set?.setM
-    ? (setRowCount === 8 ? styles.statusRegistered : styles.statusPartial)
+    ? (setRowCount === SET_ORDER.length ? styles.statusRegistered : styles.statusPartial)
     : styles.statusUnregistered;
 
   return (
