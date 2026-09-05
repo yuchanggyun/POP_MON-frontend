@@ -321,17 +321,19 @@ export default function CpBoomFabPage() {
         {/* I-1(리뷰) — 각 패널에 key={기종} 을 줘 기종이 바뀌면 통째로 리마운트한다. 패널 로컬 state
             (confirmRollback/confirmDelete 인라인 2단 확인, 원장 텍스트/stdMap, 호기 From/To 입력)가
             기종을 넘어 살아남으면 "정말 삭제?"를 연 채 기종을 바꿨을 때 새 기종의 대상을 지우는
-            버튼이 그대로 남는다. 리마운트가 가장 단순하고 확실한 초기화다. */}
+            버튼이 그대로 남는다. 리마운트가 가장 단순하고 확실한 초기화다.
+            ⚠ key 는 패널마다 고유해야 한다 — 세 형제가 같은 key(`MinorSeq`)를 쓰면 React 가 기종 변경 시
+            옛 요소를 지우지 못해 "잠긴 ①·② 패널"이 DOM 에 한 벌 더 남는다(2026-09-05 .193 실증). */}
         <div className={styles.stepsLayout}>
           <ItemsPanel
-            key={model?.MinorSeq ?? 'none'}
+            key={`items-${model?.MinorSeq ?? 'none'}`}
             locked={!model} done={itemsDone}
             boomCode={boomCode} modelName={modelName} modelSeq={model?.MinorSeq}
             preview={preview.items} onPreview={onPreviewItems} onRegister={onRegisterItems} onRollback={onRollbackItems}
             registeredRows={itemsResult?.rows} writeEnabled={writeEnabled} busy={busy}
           />
           <SetPanel
-            key={model?.MinorSeq ?? 'none'}
+            key={`set-${model?.MinorSeq ?? 'none'}`}
             locked={!model || !itemsDone} modelSeq={model?.MinorSeq}
             boomCode={boomCode} modelName={modelName}
             set={set} setLoading={setLoading} setError={setError}
@@ -339,7 +341,7 @@ export default function CpBoomFabPage() {
             writeEnabled={writeEnabled} busy={busy}
           />
           <SerialsPanel
-            key={model?.MinorSeq ?? 'none'}
+            key={`serials-${model?.MinorSeq ?? 'none'}`}
             locked={!model || !setDone} set={set}
             preview={preview.serials} onPreview={onPreviewSerials} onRegister={onRegisterSerials} onDelete={onSerialsDelete}
             createdRows={createdSerialRows} writeEnabled={writeEnabled} busy={busy}
