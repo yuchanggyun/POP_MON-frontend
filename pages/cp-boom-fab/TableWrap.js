@@ -32,7 +32,7 @@ export default function TableWrap({ children, label = '표' }) {
   return (
     <div className={styles.tableWrapOuter}>
       {overflowX && <span className={styles.scrollHint} aria-hidden="true">가로 스크롤 →</span>}
-      <div ref={ref} className={styles.tableWrap} role="region" tabIndex={overflowX || overflowY ? 0 : -1}
+      <div ref={ref} className={`${styles.tableWrap} ${overflowY ? styles.tableWrapScrollY : ''}`} role="region" tabIndex={overflowX || overflowY ? 0 : -1}
         aria-label={overflowX && overflowY ? `${label} (가로·세로 스크롤 가능)` : (overflowX ? `${label} (가로 스크롤 가능)` : (overflowY ? `${label} (세로 스크롤 가능)` : label))}>
         {children}
       </div>

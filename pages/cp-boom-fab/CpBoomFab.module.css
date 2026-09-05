@@ -48,9 +48,9 @@
 .faultText { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: inherit; max-height: 7.5em; overflow-y: auto; border-left: 2px solid rgba(170, 34, 34, 0.25); padding-left: 8px; }
 
 /* ── 3단계 위저드 레이아웃 ─────────────────────────────────────────────── */
-/* ①·② 나란히(각 ≥ 660px 확보), ③ 전폭 하단(.stepPaneWide). 1행은 남은 높이를 차지하고 각 패널 본문이
-   스크롤한다. ③ 결과 표(최대 63행)는 max-height 로 1행을 밀어내지 않게 한다. */
-/* 1행 최소 높이 160px — 배너가 길어도 ①② 가 0px 로 눌리지 않는다(넘치면 .shell 이 스크롤). */
+/* ①·② 나란히(각 ≥ 660px 확보), ③ 전폭 하단(.stepPaneWide). 그리드는 내용 높이(round6 I-1)이고 페이지 스크롤은
+   .shell 하나가 한다. 표 높이 상한은 .tableWrap(46vh / 1열 420px) 이 잡는다. 1행 최소 160px 은 배너 등이 길어도
+   빈 패널이 납작해지지 않게 하는 하한이다. */
 /* round4 M-1: 1행을 auto 로 — 잠긴 패널(200px)일 때 ③ 가 바로 밑에 붙는다(1fr 이면 셀이 뷰포트만큼 커져
    398px 구멍). 등록 상태에서도 표 상한은 .tableWrap(46vh) 이 잡고, 남는 높이는 그리드 아래로 간다. */
 .stepsLayout {
@@ -71,6 +71,8 @@
   /* .tableWrap 60vh 오버라이드는 파일 끝(기본 46vh 선언 뒤)에 둔다 — 여기 두면 뒤의 기본 선언에 덮인다(실측 414px). */
 }
 
+/* ⚠ min-height:0 + overflow:hidden — 이 패널이 높이 제약(고정 높이 그리드 행·flex:1 컨테이너) 아래 놓이면 본문을
+   조용히 잘라 버튼이 사라진다(round6 I-1 실사고). 그리드는 내용 높이를 유지해야 한다(.stepsLayout flex:0 0 auto). */
 .stepPane {
   background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; display: flex; flex-direction: column;
   min-height: 0; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 30, 60, 0.05);
@@ -175,7 +177,7 @@
 .loadingInline { display: inline-flex; align-items: center; gap: 6px; color: #1660c9; font-weight: 600; }
 
 .resultBlock { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px dashed #e1e5ec; }
-.resultTitle { font-weight: 700; color: #1c2433; margin-bottom: -6px; } /* round6 M: 제목~표 간격(띠 14px 포함) 축소 */
+.resultTitle { font-weight: 700; color: #1c2433; }
 .titleNote { font-weight: 600; color: #5b6577; font-size: 11px; margin-left: 4px; } /* I-4: 표 출처 명시 */
 
 /* ── 기종 선택 행(M-4: .filterBar 를 인라인 스타일로 무효화하던 것을 전용 클래스로) ── */
@@ -204,10 +206,11 @@
    먼저 줄어들고(min 120px) 남는 내용은 stepBody 가 스크롤한다. 가로 넘침은 JS 실측 라벨(.scrollHint)로 알린다 —
    배경 그라디언트 힌트는 th·짝수행 불투명 배경에 가려 작동하지 않았다. */
 /* round3 I-2 / round4 M-4: 라벨 전용 띠 18px 은 항상 확보(넘칠 때만 붙이면 18px 점프 + 세로 스크롤바와 되먹임 진동).
-   round6 M: scrollbar-gutter 복원 — 실스크롤바 환경(윈도우 데스크톱)에서 세로 스크롤바 15px 이 clientWidth 를 먹어
-   가짜 "가로 스크롤 →" 가 떴다. 상시 홈 9~15px 은 감수한다(정확성 > 여백). */
-.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; padding-top: 14px; }
-.tableWrap { overflow: auto; scrollbar-gutter: stable; flex: 0 1 auto; min-height: 120px; max-height: 46vh; max-width: 100%; }
+   round7 M-1: scrollbar-gutter 는 세로 넘침일 때만(.tableWrapScrollY, TableWrap.js 가 overflowY 로 부착) — 상시 부착은
+   파괴 버튼 우측 정렬을 15px 어긋나게 했다. 세로 스크롤바가 clientWidth 를 먹어 가짜 가로 라벨이 뜨는 경우만 막는다. */
+.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; padding-top: 14px; margin-top: -6px; } /* round7 M-2: 간격 축소는 표 쪽에(제목 다음이 오류상자일 때 2~4px 로 붙지 않게) */
+.tableWrap { overflow: auto; flex: 0 1 auto; min-height: 120px; max-height: 46vh; max-width: 100%; }
+.tableWrapScrollY { scrollbar-gutter: stable; }
 .scrollHint {
   position: absolute; top: 0; right: 6px; z-index: 2; padding: 0;
   color: #4b5566; font-size: 11px; font-weight: 700; pointer-events: none;
