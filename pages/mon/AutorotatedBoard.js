@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import TodayMonitor from './TodayMonitor';
+import TodayMonitor from './Todaymonitor';
 import LiveMonitor from './LiveMonitor';
 import FeMonitor from './todayfe';
 
