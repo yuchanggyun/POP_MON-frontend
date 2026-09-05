@@ -1,6 +1,8 @@
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { POP_LINE_KEYS } from '../../pop-work-entry.sp.util';
+import type { PopLineKey } from '../../pop-work-entry.sp.util';
 
 /** GET /zones — evdm_SPDPOPDailyWorkProcLocAllQuery */
 export class PopZonesQueryDto {
@@ -15,6 +17,14 @@ export class PopZonesQueryDto {
   @Type(() => Number)
   @IsInt()
   shopCode?: number;
+
+  @ApiPropertyOptional({
+    description: '라인 전용 페이지 키 (fe|cp-assy|cp-fab|rd|at). 지정 시 factUnit 무시',
+    enum: ['fe', 'cp-assy', 'cp-fab', 'rd', 'at'],
+  })
+  @IsOptional()
+  @IsIn(POP_LINE_KEYS as readonly string[])
+  line?: PopLineKey;
 }
 
 /** GET /workers — evdm_SPDPOPDailyWorkInit 2번째 결과셋 */
@@ -32,6 +42,14 @@ export class PopWorkersQueryDto {
   @Type(() => Number)
   @IsInt()
   userSeq?: number;
+
+  @ApiPropertyOptional({
+    description: '라인 전용 페이지 키 (fe|cp-assy|cp-fab|rd|at). 지정 시 factUnit 무시',
+    enum: ['fe', 'cp-assy', 'cp-fab', 'rd', 'at'],
+  })
+  @IsOptional()
+  @IsIn(POP_LINE_KEYS as readonly string[])
+  line?: PopLineKey;
 }
 
 /** GET /plans — evdm_SPDPOPDailyWorkModelSerialQuery */

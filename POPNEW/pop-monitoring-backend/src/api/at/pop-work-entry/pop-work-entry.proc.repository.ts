@@ -8,6 +8,7 @@ import {
   POP_WORK_ENTRY_PGM_SEQ,
   POP_WORK_ENTRY_DEFAULT_FACT_UNIT,
   POP_PRODUCTION_DEPTS,
+  resolvePopLine,
   PopWorkEntryWhitelistedSp,
   assertPopSpWhitelisted,
   buildPopEnvelope,
@@ -113,10 +114,37 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
   }
 
   async fetchZones(query: PopZonesQueryDto): Promise<PopWorkEntryZoneRow[]> {
+    const line = resolvePopLine(query.line);
+    const factUnit = line ? line.factUnit : (query.factUnit ?? DEFAULT_FACT_UNIT);
+    if (line?.zoneSource === 'location') {
+      return this.fetchZonesFromLocation(factUnit);
+    }
     const result = await this.execSp('evdm_SPDPOPDailyWorkProcLocAllQuery', {
-      FactUnit: query.factUnit ?? DEFAULT_FACT_UNIT,
+      FactUnit: factUnit,
       ShopCode: query.shopCode ?? 0,
     });
+    return (result.recordset ?? []) as PopWorkEntryZoneRow[];
+  }
+
+  /**
+   * 구역 — 위치 테이블 직접 조회 (단말 매핑 2000301 미등록 라인, 현재 RD).
+   * 행 모양은 SP 결과와 동일하게 맞춘다(ShopCode=0, Shop='').
+   * Location.BizUnit ≠ FactUnit 이므로 _TDAFactUnit.BizUnit 으로 잇는다.
+   */
+  private async fetchZonesFromLocation(
+    factUnit: number,
+  ): Promise<PopWorkEntryZoneRow[]> {
+    const request = this.mssql.request();
+    request.input('factUnit', sql.Int, factUnit);
+    const result = await request.query(`
+      SELECT F.FactUnit, F.FactUnitName,
+             0 AS ShopCode, N'' AS Shop,
+             L.ProcLocSeq, L.ProcLocName
+      FROM EVDM_TPDPOPLocation L
+      JOIN _TDAFactUnit F ON F.CompanySeq = L.CompanySeq AND F.BizUnit = L.BizUnit
+      WHERE L.CompanySeq = 1 AND F.FactUnit = @factUnit
+      ORDER BY L.ProcLocSeq
+    `);
     return (result.recordset ?? []) as PopWorkEntryZoneRow[];
   }
 
@@ -128,8 +156,9 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
   async fetchWorkers(
     query: PopWorkersQueryDto,
   ): Promise<{ DeptSeq: number; EmpSeq: number; EmpName: string }[]> {
+    const line = resolvePopLine(query.line);
     const factUnit = query.factUnit ?? DEFAULT_FACT_UNIT;
-    const depts = POP_PRODUCTION_DEPTS[factUnit] ?? [];
+    const depts = line ? line.depts : (POP_PRODUCTION_DEPTS[factUnit] ?? []);
     if (depts.length === 0) return [];
     // depts는 서버측 상수(숫자)만 — SQL 인라인 안전
     const deptList = depts.join(', ');
