@@ -121,8 +121,6 @@ export default function SerialsPanel({
                 등록할 수 있습니다. 범위를 좁혀 나눠서 등록하세요.
               </div>
             )}
-            {!set?.setM && <div className={styles.empty}>세트가 등록되어 있어야 호기를 생성할 수 있습니다</div>}
-
             {previewFailed && (
               <div className={styles.error}>미리보기 실패: {preview.message ?? preview.error ?? preview.code}</div>
             )}
@@ -139,6 +137,19 @@ export default function SerialsPanel({
                   생성된 호기 품번({createdRows.length}행)
                   <span className={styles.titleNote}>(서버 등록 결과 · 이 세션 한정)</span>
                 </div>
+                {/* round5 I-3: 오류 문장은 .tableGroup(max-content) 밖에 — 안에 두면 그룹이 전폭으로 부풀어 삭제 버튼이 표에서 떨어진다. */}
+                {itemSeqsMismatch && (
+                  <div className={styles.error}>
+                    표시된 {createdRows.length}행 중 삭제 가능 대상은 {itemSeqs.length}건뿐입니다(ItemSeq 없는 행 존재) —
+                    괴리가 있어 삭제를 막습니다. 데이터를 확인하세요.
+                  </div>
+                )}
+                {!itemSeqsMismatch && overDeleteCap && (
+                  <div className={styles.error}>
+                    삭제 대상이 {itemSeqs.length}건입니다 — 한 번에 {SERIALS_DELETE_MAX}건까지만 삭제할 수 있습니다.
+                    나눠서 삭제하세요.
+                  </div>
+                )}
                 <div className={styles.tableGroup}>
                 <TableWrap label="생성된 호기 표">
                   <table className={styles.grid}>
@@ -155,18 +166,6 @@ export default function SerialsPanel({
                     </tbody>
                   </table>
                 </TableWrap>
-                {itemSeqsMismatch && (
-                  <div className={styles.error}>
-                    표시된 {createdRows.length}행 중 삭제 가능 대상은 {itemSeqs.length}건뿐입니다(ItemSeq 없는 행 존재) —
-                    괴리가 있어 삭제를 막습니다. 데이터를 확인하세요.
-                  </div>
-                )}
-                {!itemSeqsMismatch && overDeleteCap && (
-                  <div className={styles.error}>
-                    삭제 대상이 {itemSeqs.length}건입니다 — 한 번에 {SERIALS_DELETE_MAX}건까지만 삭제할 수 있습니다.
-                    나눠서 삭제하세요.
-                  </div>
-                )}
                 <div className={styles.resultActions}>
                   {!confirmDelete && (
                     <button className={styles.dangerBtn} disabled={!canDelete}

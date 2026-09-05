@@ -8,8 +8,8 @@
    → ①·② 2열 + ③ 전폭 하단. 1400 이하 1열. 표는 .tableWrap 이 가로 스크롤과 잘림 힌트를 담당한다. */
 
 /* ── 페이지 셸 ─────────────────────────────────────────────────────────── */
-/* 기준선(BomHubMgmt .shell{height:100vh;overflow:hidden})과 동일 — 패널 본문(.stepBody)이 실제 스크롤
-   컨테이너가 되어야 표 머리글 sticky 가 살아난다(I-3). 1400 이하 1열 모드는 페이지 스크롤로 되돌린다. */
+/* 기준선(BomHubMgmt .shell{height:100vh})과 같은 높이 고정 — 2열 모드에서 남는 높이를 그리드가 받고 표(.tableWrap)가
+   스스로 스크롤한다(머리글 sticky 의 기준 조상은 .tableWrap, round2 I-2new). 1400 이하 1열 모드는 페이지 스크롤. */
 /* overflow-y:auto — 배너가 길어져 그리드가 최소 높이에 닿으면 잘리는 대신 페이지가 스크롤한다(round2 I-1new 최후 안전망). */
 .shell {
   display: flex; flex-direction: column; height: 100vh; padding: 14px 16px; gap: 10px;
@@ -19,8 +19,10 @@
 .pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 0; flex: none; flex-wrap: wrap; }
 .pageHeaderLeft { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex-wrap: wrap; }
 .pageTitle { margin: 0; font-size: 19px; font-weight: 800; color: #151b26; letter-spacing: -0.2px; white-space: nowrap; }
-.pageTitle .pageSubtitle { margin-left: 6px; font-size: 12px; font-weight: 600; color: #8a93a3; }
-.pageBreadcrumb { font-size: 12px; color: #64707f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* round5 I-1/M: 보조 텍스트 대비 — 기준선(BomHubMgmt #8a93a3/#64707f/#97a0af)은 #eef1f6·흰색 위 2.7~4.45:1 로 AA 미달.
+   이 화면은 #5b6577(흰색 5.9:1 · #eef1f6 5.1:1)로 올린다. 기준선 화면군 일괄 상향은 별도 과제(이 파일은 선행 적용). */
+.pageTitle .pageSubtitle { margin-left: 6px; font-size: 12px; font-weight: 600; color: #5b6577; }
+.pageBreadcrumb { font-size: 12px; color: #5b6577; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pageBreadcrumb b { color: #1660c9; font-weight: 700; }
 .pageHeaderRight { display: flex; align-items: center; gap: 8px; flex: none; }
 
@@ -164,13 +166,13 @@
 .infoLabel { font-weight: 600; color: #5b6577; white-space: nowrap; }
 .infoValue { color: #1c2433; font-weight: 700; }
 .infoValueError { composes: infoValue; color: #a22; } /* I-4: 승계원 조회 "실패"를 "없음"과 시각적으로도 구분 */
-.infoValueEmpty { composes: infoValue; color: #6b7686; font-weight: 600; } /* M-2: 부재값은 실제 값과 구분 */
+.infoValueEmpty { composes: infoValue; color: #5b6577; font-weight: 600; } /* M-2: 부재값은 실제 값과 구분 */
 
 .loadingInline { display: inline-flex; align-items: center; gap: 6px; color: #1660c9; font-weight: 600; }
 
 .resultBlock { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px dashed #e1e5ec; }
 .resultTitle { font-weight: 700; color: #1c2433; }
-.titleNote { font-weight: 600; color: #6f7889; font-size: 11px; margin-left: 4px; } /* I-4: 표 출처 명시 */
+.titleNote { font-weight: 600; color: #5b6577; font-size: 11px; margin-left: 4px; } /* I-4: 표 출처 명시 */
 
 /* ── 기종 선택 행(M-4: .filterBar 를 인라인 스타일로 무효화하던 것을 전용 클래스로) ── */
 .modelSelectRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -198,9 +200,9 @@
    먼저 줄어들고(min 120px) 남는 내용은 stepBody 가 스크롤한다. 가로 넘침은 JS 실측 라벨(.scrollHint)로 알린다 —
    배경 그라디언트 힌트는 th·짝수행 불투명 배경에 가려 작동하지 않았다. */
 /* round3 I-2 / round4 M-4: 라벨 전용 띠 18px 은 항상 확보(넘칠 때만 붙이면 18px 점프 + 세로 스크롤바와 되먹임 진동).
-   scrollbar-gutter 로 스크롤바 등장이 clientWidth 를 흔들지 않게 한다. */
-.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; padding-top: 18px; }
-.tableWrap { overflow: auto; scrollbar-gutter: stable; flex: 0 1 auto; min-height: 120px; max-height: 46vh; max-width: 100%; }
+   (round5 M: scrollbar-gutter 는 상시 빈 홈 9~15px 을 만들어 제거 — 띠가 상시라 높이 되먹임 경로가 없다.) */
+.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; padding-top: 16px; }
+.tableWrap { overflow: auto; flex: 0 1 auto; min-height: 120px; max-height: 46vh; max-width: 100%; }
 .scrollHint {
   position: absolute; top: 0; right: 6px; z-index: 2; padding: 0;
   color: #4b5566; font-size: 11px; font-weight: 700; pointer-events: none;
@@ -226,7 +228,7 @@
 /* ── 상태 표시(빈 상태/로딩/에러) ──────────────────────────────────────── */
 .empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  padding: 24px 16px; color: #97a0af; min-height: 60px; text-align: center; font-weight: 500;
+  padding: 24px 16px; color: #5b6577 /* round5 I-1: #97a0af 는 2.64:1 */; min-height: 60px; text-align: center; font-weight: 500;
 }
 .error { margin: 0; padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 8px; }
 /* N-1(리뷰) — .loading 은 미사용(실제로 쓰이는 건 .loadingInline). 데드 CSS 제거. */

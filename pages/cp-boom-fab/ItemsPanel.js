@@ -127,6 +127,13 @@ export default function ItemsPanel({
               // I-6(리뷰) — 세트는 있는데 이 세션의 등록 결과 복원이 실패한 상태. 머리글만 남은 빈 표 대신 사유를 적는다.
               <div className={styles.hint}>이 세션에서 등록한 내역이 없습니다 — 세트가 존재하므로 품목은 이미 등록된 상태입니다(ItemSeq 복원 실패). 원복은 이 화면에서 할 수 없습니다.</div>
             )}
+            {mismatch && (
+              // I-5new(round5 I-3: 그룹 밖 — 긴 문장이 max-content 그룹을 전폭으로 부풀려 버튼이 표에서 떨어진다) — 표는 계산 9행, 원복 대상은 서버가 돌려준 ItemSeq 만. 괴리를 숨기지 않는다.
+              <div className={styles.error}>
+                계산 {rows.length}행 중 {matched}행만 서버 ItemSeq 와 매칭됐습니다(원복 대상 {rollbackTargets.length}건).
+                나머지 {rows.length - matched}행('—')은 이 화면에서 원복할 수 없습니다 — 데이터를 확인하세요.
+              </div>
+            )}
             <div className={styles.tableGroup}>
             <TableWrap label="등록 품목 표">
               <table className={styles.grid}>
@@ -143,13 +150,6 @@ export default function ItemsPanel({
                 </tbody>
               </table>
             </TableWrap>
-            {mismatch && (
-              // I-5new — 표는 계산 9행, 원복 대상은 서버가 돌려준 ItemSeq 만. 괴리를 숨기지 않는다.
-              <div className={styles.error}>
-                계산 {rows.length}행 중 {matched}행만 서버 ItemSeq 와 매칭됐습니다(원복 대상 {rollbackTargets.length}건).
-                나머지 {rows.length - matched}행('—')은 이 화면에서 원복할 수 없습니다 — 데이터를 확인하세요.
-              </div>
-            )}
             {done && hasSeqRows && (
               // round4 I-3: 파괴 버튼은 자기 표의 우측 끝에(.tableGroup) — 패널 전폭 우측 정렬이면 1400 에서 672px 이탈.
               <div className={styles.resultActions}>

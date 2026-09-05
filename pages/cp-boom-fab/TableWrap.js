@@ -9,11 +9,16 @@ import styles from './CpBoomFab.module.css';
 export default function TableWrap({ children, label = '표' }) {
   const ref = useRef(null);
   const [overflowX, setOverflowX] = useState(false);
+  const [overflowY, setOverflowY] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    const measure = () => setOverflowX(el.scrollWidth > el.clientWidth + 1);
+    // round5 I-2: 세로만 넘치는 표(63행 ③)에도 키보드 경로가 있어야 한다 — 두 축을 잰다.
+    const measure = () => {
+      setOverflowX(el.scrollWidth > el.clientWidth + 1);
+      setOverflowY(el.scrollHeight > el.clientHeight + 1);
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
     // el 과 안의 table 을 관측 — 표 내용 교체(행·열 변화)는 table 크기 변화로 잡힌다.
@@ -27,8 +32,8 @@ export default function TableWrap({ children, label = '표' }) {
   return (
     <div className={styles.tableWrapOuter}>
       {overflowX && <span className={styles.scrollHint} aria-hidden="true">가로 스크롤 →</span>}
-      <div ref={ref} className={styles.tableWrap} role="region" tabIndex={overflowX ? 0 : -1}
-        aria-label={overflowX ? `${label} (가로 스크롤 가능)` : label}>
+      <div ref={ref} className={styles.tableWrap} role="region" tabIndex={overflowX || overflowY ? 0 : -1}
+        aria-label={overflowX ? `${label} (가로 스크롤 가능)` : (overflowY ? `${label} (스크롤 가능)` : label)}>
         {children}
       </div>
     </div>
