@@ -5,6 +5,8 @@ export interface SessionPayload {
   userName: string;
   userType: string | null;
   empSeq: number;
+  /** 라인 전용 페이지 자동 단말세션 — 라인 키(fe|cp-assy|cp-fab|rd|at). 일반 로그인 세션에는 없다. */
+  kiosk?: string;
 }
 
 const enc = new TextEncoder();
