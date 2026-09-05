@@ -44,7 +44,10 @@ export default function ItemsPanel({
   // 대해" 통과했는지를 봐야 한다. 이 화면에서 boomCode/modelName 은 기종 선택으로만 바뀌고 기종이
   // 바뀌면 패널이 통째로 리마운트되므로(index.js key) 실질 위험은 낮지만, 판정 로직 자체는
   // 다른 두 패널과 동일하게 입력 서명 대조로 통일한다.
-  const previewOk = isPreviewValid(preview, 'items', { boomCode, modelName });
+  // ⚠ 여기 인자는 index.js 의 onPreviewItems 가 doWrite 로 보내는 payload 와 **정확히 같아야** 한다.
+  //   서명이 한 키라도 어긋나면 dry-run 이 OK 여도 등록 버튼이 영구 비활성이 된다(실사고 2026-09-05:
+  //   payload 에 modelSeq 를 추가하면서 이 대조를 안 고쳐 화면이 잠겼다).
+  const previewOk = isPreviewValid(preview, 'items', { boomCode, modelName, modelSeq });
   const previewFailed = !!preview && preview.ok === false;
   // M-1(재리뷰)은 여기 적용하지 않는다 — 이 패널의 서명 입력({boomCode, modelName})은 오직 기종
   // 선택으로만 바뀌고, 기종이 바뀌면 index.js:129 가 preview 를 즉시 null 로 리셋한다. 즉 "미리보기
