@@ -5,6 +5,7 @@
 // 별도로 안전 파싱한다. 알려진 키만 한국어 라벨로 치환한다(디자인 리뷰 M-1).
 import { useState } from 'react';
 import styles from './CpBoomFab.module.css';
+import TableWrap from './TableWrap';
 import { isPreviewValid } from '../../lib/cpBoomFabPreview.mjs';
 // NI-1(재리뷰) — 생성 상한(세트 행수에서 계산, 현재 7호기)을 삭제 상한(64건)에서 역산하는 판정을 순수
 // 함수로 분리해 node --test 로 덮는다(cpBoomFabSerialsCap.test.mjs). 여기서는 그 결과만 소비한다.
@@ -56,6 +57,8 @@ export default function SerialsPanel({
   const cols = done ? Object.keys(createdRows[0]) : [];
   // I-8(디자인 리뷰) — 머리글 정렬을 값 정렬과 맞춘다(첫 행 값 typeof 로 판정 — td 규칙과 동일).
   const numCols = new Set(cols.filter((c) => typeof createdRows[0][c] === 'number'));
+  // M-4new — 잉여 폭은 품명(ItemName) 열이 흡수. 동적 컬럼이라 있을 때만.
+  const colClass = (c) => [numCols.has(c) ? styles.num : '', c === 'ItemName' ? styles.colGrow : ''].filter(Boolean).join(' ') || undefined;
   // I-5(리뷰) — 표는 createdRows 전체를 보여주지만 실제 삭제 대상은 ItemSeq 가 정수인 행뿐이다.
   // 필터가 일부를 떨어뜨리면(예: 서버가 부모행에 ItemSeq 를 안 실어 보내는 경우) 표시와 실제 삭제
   // 대상이 조용히 달라져 부분 삭제=고아 잔존으로 이어진다(REHEARSAL _TDAItemUnit 8행 고아 사고 계열).
@@ -136,20 +139,21 @@ export default function SerialsPanel({
                   생성된 호기 품번({createdRows.length}행)
                   <span className={styles.titleNote}>(서버 등록 결과 · 이 세션 한정)</span>
                 </div>
-                <div className={styles.tableWrap}>
+                <TableWrap>
                   <table className={styles.grid}>
-                    <thead><tr>{cols.map((c) => <th key={c} className={numCols.has(c) ? styles.num : undefined}>{COL_LABEL[c] ?? c}</th>)}</tr></thead>
+                    <thead><tr>{cols.map((c) => <th key={c} className={colClass(c)}>{COL_LABEL[c] ?? c}</th>)}</tr></thead>
                     <tbody>
                       {createdRows.map((r, i) => (
                         <tr key={r.ItemSeq ?? i}>
-                          {cols.map((c) => (
-                            <td key={c} className={numCols.has(c) ? styles.num : undefined}>{String(r[c] ?? '')}</td>
-                          ))}
+                          {cols.map((c) => {
+                            const v = String(r[c] ?? '');
+                            return <td key={c} className={colClass(c)} title={v}>{v}</td>;
+                          })}
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
                 {itemSeqsMismatch && (
                   <div className={styles.error}>
                     표시된 {createdRows.length}행 중 삭제 가능 대상은 {itemSeqs.length}건뿐입니다(ItemSeq 없는 행 존재) —

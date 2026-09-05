@@ -5,8 +5,11 @@
 // 활성화된다(브리프 Step2 "dry-run 선행 강제").
 // [2026-09-05 디자인 리뷰 I-4/I-5] 등록 후에는 같은 품번을 두 표에 반복하지 않고, 계산 표에 ItemSeq 열을
 // 덧붙여 "예정 vs 실제"를 한 표에서 대조한다. 표 제목에 출처(규칙 계산값/서버 등록 결과)를 명시한다.
+// [round2 I-5new] ItemSeq 매칭 실패 행은 빈칸이 아니라 '—' 로 표시하고, 제목 건수(매칭/전체)와 원복 건수의
+// 괴리를 명시한다(SerialsPanel 의 itemSeqsMismatch 방어와 대칭).
 import { useState } from 'react';
 import styles from './CpBoomFab.module.css';
+import TableWrap from './TableWrap';
 import { boomItems } from '../../lib/cpBoomRules.mjs';
 import { isPreviewValid } from '../../lib/cpBoomFabPreview.mjs';
 
@@ -21,11 +24,15 @@ function repLabel(labels) {
 const PREVIEW_COLS = [
   { key: 'sort', label: 'Sort', num: true },
   { key: 'item_no', label: '품번' },
-  { key: 'item_name', label: '품명' },
+  { key: 'item_name', label: '품명', grow: true }, // M-4new: 잉여 폭은 품명 열이 흡수
   { key: 'asset_seq', label: '자산구분', num: true },
   { key: 'std_key', label: '표준유형키' },
 ];
 const ITEMSEQ_COL = { key: 'ItemSeq', label: 'ItemSeq', num: true };
+
+function cellClass(c) {
+  return [c.num ? styles.num : '', c.grow ? styles.colGrow : ''].filter(Boolean).join(' ') || undefined;
+}
 
 function safeBoomItems(boomCode, modelName, modelSeq) {
   if (!boomCode || !modelName || !modelSeq) return { ok: false, rows: [], error: null };
@@ -72,8 +79,27 @@ export default function ItemsPanel({
   // 등록 결과(ItemSeq)를 품번으로 계산 행에 합친다 — 같은 품번을 두 표에 반복하지 않는다(I-5).
   const seqByItemNo = new Map((registeredRows ?? []).map((r) => [r.ItemNo, r.ItemSeq]));
   const hasSeqRows = done && seqByItemNo.size > 0;
+  const merged = calc.rows.map((r) => ({ ...r, ItemSeq: seqByItemNo.get(r.item_no) }));
+  const matched = merged.filter((r) => Number.isInteger(r.ItemSeq)).length;
+  const mismatch = hasSeqRows && matched < merged.length;
   const cols = hasSeqRows ? [...PREVIEW_COLS, ITEMSEQ_COL] : PREVIEW_COLS;
-  const rows = calc.rows.map((r) => (hasSeqRows ? { ...r, ItemSeq: seqByItemNo.get(r.item_no) ?? '' } : r));
+  const rows = hasSeqRows
+    ? merged.map((r) => ({ ...r, ItemSeq: Number.isInteger(r.ItemSeq) ? r.ItemSeq : '—' }))
+    : calc.rows;
+
+  let title;
+  let titleNote;
+  if (hasSeqRows) {
+    title = `등록 품목 ${matched}/${rows.length}건`;
+    titleNote = '(품번·품명은 규칙 계산값 · ItemSeq 는 서버 등록 결과)';
+  } else if (done) {
+    // M-5new — 뱃지 "등록됨"과 제목 "등록 예정"이 모순되지 않게, 복원 실패 상태를 제목에서 바로 말한다.
+    title = `등록 품목 ${rows.length}건`;
+    titleNote = '(ItemSeq 복원 실패 — 아래는 규칙 계산값)';
+  } else {
+    title = `등록 예정 품목 ${rows.length}건`;
+    titleNote = '(규칙 계산값 · DB 조회 아님)';
+  }
 
   return (
     <div className={`${styles.stepPane} ${locked ? styles.stepPaneLocked : ''}`}>
@@ -94,25 +120,35 @@ export default function ItemsPanel({
         {!locked && calc.ok && (
           <>
             <div className={styles.resultTitle}>
-              {hasSeqRows ? `등록 품목 ${rows.length}건` : `등록 예정 품목 ${rows.length}건`}
-              <span className={styles.titleNote}>
-                {hasSeqRows ? '(품번·품명은 규칙 계산값 · ItemSeq 는 서버 등록 결과)' : '(규칙 계산값 · DB 조회 아님)'}
-              </span>
+              {title}
+              <span className={styles.titleNote}>{titleNote}</span>
             </div>
-            <div className={styles.tableWrap}>
+            {done && !hasSeqRows && (
+              // I-6(리뷰) — 세트는 있는데 이 세션의 등록 결과 복원이 실패한 상태. 머리글만 남은 빈 표 대신 사유를 적는다.
+              <div className={styles.hint}>이 세션에서 등록한 내역이 없습니다 — 세트가 존재하므로 품목은 이미 등록된 상태입니다(ItemSeq 복원 실패). 원복은 이 화면에서 할 수 없습니다.</div>
+            )}
+            <TableWrap>
               <table className={styles.grid}>
-                <thead><tr>{cols.map((c) => <th key={c.key} className={c.num ? styles.num : undefined}>{c.label}</th>)}</tr></thead>
+                <thead><tr>{cols.map((c) => <th key={c.key} className={cellClass(c)}>{c.label}</th>)}</tr></thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.sort}>
-                      {cols.map((c) => (
-                        <td key={c.key} className={c.num ? styles.num : undefined}>{String(r[c.key] ?? '')}</td>
-                      ))}
+                      {cols.map((c) => {
+                        const v = String(r[c.key] ?? '');
+                        return <td key={c.key} className={cellClass(c)} title={v}>{v}</td>;
+                      })}
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
+            {mismatch && (
+              // I-5new — 표는 계산 9행, 원복 대상은 서버가 돌려준 ItemSeq 만. 괴리를 숨기지 않는다.
+              <div className={styles.error}>
+                계산 {rows.length}행 중 {matched}행만 서버 ItemSeq 와 매칭됐습니다(원복 대상 {rollbackTargets.length}건).
+                나머지 {rows.length - matched}행('—')은 이 화면에서 원복할 수 없습니다 — 데이터를 확인하세요.
+              </div>
+            )}
           </>
         )}
         {!locked && !done && !previewOk && !previewFailed && (
@@ -123,10 +159,6 @@ export default function ItemsPanel({
         )}
         {previewOk && !done && <div className={styles.previewOk}>미리보기 통과 — 등록 가능</div>}
 
-        {done && !hasSeqRows && (
-          // I-6(리뷰) — 세트는 있는데 이 세션의 등록 결과 복원이 실패한 상태. 머리글만 남은 빈 표 대신 사유를 적는다.
-          <div className={styles.hint}>이 세션에서 등록한 내역이 없습니다 — 세트가 존재하므로 품목은 이미 등록된 상태입니다(ItemSeq 복원 실패).</div>
-        )}
         {done && hasSeqRows && (
           <div className={styles.resultActions}>
             {!confirmRollback && (

@@ -10,9 +10,10 @@
 /* ── 페이지 셸 ─────────────────────────────────────────────────────────── */
 /* 기준선(BomHubMgmt .shell{height:100vh;overflow:hidden})과 동일 — 패널 본문(.stepBody)이 실제 스크롤
    컨테이너가 되어야 표 머리글 sticky 가 살아난다(I-3). 1400 이하 1열 모드는 페이지 스크롤로 되돌린다. */
+/* overflow-y:auto — 배너가 길어져 그리드가 최소 높이에 닿으면 잘리는 대신 페이지가 스크롤한다(round2 I-1new 최후 안전망). */
 .shell {
   display: flex; flex-direction: column; height: 100vh; padding: 14px 16px; gap: 10px;
-  background: #eef1f6; font-size: 12px; box-sizing: border-box; overflow: hidden;
+  background: #eef1f6; font-size: 12px; box-sizing: border-box; overflow-x: hidden; overflow-y: auto;
 }
 
 .pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 0; flex: none; flex-wrap: wrap; }
@@ -30,20 +31,25 @@
 }
 
 /* ── 쓰기 실패 배너(C-3: alert() 대체 — 마지막 실패를 화면에 상주시킨다) ─── */
+/* round2 C-1new: sticky — 1열(페이지 스크롤) 모드에서 ③ 실패 시에도 상단에 떠 있어야 한다. index.js 가
+   새 실패마다 scrollIntoView 로 시야에 넣는다. I-1new: 본문 높이 상한(SP_REJECTED 는 행 수만큼 줄이 생긴다). */
 .faultBanner {
+  position: sticky; top: 0; z-index: 20;
   flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; border-radius: 8px;
   background: #fdecec; color: #a22; border: 1px solid #f3c1c1; font-weight: 700;
+  box-shadow: 0 6px 16px rgba(20, 30, 60, 0.18);
 }
 /* ROLLBACK_FAILED — 잔재가 남았을 수 있는 가장 위험한 상태. 사용자가 직접 닫기 전까지 남는다. */
 .faultBannerSevere { composes: faultBanner; border-width: 2px; border-color: #c9302c; background: #fce4e4; }
 .faultTime { flex: none; font-weight: 600; color: #8a5a5a; font-variant-numeric: tabular-nums; }
-.faultText { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: inherit; }
+.faultText { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: inherit; max-height: 7.5em; overflow-y: auto; }
 
 /* ── 3단계 위저드 레이아웃 ─────────────────────────────────────────────── */
 /* ①·② 나란히(각 ≥ 660px 확보), ③ 전폭 하단(.stepPaneWide). 1행은 남은 높이를 차지하고 각 패널 본문이
    스크롤한다. ③ 결과 표(최대 63행)는 max-height 로 1행을 밀어내지 않게 한다. */
+/* 1행 최소 높이 160px — 배너가 길어도 ①② 가 0px 로 눌리지 않는다(넘치면 .shell 이 스크롤). */
 .stepsLayout {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(160px, 1fr) auto;
   gap: 12px; flex: 1; min-height: 0;
 }
 .stepPaneWide { grid-column: 1 / -1; max-height: 42vh; }
@@ -51,16 +57,22 @@
   .shell { height: auto; min-height: 100vh; overflow: visible; }
   .stepsLayout { grid-template-columns: 1fr; grid-template-rows: none; flex: none; }
   .stepPaneWide { max-height: none; }
-  /* 1열 모드는 페이지 스크롤 — 패널 본문은 내용만큼 자란다(머리글 sticky 는 이 모드에서 동작하지 않음). */
+  /* 1열 모드는 페이지 스크롤 — 패널 본문은 내용만큼 자란다. 표는 .tableWrap 이 60vh 안에서 스스로 스크롤하므로
+     머리글 sticky 는 이 모드에서도 표 안에서 동작한다. */
   .stepBody { overflow: visible; }
+  .tableWrap { max-height: 60vh; }
 }
 
 .stepPane {
   background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; display: flex; flex-direction: column;
   min-height: 0; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 30, 60, 0.05);
 }
-.stepPaneLocked { opacity: 0.55; filter: grayscale(0.3); }
+/* round2 I-6new: 패널 전체를 흐리면 안내 문구("기종을 먼저 선택하세요")가 1.6:1 로 읽히지 않는다 —
+   흐림은 조작 요소(헤더·버튼)로 한정하고, 다음 행동을 말하는 문구는 또렷하게 둔다. */
+.stepPaneLocked { background: #f7f8fa; border-color: #e6e9ef; }
+.stepPaneLocked .stepHeader { opacity: 0.5; }
 .stepPaneLocked .stepBody { pointer-events: none; }
+.stepPaneLocked .empty { color: #5b6577; font-weight: 600; }
 
 .stepHeader {
   padding: 9px 12px; font-weight: 700; color: #1c2433; border-bottom: 1px solid #edf0f4;
@@ -87,7 +99,8 @@
   font-size: 12px; font-weight: 600; color: #3d4758; transition: background 0.12s, border-color 0.12s;
 }
 .toolBtn:hover:not(:disabled) { background: #f0f4fa; border-color: #b9c4d4; }
-.toolBtn:disabled { opacity: 0.42; cursor: not-allowed; }
+/* round2 I-4new: opacity 0.42 는 라벨 대비 2.2:1 — 이 화면에서 가장 오래 비활성인 버튼이라 읽혀야 한다(4.6:1). */
+.toolBtn:disabled { opacity: 1; background: #f4f6f9; border-color: #dfe4ec; color: #6b7484; cursor: not-allowed; }
 
 .dangerBtn { composes: toolBtn; border-color: #ecc7c7; color: #c9302c; background: #fff6f6; }
 .dangerBtn:hover:not(:disabled) { background: #fdeaea; border-color: #e3a0a0; }
@@ -95,8 +108,9 @@
 
 .primaryBtn { composes: toolBtn; border-color: #1660c9; color: #fff; background: #1660c9; font-weight: 700; }
 .primaryBtn:hover:not(:disabled) { background: #124f9f; border-color: #124f9f; }
-/* I-7: 흰 글자+#b9cdec(대비 1.5:1)는 라벨이 안 읽혔다. 채도·테두리로 비활성을 전달하고 글자는 읽히게. */
-.primaryBtn:disabled { background: #dbe4f3; border-color: #c8d5ea; color: #7c8ba3; opacity: 1; cursor: not-allowed; }
+/* I-7: 흰 글자+#b9cdec(대비 1.5:1)는 라벨이 안 읽혔다. 채도·테두리로 비활성을 전달하고 글자는 읽히게.
+   round2 I-4new: #7c8ba3 는 실측 2.7:1 이었다(round0 권고값 오계산) → #57637a = 4.65:1. */
+.primaryBtn:disabled { background: #dbe4f3; border-color: #c8d5ea; color: #57637a; opacity: 1; cursor: not-allowed; }
 
 .gateBadge { padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .gateOff { composes: gateBadge; background: #f0f1f4; color: #666; }
@@ -130,9 +144,10 @@
 .stdMapChip { padding: 2px 8px; border-radius: 9px; background: #eaf1fc; color: #1660c9; font-weight: 700; font-size: 11px; }
 
 /* 드롭다운 오른쪽에 붙는 파생 정보 — 라벨/값을 한 행에 gap 으로 띄운다(라벨이 min-width 를 넘으면 붙던 결함). */
-.modelInfo { display: flex; flex-direction: column; gap: 4px; margin-left: 16px; padding-left: 16px; border-left: 1px solid #edf0f4; }
-.modelInfo > span { display: flex; align-items: baseline; gap: 10px; }
-.infoLabel { display: inline-block; min-width: 92px; font-weight: 600; color: #5b6577; white-space: nowrap; }
+/* round2 M-1new: 2열 그리드로 라벨 폭을 자동 정렬(min-width 92 는 긴 라벨 앞에서 무의미했다). */
+.modelInfo { display: grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: 4px; align-items: baseline; margin-left: 16px; padding-left: 16px; border-left: 1px solid #edf0f4; }
+.modelInfo > span { display: contents; }
+.infoLabel { font-weight: 600; color: #5b6577; white-space: nowrap; }
 .infoValue { color: #1c2433; font-weight: 700; }
 .infoValueError { composes: infoValue; color: #a22; } /* I-4: 승계원 조회 "실패"를 "없음"과 시각적으로도 구분 */
 .infoValueEmpty { composes: infoValue; color: #6b7686; font-weight: 600; } /* M-2: 부재값은 실제 값과 구분 */
@@ -164,16 +179,18 @@
 .paneBody { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
 
 /* ── 그리드(표) ────────────────────────────────────────────────────────── */
-/* C-1: 표는 반드시 .tableWrap 안에 둔다 — 가로 스크롤을 표 단위로 받고, 양끝 그림자로 "잘렸다"를 보이게 한다. */
-.tableWrap {
-  overflow-x: auto; overflow-y: visible; max-width: 100%; flex: none;
-  background:
-    linear-gradient(to right, #fff 30%, rgba(255, 255, 255, 0)) left / 24px 100% no-repeat,
-    linear-gradient(to left, #fff 30%, rgba(255, 255, 255, 0)) right / 24px 100% no-repeat,
-    radial-gradient(farthest-side at 0 50%, rgba(20, 30, 60, 0.14), transparent) left / 8px 100% no-repeat,
-    radial-gradient(farthest-side at 100% 50%, rgba(20, 30, 60, 0.14), transparent) right / 8px 100% no-repeat;
-  background-attachment: local, local, scroll, scroll;
+/* C-1 / round2 I-2new·I-3new: 표는 TableWrap.js(.tableWrapOuter > .tableWrap) 안에 둔다.
+   .tableWrap 이 양축 스크롤 컨테이너 = .grid th sticky 의 기준 조상. 2열 모드에서는 stepBody(flex column) 안에서
+   먼저 줄어들고(min 120px) 남는 내용은 stepBody 가 스크롤한다. 가로 넘침은 JS 실측 라벨(.scrollHint)로 알린다 —
+   배경 그라디언트 힌트는 th·짝수행 불투명 배경에 가려 작동하지 않았다. */
+.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; }
+.tableWrap { overflow: auto; flex: 0 1 auto; min-height: 120px; max-width: 100%; }
+.scrollHint {
+  position: absolute; top: 4px; right: 6px; z-index: 2; padding: 1px 8px; border-radius: 9px;
+  background: #1c2433; color: #fff; font-size: 11px; font-weight: 700; opacity: 0.85; pointer-events: none;
 }
+/* M-4new: 1열 모드에서 표가 전폭으로 늘 때 잉여 폭을 품명 열이 흡수(열 사이 240px 공백 방지). */
+.colGrow { width: 100%; }
 .grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
 .grid th {
   position: sticky; top: 0; background: #eef2f8; border-bottom: 1px solid #d7dee8; border-right: 1px solid #edf0f4;

@@ -71,6 +71,12 @@ export default function CpBoomFabPage() {
   // [디자인 리뷰 C-3] 마지막 쓰기 실패를 alert() 대신 화면에 상주시킨다 — ROLLBACK_FAILED(잔재 가능)는
   // 확인 버튼 한 번에 사라지면 안 되는 정보다. 성공 응답이 오면 지운다. {code, text, at}
   const [writeFault, setWriteFault] = useState(null);
+  // [round2 C-1new] 배너는 문서 상단에 있어 1열(페이지 스크롤) 모드에서 ③ 실패 시 뷰포트 밖에 떴다 —
+  // 새 실패가 들어오면 시야로 끌어온다(CSS 는 sticky 로 스크롤 중에도 상단에 남긴다).
+  const faultRef = useRef(null);
+  useEffect(() => {
+    if (writeFault) faultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [writeFault]);
 
   // 단계별 dry-run 결과(preview) — 성공(ok:true,dryRun:true) 후에만 해당 단계 "등록"이 활성화된다.
   const [preview, setPreview] = useState({ items: null, setCreate: null, serials: null });
@@ -322,7 +328,7 @@ export default function CpBoomFabPage() {
           </div>
         )}
         {writeFault && (
-          <div className={writeFault.code === 'ROLLBACK_FAILED' ? styles.faultBannerSevere : styles.faultBanner} role="alert">
+          <div ref={faultRef} className={writeFault.code === 'ROLLBACK_FAILED' ? styles.faultBannerSevere : styles.faultBanner} role="alert">
             <span className={styles.faultTime}>{writeFault.at}</span>
             <pre className={styles.faultText}>{writeFault.text}</pre>
             <button type="button" className={styles.toolBtn} onClick={() => setWriteFault(null)}>닫기</button>
@@ -332,7 +338,7 @@ export default function CpBoomFabPage() {
         <ModelPane
           models={models} loading={modelsLoading} error={modelsError}
           model={model} onSelect={onSelectModel} busy={busy}
-          modelName={modelName} boomCode={boomCode}
+          modelName={modelName}
           template={template} templateLoading={templateLoading} templateError={templateError}
         />
 

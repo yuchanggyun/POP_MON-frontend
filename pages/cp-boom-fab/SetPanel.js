@@ -4,6 +4,7 @@
 // 운영자에게 친화적이지 않았다). 아래 parseStdLedger 는 그 옛 경로의 파서로, 화면에서는 더 쓰지 않는다.
 import { useEffect, useState } from 'react';
 import styles from './CpBoomFab.module.css';
+import TableWrap from './TableWrap';
 import { STD_KEYS_NEW, SET_ORDER } from '../../lib/cpBoomRules.mjs';
 import { isPreviewValid } from '../../lib/cpBoomFabPreview.mjs';
 
@@ -49,10 +50,11 @@ export function parseStdLedger(text) {
 const SET_COLS = [
   { key: 'Sort', label: 'Sort', num: true },
   { key: 'ItemNo', label: '품번' },
-  { key: 'ItemName', label: '품명' },
+  { key: 'ItemName', label: '품명', grow: true }, // M-4new: 잉여 폭은 품명 열이 흡수
   { key: 'AssetSeq', label: '자산구분', num: true },
   { key: 'ProcTypeName', label: '공정유형' },
 ];
+const cellClass = (c) => [c.num ? styles.num : '', c.grow ? styles.colGrow : ''].filter(Boolean).join(' ') || undefined;
 
 export default function SetPanel({
   locked, modelSeq, boomCode, modelName, set, setLoading, setError,
@@ -165,20 +167,21 @@ export default function SetPanel({
             {!setError && set && !hasSet && <div className={styles.empty}>등록된 세트가 없습니다</div>}
             {!setError && hasSet && (
               <>
-                <div className={styles.tableWrap}>
+                <TableWrap>
                   <table className={styles.grid}>
-                    <thead><tr>{SET_COLS.map((c) => <th key={c.key} className={c.num ? styles.num : undefined}>{c.label}</th>)}</tr></thead>
+                    <thead><tr>{SET_COLS.map((c) => <th key={c.key} className={cellClass(c)}>{c.label}</th>)}</tr></thead>
                     <tbody>
                       {(set.rows ?? []).map((r) => (
                         <tr key={r.Serl}>
-                          {SET_COLS.map((c) => (
-                            <td key={c.key} className={c.num ? styles.num : undefined}>{String(r[c.key] ?? '')}</td>
-                          ))}
+                          {SET_COLS.map((c) => {
+                            const v = String(r[c.key] ?? '');
+                            return <td key={c.key} className={cellClass(c)} title={v}>{v}</td>;
+                          })}
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
                 <div className={styles.resultActions}>
                   {!confirmDelete && (
                     <button className={styles.dangerBtn} disabled={!writeEnabled || busy}
