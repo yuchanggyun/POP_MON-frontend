@@ -179,7 +179,7 @@ export default function CpBoomFabPage() {
   const onPreviewItems = async () => {
     if (!boomCode || !modelName) return;
     const requestModel = model; // C-2 — 요청 시점 기종(클로저). 응답 적용 전 modelRef.current 와 대조.
-    const payload = { boomCode, modelName };
+    const payload = { boomCode, modelName, modelSeq: model.MinorSeq };
     const body = await doWrite('items', payload, { dryRun: true });
     if (!sameModel(requestModel)) return; // 응답 도착 시점에 다른 기종으로 전환됨 — 폐기
     setPreview((p) => ({ ...p, items: withPreviewKey(body, 'items', payload) })); // C-1 — 검증한 입력 서명을 함께 저장
@@ -187,7 +187,7 @@ export default function CpBoomFabPage() {
   const onRegisterItems = async () => {
     if (!boomCode || !modelName) return;
     const requestModel = model;
-    const body = await doWrite('items', { boomCode, modelName }, { dryRun: false });
+    const body = await doWrite('items', { boomCode, modelName, modelSeq: model.MinorSeq }, { dryRun: false });
     if (!sameModel(requestModel)) return; // C-2 — A 기종의 등록 결과가 B 화면에 표시되는 것을 차단
     if (body.ok) {
       const rows = body.rows ?? [];
@@ -311,7 +311,7 @@ export default function CpBoomFabPage() {
           <ItemsPanel
             key={model?.MinorSeq ?? 'none'}
             locked={!model} done={itemsDone}
-            boomCode={boomCode} modelName={modelName}
+            boomCode={boomCode} modelName={modelName} modelSeq={model?.MinorSeq}
             preview={preview.items} onPreview={onPreviewItems} onRegister={onRegisterItems} onRollback={onRollbackItems}
             registeredRows={itemsResult?.rows} writeEnabled={writeEnabled} busy={busy}
           />

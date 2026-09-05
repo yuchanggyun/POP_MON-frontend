@@ -24,22 +24,22 @@ const PREVIEW_COLS = [
   { key: 'std_key', label: '표준유형키' },
 ];
 
-function safeBoomItems(boomCode, modelName) {
-  if (!boomCode || !modelName) return { ok: false, rows: [], error: null };
+function safeBoomItems(boomCode, modelName, modelSeq) {
+  if (!boomCode || !modelName || !modelSeq) return { ok: false, rows: [], error: null };
   try {
-    return { ok: true, rows: boomItems(boomCode, modelName), error: null };
+    return { ok: true, rows: boomItems(boomCode, modelName, modelSeq), error: null };
   } catch (e) {
     return { ok: false, rows: [], error: e?.message ?? String(e) };
   }
 }
 
 export default function ItemsPanel({
-  locked, done, boomCode, modelName,
+  locked, done, boomCode, modelName, modelSeq,
   preview, onPreview, onRegister, onRollback,
   registeredRows, writeEnabled, busy,
 }) {
   const [confirmRollback, setConfirmRollback] = useState(false);
-  const calc = safeBoomItems(boomCode, modelName);
+  const calc = safeBoomItems(boomCode, modelName, modelSeq);
   // C-1(리뷰) — canRegister 는 "미리보기를 한 번 통과했다"가 아니라 "지금 이 boomCode/modelName 에
   // 대해" 통과했는지를 봐야 한다. 이 화면에서 boomCode/modelName 은 기종 선택으로만 바뀌고 기종이
   // 바뀌면 패널이 통째로 리마운트되므로(index.js key) 실질 위험은 낮지만, 판정 로직 자체는
