@@ -62,7 +62,7 @@
   /* 1열 모드는 페이지 스크롤 — 패널 본문은 내용만큼 자란다. 표는 .tableWrap 이 60vh 안에서 스스로 스크롤하므로
      머리글 sticky 는 이 모드에서도 표 안에서 동작한다. */
   .stepBody { overflow: visible; }
-  .tableWrap { max-height: 60vh; }
+  /* .tableWrap 60vh 오버라이드는 파일 끝(기본 46vh 선언 뒤)에 둔다 — 여기 두면 뒤의 기본 선언에 덮인다(실측 414px). */
 }
 
 .stepPane {
@@ -223,3 +223,6 @@
 /* N-1(리뷰) — .loading 은 미사용(실제로 쓰이는 건 .loadingInline). 데드 CSS 제거. */
 .spinner { display: inline-block; width: 16px; height: 16px; border: 3px solid #d6e4f7; border-top-color: #1660c9; border-radius: 50%; animation: cbfspin 0.8s linear infinite; }
 @keyframes cbfspin { to { transform: rotate(360deg); } }
+
+/* 1열(페이지 스크롤) 모드의 표 상한 — 기본 .tableWrap(46vh) 선언보다 뒤에 있어야 이긴다. */
+@media (max-width: 1400px) { .tableWrap { max-height: 60vh; } }
