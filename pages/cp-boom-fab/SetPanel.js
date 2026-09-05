@@ -167,7 +167,8 @@ export default function SetPanel({
             {!setError && set && !hasSet && <div className={styles.empty}>등록된 세트가 없습니다</div>}
             {!setError && hasSet && (
               <>
-                <TableWrap>
+                <div className={styles.tableGroup}>
+                <TableWrap label="현재 세트 표">
                   <table className={styles.grid}>
                     <thead><tr>{SET_COLS.map((c) => <th key={c.key} className={cellClass(c)}>{c.label}</th>)}</tr></thead>
                     <tbody>
@@ -195,6 +196,7 @@ export default function SetPanel({
                       <button className={styles.toolBtn} onClick={() => setConfirmDelete(false)}>취소</button>
                     </span>
                   )}
+                </div>
                 </div>
               </>
             )}

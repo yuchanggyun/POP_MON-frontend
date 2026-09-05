@@ -127,7 +127,8 @@ export default function ItemsPanel({
               // I-6(리뷰) — 세트는 있는데 이 세션의 등록 결과 복원이 실패한 상태. 머리글만 남은 빈 표 대신 사유를 적는다.
               <div className={styles.hint}>이 세션에서 등록한 내역이 없습니다 — 세트가 존재하므로 품목은 이미 등록된 상태입니다(ItemSeq 복원 실패). 원복은 이 화면에서 할 수 없습니다.</div>
             )}
-            <TableWrap>
+            <div className={styles.tableGroup}>
+            <TableWrap label="등록 품목 표">
               <table className={styles.grid}>
                 <thead><tr>{cols.map((c) => <th key={c.key} className={cellClass(c)}>{c.label}</th>)}</tr></thead>
                 <tbody>
@@ -149,6 +150,26 @@ export default function ItemsPanel({
                 나머지 {rows.length - matched}행('—')은 이 화면에서 원복할 수 없습니다 — 데이터를 확인하세요.
               </div>
             )}
+            {done && hasSeqRows && (
+              // round4 I-3: 파괴 버튼은 자기 표의 우측 끝에(.tableGroup) — 패널 전폭 우측 정렬이면 1400 에서 672px 이탈.
+              <div className={styles.resultActions}>
+                {!confirmRollback && (
+                  // N-5(리뷰) — 대상이 0건이면 onRollback() 이 조기 return 으로 조용히 무시하기만 했다
+                  // (SerialsPanel 은 이미 이 체크가 있어 비대칭이었다). 버튼 자체를 비활성화한다.
+                  <button className={styles.dangerBtn} disabled={!writeEnabled || busy || rollbackTargets.length === 0}
+                    onClick={() => setConfirmRollback(true)}>원복</button>
+                )}
+                {confirmRollback && (
+                  <span className={styles.confirmInline}>
+                    정말 삭제? ({rollbackTargets.length}건 — {repLabel(rollbackTargetRows.map((r) => r.ItemNo))})
+                    <button className={styles.dangerBtn} disabled={busy}
+                      onClick={() => { setConfirmRollback(false); onRollback(); }}>예</button>
+                    <button className={styles.toolBtn} onClick={() => setConfirmRollback(false)}>취소</button>
+                  </span>
+                )}
+              </div>
+            )}
+            </div>
           </>
         )}
         {!locked && !done && !previewOk && !previewFailed && (
@@ -158,25 +179,6 @@ export default function ItemsPanel({
           <div className={styles.error}>미리보기 실패: {preview.message ?? preview.error ?? preview.code}</div>
         )}
         {previewOk && !done && <div className={styles.previewOk}>미리보기 통과 — 등록 가능</div>}
-
-        {done && hasSeqRows && (
-          <div className={styles.resultActions}>
-            {!confirmRollback && (
-              // N-5(리뷰) — 대상이 0건이면 onRollback() 이 조기 return 으로 조용히 무시하기만 했다
-              // (SerialsPanel 은 이미 이 체크가 있어 비대칭이었다). 버튼 자체를 비활성화한다.
-              <button className={styles.dangerBtn} disabled={!writeEnabled || busy || rollbackTargets.length === 0}
-                onClick={() => setConfirmRollback(true)}>원복</button>
-            )}
-            {confirmRollback && (
-              <span className={styles.confirmInline}>
-                정말 삭제? ({rollbackTargets.length}건 — {repLabel(rollbackTargetRows.map((r) => r.ItemNo))})
-                <button className={styles.dangerBtn} disabled={busy}
-                  onClick={() => { setConfirmRollback(false); onRollback(); }}>예</button>
-                <button className={styles.toolBtn} onClick={() => setConfirmRollback(false)}>취소</button>
-              </span>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );

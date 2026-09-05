@@ -139,7 +139,8 @@ export default function SerialsPanel({
                   생성된 호기 품번({createdRows.length}행)
                   <span className={styles.titleNote}>(서버 등록 결과 · 이 세션 한정)</span>
                 </div>
-                <TableWrap>
+                <div className={styles.tableGroup}>
+                <TableWrap label="생성된 호기 표">
                   <table className={styles.grid}>
                     <thead><tr>{cols.map((c) => <th key={c} className={colClass(c)}>{COL_LABEL[c] ?? c}</th>)}</tr></thead>
                     <tbody>
@@ -179,6 +180,7 @@ export default function SerialsPanel({
                       <button className={styles.toolBtn} onClick={() => setConfirmDelete(false)}>취소</button>
                     </span>
                   )}
+                </div>
                 </div>
               </div>
             )}

@@ -1,12 +1,12 @@
 // TableWrap — 표 전용 스크롤 래퍼. 가로 넘침을 실측(scrollWidth > clientWidth)해 "가로 스크롤 →" 라벨을
 // 띄운다(디자인 리뷰 round2 I-3new: 배경 그라디언트 힌트는 th·짝수행 불투명 배경에 가려 작동하지 않았다).
 // 세로 스크롤도 이 래퍼가 받으므로 .grid th 의 position:sticky 기준 조상이 된다(I-2new).
-// round3 I-2: 라벨은 셀 위가 아니라 전용 띠(.tableWrapOuterHint)에 — 넘칠 때만 띠를 붙인다.
-// round3 M-3/M-4: 스크롤 영역에 키보드 포커스·region 라벨, 관측기는 마운트 1회.
+// round3 I-2: 라벨은 셀 위가 아니라 전용 띠에 — round4 M-4: 띠는 항상 확보(점프·진동 방지, CSS .tableWrapOuter).
+// round4 M-3: region 이름은 호출측이 준다(같은 컴포넌트 3개가 전부 '표'였다). 탭 정지는 실제로 넘칠 때만.
 import { useEffect, useRef, useState } from 'react';
 import styles from './CpBoomFab.module.css';
 
-export default function TableWrap({ children }) {
+export default function TableWrap({ children, label = '표' }) {
   const ref = useRef(null);
   const [overflowX, setOverflowX] = useState(false);
 
@@ -25,10 +25,10 @@ export default function TableWrap({ children }) {
   }, []);
 
   return (
-    <div className={`${styles.tableWrapOuter} ${overflowX ? styles.tableWrapOuterHint : ''}`}>
+    <div className={styles.tableWrapOuter}>
       {overflowX && <span className={styles.scrollHint} aria-hidden="true">가로 스크롤 →</span>}
-      <div ref={ref} className={styles.tableWrap} tabIndex={0} role="region"
-        aria-label={overflowX ? '표 (가로 스크롤 가능)' : '표'}>
+      <div ref={ref} className={styles.tableWrap} role="region" tabIndex={overflowX ? 0 : -1}
+        aria-label={overflowX ? `${label} (가로 스크롤 가능)` : label}>
         {children}
       </div>
     </div>
