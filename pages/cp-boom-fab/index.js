@@ -64,7 +64,13 @@ export default function CpBoomFabPage() {
 
   // ── 쓰기 게이트 / 공통 ──────────────────────────────────────────────────
   const [writeEnabled, setWriteEnabled] = useState(true); // 사전 조회 API 없음 — 첫 403 GATE_OFF로 감지
+  // [디자인 리뷰 M-7] 뱃지는 첫 쓰기 응답 전까지 "미확인" — writeEnabled(버튼 활성)와 분리한다. null 초기값을
+  // writeEnabled 에 그대로 쓰면 dry-run 버튼까지 잠겨 게이트를 확인할 길이 없어진다.
+  const [gateState, setGateState] = useState('unknown'); // 'unknown' | 'on' | 'off'
   const [busy, setBusy] = useState(false);
+  // [디자인 리뷰 C-3] 마지막 쓰기 실패를 alert() 대신 화면에 상주시킨다 — ROLLBACK_FAILED(잔재 가능)는
+  // 확인 버튼 한 번에 사라지면 안 되는 정보다. 성공 응답이 오면 지운다. {code, text, at}
+  const [writeFault, setWriteFault] = useState(null);
 
   // 단계별 dry-run 결과(preview) — 성공(ok:true,dryRun:true) 후에만 해당 단계 "등록"이 활성화된다.
   const [preview, setPreview] = useState({ items: null, setCreate: null, serials: null });
@@ -168,7 +174,7 @@ export default function CpBoomFabPage() {
       .catch(() => { /* 복원 실패는 "미등록"으로 남는다 — 등록 시도 시 SP 가 중복을 거부하므로 안전 */ });
   };
 
-  // ── 쓰기 공통 실행기 — bom-hub-mgmt doWrite 관행: 실패 코드별 안내(alert), 응답 본문 반환 ──
+  // ── 쓰기 공통 실행기 — bom-hub-mgmt doWrite 관행(실패 코드별 안내)에서 alert 만 상주 배너로 바꿈, 응답 본문 반환 ──
   async function doWrite(action, payload, { dryRun = false } = {}) {
     setBusy(true);
     try {
@@ -178,12 +184,16 @@ export default function CpBoomFabPage() {
       });
       const body = await res.json();
       if (!body.ok) {
-        if (body.code === 'GATE_OFF') setWriteEnabled(false);
-        alert(errorMessage(body));
+        if (body.code === 'GATE_OFF') { setWriteEnabled(false); setGateState('off'); }
+        else setGateState('on'); // 게이트를 통과한 뒤의 거부 — 게이트 자체는 열려 있음이 확인됨
+        setWriteFault({ code: body.code, text: errorMessage(body), at: new Date().toLocaleTimeString('ko-KR') });
+      } else {
+        setGateState('on');
+        setWriteFault(null);
       }
       return body;
     } catch {
-      alert('쓰기 요청 실패 (네트워크/서버)');
+      setWriteFault({ code: 'NETWORK', text: '쓰기 요청 실패 (네트워크/서버)', at: new Date().toLocaleTimeString('ko-KR') });
       return { ok: false, code: 'NETWORK', message: '쓰기 요청 실패 (네트워크/서버)' };
     } finally {
       setBusy(false);
@@ -299,8 +309,9 @@ export default function CpBoomFabPage() {
             </div>
           </div>
           <div className={styles.pageHeaderRight}>
-            <span className={writeEnabled ? styles.gateOn : styles.gateOff}>
-              {writeEnabled ? '쓰기 가능' : '조회 전용'}
+            <span className={gateState === 'on' ? styles.gateOn : (gateState === 'off' ? styles.gateOff : styles.gateUnknown)}
+              title="첫 쓰기(미리보기 포함) 응답으로 확정됩니다">
+              {gateState === 'on' ? '쓰기 가능' : (gateState === 'off' ? '조회 전용' : '쓰기 상태 미확인')}
             </span>
           </div>
         </div>
@@ -308,6 +319,13 @@ export default function CpBoomFabPage() {
         {!writeEnabled && (
           <div className={styles.gateBanner}>
             쓰기 게이트가 닫혀 있습니다(CP_BOOM_FAB_WRITE_ENABLED) — 조회만 가능합니다.
+          </div>
+        )}
+        {writeFault && (
+          <div className={writeFault.code === 'ROLLBACK_FAILED' ? styles.faultBannerSevere : styles.faultBanner} role="alert">
+            <span className={styles.faultTime}>{writeFault.at}</span>
+            <pre className={styles.faultText}>{writeFault.text}</pre>
+            <button type="button" className={styles.toolBtn} onClick={() => setWriteFault(null)}>닫기</button>
           </div>
         )}
 

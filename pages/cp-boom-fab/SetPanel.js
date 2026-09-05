@@ -46,6 +46,14 @@ export function parseStdLedger(text) {
   return map;
 }
 
+const SET_COLS = [
+  { key: 'Sort', label: 'Sort', num: true },
+  { key: 'ItemNo', label: '품번' },
+  { key: 'ItemName', label: '품명' },
+  { key: 'AssetSeq', label: '자산구분', num: true },
+  { key: 'ProcTypeName', label: '공정유형' },
+];
+
 export default function SetPanel({
   locked, modelSeq, boomCode, modelName, set, setLoading, setError,
   preview, onPreview, onRegister, onDelete,
@@ -78,21 +86,22 @@ export default function SetPanel({
   }, [locked, stdReload]);
 
   // C-1(리뷰) — index.js 가 보낸 payload({modelSeq, boomCode, modelName, stdMap})와 정확히 같은 형태로
-  // "지금" 입력을 재구성해 previewKey 를 대조한다. 원장을 다시 붙여넣어 stdMap 이 바뀌면 무효가 된다.
+  // "지금" 입력을 재구성해 previewKey 를 대조한다. stdMap 이 바뀌면 무효가 된다.
   const currentPayload = { modelSeq, boomCode, modelName, stdMap };
   const previewOk = isPreviewValid(preview, 'setCreate', currentPayload);
   const previewFailed = !!preview && preview.ok === false;
-  // M-1(재리뷰) — 미리보기 통과 후 원장을 다시 붙여넣어 stdMap 이 바뀌면(모델 변경 없이도 가능)
-  // previewOk 만 조용히 false 가 된다. "한 번도 미리보기 안 함"과 구분되는 안내가 필요하다.
+  // M-1(재리뷰) — 미리보기 통과 후 stdMap 이 바뀌면(모델 변경 없이도 가능) previewOk 만 조용히 false 가
+  // 된다. "한 번도 미리보기 안 함"과 구분되는 안내가 필요하다.
   const previewStale = !!preview && preview.ok === true && !previewOk;
-  // M-3(재리뷰) — dry-run 도 GATE_OFF 를 그대로 통과시키지 않는다(cpBoomFabWrite.mjs:507
-  // validateSeqEntry). 게이트 OFF 상태에서 미리보기 버튼만 활성이면 누를 때마다 403 이 반복된다.
-  const canPreview = !locked && writeEnabled && !!stdMap && !!modelSeq && !busy;
-  const canRegister = !locked && writeEnabled && previewOk && !busy;
+  const hasSet = !!set?.setM;
+  // M-3(재리뷰) — dry-run 도 GATE_OFF 를 그대로 통과시키지 않는다(cpBoomFabWrite.mjs validateSeqEntry).
+  // 게이트 OFF 상태에서 미리보기 버튼만 활성이면 누를 때마다 403 이 반복된다.
+  const canPreview = !locked && writeEnabled && !!stdMap && !!modelSeq && !hasSet && !busy;
+  const canRegister = !locked && writeEnabled && previewOk && !hasSet && !busy;
 
   const setRowCount = set?.rows?.length ?? 0;
-  const status = set?.setM ? (setRowCount === SET_ORDER.length ? '등록됨' : '부분') : '미등록';
-  const statusClass = set?.setM
+  const status = hasSet ? (setRowCount === SET_ORDER.length ? '등록됨' : '부분') : '미등록';
+  const statusClass = hasSet
     ? (setRowCount === SET_ORDER.length ? styles.statusRegistered : styles.statusPartial)
     : styles.statusUnregistered;
 
@@ -115,18 +124,21 @@ export default function SetPanel({
           <>
             <div className={styles.fieldGroup}>
               <label className={styles.fieldLabel}>
-                표준 공정유형 (서버 자동 조회)
-                <button type="button" className={styles.toolBtn} disabled={stdLoading || busy}
-                  onClick={() => setStdReload((n) => n + 1)} style={{ marginLeft: 8 }}>
-                  {stdLoading ? '조회 중…' : '다시 조회'}
-                </button>
+                <span className={styles.inlineRow}>
+                  표준 공정유형 (서버 자동 조회)
+                  <button type="button" className={styles.toolBtn} disabled={stdLoading || busy}
+                    onClick={() => setStdReload((n) => n + 1)}>
+                    {stdLoading ? '조회 중…' : '다시 조회'}
+                  </button>
+                </span>
               </label>
               {stdError && <div className={styles.error}>{stdError}</div>}
               {stdMap && !stdError && (
+                // M-3(디자인 리뷰) — 내부 키(ProcTypeSeq)는 title 로 내리고 본문은 "S01 제관" 형태.
                 <div className={styles.stdMapPreview}>
                   {STD_KEYS_NEW.map((k) => (
-                    <span key={k} className={styles.stdMapChip} title={stdNames?.[k] ?? ''}>
-                      {k}→{stdMap[k]}{stdNames?.[k] ? ` ${stdNames[k].replace(/^CPT-BOOM\s*/, '')}` : ''}
+                    <span key={k} className={styles.stdMapChip} title={`${stdNames?.[k] ?? ''} (ProcTypeSeq ${stdMap[k]})`}>
+                      {k} {stdNames?.[k] ? stdNames[k].replace(/^CPT-BOOM\s*/, '') : stdMap[k]}
                     </span>
                   ))}
                 </div>
@@ -134,45 +146,53 @@ export default function SetPanel({
               {!stdMap && !stdError && !stdLoading && <div className={styles.empty}>표준 공정유형 미조회</div>}
             </div>
 
+            {!hasSet && !previewOk && !previewFailed && !previewStale && stdMap && (
+              <div className={styles.hint}>미리보기(dry-run)를 통과해야 등록이 활성화됩니다. 세트 {SET_ORDER.length}행(기종 품번 1 + 공정품목 {SET_ORDER.length - 1})이 만들어집니다.</div>
+            )}
             {previewFailed && (
               <div className={styles.error}>미리보기 실패: {preview.message ?? preview.error ?? preview.code}</div>
             )}
-            {previewOk && <div className={styles.previewOk}>미리보기 통과 — 등록 가능</div>}
-            {previewStale && (
+            {previewOk && !hasSet && <div className={styles.previewOk}>미리보기 통과 — 등록 가능</div>}
+            {previewStale && !hasSet && (
               <div className={styles.previewStale}>입력이 변경되었습니다 — 미리보기를 다시 실행하세요</div>
             )}
 
-            <div className={styles.resultTitle}>현재 세트{setLoading ? ' (조회 중…)' : ''}</div>
+            <div className={styles.resultTitle}>
+              현재 세트{setLoading ? ' (조회 중…)' : ''}
+              {hasSet && <span className={styles.titleNote}>(Seq {set.setM.Seq} · {setRowCount}행 · 서버 조회값)</span>}
+            </div>
             {setError && <div className={styles.error}>{setError}</div>}
-            {!setError && set && !set.setM && <div className={styles.empty}>등록된 세트가 없습니다</div>}
-            {!setError && set?.setM && (
+            {!setError && set && !hasSet && <div className={styles.empty}>등록된 세트가 없습니다</div>}
+            {!setError && hasSet && (
               <>
-                <table className={styles.grid}>
-                  <thead><tr><th>Sort</th><th>품번</th><th>품명</th><th>자산구분</th><th>공정유형</th></tr></thead>
-                  <tbody>
-                    {(set.rows ?? []).map((r) => (
-                      <tr key={r.Serl}>
-                        <td className={styles.num}>{r.Sort}</td>
-                        <td>{r.ItemNo}</td>
-                        <td>{r.ItemName}</td>
-                        <td className={styles.num}>{r.AssetSeq}</td>
-                        <td>{r.ProcTypeName}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {!confirmDelete && (
-                  <button className={styles.dangerBtn} disabled={!writeEnabled || busy}
-                    onClick={() => setConfirmDelete(true)}>세트 삭제</button>
-                )}
-                {confirmDelete && (
-                  <span className={styles.confirmInline}>
-                    정말 삭제? ({setRowCount}건 — {repLabel((set.rows ?? []).map((r) => r.ItemNo))})
-                    <button className={styles.dangerBtn} disabled={busy}
-                      onClick={() => { setConfirmDelete(false); onDelete(); }}>예</button>
-                    <button className={styles.toolBtn} onClick={() => setConfirmDelete(false)}>취소</button>
-                  </span>
-                )}
+                <div className={styles.tableWrap}>
+                  <table className={styles.grid}>
+                    <thead><tr>{SET_COLS.map((c) => <th key={c.key} className={c.num ? styles.num : undefined}>{c.label}</th>)}</tr></thead>
+                    <tbody>
+                      {(set.rows ?? []).map((r) => (
+                        <tr key={r.Serl}>
+                          {SET_COLS.map((c) => (
+                            <td key={c.key} className={c.num ? styles.num : undefined}>{String(r[c.key] ?? '')}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className={styles.resultActions}>
+                  {!confirmDelete && (
+                    <button className={styles.dangerBtn} disabled={!writeEnabled || busy}
+                      onClick={() => setConfirmDelete(true)}>세트 삭제</button>
+                  )}
+                  {confirmDelete && (
+                    <span className={styles.confirmInline}>
+                      정말 삭제? ({setRowCount}건 — {repLabel((set.rows ?? []).map((r) => r.ItemNo))})
+                      <button className={styles.dangerBtn} disabled={busy}
+                        onClick={() => { setConfirmDelete(false); onDelete(); }}>예</button>
+                      <button className={styles.toolBtn} onClick={() => setConfirmDelete(false)}>취소</button>
+                    </span>
+                  )}
+                </div>
               </>
             )}
           </>

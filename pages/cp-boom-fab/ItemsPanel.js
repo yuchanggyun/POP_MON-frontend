@@ -1,8 +1,10 @@
-// ItemsPanel — 3단계 위저드 ①: 붐 8품목 등록(_SDAItemUploadCheck_WEB/…Save_WEB, action='items').
-// 미리보기 표(Sort·품번·품명·자산구분·표준유형키)는 서버와 동일한 순수 규칙(cpBoomRules.boomItems)을
+// ItemsPanel — 3단계 위저드 ①: 붐 9품목 등록(_SDAItemUploadCheck_WEB/…Save_WEB, action='items').
+// 표(Sort·품번·품명·자산구분·표준유형키)는 서버와 동일한 순수 규칙(cpBoomRules.boomItems)을
 // 클라이언트에서 그대로 계산해 보여준다(네트워크 없이 즉시 표시) — "미리보기(dry-run)" 버튼은 이 계산과는
 // 별개로 실제 POST dryRun:true 호출로 서버 검증(게이트·중복 등)을 받는 것이며, 그 성공 후에만 "등록"이
 // 활성화된다(브리프 Step2 "dry-run 선행 강제").
+// [2026-09-05 디자인 리뷰 I-4/I-5] 등록 후에는 같은 품번을 두 표에 반복하지 않고, 계산 표에 ItemSeq 열을
+// 덧붙여 "예정 vs 실제"를 한 표에서 대조한다. 표 제목에 출처(규칙 계산값/서버 등록 결과)를 명시한다.
 import { useState } from 'react';
 import styles from './CpBoomFab.module.css';
 import { boomItems } from '../../lib/cpBoomRules.mjs';
@@ -17,12 +19,13 @@ function repLabel(labels) {
 }
 
 const PREVIEW_COLS = [
-  { key: 'sort', label: 'Sort' },
+  { key: 'sort', label: 'Sort', num: true },
   { key: 'item_no', label: '품번' },
   { key: 'item_name', label: '품명' },
-  { key: 'asset_seq', label: '자산구분' },
+  { key: 'asset_seq', label: '자산구분', num: true },
   { key: 'std_key', label: '표준유형키' },
 ];
+const ITEMSEQ_COL = { key: 'ItemSeq', label: 'ItemSeq', num: true };
 
 function safeBoomItems(boomCode, modelName, modelSeq) {
   if (!boomCode || !modelName || !modelSeq) return { ok: false, rows: [], error: null };
@@ -50,14 +53,14 @@ export default function ItemsPanel({
   const previewOk = isPreviewValid(preview, 'items', { boomCode, modelName, modelSeq });
   const previewFailed = !!preview && preview.ok === false;
   // M-1(재리뷰)은 여기 적용하지 않는다 — 이 패널의 서명 입력({boomCode, modelName})은 오직 기종
-  // 선택으로만 바뀌고, 기종이 바뀌면 index.js:129 가 preview 를 즉시 null 로 리셋한다. 즉 "미리보기
+  // 선택으로만 바뀌고, 기종이 바뀌면 index.js 가 preview 를 즉시 null 로 리셋한다. 즉 "미리보기
   // 통과 후 입력만 바뀌어 서명이 낡는" 경로 자체가 이 패널에는 없다(SetPanel의 stdMap, SerialsPanel의
   // From/To 처럼 모델 변경과 무관하게 바뀌는 필드가 없음). 재현 불가능한 상태에 대한 분기를 넣지 않는다.
-  // M-3(재리뷰) — dry-run 도 GATE_OFF 를 그대로 통과시키지 않는다(cpBoomFabWrite.mjs:507
-  // validateSeqEntry 가 dryRun 여부와 무관하게 게이트를 먼저 본다). 게이트 OFF 상태에서 미리보기
-  // 버튼만 활성이면 누를 때마다 403 이 반복된다.
-  const canPreview = !locked && writeEnabled && calc.ok && !busy;
-  const canRegister = !locked && writeEnabled && previewOk && !busy;
+  // M-3(재리뷰) — dry-run 도 GATE_OFF 를 그대로 통과시키지 않는다(cpBoomFabWrite.mjs validateSeqEntry
+  // 가 dryRun 여부와 무관하게 게이트를 먼저 본다). 게이트 OFF 상태에서 미리보기 버튼만 활성이면
+  // 누를 때마다 403 이 반복된다.
+  const canPreview = !locked && writeEnabled && calc.ok && !done && !busy;
+  const canRegister = !locked && writeEnabled && previewOk && !done && !busy;
 
   const status = done ? '등록됨' : '미등록';
   const statusClass = done ? styles.statusRegistered : styles.statusUnregistered;
@@ -65,6 +68,12 @@ export default function ItemsPanel({
   // 없을 때 어긋난다(I-5 가 지적한 괴리 유형). SerialsPanel의 deleteTargetRows 방식으로 통일한다.
   const rollbackTargetRows = (registeredRows ?? []).filter((r) => Number.isInteger(r.ItemSeq));
   const rollbackTargets = rollbackTargetRows.map((r) => r.ItemSeq);
+
+  // 등록 결과(ItemSeq)를 품번으로 계산 행에 합친다 — 같은 품번을 두 표에 반복하지 않는다(I-5).
+  const seqByItemNo = new Map((registeredRows ?? []).map((r) => [r.ItemNo, r.ItemSeq]));
+  const hasSeqRows = done && seqByItemNo.size > 0;
+  const cols = hasSeqRows ? [...PREVIEW_COLS, ITEMSEQ_COL] : PREVIEW_COLS;
+  const rows = calc.rows.map((r) => (hasSeqRows ? { ...r, ItemSeq: seqByItemNo.get(r.item_no) ?? '' } : r));
 
   return (
     <div className={`${styles.stepPane} ${locked ? styles.stepPaneLocked : ''}`}>
@@ -83,40 +92,43 @@ export default function ItemsPanel({
         {locked && <div className={styles.empty}>기종을 먼저 선택하세요</div>}
         {!locked && calc.error && <div className={styles.error}>{calc.error}</div>}
         {!locked && calc.ok && (
-          <table className={styles.grid}>
-            <thead><tr>{PREVIEW_COLS.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
-            <tbody>
-              {calc.rows.map((r) => (
-                <tr key={r.sort}>
-                  {PREVIEW_COLS.map((c) => (
-                    <td key={c.key} className={typeof r[c.key] === 'number' ? styles.num : undefined}>
-                      {String(r[c.key])}
-                    </td>
+          <>
+            <div className={styles.resultTitle}>
+              {hasSeqRows ? `등록 품목 ${rows.length}건` : `등록 예정 품목 ${rows.length}건`}
+              <span className={styles.titleNote}>
+                {hasSeqRows ? '(품번·품명은 규칙 계산값 · ItemSeq 는 서버 등록 결과)' : '(규칙 계산값 · DB 조회 아님)'}
+              </span>
+            </div>
+            <div className={styles.tableWrap}>
+              <table className={styles.grid}>
+                <thead><tr>{cols.map((c) => <th key={c.key} className={c.num ? styles.num : undefined}>{c.label}</th>)}</tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.sort}>
+                      {cols.map((c) => (
+                        <td key={c.key} className={c.num ? styles.num : undefined}>{String(r[c.key] ?? '')}</td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+        {!locked && !done && !previewOk && !previewFailed && (
+          <div className={styles.hint}>미리보기(dry-run)로 서버 검증(게이트·중복)을 통과해야 등록이 활성화됩니다.</div>
         )}
         {previewFailed && (
           <div className={styles.error}>미리보기 실패: {preview.message ?? preview.error ?? preview.code}</div>
         )}
-        {previewOk && <div className={styles.previewOk}>미리보기 통과 — 등록 가능</div>}
+        {previewOk && !done && <div className={styles.previewOk}>미리보기 통과 — 등록 가능</div>}
 
-        {done && (
-          <div className={styles.resultBlock}>
-            <div className={styles.resultTitle}>등록 결과(ItemSeq)</div>
-            <table className={styles.grid}>
-              <thead><tr><th>품번</th><th>ItemSeq</th></tr></thead>
-              <tbody>
-                {(registeredRows ?? []).map((r, i) => (
-                  <tr key={r.ItemSeq ?? i}>
-                    <td>{r.ItemNo ?? ''}</td>
-                    <td className={styles.num}>{r.ItemSeq ?? ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {done && !hasSeqRows && (
+          // I-6(리뷰) — 세트는 있는데 이 세션의 등록 결과 복원이 실패한 상태. 머리글만 남은 빈 표 대신 사유를 적는다.
+          <div className={styles.hint}>이 세션에서 등록한 내역이 없습니다 — 세트가 존재하므로 품목은 이미 등록된 상태입니다(ItemSeq 복원 실패).</div>
+        )}
+        {done && hasSeqRows && (
+          <div className={styles.resultActions}>
             {!confirmRollback && (
               // N-5(리뷰) — 대상이 0건이면 onRollback() 이 조기 return 으로 조용히 무시하기만 했다
               // (SerialsPanel 은 이미 이 체크가 있어 비대칭이었다). 버튼 자체를 비활성화한다.
