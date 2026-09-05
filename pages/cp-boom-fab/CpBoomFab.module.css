@@ -42,7 +42,8 @@
 /* ROLLBACK_FAILED — 잔재가 남았을 수 있는 가장 위험한 상태. 사용자가 직접 닫기 전까지 남는다. */
 .faultBannerSevere { composes: faultBanner; border-width: 2px; border-color: #c9302c; background: #fce4e4; }
 .faultTime { flex: none; font-weight: 600; color: #8a5a5a; font-variant-numeric: tabular-nums; }
-.faultText { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: inherit; max-height: 7.5em; overflow-y: auto; }
+/* round3 M-5: 내부 스크롤 영역 경계(배너 배경과 같은 색이라 잘림 표시가 없었다). */
+.faultText { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: inherit; max-height: 7.5em; overflow-y: auto; border-left: 2px solid rgba(170, 34, 34, 0.25); padding-left: 8px; }
 
 /* ── 3단계 위저드 레이아웃 ─────────────────────────────────────────────── */
 /* ①·② 나란히(각 ≥ 660px 확보), ③ 전폭 하단(.stepPaneWide). 1행은 남은 높이를 차지하고 각 패널 본문이
@@ -52,11 +53,12 @@
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(160px, 1fr) auto;
   gap: 12px; flex: 1; min-height: 0;
 }
-.stepPaneWide { grid-column: 1 / -1; max-height: 42vh; }
+/* round3 I-5: ③ 에 42vh 패널 상한을 걸면 63행 결과 표가 4행 창이 된다. 상한은 표(.tableWrap 46vh)에만 걸고,
+   ①② 는 minmax 하한(160px)까지 양보하며 넘치는 만큼 .shell 이 스크롤한다. */
+.stepPaneWide { grid-column: 1 / -1; }
 @media (max-width: 1400px) {
   .shell { height: auto; min-height: 100vh; overflow: visible; }
   .stepsLayout { grid-template-columns: 1fr; grid-template-rows: none; flex: none; }
-  .stepPaneWide { max-height: none; }
   /* 1열 모드는 페이지 스크롤 — 패널 본문은 내용만큼 자란다. 표는 .tableWrap 이 60vh 안에서 스스로 스크롤하므로
      머리글 sticky 는 이 모드에서도 표 안에서 동작한다. */
   .stepBody { overflow: visible; }
@@ -69,8 +71,12 @@
 }
 /* round2 I-6new: 패널 전체를 흐리면 안내 문구("기종을 먼저 선택하세요")가 1.6:1 로 읽히지 않는다 —
    흐림은 조작 요소(헤더·버튼)로 한정하고, 다음 행동을 말하는 문구는 또렷하게 둔다. */
-.stepPaneLocked { background: #f7f8fa; border-color: #e6e9ef; }
-.stepPaneLocked .stepHeader { opacity: 0.5; }
+/* round3 I-1: 헤더 opacity 는 그 안의 버튼(.stepActions)까지 덮어 라벨 대비를 1.9:1 로 되돌렸다 — 덧칠하지 않는다.
+   잠금 신호 = 회색 배경 + 회색 번호칩 + '미등록' 뱃지 + 버튼 자체의 :disabled 스타일.
+   M-1: 잠긴 단계는 200px 로 접어 빈 흰 면이 뷰포트를 차지하지 않게 한다. */
+.stepPaneLocked { background: #f7f8fa; border-color: #e6e9ef; max-height: 200px; }
+.stepPaneLocked .stepHeader { color: #4b5566; }
+.stepPaneLocked .stepNumber { background: #97a0af; }
 .stepPaneLocked .stepBody { pointer-events: none; }
 .stepPaneLocked .empty { color: #5b6577; font-weight: 600; }
 
@@ -99,8 +105,9 @@
   font-size: 12px; font-weight: 600; color: #3d4758; transition: background 0.12s, border-color 0.12s;
 }
 .toolBtn:hover:not(:disabled) { background: #f0f4fa; border-color: #b9c4d4; }
-/* round2 I-4new: opacity 0.42 는 라벨 대비 2.2:1 — 이 화면에서 가장 오래 비활성인 버튼이라 읽혀야 한다(4.6:1). */
-.toolBtn:disabled { opacity: 1; background: #f4f6f9; border-color: #dfe4ec; color: #6b7484; cursor: not-allowed; }
+/* round2 I-4new: opacity 0.42 는 라벨 대비 2.2:1 — 이 화면에서 가장 오래 비활성인 버튼이라 읽혀야 한다.
+   round3 I-4: #6b7484 는 실측 4.35:1(미달) → #656e7e on #f4f6f9 = 4.75:1 (리뷰어 재계산값. 주석 수치는 hex 쌍 병기). */
+.toolBtn:disabled { opacity: 1; background: #f4f6f9; border-color: #dfe4ec; color: #656e7e; cursor: not-allowed; }
 
 .dangerBtn { composes: toolBtn; border-color: #ecc7c7; color: #c9302c; background: #fff6f6; }
 .dangerBtn:hover:not(:disabled) { background: #fdeaea; border-color: #e3a0a0; }
@@ -184,20 +191,25 @@
    먼저 줄어들고(min 120px) 남는 내용은 stepBody 가 스크롤한다. 가로 넘침은 JS 실측 라벨(.scrollHint)로 알린다 —
    배경 그라디언트 힌트는 th·짝수행 불투명 배경에 가려 작동하지 않았다. */
 .tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; }
-.tableWrap { overflow: auto; flex: 0 1 auto; min-height: 120px; max-width: 100%; }
+/* round3 I-2: 라벨은 셀 위가 아니라 전용 띠(padding-top 18px, 넘칠 때만 TableWrap.js 가 클래스를 붙인다)에 둔다. */
+.tableWrapOuterHint { padding-top: 18px; }
+.tableWrap { overflow: auto; flex: 0 1 auto; min-height: 120px; max-height: 46vh; max-width: 100%; }
 .scrollHint {
-  position: absolute; top: 4px; right: 6px; z-index: 2; padding: 1px 8px; border-radius: 9px;
-  background: #1c2433; color: #fff; font-size: 11px; font-weight: 700; opacity: 0.85; pointer-events: none;
+  position: absolute; top: 0; right: 6px; z-index: 2; padding: 0;
+  color: #4b5566; font-size: 11px; font-weight: 700; pointer-events: none;
 }
-/* M-4new: 1열 모드에서 표가 전폭으로 늘 때 잉여 폭을 품명 열이 흡수(열 사이 240px 공백 방지). */
-.colGrow { width: 100%; }
-.grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+/* round3 I-3: 표를 컨테이너 폭으로 늘리지 않는다 — 잉여 폭이 열 사이 공백(1400 에서 818px)이 됐다.
+   자연 폭·좌측 정렬, 넘침은 .tableWrap 이 처리. (M-4new 의 .colGrow 흡수 열 개념은 폐기 — 클래스는 무효.) */
+.colGrow { width: auto; }
+.grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 0; }
 .grid th {
   position: sticky; top: 0; background: #eef2f8; border-bottom: 1px solid #d7dee8; border-right: 1px solid #edf0f4;
   padding: 6px 10px; white-space: nowrap; z-index: 1; font-weight: 700; color: #3d4758; text-align: left;
 }
 .grid td { border-bottom: 1px solid #eef1f5; border-right: 1px solid #f3f5f8; padding: 5px 10px; white-space: nowrap; color: #28303f; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.grid tbody tr:nth-child(even) { background: #fafbfd; }
+/* round3 M-2: #fafbfd 는 흰색 대비 1.03:1 — 얼룩무늬가 없는 것과 같았다. 호버 행 강조 추가. */
+.grid tbody tr:nth-child(even) { background: #f3f6fa; }
+.grid tbody tr:hover { background: #eaf1fc; }
 /* I-8: 머리글과 값의 정렬을 맞춘다 — 숫자 열은 th/td 모두 .num */
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .grid th.num { text-align: right; }
