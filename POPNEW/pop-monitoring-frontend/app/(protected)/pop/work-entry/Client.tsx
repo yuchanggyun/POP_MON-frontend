@@ -43,6 +43,7 @@ import {
 import { MultiWorkModal } from "./_components/MultiWorkModal";
 import type { PlanRow, ProcRow, ProcWorkerRow } from "./_lib/types";
 import { useT } from "./_lib/terms";
+import { useLine } from "./_lib/line";
 
 type PopupState =
   | { type: "pbom" }
@@ -68,14 +69,16 @@ function fromDateInput(v: string): string {
 
 export default function PopWorkEntryClient() {
   const t = useT();
+  const line = useLine(); // 라인 전용 페이지면 프로파일, 통합 페이지면 null
   const { apiBase, isHidden } = usePopQueryEnv();
 
-  // 생산사업장 (기본 ATT=4, 콤보로 전환 가능 — 원화면 cmbSet)
-  const [factUnit, setFactUnit] = useState<number>(DEFAULT_FACT_UNIT);
+  // 생산사업장 (기본 ATT=4, 콤보로 전환 가능 — 원화면 cmbSet). 라인 전용 페이지는 프로파일로 고정.
+  const initialFactUnit = line?.factUnit ?? DEFAULT_FACT_UNIT;
+  const [factUnit, setFactUnit] = useState<number>(initialFactUnit);
   const atMode = factUnit === DEFAULT_FACT_UNIT; // AT 모드: 제품명/제작Lot + 수량 표시
 
   // 검색 필터 (원화면 작업정보 영역)
-  const [{ startDate, endDate }] = useState(() => defaultDateRange(DEFAULT_FACT_UNIT));
+  const [{ startDate, endDate }] = useState(() => defaultDateRange(initialFactUnit));
   const [dateFrom, setDateFrom] = useState(startDate);
   const [dateTo, setDateTo] = useState(endDate);
   const [shopCode, setShopCode] = useState<number>(0);
@@ -103,8 +106,8 @@ export default function PopWorkEntryClient() {
 
   // 데이터
   const factUnitsQ = useFactUnitsQuery(apiBase);
-  const zonesQ = useZonesQuery(factUnit, apiBase);
-  const workersQ = useWorkersQuery(factUnit, apiBase);
+  const zonesQ = useZonesQuery(factUnit, apiBase, line?.key);
+  const workersQ = useWorkersQuery(factUnit, apiBase, line?.key);
   const plansQ = usePlansQuery(
     {
       factUnit,
@@ -430,7 +433,7 @@ export default function PopWorkEntryClient() {
       {/* 상단 타이틀 바 */}
       <div className="flex shrink-0 items-center gap-3 border border-[#b6bcc4] bg-[#2e4a6b] px-3 py-1.5">
         <h1 className="text-[15px] font-bold text-white">
-          {t("POP 공정실적등록(N)_evdm")}
+          {line ? line.title : t("POP 공정실적등록(N)_evdm")}
         </h1>
         <span className="rounded-sm bg-[#5cb85c] px-2 py-0.5 text-[11px] font-bold text-white">
           실적등록 활성
@@ -471,17 +474,30 @@ export default function PopWorkEntryClient() {
                 </button>
                 <div className="flex items-center gap-1.5">
                   <span className={FILTER_LABEL_CLS}>{t("생산사업장")}</span>
-                  <select
-                    className={`${FILTER_INPUT_CLS} w-[110px] bg-white`}
-                    value={factUnit}
-                    onChange={(e) => onChangeFactUnit(Number(e.target.value))}
-                  >
-                    {(factUnitsQ.data ?? [{ FactUnit: 4, FactUnitName: "ATT" }]).map((f) => (
-                      <option key={f.FactUnit} value={f.FactUnit}>
-                        {f.FactUnitName}
-                      </option>
-                    ))}
-                  </select>
+                  {line ? (
+                    <span
+                      className="inline-flex h-[26px] items-center gap-1.5 border border-[#9aa3ae] bg-[#f2f4f7] px-2 text-[13px] font-bold text-[#12325e]"
+                      title="이 페이지는 사업장이 고정되어 있습니다"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#5b6470" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <rect x="3" y="7" width="10" height="7" rx="1" />
+                        <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+                      </svg>
+                      {line.label}
+                    </span>
+                  ) : (
+                    <select
+                      className={`${FILTER_INPUT_CLS} w-[110px] bg-white`}
+                      value={factUnit}
+                      onChange={(e) => onChangeFactUnit(Number(e.target.value))}
+                    >
+                      {(factUnitsQ.data ?? [{ FactUnit: 4, FactUnitName: "ATT" }]).map((f) => (
+                        <option key={f.FactUnit} value={f.FactUnit}>
+                          {f.FactUnitName}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className={FILTER_LABEL_CLS}>{t("워크센터")}</span>
@@ -646,6 +662,12 @@ export default function PopWorkEntryClient() {
         {/* 우: 작업자 선택 + 투입 작업자 */}
         <div className="flex w-[336px] shrink-0 flex-col gap-1.5">
           <GroupBox title="작업자 선택" className="min-h-0 flex-[3]">
+            {line && workersQ.data ? (
+              <p className="border-b border-[#d7dbe0] bg-[#fbfcfd] px-2 py-0.5 text-right text-[11px] text-[#5b6470]">
+                {line.label} 작업자{" "}
+                {workersQ.data.reduce((n, r) => n + (r.RightEmpSeq != null ? 2 : 1), 0)}명
+              </p>
+            ) : null}
             {workersQ.isError ? (
               <p className="p-3 text-[12px] text-[#c22]">작업자 로딩 실패</p>
             ) : (

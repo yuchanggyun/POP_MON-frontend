@@ -12,6 +12,7 @@ import {
   fetchProcWorkers,
 } from "../_lib/api";
 import { PLANS_REFRESH_MS } from "../_lib/constants";
+import type { LineKey } from "../_lib/lineProfiles";
 
 /** ?apiBase= 진단용 오버라이드 + 문서 hidden 감지 (jegwan 관용구) */
 export function usePopQueryEnv() {
@@ -42,19 +43,19 @@ export function useFactUnitsQuery(apiBase: string | null) {
   });
 }
 
-export function useZonesQuery(factUnit: number, apiBase: string | null) {
+export function useZonesQuery(factUnit: number, apiBase: string | null, line?: LineKey) {
   return useQuery({
-    queryKey: ["popWorkEntryZones", factUnit, apiBase],
-    queryFn: () => fetchZones(factUnit, apiBase),
+    queryKey: ["popWorkEntryZones", factUnit, line ?? null, apiBase],
+    queryFn: () => fetchZones(factUnit, apiBase, line),
     refetchOnWindowFocus: false,
     retry: 3,
   });
 }
 
-export function useWorkersQuery(factUnit: number, apiBase: string | null) {
+export function useWorkersQuery(factUnit: number, apiBase: string | null, line?: LineKey) {
   return useQuery({
-    queryKey: ["popWorkEntryWorkers", factUnit, apiBase],
-    queryFn: () => fetchWorkers(factUnit, apiBase),
+    queryKey: ["popWorkEntryWorkers", factUnit, line ?? null, apiBase],
+    queryFn: () => fetchWorkers(factUnit, apiBase, line),
     refetchOnWindowFocus: false,
     retry: 3,
   });

@@ -10,6 +10,7 @@ import type {
   ProcRow,
   ProcWorkerRow,
 } from "./types";
+import type { LineKey } from "./lineProfiles";
 
 // 공정흐름별 완료확인 공용화로 이동 — 기존 import 경로 호환 재수출
 export {
@@ -125,18 +126,25 @@ async function getJson<T>(
   return parsed.data ?? [];
 }
 
+// line: 라인 전용 페이지 키 — 지정 시 서버가 factUnit·부서·구역 출처를 확정한다(스펙 §3.2)
 export const fetchZones = (
   factUnit: number,
   apiBase: string | null,
+  line?: LineKey,
 ): Promise<ZoneRow[]> =>
-  getJson(`/api/at/pop-work-entry/zones?factUnit=${factUnit}`, zoneSchema, apiBase);
+  getJson(
+    `/api/at/pop-work-entry/zones?factUnit=${factUnit}${line ? `&line=${line}` : ""}`,
+    zoneSchema,
+    apiBase,
+  );
 
 export const fetchWorkers = (
   factUnit: number,
   apiBase: string | null,
+  line?: LineKey,
 ): Promise<WorkerPairRow[]> =>
   getJson(
-    `/api/at/pop-work-entry/workers?factUnit=${factUnit}`,
+    `/api/at/pop-work-entry/workers?factUnit=${factUnit}${line ? `&line=${line}` : ""}`,
     workerPairSchema,
     apiBase,
   ) as Promise<WorkerPairRow[]>;
