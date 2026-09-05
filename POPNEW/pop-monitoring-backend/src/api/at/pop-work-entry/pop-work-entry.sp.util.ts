@@ -57,6 +57,42 @@ export const POP_PRODUCTION_DEPTS: Record<number, readonly number[]> = {
   4: [941],
 };
 
+/**
+ * 라인 전용 페이지 프로파일 (스펙 docs/superpowers/specs/2026-09-05-pop-work-entry-line-pages-design.md §2).
+ * 부서 실측: ERP-DB-MAIN / EVDM · 2026-09-05 12:05 · READ-ONLY
+ *   19 CP생산팀 32(+파견 6) / 852 CP제관팀 4 / 20 FE생산팀 20 / 949 FE제관팀 7 / 941 AT생산팀 15 / 176 DR생산팀 18
+ * zoneSource: 'terminal' = evdm_SPDPOPDailyWorkProcLocAllQuery(단말 매핑 2000301 파생)
+ *             'location' = EVDM_TPDPOPLocation 직접 조회 (RD는 단말 매핑 0건 — ERP 등록 후 'terminal'로 전환)
+ * 조직개편·ERP 등록 시 이 상수만 수정한다.
+ */
+export type PopLineKey = 'fe' | 'cp-assy' | 'cp-fab' | 'rd' | 'at';
+
+export const POP_LINE_KEYS: readonly PopLineKey[] = ['fe', 'cp-assy', 'cp-fab', 'rd', 'at'];
+
+export interface PopLineProfile {
+  key: PopLineKey;
+  factUnit: number;
+  depts: readonly number[];
+  zoneSource: 'terminal' | 'location';
+}
+
+export const POP_LINE_PROFILES: Record<PopLineKey, PopLineProfile> = {
+  fe: { key: 'fe', factUnit: 3, depts: [20, 949], zoneSource: 'terminal' },
+  'cp-assy': { key: 'cp-assy', factUnit: 2, depts: [19], zoneSource: 'terminal' },
+  'cp-fab': { key: 'cp-fab', factUnit: 2, depts: [852], zoneSource: 'terminal' },
+  rd: { key: 'rd', factUnit: 6, depts: [176], zoneSource: 'location' },
+  at: { key: 'at', factUnit: 4, depts: [941], zoneSource: 'terminal' },
+};
+
+/** `line` 쿼리 → 프로파일. 미지정은 null(통합 페이지 경로), 미등재는 예외. */
+export function resolvePopLine(line: string | undefined): PopLineProfile | null {
+  if (line === undefined) return null;
+  if ((POP_LINE_KEYS as readonly string[]).includes(line)) {
+    return POP_LINE_PROFILES[line as PopLineKey];
+  }
+  throw new Error(`unknown line: ${line}`);
+}
+
 export function assertPopSpWhitelisted(
   spName: string,
 ): asserts spName is PopWorkEntryWhitelistedSp {
