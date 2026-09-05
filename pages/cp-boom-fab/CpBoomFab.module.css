@@ -129,8 +129,10 @@
 .stdMapPreview { display: flex; flex-wrap: wrap; gap: 6px; }
 .stdMapChip { padding: 2px 8px; border-radius: 9px; background: #eaf1fc; color: #1660c9; font-weight: 700; font-size: 11px; }
 
-.modelInfo { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
-.infoLabel { display: inline-block; min-width: 92px; font-weight: 600; color: #5b6577; }
+/* 드롭다운 오른쪽에 붙는 파생 정보 — 라벨/값을 한 행에 gap 으로 띄운다(라벨이 min-width 를 넘으면 붙던 결함). */
+.modelInfo { display: flex; flex-direction: column; gap: 4px; margin-left: 16px; padding-left: 16px; border-left: 1px solid #edf0f4; }
+.modelInfo > span { display: flex; align-items: baseline; gap: 10px; }
+.infoLabel { display: inline-block; min-width: 92px; font-weight: 600; color: #5b6577; white-space: nowrap; }
 .infoValue { color: #1c2433; font-weight: 700; }
 .infoValueError { composes: infoValue; color: #a22; } /* I-4: 승계원 조회 "실패"를 "없음"과 시각적으로도 구분 */
 .infoValueEmpty { composes: infoValue; color: #6b7686; font-weight: 600; } /* M-2: 부재값은 실제 값과 구분 */
