@@ -1,8 +1,8 @@
 // SetPanel — 3단계 위저드 ②: 세트 등록(Evdm_TPDProcItemAutoSetM/D, action='setCreate'/'setDelete').
-// 표준 원장(jsonl, ksystem_cli std_proctype 도구 산출) 텍스트를 붙여넣으면 클라이언트에서
-// `{event:'save', stage:'std_proctype', rows:[{temp,real,...}]}` 행을 찾아 temp→real 로 stdMap(S01~S06)을
-// 구성한다(브리프 Step5). 파싱은 순수 클라이언트 로직 — 실패해도 네트워크 호출 없이 즉시 인라인 오류를 낸다.
-import { useState } from 'react';
+// stdMap(S01~S06 → 표준 ProcTypeSeq)은 GET /api/cp-boom-fab/std-map 이 이름으로 서버 해석해 준다
+// (2026-09-05 사용자 지시 — 이전의 "표준 원장(jsonl) 붙여넣기"는 리허설 CLI 계보를 그대로 옮긴 것이라
+// 운영자에게 친화적이지 않았다). 아래 parseStdLedger 는 그 옛 경로의 파서로, 화면에서는 더 쓰지 않는다.
+import { useEffect, useState } from 'react';
 import styles from './CpBoomFab.module.css';
 import { STD_KEYS_NEW } from '../../lib/cpBoomRules.mjs';
 import { isPreviewValid } from '../../lib/cpBoomFabPreview.mjs';
@@ -51,22 +51,31 @@ export default function SetPanel({
   preview, onPreview, onRegister, onDelete,
   writeEnabled, busy,
 }) {
-  const [ledgerText, setLedgerText] = useState('');
   const [stdMap, setStdMap] = useState(null);
-  const [parseError, setParseError] = useState(null);
+  const [stdNames, setStdNames] = useState(null);
+  const [stdError, setStdError] = useState(null);
+  const [stdLoading, setStdLoading] = useState(false);
+  const [stdReload, setStdReload] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const onLedgerChange = (text) => {
-    setLedgerText(text);
-    if (!text.trim()) { setStdMap(null); setParseError(null); return; }
-    try {
-      setStdMap(parseStdLedger(text));
-      setParseError(null);
-    } catch (e) {
-      setStdMap(null);
-      setParseError(e?.message ?? String(e));
-    }
-  };
+  // [2026-09-05 사용자 지시] 원장(jsonl) 붙여넣기 → 서버 자동 조회. 표준 6유형 이름은 고정이므로
+  // GET /std-map 이 _TPDProcType 에서 이름→ProcTypeSeq 를 읽어 준다. 쓰기 계약은 그대로(assertStdMap 이
+  // 서버에서 다시 이름 정합을 본다). 패널이 열릴 때(locked 해제)와 "다시 조회" 클릭 시 재조회한다.
+  useEffect(() => {
+    if (locked) return undefined;
+    let alive = true;
+    setStdLoading(true); setStdError(null);
+    fetch('/api/cp-boom-fab/std-map')
+      .then((r) => r.json())
+      .then((j) => {
+        if (!alive) return;
+        if (j.ok) { setStdMap(j.stdMap); setStdNames(j.names ?? null); }
+        else { setStdMap(null); setStdNames(null); setStdError(j.error ?? j.code ?? '표준 공정유형 조회 실패'); }
+      })
+      .catch(() => { if (alive) { setStdMap(null); setStdNames(null); setStdError('표준 공정유형 조회 실패(네트워크)'); } })
+      .finally(() => { if (alive) setStdLoading(false); });
+    return () => { alive = false; };
+  }, [locked, stdReload]);
 
   // C-1(리뷰) — index.js 가 보낸 payload({modelSeq, boomCode, modelName, stdMap})와 정확히 같은 형태로
   // "지금" 입력을 재구성해 previewKey 를 대조한다. 원장을 다시 붙여넣어 stdMap 이 바뀌면 무효가 된다.
@@ -105,20 +114,24 @@ export default function SetPanel({
         {!locked && (
           <>
             <div className={styles.fieldGroup}>
-              <label className={styles.fieldLabel}>표준 원장(jsonl) 붙여넣기</label>
-              <textarea
-                className={styles.ledgerInput}
-                rows={5}
-                value={ledgerText}
-                onChange={(e) => onLedgerChange(e.target.value)}
-                placeholder='{"event":"save","stage":"std_proctype","table":"_TPDProcType","rows":[{"temp":"S01","real":1965,...}]}'
-              />
-              {parseError && <div className={styles.error}>{parseError}</div>}
-              {stdMap && !parseError && (
+              <label className={styles.fieldLabel}>
+                표준 공정유형 (서버 자동 조회)
+                <button type="button" className={styles.toolBtn} disabled={stdLoading || busy}
+                  onClick={() => setStdReload((n) => n + 1)} style={{ marginLeft: 8 }}>
+                  {stdLoading ? '조회 중…' : '다시 조회'}
+                </button>
+              </label>
+              {stdError && <div className={styles.error}>{stdError}</div>}
+              {stdMap && !stdError && (
                 <div className={styles.stdMapPreview}>
-                  {STD_KEYS_NEW.map((k) => <span key={k} className={styles.stdMapChip}>{k}→{stdMap[k]}</span>)}
+                  {STD_KEYS_NEW.map((k) => (
+                    <span key={k} className={styles.stdMapChip} title={stdNames?.[k] ?? ''}>
+                      {k}→{stdMap[k]}{stdNames?.[k] ? ` ${stdNames[k].replace(/^CPT-BOOM\s*/, '')}` : ''}
+                    </span>
+                  ))}
                 </div>
               )}
+              {!stdMap && !stdError && !stdLoading && <div className={styles.empty}>표준 공정유형 미조회</div>}
             </div>
 
             {previewFailed && (
