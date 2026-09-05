@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PopSessionGuard } from '../../../common/auth/pop-session.guard';
+import { AllowKiosk } from '../../../common/auth/allow-kiosk.decorator';
 import { PopWorkEntryService } from './pop-work-entry.service';
 import {
   PopZonesQueryDto,
@@ -160,6 +161,7 @@ export class PopWorkEntryController {
   /** 시작/종료 저장 — Btn_Start/Btn_End (Check→ATSave→IndividualSave 트랜잭션) */
   @Post('/work-save')
   @UseGuards(PopSessionGuard)
+  @AllowKiosk() // 라인 전용 페이지 단말세션 허용 (현장 실적 쓰기)
   @ApiOperation({ summary: '작업 시작/종료 저장 (원화면 2003220/4 체인)' })
   saveWork(@Body() dto: PopWorkSaveDto) {
     return this.service.saveWork(dto);
@@ -168,6 +170,7 @@ export class PopWorkEntryController {
   /** 실적삭제 — Btn_Del (StopSave→IndividualSave 트랜잭션, State='Del') */
   @Post('/worker-delete')
   @UseGuards(PopSessionGuard)
+  @AllowKiosk() // 라인 전용 페이지 단말세션 허용 (현장 실적 쓰기)
   @ApiOperation({ summary: '투입 작업자 실적삭제 (원화면 2003220/5 체인)' })
   deleteWorkers(@Body() dto: PopWorkerDeleteDto) {
     return this.service.deleteWorkers(dto);
@@ -183,6 +186,7 @@ export class PopWorkEntryController {
 
   @Post('/proc-error')
   @UseGuards(PopSessionGuard)
+  @AllowKiosk() // 라인 전용 페이지 단말세션 허용 (현장 실적 쓰기)
   @ApiOperation({ summary: '공정이상 발생 등록 (작업중단 동반 선택)' })
   saveProcError(@Body() dto: PopProcErrorSaveDto) {
     return this.service.saveProcError(dto);
@@ -190,6 +194,7 @@ export class PopWorkEntryController {
 
   @Post('/proc-error-cancel')
   @UseGuards(PopSessionGuard)
+  @AllowKiosk() // 라인 전용 페이지 단말세션 허용 (현장 실적 쓰기)
   @ApiOperation({ summary: '공정이상 해제' })
   cancelProcError(@Body() dto: PopProcErrorCancelDto) {
     return this.service.cancelProcError(dto);
@@ -203,6 +208,7 @@ export class PopWorkEntryController {
 
   @Post('/worker-time')
   @UseGuards(PopSessionGuard)
+  @AllowKiosk() // 라인 전용 페이지 단말세션 허용 (현장 실적 쓰기)
   @ApiOperation({ summary: '작업 시간/실적 수정 (State=Edit)' })
   saveWorkerTime(@Body() dto: PopWorkerTimeSaveDto) {
     return this.service.saveWorkerTime(dto);
@@ -216,6 +222,7 @@ export class PopWorkEntryController {
 
   @Post('/downtime')
   @UseGuards(PopSessionGuard)
+  @AllowKiosk() // 라인 전용 페이지 단말세션 허용 (현장 실적 쓰기)
   @ApiOperation({ summary: '비가동(생산외) 등록 (4단 체인, WorkStatus=2000278005)' })
   saveDownTime(@Body() dto: PopDownTimeSaveDto) {
     return this.service.saveDownTime(dto);
@@ -241,6 +248,7 @@ export class PopWorkEntryController {
 
   @Post('/multi/action')
   @UseGuards(PopSessionGuard)
+  @AllowKiosk() // 라인 전용 페이지 단말세션 허용 (현장 실적 쓰기)
   @ApiOperation({ summary: '멀티작업 시작/중단/종료/실적수정/그룹삭제' })
   multiAction(@Body() dto: PopMultiActionDto) {
     return this.service.multiAction(dto);

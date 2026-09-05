@@ -5,6 +5,8 @@ export interface PopSessionPayload {
   userName: string;
   userType: string | null;
   empSeq: number;
+  /** 라인 전용 페이지 자동 단말세션 — 라인 키(fe|cp-assy|cp-fab|rd|at). 일반 로그인에는 없다. */
+  kiosk?: string;
 }
 
 // Next pop-monitoring-frontend/lib/auth/session.ts 의 백엔드 미러(바이트 호환 검증).

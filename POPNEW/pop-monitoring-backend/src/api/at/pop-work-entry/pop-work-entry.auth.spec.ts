@@ -154,3 +154,60 @@ describe('at/pop-work-entry 쓰기 인증 (PopSessionGuard)', () => {
     });
   });
 });
+
+// ---- 라인 전용 페이지 단말세션(kiosk) — @AllowKiosk 경계 회귀
+// 스펙: docs/superpowers/specs/2026-09-05-pop-work-entry-line-pages-design.md §8
+const KIOSK_ROUTES = WRITE_ROUTES.filter((r) => !r.path.startsWith('/proc-flow-chk'));
+const ADMIN_ROUTES = WRITE_ROUTES.filter((r) => r.path.startsWith('/proc-flow-chk'));
+
+describe('at/pop-work-entry 단말세션(kiosk) 경계', () => {
+  const OLD_SECRET = process.env.POPNEW_SESSION_SECRET;
+  let app: INestApplication;
+  const kioskCookie = () =>
+    cookie({ userSeq: 0, userName: 'POP 단말 · fe', userType: 'kiosk', empSeq: 0, kiosk: 'fe' });
+
+  beforeAll(async () => {
+    process.env.POPNEW_SESSION_SECRET = SECRET;
+    const mod = await Test.createTestingModule({
+      controllers: [PopWorkEntryController],
+      providers: [{ provide: PopWorkEntryService, useValue: service }],
+    }).compile();
+    app = mod.createNestApplication();
+    await app.init();
+  });
+  afterAll(async () => {
+    await app.close();
+    process.env.POPNEW_SESSION_SECRET = OLD_SECRET;
+  });
+  beforeEach(() => jest.clearAllMocks());
+
+  it('현장 실적 쓰기 7경로에만 @AllowKiosk (3 관리 경로 제외)', () => {
+    expect(KIOSK_ROUTES.map((r) => r.path)).toEqual([
+      '/work-save', '/worker-delete', '/proc-error', '/proc-error-cancel',
+      '/worker-time', '/downtime', '/multi/action',
+    ]);
+    expect(ADMIN_ROUTES).toHaveLength(3);
+  });
+
+  describe.each(KIOSK_ROUTES)('POST %s (현장 실적)', ({ path, method }) => {
+    it('단말세션 → 가드 통과, 서비스 도달', async () => {
+      const res = await request(app.getHttpServer())
+        .post(`${BASE}${path}`)
+        .set('Cookie', kioskCookie())
+        .send({});
+      expect(res.status).not.toBe(401);
+      expect(service[method]).toHaveBeenCalled();
+    });
+  });
+
+  describe.each(ADMIN_ROUTES)('POST %s (관리 쓰기)', ({ path, method }) => {
+    it('단말세션 → 401, 서비스 미도달', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}${path}`)
+        .set('Cookie', kioskCookie())
+        .send({})
+        .expect(401);
+      expect(service[method]).not.toHaveBeenCalled();
+    });
+  });
+});
