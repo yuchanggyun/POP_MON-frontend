@@ -151,6 +151,21 @@ export default function CpBoomFabPage() {
       .finally(() => { if (seq === reqSeq.current) setTemplateLoading(false); });
 
     loadSet(m.MinorSeq, seq);
+
+    // [2026-09-05 canary 실사고] 품목 등록 상태를 서버에서 복원 — 새로고침하면 itemsResult 가 날아가
+    // "미등록"으로 보이고 2단계가 잠겼다(세트는 loadSet 으로 복원되는데 품목만 세션 로컬이었다).
+    // 이미 등록된 CPPOP-{boomCode}-* 가 있으면 등록 완료 상태로 되살린다. 가드는 위 fetch 들과 동일(seq 토큰).
+    const bc = `${mn}-BOOM`;
+    fetch(`/api/cp-boom-fab/items?boomCode=${encodeURIComponent(bc)}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (seq !== reqSeq.current) return;
+        if (j.ok && Array.isArray(j.rows) && j.rows.length > 0) {
+          const itemSeqs = j.rows.map((r) => r.ItemSeq).filter((v) => Number.isInteger(v));
+          setItemsResult({ rows: j.rows, itemSeqs, restored: true });
+        }
+      })
+      .catch(() => { /* 복원 실패는 "미등록"으로 남는다 — 등록 시도 시 SP 가 중복을 거부하므로 안전 */ });
   };
 
   // ── 쓰기 공통 실행기 — bom-hub-mgmt doWrite 관행: 실패 코드별 안내(alert), 응답 본문 반환 ──
