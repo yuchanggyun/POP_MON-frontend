@@ -55,8 +55,10 @@
    398px 구멍). 등록 상태에서도 표 상한은 .tableWrap(46vh) 이 잡고, 남는 높이는 그리드 아래로 간다. */
 .stepsLayout {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(160px, auto) auto;
-  align-content: start; gap: 12px; flex: 1; min-height: 0;
+  align-content: start; gap: 12px; flex: 0 0 auto;
 }
+/* round6 I-1: flex:1 + min-height:0 은 2열 모드에서 그리드를 뷰포트 잔여 높이에 눌러 패널을 중첩 스크롤러로 만들었다
+   (63행 상태에서 ② 패널 549px 잘림·세트 삭제 버튼 소실). 그리드는 내용 높이, 스크롤은 .shell 하나가 한다. */
 /* round3 I-5: ③ 에 42vh 패널 상한을 걸면 63행 결과 표가 4행 창이 된다. 상한은 표(.tableWrap 46vh)에만 걸고,
    ①② 는 minmax 하한(160px)까지 양보하며 넘치는 만큼 .shell 이 스크롤한다. */
 .stepPaneWide { grid-column: 1 / -1; }
@@ -135,10 +137,12 @@
 .confirmInline { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #a22; }
 
 /* C-2: 위험 버튼은 본문 전폭이 아니라 우측 정렬 액션 행에, 내용 폭으로 둔다.
+   round6 M: 액션 행은 width:0;min-width:100% 로 그룹의 max-content 계산에 기여하지 않게 — 인라인 확인 문구가
+   길어져도 그룹(=표 폭)을 부풀리지 않고 안에서 줄바꿈한다.
    round4 I-3: 표가 자연 폭이 되자 액션 행만 패널 전폭 기준 우측 정렬돼 1400 에서 표와 672px 떨어졌다 —
    표+액션을 .tableGroup(width:max-content) 으로 묶어 버튼 우측 끝을 표 우측 끝에 맞춘다. */
 .tableGroup { display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: 100%; min-width: 0; }
-.resultActions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: wrap; }
+.resultActions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: wrap; width: 0; min-width: 100%; box-sizing: border-box; }
 
 /* ── 미리보기 상태 문구 ────────────────────────────────────────────────── */
 .previewOk { padding: 6px 10px; background: #e2f4e5; color: #1e7a2e; border: 1px solid #b9e0c1; border-radius: 6px; font-weight: 700; }
@@ -171,7 +175,7 @@
 .loadingInline { display: inline-flex; align-items: center; gap: 6px; color: #1660c9; font-weight: 600; }
 
 .resultBlock { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px dashed #e1e5ec; }
-.resultTitle { font-weight: 700; color: #1c2433; }
+.resultTitle { font-weight: 700; color: #1c2433; margin-bottom: -6px; } /* round6 M: 제목~표 간격(띠 14px 포함) 축소 */
 .titleNote { font-weight: 600; color: #5b6577; font-size: 11px; margin-left: 4px; } /* I-4: 표 출처 명시 */
 
 /* ── 기종 선택 행(M-4: .filterBar 를 인라인 스타일로 무효화하던 것을 전용 클래스로) ── */
@@ -200,9 +204,10 @@
    먼저 줄어들고(min 120px) 남는 내용은 stepBody 가 스크롤한다. 가로 넘침은 JS 실측 라벨(.scrollHint)로 알린다 —
    배경 그라디언트 힌트는 th·짝수행 불투명 배경에 가려 작동하지 않았다. */
 /* round3 I-2 / round4 M-4: 라벨 전용 띠 18px 은 항상 확보(넘칠 때만 붙이면 18px 점프 + 세로 스크롤바와 되먹임 진동).
-   (round5 M: scrollbar-gutter 는 상시 빈 홈 9~15px 을 만들어 제거 — 띠가 상시라 높이 되먹임 경로가 없다.) */
-.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; padding-top: 16px; }
-.tableWrap { overflow: auto; flex: 0 1 auto; min-height: 120px; max-height: 46vh; max-width: 100%; }
+   round6 M: scrollbar-gutter 복원 — 실스크롤바 환경(윈도우 데스크톱)에서 세로 스크롤바 15px 이 clientWidth 를 먹어
+   가짜 "가로 스크롤 →" 가 떴다. 상시 홈 9~15px 은 감수한다(정확성 > 여백). */
+.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; padding-top: 14px; }
+.tableWrap { overflow: auto; scrollbar-gutter: stable; flex: 0 1 auto; min-height: 120px; max-height: 46vh; max-width: 100%; }
 .scrollHint {
   position: absolute; top: 0; right: 6px; z-index: 2; padding: 0;
   color: #4b5566; font-size: 11px; font-weight: 700; pointer-events: none;
