@@ -58,7 +58,7 @@ export default function SerialsPanel({
   // I-8(디자인 리뷰) — 머리글 정렬을 값 정렬과 맞춘다(첫 행 값 typeof 로 판정 — td 규칙과 동일).
   const numCols = new Set(cols.filter((c) => typeof createdRows[0][c] === 'number'));
   // M-4new — 잉여 폭은 품명(ItemName) 열이 흡수. 동적 컬럼이라 있을 때만.
-  const colClass = (c) => [numCols.has(c) ? styles.num : '', c === 'ItemName' ? styles.colGrow : ''].filter(Boolean).join(' ') || undefined;
+  const colClass = (c) => [numCols.has(c) ? styles.num : '', ['ItemNo', 'ItemSeq', 'SerialNo'].includes(c) ? styles.mono : ''].filter(Boolean).join(' ') || undefined;
   // I-5(리뷰) — 표는 createdRows 전체를 보여주지만 실제 삭제 대상은 ItemSeq 가 정수인 행뿐이다.
   // 필터가 일부를 떨어뜨리면(예: 서버가 부모행에 ItemSeq 를 안 실어 보내는 경우) 표시와 실제 삭제
   // 대상이 조용히 달라져 부분 삭제=고아 잔존으로 이어진다(REHEARSAL _TDAItemUnit 8행 고아 사고 계열).
@@ -84,8 +84,10 @@ export default function SerialsPanel({
           <span className={statusClass}>{status}</span>
         </span>
         <span className={styles.stepActions}>
-          <button className={styles.toolBtn} disabled={!canPreview} onClick={() => onPreview(serialFrom, serialTo)}>미리보기(dry-run)</button>
-          <button className={styles.primaryBtn} disabled={!canRegister} onClick={() => onRegister(serialFrom, serialTo)}>등록</button>
+          <button className={styles.toolBtn} disabled={!canPreview} onClick={() => onPreview(serialFrom, serialTo)}
+            title={canPreview ? undefined : (locked ? '세트를 먼저 등록' : (!validRange ? '호기 4자리 From/To 입력' : (overCreateCap ? `최대 ${SERIALS_MAX_UNITS}호기` : '')))}>미리보기(dry-run)</button>
+          <button className={styles.primaryBtn} disabled={!canRegister} onClick={() => onRegister(serialFrom, serialTo)}
+            title={canRegister ? undefined : (!previewOk ? '미리보기(dry-run) 통과 후 활성화' : '')}>등록</button>
         </span>
       </div>
       <div className={styles.stepBody}>

@@ -49,12 +49,12 @@ export function parseStdLedger(text) {
 
 const SET_COLS = [
   { key: 'Sort', label: 'Sort', num: true },
-  { key: 'ItemNo', label: '품번' },
-  { key: 'ItemName', label: '품명', grow: true }, // M-4new: 잉여 폭은 품명 열이 흡수
+  { key: 'ItemNo', label: '품번', mono: true },
+  { key: 'ItemName', label: '품명' },
   { key: 'AssetSeq', label: '자산구분', num: true },
   { key: 'ProcTypeName', label: '공정유형' },
 ];
-const cellClass = (c) => [c.num ? styles.num : '', c.grow ? styles.colGrow : ''].filter(Boolean).join(' ') || undefined;
+const cellClass = (c) => [c.num ? styles.num : '', c.mono ? styles.mono : ''].filter(Boolean).join(' ') || undefined;
 
 export default function SetPanel({
   locked, modelSeq, boomCode, modelName, set, setLoading, setError,
@@ -116,8 +116,10 @@ export default function SetPanel({
           <span className={statusClass}>{status}</span>
         </span>
         <span className={styles.stepActions}>
-          <button className={styles.toolBtn} disabled={!canPreview} onClick={() => onPreview(stdMap)}>미리보기(dry-run)</button>
-          <button className={styles.primaryBtn} disabled={!canRegister} onClick={() => onRegister(stdMap)}>등록</button>
+          <button className={styles.toolBtn} disabled={!canPreview} onClick={() => onPreview(stdMap)}
+            title={canPreview ? undefined : (hasSet ? '세트가 이미 있음' : (!stdMap ? '표준 공정유형 미조회' : (locked ? '품목을 먼저 등록' : '')))}>미리보기(dry-run)</button>
+          <button className={styles.primaryBtn} disabled={!canRegister} onClick={() => onRegister(stdMap)}
+            title={canRegister ? undefined : (hasSet ? '세트가 이미 있음' : (!previewOk ? '미리보기(dry-run) 통과 후 활성화' : ''))}>등록</button>
         </span>
       </div>
       <div className={styles.stepBody}>

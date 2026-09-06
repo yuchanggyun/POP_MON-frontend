@@ -1,250 +1,242 @@
 /* frontend/pages/cp-boom-fab/CpBoomFab.module.css — CP 붐 제관 등록 웹(P3 T2).
-   BomHubMgmt.module.css(2003430)의 색·간격·표 스타일을 그대로 차용해 복사한 뒤, 이 화면 전용 구조
-   (3단계 순차 위저드 — 품목/세트/호기)에 맞춰 레이아웃·상태뱃지·인라인확인 클래스를 새로 얹었다.
-   accent 컬러(#1660c9)·pane/grid/toolBtn 계열 토큰은 BOMHub 화면군과 동일하게 유지한다.
+   [2026-09-06 KSDS 적용] docs/design-system/DESIGN-SYSTEM.md(R4 APPROVE) 기준 — 색·크기·간격·반경·z-index·그림자를
+   전부 frontend/styles/ks-tokens.css 의 var(--ks-*) 로만 참조한다(§1 P1 · §7 G1~G3). 하드코딩 hex 0건.
+   컴포넌트 계약: Button §4.2⑤(primary/secondary/danger 아웃라인·높이 --ks-btn-h·반경 control) · Badge §4.2⑦(pill·caption·
+   semibold·subtle) · EmptyState §4.2④(점선 아이콘·ink-faint·fw-medium) · DataGrid 시각(헤더 --ks-surface-2·zebra) ·
+   상태 §4.3(비활성 opacity .45 + not-allowed + disabledReason · focus 2중선은 ks-tokens.css 전역 블록 — 여기서 outline 을
+   억제하지 않는다, E-26) · 타이포 §2.4(본문 normal · 라벨/헤더 semibold · 제목/수치 bold · 품번은 --ks-font-mono).
+   ⚠ lib/__smoke__/cpBoomFabContrast.test.mjs 가 이 파일을 읽어 토큰을 해석해 대비(AA)·G1(hex)·G2(px 폰트)·G3(z/반경 리터럴)를 재판한다.
 
-   [2026-09-05 디자인 리뷰 round0 반영] 3열 위저드는 표의 자연 폭(약 660px)보다 좁은 열을 만들어
-   1920 에서도 세트 표 공정유형이 잘리고 1400 이하에서는 컬럼이 통째로 사라졌다(C-1/I-1/I-2).
-   → ①·② 2열 + ③ 전폭 하단. 1400 이하 1열. 표는 .tableWrap 이 가로 스크롤과 잘림 힌트를 담당한다. */
+   레이아웃(디자인 리뷰 7라운드 APPROVE 유지): ①·② 2열 + ③ 전폭 하단(≤1400 1열). 표는 TableWrap.js(.tableWrapOuter >
+   .tableWrap)가 양축 스크롤·머리글 sticky·가로 넘침 라벨을 담당. 그리드는 내용 높이(flex:0 0 auto), 스크롤은 .shell 하나. */
 
 /* ── 페이지 셸 ─────────────────────────────────────────────────────────── */
-/* 기준선(BomHubMgmt .shell{height:100vh})과 같은 높이 고정 — 2열 모드에서 남는 높이를 그리드가 받고 표(.tableWrap)가
-   스스로 스크롤한다(머리글 sticky 의 기준 조상은 .tableWrap, round2 I-2new). 1400 이하 1열 모드는 페이지 스크롤. */
-/* overflow-y:auto — 배너가 길어져 그리드가 최소 높이에 닿으면 잘리는 대신 페이지가 스크롤한다(round2 I-1new 최후 안전망). */
 .shell {
-  display: flex; flex-direction: column; height: 100vh; padding: 14px 16px; gap: 10px;
-  background: #eef1f6; font-size: 12px; box-sizing: border-box; overflow-x: hidden; overflow-y: auto;
+  display: flex; flex-direction: column; height: 100vh; padding: var(--ks-space-4); gap: var(--ks-space-3);
+  background: var(--ks-bg); color: var(--ks-ink); font-family: var(--ks-font-sans); font-size: var(--ks-fs-body);
+  line-height: var(--ks-lh-normal); box-sizing: border-box; overflow-x: hidden; overflow-y: auto;
 }
 
-.pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 0; flex: none; flex-wrap: wrap; }
-.pageHeaderLeft { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex-wrap: wrap; }
-.pageTitle { margin: 0; font-size: 19px; font-weight: 800; color: #151b26; letter-spacing: -0.2px; white-space: nowrap; }
-/* round5 I-1/M: 보조 텍스트 대비 — 기준선(BomHubMgmt #8a93a3/#64707f/#97a0af)은 #eef1f6·흰색 위 2.7~4.45:1 로 AA 미달.
-   이 화면은 #5b6577(흰색 5.9:1 · #eef1f6 5.1:1)로 올린다. 기준선 화면군 일괄 상향은 별도 과제(이 파일은 선행 적용). */
-.pageTitle .pageSubtitle { margin-left: 6px; font-size: 12px; font-weight: 600; color: #5b6577; }
-.pageBreadcrumb { font-size: 12px; color: #5b6577; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pageBreadcrumb b { color: #1660c9; font-weight: 700; }
-.pageHeaderRight { display: flex; align-items: center; gap: 8px; flex: none; }
+/* PageHeader §4.2⑥ — 제목 --ks-fs-h2(19px) bold, 부제 --ks-fs-label */
+.pageHeader { display: flex; align-items: center; justify-content: space-between; gap: var(--ks-space-3); padding: 0 var(--ks-space-1); flex: none; flex-wrap: wrap; }
+.pageHeaderLeft { display: flex; align-items: baseline; gap: var(--ks-space-3); min-width: 0; flex-wrap: wrap; }
+.pageTitle { margin: 0; font-size: var(--ks-fs-h2); font-weight: var(--ks-fw-bold); color: var(--ks-ink); letter-spacing: var(--ks-tracking-label); white-space: nowrap; }
+.pageTitle .pageSubtitle { margin-left: var(--ks-space-2); font-size: var(--ks-fs-label); font-weight: var(--ks-fw-semibold); color: var(--ks-ink-muted); letter-spacing: 0; }
+.pageBreadcrumb { font-size: var(--ks-fs-label); color: var(--ks-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pageBreadcrumb b { color: var(--ks-ci-ink); font-weight: var(--ks-fw-bold); }
+.pageHeaderRight { display: flex; align-items: center; gap: var(--ks-space-2); flex: none; }
 
-/* ── 게이트 배너 ───────────────────────────────────────────────────────── */
+/* ── Banner(Alert) §4.1 #14 — 게이트 차단 · 쓰기 실패 ───────────────────── */
 .gateBanner {
-  flex: none; padding: 8px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1;
-  border-radius: 8px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px;
+  flex: none; padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-danger-soft); color: var(--ks-danger);
+  border: 1px solid var(--ks-danger); border-radius: var(--ks-radius-card); font-size: var(--ks-fs-label);
+  font-weight: var(--ks-fw-semibold); display: flex; align-items: center; gap: var(--ks-space-2);
 }
-
-/* ── 쓰기 실패 배너(C-3: alert() 대체 — 마지막 실패를 화면에 상주시킨다) ─── */
-/* round2 C-1new: sticky — 1열(페이지 스크롤) 모드에서 ③ 실패 시에도 상단에 떠 있어야 한다. index.js 가
-   새 실패마다 scrollIntoView 로 시야에 넣는다. I-1new: 본문 높이 상한(SP_REJECTED 는 행 수만큼 줄이 생긴다). */
+/* 실패 배너 — alert() 대체(상주). 1열(페이지 스크롤) 모드에서 ③ 실패 시에도 상단에 남도록 sticky, index.js 가
+   새 실패마다 scrollIntoView. 본문 높이 상한(SP_REJECTED 는 행 수만큼 줄이 생긴다). */
 .faultBanner {
-  position: sticky; top: 0; z-index: 20;
-  flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; border-radius: 8px;
-  background: #fdecec; color: #a22; border: 1px solid #f3c1c1; font-weight: 700;
-  box-shadow: 0 6px 16px rgba(20, 30, 60, 0.18);
+  position: sticky; top: 0; z-index: var(--ks-z-dropdown);
+  flex: none; display: flex; align-items: flex-start; gap: var(--ks-space-3); padding: var(--ks-space-2) var(--ks-space-3);
+  border-radius: var(--ks-radius-card); background: var(--ks-danger-soft); color: var(--ks-danger);
+  border: 1px solid var(--ks-danger); font-weight: var(--ks-fw-semibold); box-shadow: var(--ks-shadow-2);
 }
 /* ROLLBACK_FAILED — 잔재가 남았을 수 있는 가장 위험한 상태. 사용자가 직접 닫기 전까지 남는다. */
-.faultBannerSevere { composes: faultBanner; border-width: 2px; border-color: #c9302c; background: #fce4e4; }
-.faultTime { flex: none; font-weight: 600; color: #8a5a5a; font-variant-numeric: tabular-nums; }
-/* round3 M-5: 내부 스크롤 영역 경계(배너 배경과 같은 색이라 잘림 표시가 없었다). */
-.faultText { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: inherit; max-height: 7.5em; overflow-y: auto; border-left: 2px solid rgba(170, 34, 34, 0.25); padding-left: 8px; }
+.faultBannerSevere { composes: faultBanner; border-width: 2px; }
+.faultTime { flex: none; font-weight: var(--ks-fw-medium); color: var(--ks-danger); font-variant-numeric: tabular-nums; font-size: var(--ks-fs-caption); }
+.faultText { margin: 0; flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; font: inherit; max-height: 7.5em; overflow-y: auto; border-left: 2px solid var(--ks-danger); padding-left: var(--ks-space-2); }
 
 /* ── 3단계 위저드 레이아웃 ─────────────────────────────────────────────── */
-/* ①·② 나란히(각 ≥ 660px 확보), ③ 전폭 하단(.stepPaneWide). 그리드는 내용 높이(round6 I-1)이고 페이지 스크롤은
-   .shell 하나가 한다. 표 높이 상한은 .tableWrap(46vh / 1열 420px) 이 잡는다. 1행 최소 160px 은 배너 등이 길어도
-   빈 패널이 납작해지지 않게 하는 하한이다. */
-/* round4 M-1: 1행을 auto 로 — 잠긴 패널(200px)일 때 ③ 가 바로 밑에 붙는다(1fr 이면 셀이 뷰포트만큼 커져
-   398px 구멍). 등록 상태에서도 표 상한은 .tableWrap(46vh) 이 잡고, 남는 높이는 그리드 아래로 간다. */
+/* ①·② 나란히(각 ≥ 660px 확보), ③ 전폭 하단(.stepPaneWide). 그리드는 내용 높이이고 페이지 스크롤은 .shell 하나가 한다
+   (flex:1+min-height:0 은 2열 모드에서 패널을 뷰포트에 눌러 63행 상태 ② 패널을 잘랐다 — 디자인 리뷰 round6 I-1).
+   표 높이 상한은 .tableWrap(46vh / 1열 420px). 1행 최소 160px 은 빈 패널이 납작해지지 않게 하는 하한. */
 .stepsLayout {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(160px, auto) auto;
-  align-content: start; gap: 12px; flex: 0 0 auto;
+  align-content: start; gap: var(--ks-space-3); flex: 0 0 auto;
 }
-/* round6 I-1: flex:1 + min-height:0 은 2열 모드에서 그리드를 뷰포트 잔여 높이에 눌러 패널을 중첩 스크롤러로 만들었다
-   (63행 상태에서 ② 패널 549px 잘림·세트 삭제 버튼 소실). 그리드는 내용 높이, 스크롤은 .shell 하나가 한다. */
-/* round3 I-5: ③ 에 42vh 패널 상한을 걸면 63행 결과 표가 4행 창이 된다. 상한은 표(.tableWrap 46vh)에만 걸고,
-   ①② 는 minmax 하한(160px)까지 양보하며 넘치는 만큼 .shell 이 스크롤한다. */
 .stepPaneWide { grid-column: 1 / -1; }
 @media (max-width: 1400px) {
   .shell { height: auto; min-height: 100vh; overflow: visible; }
   .stepsLayout { grid-template-columns: 1fr; grid-template-rows: none; flex: none; }
-  /* 1열 모드는 페이지 스크롤 — 패널 본문은 내용만큼 자란다. 표는 .tableWrap 이 60vh 안에서 스스로 스크롤하므로
-     머리글 sticky 는 이 모드에서도 표 안에서 동작한다. */
-  .stepBody { overflow: visible; }
-  /* .tableWrap 60vh 오버라이드는 파일 끝(기본 46vh 선언 뒤)에 둔다 — 여기 두면 뒤의 기본 선언에 덮인다(실측 414px). */
+  .stepBody { overflow: visible; } /* 1열 모드 = 페이지 스크롤. 표는 .tableWrap 이 스스로 스크롤(sticky 유지) */
 }
 
-/* ⚠ min-height:0 + overflow:hidden — 이 패널이 높이 제약(고정 높이 그리드 행·flex:1 컨테이너) 아래 놓이면 본문을
-   조용히 잘라 버튼이 사라진다(round6 I-1 실사고). 그리드는 내용 높이를 유지해야 한다(.stepsLayout flex:0 0 auto). */
+/* Panel §4.1 #3 — ⚠ min-height:0 + overflow:hidden: 높이 제약 컨테이너 아래 놓이면 본문을 조용히 자른다(round6 I-1 실사고).
+   그리드는 내용 높이를 유지해야 한다(.stepsLayout flex:0 0 auto). */
 .stepPane {
-  background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; display: flex; flex-direction: column;
-  min-height: 0; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 30, 60, 0.05);
+  background: var(--ks-surface); border: 1px solid var(--ks-line); border-radius: var(--ks-radius-panel);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; box-shadow: var(--ks-shadow-1);
 }
-/* round2 I-6new: 패널 전체를 흐리면 안내 문구("기종을 먼저 선택하세요")가 1.6:1 로 읽히지 않는다 —
-   흐림은 조작 요소(헤더·버튼)로 한정하고, 다음 행동을 말하는 문구는 또렷하게 둔다. */
-/* round3 I-1: 헤더 opacity 는 그 안의 버튼(.stepActions)까지 덮어 라벨 대비를 1.9:1 로 되돌렸다 — 덧칠하지 않는다.
-   잠금 신호 = 회색 배경 + 회색 번호칩 + '미등록' 뱃지 + 버튼 자체의 :disabled 스타일.
-   M-1: 잠긴 단계는 200px 로 접어 빈 흰 면이 뷰포트를 차지하지 않게 한다. */
-.stepPaneLocked { background: #f7f8fa; border-color: #e6e9ef; max-height: 200px; }
-.stepPaneLocked .stepHeader { color: #4b5566; }
-.stepPaneLocked .stepNumber { background: #657084; } /* round4 I-2: #97a0af 는 흰 숫자 2.64:1 → #657084 = 5.00:1 */
+/* 잠긴 단계 — 침강 표면(--ks-surface-3)·회색 번호칩·'미등록' 뱃지·버튼 :disabled 로 신호. 헤더를 흐리지 않는다
+   (헤더 opacity 는 그 안의 버튼 라벨까지 덮는다 — round3 I-1). 200px 로 접어 빈 면이 뷰포트를 차지하지 않게. */
+.stepPaneLocked { background: var(--ks-surface-3); border-color: var(--ks-line-strong); max-height: 200px; }
+.stepPaneLocked .stepHeader { background: var(--ks-surface-3); }
+.stepPaneLocked .stepNumber { background: var(--ks-ink-muted); }
 .stepPaneLocked .stepBody { pointer-events: none; }
-.stepPaneLocked .empty { color: #5b6577; font-weight: 600; }
 
 .stepHeader {
-  padding: 9px 12px; font-weight: 700; color: #1c2433; border-bottom: 1px solid #edf0f4;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  background: linear-gradient(180deg, #fbfcfe, #f6f8fb); flex: none;
+  padding: var(--ks-space-2) var(--ks-pad); font-size: var(--ks-fs-title); font-weight: var(--ks-fw-bold); color: var(--ks-ink);
+  border-bottom: 1px solid var(--ks-line); display: flex; align-items: center; justify-content: space-between;
+  gap: var(--ks-gap); flex-wrap: wrap; background: var(--ks-surface-2); flex: none;
 }
-.stepTitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stepTitle { display: flex; align-items: center; gap: var(--ks-gap); flex-wrap: wrap; }
 .stepNumber {
-  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
-  border-radius: 50%; background: #1660c9; color: #fff; font-size: 11px; font-weight: 800; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; width: var(--ks-space-5); height: var(--ks-space-5);
+  border-radius: var(--ks-radius-pill); background: var(--ks-ci-ink); color: var(--ks-on-ci);
+  font-size: var(--ks-fs-caption); font-weight: var(--ks-fw-bold); flex: none;
 }
-.stepActions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.stepBody { flex: 1; overflow: auto; min-height: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+/* Button §4.2⑤ — danger 는 인접 gap ≥ --ks-space-4. 헤더 액션 = secondary(미리보기) + primary(등록) */
+.stepActions { display: flex; align-items: center; gap: var(--ks-space-2); flex-wrap: wrap; }
+.stepBody { flex: 1; overflow: auto; min-height: 0; padding: var(--ks-pad); display: flex; flex-direction: column; gap: var(--ks-space-3); }
 
-/* ── 상태 뱃지 ─────────────────────────────────────────────────────────── */
-.statusBadge { padding: 1px 8px; border-radius: 9px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.statusUnregistered { composes: statusBadge; background: #f0f1f4; color: #666; }
-.statusRegistered { composes: statusBadge; background: #e2f4e5; color: #1e7a2e; }
-.statusPartial { composes: statusBadge; background: #fff3cd; color: #8a6100; }
+/* ── Badge §4.2⑦ (subtle) — 색+라벨 이중 표기, pill, caption, semibold ───── */
+.statusBadge {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 var(--ks-space-2); border-radius: var(--ks-radius-pill);
+  font-size: var(--ks-fs-caption); font-weight: var(--ks-fw-semibold); line-height: 1; white-space: nowrap; border: 1px solid;
+}
+.statusUnregistered { composes: statusBadge; background: var(--ks-surface-3); color: var(--ks-ink-muted); border-color: var(--ks-line-strong); }
+.statusRegistered { composes: statusBadge; background: var(--ks-success-soft); color: var(--ks-success); border-color: var(--ks-success); }
+.statusPartial { composes: statusBadge; background: var(--ks-warn-soft); color: var(--ks-warn); border-color: var(--ks-warn); }
 
-/* ── 버튼 위계(BomHubMgmt 동형) ────────────────────────────────────────── */
+/* ── Button §4.2⑤ ─────────────────────────────────────────────────────── */
+/* secondary: surface · line-control 테두리(3:1 필수) · ink-muted · 높이 --ks-btn-h · 반경 control */
 .toolBtn {
-  padding: 5px 12px; border: 1px solid #cfd6e0; border-radius: 6px; background: #fff; cursor: pointer;
-  font-size: 12px; font-weight: 600; color: #3d4758; transition: background 0.12s, border-color 0.12s;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ks-space-1);
+  height: var(--ks-btn-h); padding: 0 var(--ks-space-3); border: 1px solid var(--ks-line-control);
+  border-radius: var(--ks-radius-control); background: var(--ks-surface); color: var(--ks-ink-muted); cursor: pointer;
+  font-family: inherit; font-size: var(--ks-fs-body); font-weight: var(--ks-fw-medium);
+  transition: background var(--ks-motion-base) var(--ks-ease), border-color var(--ks-motion-base) var(--ks-ease);
 }
-.toolBtn:hover:not(:disabled) { background: #f0f4fa; border-color: #b9c4d4; }
-/* round2 I-4new: opacity 0.42 는 라벨 대비 2.2:1 — 이 화면에서 가장 오래 비활성인 버튼이라 읽혀야 한다.
-   round3 I-4: #6b7484 는 실측 4.35:1(미달) → #656e7e on #f4f6f9 = 4.75:1 (리뷰어 재계산값. 주석 수치는 hex 쌍 병기). */
-.toolBtn:disabled { opacity: 1; background: #f4f6f9; border-color: #dfe4ec; color: #656e7e; cursor: not-allowed; }
+.toolBtn:hover:not(:disabled) { background: var(--ks-ci-soft); }
+.toolBtn:active:not(:disabled) { background: var(--ks-surface-3); }
+/* 비활성 §4.3 — opacity .45 + not-allowed + disabledReason(title). 대비 예외(WCAG 1.4.3 비활성 컨트롤) */
+.toolBtn:disabled { opacity: .45; cursor: not-allowed; }
 
-.dangerBtn { composes: toolBtn; border-color: #ecc7c7; color: #c9302c; background: #fff6f6; }
-.dangerBtn:hover:not(:disabled) { background: #fdeaea; border-color: #e3a0a0; }
-/* round4 I-1: opacity 0.42 는 1.93:1 — 세 라운드 동안 toolBtn/primaryBtn 만 고치고 파괴 버튼은 감사 누락.
-   #8c4a48 on #fdf4f4 = 6.09:1 (lib/__smoke__/cpBoomFabContrast.test.mjs 가 CSS 를 읽어 대조한다). */
-.dangerBtn:disabled { opacity: 1; background: #fdf4f4; border-color: #e3c4c4; color: #8c4a48; cursor: not-allowed; }
+/* danger: 삭제는 아웃라인(surface 배경 · danger 테두리·글자) */
+.dangerBtn { composes: toolBtn; border-color: var(--ks-danger); color: var(--ks-danger); }
+.dangerBtn:hover:not(:disabled) { background: var(--ks-danger-soft); }
 
-.primaryBtn { composes: toolBtn; border-color: #1660c9; color: #fff; background: #1660c9; font-weight: 700; }
-.primaryBtn:hover:not(:disabled) { background: #124f9f; border-color: #124f9f; }
-/* I-7: 흰 글자+#b9cdec(대비 1.5:1)는 라벨이 안 읽혔다. 채도·테두리로 비활성을 전달하고 글자는 읽히게.
-   round2 I-4new: #7c8ba3 는 실측 2.7:1 이었다(round0 권고값 오계산) → #57637a = 4.65:1. */
-.primaryBtn:disabled { background: #dbe4f3; border-color: #c8d5ea; color: #57637a; opacity: 1; cursor: not-allowed; }
+/* primary: ci-ink 채움 · on-ci 글자 · semibold — 패널당 1개(R-CI-1) */
+.primaryBtn { composes: toolBtn; border-color: var(--ks-ci-ink); color: var(--ks-on-ci); background: var(--ks-ci-ink); font-weight: var(--ks-fw-semibold); }
+.primaryBtn:hover:not(:disabled) { background: var(--ks-ci-hi); border-color: var(--ks-ci-hi); }
+.primaryBtn:active:not(:disabled) { background: var(--ks-ci-hi); }
 
-.gateBadge { padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.gateOff { composes: gateBadge; background: #f0f1f4; color: #666; }
-.gateOn { composes: gateBadge; background: #e2f4e5; color: #1e7a2e; }
-/* M-7: 첫 쓰기 응답 전에는 게이트 상태를 모른다 — "쓰기 가능"을 단언하지 않는다. */
-.gateUnknown { composes: gateBadge; background: #f4f7fb; color: #5b6577; border: 1px dashed #c8d5ea; }
+/* 게이트 뱃지(헤더 우측) — Badge subtle */
+.gateBadge {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 var(--ks-space-2); border-radius: var(--ks-radius-pill);
+  font-size: var(--ks-fs-caption); font-weight: var(--ks-fw-semibold); line-height: 1; white-space: nowrap; border: 1px solid;
+}
+.gateOff { composes: gateBadge; background: var(--ks-surface-3); color: var(--ks-ink-muted); border-color: var(--ks-line-strong); }
+.gateOn { composes: gateBadge; background: var(--ks-success-soft); color: var(--ks-success); border-color: var(--ks-success); }
+/* 첫 쓰기 응답 전에는 게이트 상태를 모른다 — "쓰기 가능"을 단언하지 않는다 */
+.gateUnknown { composes: gateBadge; background: var(--ks-surface-2); color: var(--ks-ink-muted); border-color: var(--ks-line-strong); border-style: dashed; }
 
 /* ── 인라인 2단 확인(브라우저 confirm() 대체) ─────────────────────────── */
-.confirmInline { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #a22; }
+.confirmInline { display: inline-flex; align-items: center; gap: var(--ks-space-2); font-weight: var(--ks-fw-semibold); color: var(--ks-danger); }
 
-/* C-2: 위험 버튼은 본문 전폭이 아니라 우측 정렬 액션 행에, 내용 폭으로 둔다.
-   round6 M: 액션 행은 width:0;min-width:100% 로 그룹의 max-content 계산에 기여하지 않게 — 인라인 확인 문구가
-   길어져도 그룹(=표 폭)을 부풀리지 않고 안에서 줄바꿈한다.
-   round4 I-3: 표가 자연 폭이 되자 액션 행만 패널 전폭 기준 우측 정렬돼 1400 에서 표와 672px 떨어졌다 —
-   표+액션을 .tableGroup(width:max-content) 으로 묶어 버튼 우측 끝을 표 우측 끝에 맞춘다. */
-.tableGroup { display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: 100%; min-width: 0; }
-.resultActions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: wrap; width: 0; min-width: 100%; box-sizing: border-box; }
+/* 표+액션 그룹 — 파괴 버튼은 자기 표 우측 끝(디자인 리뷰 round4 I-3). 액션 행은 width:0;min-width:100% 로 그룹의
+   max-content 계산에 기여하지 않게(인라인 확인 문구가 그룹을 부풀리지 않고 안에서 줄바꿈). danger 인접 gap ≥ space-4. */
+.tableGroup { display: flex; flex-direction: column; gap: var(--ks-space-2); width: max-content; max-width: 100%; min-width: 0; }
+.resultActions { display: flex; justify-content: flex-end; align-items: center; gap: var(--ks-space-4); flex-wrap: wrap; width: 0; min-width: 100%; box-sizing: border-box; }
 
-/* ── 미리보기 상태 문구 ────────────────────────────────────────────────── */
-.previewOk { padding: 6px 10px; background: #e2f4e5; color: #1e7a2e; border: 1px solid #b9e0c1; border-radius: 6px; font-weight: 700; }
-/* M-1(재리뷰) — 미리보기 통과 후 입력을 바꿔 서명이 낡아진 상태를 "미실행"과 구분해 알린다. */
-.previewStale { padding: 6px 10px; background: #fff3cd; color: #8a6100; border: 1px solid #f0dfa0; border-radius: 6px; font-weight: 700; }
-/* I-7: 비활성 사유/다음 행동 안내(초기 상태에도 침묵하지 않는다). */
-.hint { padding: 6px 10px; background: #f4f7fb; color: #5b6577; border: 1px solid #e1e8f2; border-radius: 6px; }
+/* ── 상태 문구(soft 배너) — 피드백 색은 UI 의 말, 데이터 상태색과 섞지 않는다(§2.6 5) ── */
+.previewOk { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-success-soft); color: var(--ks-success); border: 1px solid var(--ks-success); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-semibold); }
+.previewStale { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-warn-soft); color: var(--ks-warn); border: 1px solid var(--ks-warn); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-semibold); }
+.hint { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-info-soft); color: var(--ks-info); border: 1px solid var(--ks-info); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-normal); }
 
-/* ── 필드 그룹(기종 정보 / 입력폼) ─────────────────────────────────────── */
-.fieldGroup { display: flex; flex-direction: column; gap: 6px; }
-.fieldLabel { font-weight: 600; color: #5b6577; }
+/* ── Field §4.1 #20 — 라벨 상단 고정 · 컨트롤 높이 --ks-control-h · 포커스는 전역 2중선(억제 금지) ── */
+.fieldGroup { display: flex; flex-direction: column; gap: var(--ks-space-2); }
+.fieldLabel { font-size: var(--ks-fs-label); font-weight: var(--ks-fw-semibold); color: var(--ks-ink-muted); }
 .fieldGroup input[type='text'], .fieldGroup input[type='number'] {
-  border: 1px solid #cfd6e0; border-radius: 6px; padding: 5px 8px; font-size: 12px; width: 90px;
+  height: var(--ks-control-h); border: 1px solid var(--ks-line-control); border-radius: var(--ks-radius-control);
+  padding: 0 var(--ks-space-2); font-family: var(--ks-font-mono); font-size: var(--ks-fs-body); color: var(--ks-ink);
+  background: var(--ks-surface); width: 90px; box-sizing: border-box;
 }
-.fieldGroup input:focus { outline: none; border-color: #1660c9; box-shadow: 0 0 0 3px rgba(22, 96, 201, 0.12); }
-.inlineRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inlineRow { display: flex; align-items: center; gap: var(--ks-space-2); flex-wrap: wrap; }
 
-.stdMapPreview { display: flex; flex-wrap: wrap; gap: 6px; }
-.stdMapChip { padding: 2px 8px; border-radius: 9px; background: #eaf1fc; color: #1660c9; font-weight: 700; font-size: 11px; }
+/* 표준 공정유형 칩 — Badge tone info(subtle) */
+.stdMapPreview { display: flex; flex-wrap: wrap; gap: var(--ks-space-2); }
+.stdMapChip {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 var(--ks-space-2); border-radius: var(--ks-radius-pill);
+  background: var(--ks-info-soft); color: var(--ks-info); border: 1px solid var(--ks-info);
+  font-size: var(--ks-fs-caption); font-weight: var(--ks-fw-semibold); line-height: 1; white-space: nowrap;
+}
 
-/* 드롭다운 오른쪽에 붙는 파생 정보 — 라벨/값을 한 행에 gap 으로 띄운다(라벨이 min-width 를 넘으면 붙던 결함). */
-/* round2 M-1new: 2열 그리드로 라벨 폭을 자동 정렬(min-width 92 는 긴 라벨 앞에서 무의미했다). */
-.modelInfo { display: grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: 4px; align-items: baseline; margin-left: 16px; padding-left: 16px; border-left: 1px solid #edf0f4; }
+/* 드롭다운 오른쪽 파생 정보 — 2열 그리드로 라벨 폭 자동 정렬 */
+.modelInfo { display: grid; grid-template-columns: auto auto; column-gap: var(--ks-space-3); row-gap: var(--ks-space-1); align-items: baseline; margin-left: var(--ks-space-4); padding-left: var(--ks-space-4); border-left: 1px solid var(--ks-line); }
 .modelInfo > span { display: contents; }
-.infoLabel { font-weight: 600; color: #5b6577; white-space: nowrap; }
-.infoValue { color: #1c2433; font-weight: 700; }
-.infoValueError { composes: infoValue; color: #a22; } /* I-4: 승계원 조회 "실패"를 "없음"과 시각적으로도 구분 */
-.infoValueEmpty { composes: infoValue; color: #5b6577; font-weight: 600; } /* M-2: 부재값은 실제 값과 구분 */
+.infoLabel { font-size: var(--ks-fs-label); font-weight: var(--ks-fw-semibold); color: var(--ks-ink-muted); white-space: nowrap; }
+.infoValue { color: var(--ks-ink); font-weight: var(--ks-fw-bold); }
+.infoValueError { composes: infoValue; color: var(--ks-danger); } /* 승계원 조회 "실패"를 "없음"과 구분 */
+.infoValueEmpty { composes: infoValue; color: var(--ks-ink-faint); font-weight: var(--ks-fw-normal); } /* 부재값 — 위계는 굵기로 */
 
-.loadingInline { display: inline-flex; align-items: center; gap: 6px; color: #1660c9; font-weight: 600; }
+.loadingInline { display: inline-flex; align-items: center; gap: var(--ks-space-2); color: var(--ks-ci-ink); font-weight: var(--ks-fw-medium); font-size: var(--ks-fs-label); }
 
-.resultBlock { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px dashed #e1e5ec; }
-.resultTitle { font-weight: 700; color: #1c2433; }
-.titleNote { font-weight: 600; color: #5b6577; font-size: 11px; margin-left: 4px; } /* I-4: 표 출처 명시 */
+.resultBlock { display: flex; flex-direction: column; gap: var(--ks-space-2); padding-top: var(--ks-space-1); border-top: 1px dashed var(--ks-line); }
+.resultTitle { font-size: var(--ks-fs-strong); font-weight: var(--ks-fw-bold); color: var(--ks-ink); }
+.titleNote { font-weight: var(--ks-fw-normal); color: var(--ks-ink-faint); font-size: var(--ks-fs-caption); margin-left: var(--ks-space-1); } /* 표 출처 명시 */
 
-/* ── 기종 선택 행(M-4: .filterBar 를 인라인 스타일로 무효화하던 것을 전용 클래스로) ── */
-.modelSelectRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.modelSelectRow label { font-weight: 600; color: #5b6577; }
-.modelSelectRow select { border: 1px solid #cfd6e0; border-radius: 6px; padding: 5px 8px; font-size: 12px; min-width: 220px; }
-.modelSelectRow select:focus { outline: none; border-color: #1660c9; box-shadow: 0 0 0 3px rgba(22, 96, 201, 0.12); }
+/* ── 기종 선택 행 ─────────────────────────────────────────────────────── */
+.modelSelectRow { display: flex; align-items: center; gap: var(--ks-space-2); flex-wrap: wrap; }
+.modelSelectRow label { font-size: var(--ks-fs-label); font-weight: var(--ks-fw-semibold); color: var(--ks-ink-muted); }
+.modelSelectRow select {
+  height: var(--ks-control-h); border: 1px solid var(--ks-line-control); border-radius: var(--ks-radius-control);
+  padding: 0 var(--ks-space-2); font-family: inherit; font-size: var(--ks-fs-body); color: var(--ks-ink);
+  background: var(--ks-surface); min-width: 220px;
+}
 
-/* ── 패널 카드(기종 선택 pane) ─────────────────────────────────────────── */
+/* ── Panel(기종 선택 pane) — accent 바는 CI ───────────────────────────── */
 .pane {
-  background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; display: flex; flex-direction: column;
-  min-height: 0; overflow: hidden; box-shadow: 0 1px 2px rgba(20, 30, 60, 0.05); flex: none;
+  background: var(--ks-surface); border: 1px solid var(--ks-line); border-radius: var(--ks-radius-panel);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; box-shadow: var(--ks-shadow-1); flex: none;
 }
 .paneTitle {
-  padding: 9px 12px; font-weight: 700; color: #1c2433; border-bottom: 1px solid #edf0f4;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  background: linear-gradient(180deg, #fbfcfe, #f6f8fb);
+  padding: var(--ks-space-2) var(--ks-pad); font-size: var(--ks-fs-title); font-weight: var(--ks-fw-bold); color: var(--ks-ink);
+  border-bottom: 1px solid var(--ks-line); display: flex; align-items: center; justify-content: space-between;
+  gap: var(--ks-gap); flex-wrap: wrap; background: var(--ks-surface-2);
 }
-.paneTitleText { display: flex; align-items: baseline; gap: 6px; }
-.paneTitleText::before { content: ''; align-self: center; width: 4px; height: 13px; border-radius: 2px; background: #1660c9; margin-right: 2px; }
-.paneBody { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.paneTitleText { display: flex; align-items: baseline; gap: var(--ks-space-2); }
+.paneTitleText::before { content: ''; align-self: center; width: var(--ks-space-1); height: 14px; border-radius: var(--ks-radius-control); background: var(--ks-ci); margin-right: var(--ks-space-1); }
+.paneBody { padding: var(--ks-space-2) var(--ks-pad) var(--ks-pad); display: flex; flex-direction: column; gap: var(--ks-space-2); }
 
-/* ── 그리드(표) ────────────────────────────────────────────────────────── */
-/* C-1 / round2 I-2new·I-3new: 표는 TableWrap.js(.tableWrapOuter > .tableWrap) 안에 둔다.
-   .tableWrap 이 양축 스크롤 컨테이너 = .grid th sticky 의 기준 조상. 2열 모드에서는 stepBody(flex column) 안에서
-   먼저 줄어들고(min 120px) 남는 내용은 stepBody 가 스크롤한다. 가로 넘침은 JS 실측 라벨(.scrollHint)로 알린다 —
-   배경 그라디언트 힌트는 th·짝수행 불투명 배경에 가려 작동하지 않았다. */
-/* round3 I-2 / round4 M-4: 라벨 전용 띠 18px 은 항상 확보(넘칠 때만 붙이면 18px 점프 + 세로 스크롤바와 되먹임 진동).
-   round7 M-1: scrollbar-gutter 는 세로 넘침일 때만(.tableWrapScrollY, TableWrap.js 가 overflowY 로 부착) — 상시 부착은
-   파괴 버튼 우측 정렬을 15px 어긋나게 했다. 세로 스크롤바가 clientWidth 를 먹어 가짜 가로 라벨이 뜨는 경우만 막는다. */
-.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; padding-top: 14px; margin-top: -6px; } /* round7 M-2: 간격 축소는 표 쪽에(제목 다음이 오류상자일 때 2~4px 로 붙지 않게) */
+/* ── DataGrid 시각 계약(variant ks) — 헤더 --ks-surface-2 · zebra · 선택은 인셋 바(이 화면엔 선택 없음) ── */
+/* 표는 TableWrap.js(.tableWrapOuter > .tableWrap) 안에 둔다. .tableWrap 이 양축 스크롤 컨테이너 = th sticky 의 기준 조상.
+   라벨 전용 띠(padding-top)는 상시 확보(넘칠 때만 붙이면 레이아웃 점프). scrollbar-gutter 는 세로 넘침일 때만
+   (.tableWrapScrollY) — 상시 부착은 파괴 버튼 우측 정렬을 15px 어긋나게 했다. */
+.tableWrapOuter { position: relative; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 120px; max-width: 100%; padding-top: var(--ks-space-4); margin-top: calc(-1 * var(--ks-space-2)); }
 .tableWrap { overflow: auto; flex: 0 1 auto; min-height: 120px; max-height: 46vh; max-width: 100%; }
 .tableWrapScrollY { scrollbar-gutter: stable; }
 .scrollHint {
-  position: absolute; top: 0; right: 6px; z-index: 2; padding: 0;
-  color: #4b5566; font-size: 11px; font-weight: 700; pointer-events: none;
+  position: absolute; top: 0; right: var(--ks-space-2); z-index: var(--ks-z-sticky); padding: 0;
+  color: var(--ks-ink-muted); font-size: var(--ks-fs-caption); font-weight: var(--ks-fw-semibold); pointer-events: none;
 }
-/* round3 I-3: 표를 컨테이너 폭으로 늘리지 않는다 — 잉여 폭이 열 사이 공백(1400 에서 818px)이 됐다.
-   자연 폭·좌측 정렬, 넘침은 .tableWrap 이 처리. (M-4new 의 .colGrow 흡수 열 개념은 폐기 — 클래스는 무효.) */
-.colGrow { width: auto; }
-.grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 0; }
-/* round4 M-2: 머리글 #eef2f8 은 짝수행과 1.04:1 라 "고정된 줄" 신호가 없었다 → #e7edf6 + 아래 그림자. */
+.colGrow { width: auto; } /* (폐기된 흡수 열 개념 — 무효 클래스) */
+.grid { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 0; font-size: var(--ks-fs-body); }
 .grid th {
-  position: sticky; top: 0; background: #e7edf6; border-bottom: 1px solid #d7dee8; border-right: 1px solid #edf0f4;
-  box-shadow: 0 2px 0 #cbd6e4;
-  padding: 6px 10px; white-space: nowrap; z-index: 1; font-weight: 700; color: #3d4758; text-align: left;
+  position: sticky; top: 0; z-index: var(--ks-z-sticky); background: var(--ks-surface-2); color: var(--ks-ink);
+  border-bottom: 1px solid var(--ks-line-strong); border-right: 1px solid var(--ks-line);
+  box-shadow: 0 1px 0 var(--ks-line-strong); height: var(--ks-row-h); padding: 0 var(--ks-space-3); white-space: nowrap;
+  font-size: var(--ks-fs-label); font-weight: var(--ks-fw-semibold); text-align: left; letter-spacing: var(--ks-tracking-label);
 }
-.grid td { border-bottom: 1px solid #eef1f5; border-right: 1px solid #f3f5f8; padding: 5px 10px; white-space: nowrap; color: #28303f; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-/* round3 M-2: #fafbfd 는 흰색 대비 1.03:1 — 얼룩무늬가 없는 것과 같았다. 호버 행 강조 추가. */
-.grid tbody tr:nth-child(even) { background: #f3f6fa; }
-.grid tbody tr:hover { background: #dbe8fb; } /* round4 M-2: 짝수행 위 1.14 · 흰 행 1.24 */
-/* I-8: 머리글과 값의 정렬을 맞춘다 — 숫자 열은 th/td 모두 .num */
+.grid td { border-bottom: 1px solid var(--ks-line); border-right: 1px solid var(--ks-line); height: var(--ks-row-h); padding: var(--ks-cell-py) var(--ks-space-3); white-space: nowrap; color: var(--ks-ink); max-width: 260px; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.grid tbody tr:nth-child(even) { background: var(--ks-surface-2); }
+.grid tbody tr:hover { background: var(--ks-ci-soft); } /* hover §4.3 — desk 전용 */
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .grid th.num { text-align: right; }
+.mono { font-family: var(--ks-font-mono); } /* 품번·시리얼·Seq — §2.4 --ks-font-mono */
 
-/* ── 상태 표시(빈 상태/로딩/에러) ──────────────────────────────────────── */
+/* ── EmptyState §4.2④ — 점선 아이콘 + 문구, ink-faint · fw-medium ───────── */
 .empty {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  padding: 24px 16px; color: #5b6577 /* round5 I-1: #97a0af 는 2.64:1 */; min-height: 60px; text-align: center; font-weight: 500;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ks-space-3);
+  padding: var(--ks-space-6) var(--ks-space-5); color: var(--ks-ink-faint); min-height: 60px; text-align: center; font-weight: var(--ks-fw-medium);
 }
-.error { margin: 0; padding: 10px 12px; background: #fdecec; color: #a22; border: 1px solid #f3c1c1; border-radius: 8px; }
-/* N-1(리뷰) — .loading 은 미사용(실제로 쓰이는 건 .loadingInline). 데드 CSS 제거. */
-.spinner { display: inline-block; width: 16px; height: 16px; border: 3px solid #d6e4f7; border-top-color: #1660c9; border-radius: 50%; animation: cbfspin 0.8s linear infinite; }
+.empty::before { content: ''; width: var(--ks-space-10); height: var(--ks-space-10); border-radius: var(--ks-radius-panel); border: 2px dashed var(--ks-line-strong); background: linear-gradient(135deg, var(--ks-surface-2), var(--ks-surface)); }
+.stepPaneLocked .empty { padding: var(--ks-space-3) var(--ks-space-5); }
+.error { margin: 0; padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-danger-soft); color: var(--ks-danger); border: 1px solid var(--ks-danger); border-radius: var(--ks-radius-card); }
+/* LoadingState §4.1 #16 — 스피너 1벌 */
+.spinner { display: inline-block; width: var(--ks-space-4); height: var(--ks-space-4); border: 3px solid var(--ks-ci-soft); border-top-color: var(--ks-ci-ink); border-radius: var(--ks-radius-pill); animation: cbfspin var(--ks-motion-slow) linear infinite; animation-duration: .8s; }
 @keyframes cbfspin { to { transform: rotate(360deg); } }
 
 /* 1열(페이지 스크롤) 모드의 표 상한 — 기본 .tableWrap(46vh) 선언보다 뒤에 있어야 이긴다.
-   round4 M-5(알고 쓰는 트레이드오프): 페이지 스크롤 안에 표 자체 스크롤이 중첩된다. overflow-x:auto 는 overflow-y 를
-   auto 로 강제하므로 없앨 수 없다. 실측 1400×900: 63행 표 wrapTop 754 → 첫 화면에 146px 만 보임. 상한을 420px 로
-   낮춰 한 화면 안에 들어올 확률을 올린다. */
+   페이지 스크롤 안에 표 자체 스크롤이 중첩되는 트레이드오프(overflow-x:auto 는 overflow-y 를 auto 로 강제). 실측 1400×900:
+   63행 표 wrapTop 754 → 첫 화면 146px. 상한 420px 로 낮춰 한 화면 안에 들어올 확률을 올린다. */
 @media (max-width: 1400px) { .tableWrap { max-height: min(60vh, 420px); } }

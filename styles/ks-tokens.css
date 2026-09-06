@@ -1,0 +1,217 @@
+/* ==========================================================================
+   KSDS — K-System Design Tokens  (단일 정본 / 프레임워크 무관 CSS 커스텀 프로퍼티)
+   측정 근거: docs/design-system/DESIGN-SYSTEM.md §2 · 대비 계산 docs/design-system/mockups/oklch_tool.py
+   ⚠ 이 파일 밖에서 색·폰트크기·반경·z-index 리터럴을 쓰지 마라(§7 가드레일 G1~G3).
+   ========================================================================== */
+
+:root {
+  /* ── 1. 표면 ─────────────────────────────────────────────────────────── */
+  --ks-bg:              #eef2f7;   /* 페이지 배경 */
+  --ks-surface:         #ffffff;   /* 카드·패널·다이얼로그 */
+  --ks-surface-2:       #f6f8fb;   /* 표 헤더행·서브패널·hover */
+  --ks-surface-3:       #e4e9f0;   /* 침강(비활성 영역·툴바 홈) */
+  --ks-overlay:         rgba(0, 0, 0, .40);   /* 모달 오버레이 — 단일값 */
+
+  /* ── 2. 텍스트 ───────────────────────────────────────────────────────────
+     끝의 괄호값은 §2.3.1의 표면 13종 중 **최저** 대비다(= --erp-grid-head-bg 위).
+     39조합 전수 통과, 최저 4.64.                                              */
+  --ks-ink:             #18202b;   /* 16.40 on surface · 13.10 최저 */
+  --ks-ink-muted:       #5c6675;   /*  5.81 on surface ·  4.64 최저 */
+  /* ⚠ faint 는 muted 와 값이 같다(2단 통합, §2.3.2 R2-M8). "faint 니까 더 흐리다"고 가정하지 마라.
+     위계는 크기·굵기가 만든다 — 힌트·빈 상태는 --ks-fs-caption + --ks-fw-normal 로 쓴다.
+     구판의 #666f7d(최저 4.06 미달)와 R2판의 #63666b(muted 와 ΔE 0.0183 = 위계 없음)를 모두 폐기했다.
+     분리는 §2.3.1 표면 목록 개정과 같은 커밋에서만 한다.                        */
+  --ks-ink-faint:       var(--ks-ink-muted);   /* 5.81 on surface · 4.64 최저 */
+  --ks-ink-inverse:     #ffffff;   /* 어두운 채움 위 전용 — 밝은 표면에 쓰지 마라 */
+
+  /* ── 3. 테두리 (1.4.11 적용 범위를 이름으로 구분) ─────────────────────── */
+  --ks-line:            #d7dde5;   /* 장식 구분선 — 대비 요구 없음 */
+  --ks-line-strong:     #aeb8c4;   /* 섹션 경계·비활성 컨트롤 */
+  --ks-line-control:    #78838f;   /* 활성 컨트롤 경계 — 3.86:1, 3:1 필수 */
+
+  /* ── 4. CI 액센트  ⚠ 값은 후보. 정본 확보 시 아래 3줄만 교체(R-CI-5) ──── */
+  --ks-ci:              #008D62;   /* 비텍스트 전용(바·링). 흰 글자 4.21 → 텍스트 금지 */
+  --ks-ci-ink:          #006546;   /* 텍스트·채움. 흰 글자 7.12 */
+  --ks-ci-accent:       #8a6100;   /* 보조(다크 옐로). 흰 글자 5.54 */
+  /* ↓ 위 3줄에서 파생 — 정본 도착 시 함께 재산정 */
+  --ks-ci-hi:           #004b33;   /* pressed / hover. 흰 글자 10.22 */
+  --ks-ci-soft:         #e6f2f0;   /* 선택행·정보 배경. ci-ink 6.21 */
+  --ks-ci-ring:         rgba(0, 101, 70, .32);
+  --ks-ci-accent-soft:  #fbf0da;   /* ci-accent 4.90 */
+  --ks-ci-black:        #101418;
+  --ks-on-ci:           #ffffff;
+
+  /* ── 5. 피드백 (UI가 말하는 색 — 데이터 상태색과 절대 섞지 않는다) ────── */
+  --ks-danger:          #b3261e;   --ks-danger-soft:   #fbeeed;
+  --ks-warn:            #8a5a00;   --ks-warn-soft:     #fdf3e7;
+  --ks-info:            #1e5fa8;   --ks-info-soft:     #eaf2fb;
+  --ks-success:         #1a7a4a;   --ks-success-soft:  #e7f4ed;
+
+  /* ── 6. 공정 팔레트 12색 (accent = 텍스트용 / tint = 배경용) ──────────── */
+  --ks-proc-1:  #7a54ce;  --ks-proc-1-tint:  #f1ecff;
+  --ks-proc-2:  #2b6cb0;  --ks-proc-2-tint:  #e0f2ff;
+  --ks-proc-3:  #af5100;  --ks-proc-3-tint:  #ffebda;
+  --ks-proc-4:  #007d52;  --ks-proc-4-tint:  #dcf8ea;
+  --ks-proc-5:  #257d53;  --ks-proc-5-tint:  #def8e7;
+  --ks-proc-6:  #31739b;  --ks-proc-6-tint:  #dcf4ff;
+  --ks-proc-7:  #3e5deb;  --ks-proc-7-tint:  #e6f0ff;
+  --ks-proc-8:  #656c7a;  --ks-proc-8-tint:  #e8f0ff;
+  --ks-proc-9:  #9c5f00;  --ks-proc-9-tint:  #ffedd7;
+  --ks-proc-10: #c53030;  --ks-proc-10-tint: #ffe8e4;
+  --ks-proc-11: #d3181d;  --ks-proc-11-tint: #ffe8e3;
+  --ks-proc-12: #5f6d81;  --ks-proc-12-tint: #e2f2ff;
+
+  /* ── 7. ERP 원화면 재현 레이어 — 동결 ────────────────────────────────
+     배경 hex 는 Lua OLE 정수의 실측 변환값(이관 계약). 절대 변경 금지.
+     전경(--erp-on-*)도 work-entry/_lib/colors.ts 의 현행값(#000000)을 그대로 토큰화한다.
+     실제로 교정하는 것은 --erp-on-error 1개뿐이다(코드 #FFFFFF 4.03 미달 → #000000 5.22).  */
+  --erp-working:        #74E993;   --erp-on-working:      #000000;  /* 13.82  코드와 동일 */
+  --erp-error:          #F61D52;   --erp-on-error:        #000000;  /*  5.22  ★교정(코드 #FFFFFF = 4.03 미달) */
+  --erp-partial:        #DBEEF3;   --erp-on-partial:      #000000;  /* 17.54  코드와 동일 */
+  --erp-done:           #7187EA;   --erp-on-done:         #000000;  /*  6.36  코드와 동일 */
+  --erp-not-started:    #FECC4B;   --erp-on-not-started:  #000000;  /* 13.95  코드와 동일 */
+  --erp-cell:           #F5F5F7;   --erp-on-cell:         #000000;  /* 19.29  코드와 동일 */
+  --erp-selected:       #FFC4A5;   --erp-on-selected:     #000000;  /* 13.69  행 전체 배경 치환 시 */
+  --erp-selected-proc:  #FDC2A7;   --erp-on-selected-proc:#000000;  /* 13.45 */
+  --erp-complete-fore:  #0000FF;   /* CompleteYN=1 글자색(Lua -16776961). ⚠ --erp-done 위 2.60 미달 —
+                                      허용 배경: --erp-cell 7.89 / 흰색 8.59 / working 5.65 / not-started 5.71.
+                                      --erp-done 위에서는 --erp-on-done 을 쓴다(§2.3.7·§5.3). */
+  --erp-titlebar:       #2e4a6b;   --erp-on-titlebar:     #ffffff;  /*  9.10 (검정은 2.31 로 불가) */
+  --erp-summary:        #12325e;
+  --erp-ring:           #1e6ad4;
+  --erp-grid-head-bg:   #dce7f3;
+  --erp-grid-head-line: #aab4c0;   /* 헤더 위 1.68 — 재현 계약상 비텍스트 예외 */
+  --erp-grid-head-ink:  #1b2430;   /* 12.50 */
+  --erp-zebra:          #dbeef3;
+  /* 선택 표시 전용 — REVIEW-R4 Critical C-1 교정의 정본화. ⚠ 되돌리지 마라(§2.3.7·§8.3).
+     원본 선택색을 인셋 바로 쓰면 자기 선택행 배경 위 1.42/1.41(흰 배경 1.53/1.56) 로
+     비텍스트 3:1 미달 → 선택 행이 식별되지 않는다. */
+  --erp-select-bar:     #7a3c0c;   /* 인셋 바 3~4px. 자기 배경 위 7.83/7.67, 흰 배경 8.47.
+                                      hue 52.0° = 원본 #FFC4A5(49.0°)와 3.0° 차 — 같은 주황-갈색 계열 */
+  --erp-select-zone-bg: #FFF4EC;   /* SS1/SS6 선택 행 배경(원본 색의 옅은 톤) */
+  --erp-select-proc-bg: #FFF1E9;   /* SS3  선택 행 배경 */
+  --erp-font:           '돋움', Dotum, '굴림', Gulim, 'Malgun Gothic', sans-serif;
+
+  /* ── 8. 타이포 ─────────────────────────────────────────────────────────
+     🔴 var(--font-pretendard, "Pretendard Variable") 의 두 번째 인자를 지우지 마라.
+        --font-pretendard 는 POPNEW 의 next/font 만 런타임 주입한다. ERP 웹·qa_site 에는
+        선언이 없어, 폴백 없이 참조하면 선언 전체가 IACVT 로 무효화되고 뒤의 폴백 목록도
+        구제하지 못한다 → font-family 소실(§2.4 C-1).                              */
+  --ks-font-sans: var(--font-pretendard, "Pretendard Variable"), Pretendard, -apple-system,
+                  BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic",
+                  sans-serif;
+  --ks-font-num:  Bahnschrift, "Segoe UI", var(--ks-font-sans);
+  --ks-font-mono: ui-monospace, Consolas, "Courier New", monospace;
+
+  --ks-fw-normal: 400;  --ks-fw-medium: 500;  --ks-fw-semibold: 600;  --ks-fw-bold: 700;
+  --ks-lh-tight: 1.25;  --ks-lh-normal: 1.45; --ks-lh-relaxed: 1.6;
+  --ks-tracking-label: .04em;
+
+  /* ── 9. 간격 (4px 배수) ──────────────────────────────────────────────── */
+  --ks-space-0:  0px;   --ks-space-1:  4px;   --ks-space-2:  8px;   --ks-space-3: 12px;
+  --ks-space-4: 16px;   --ks-space-5: 20px;   --ks-space-6: 24px;   --ks-space-8: 32px;
+  --ks-space-10: 40px;  --ks-space-12: 48px;
+
+  /* ── 10. 반경 ────────────────────────────────────────────────────────── */
+  --ks-radius-none: 0;  --ks-radius-control: 3px;  --ks-radius-card: 4px;
+  --ks-radius-panel: 8px;  --ks-radius-pill: 9999px;
+
+  /* ── 10-b. 호환 토큰(원값 보존) — 신규 코드에서 쓰지 마라 ──────────────────
+     ERP 웹의 원값이 위 스케일 어디에도 맞지 않으면서, 별칭으로 바꾸면 넓게 번지는 것.
+     둘 다 요소 선택자에 걸려 있어 영향 범위가 122 렌더 라우트 전부다(§2.2-a).       */
+  --ks-focus-offset: 2px;   /* ERP --focus-ring-offset 원값. --ks-space-1(4px)로 별칭하면 2배가 된다 */
+  --ks-radius-md:    6px;   /* ERP --radius-md 원값(input:82 / button:87).
+                               --ks-radius-panel(8px)로 별칭하면 122 라우트의 모든
+                               입력·버튼 모서리가 바뀐다 — 얻는 것 없는 형태 변화(§2.2-a #30) */
+
+  /* ── 11. 그림자 (3단 승급) ───────────────────────────────────────────── */
+  --ks-shadow-1: 0 1px 2px rgba(15, 23, 42, .06);    /* 카드 앰비언트 */
+  --ks-shadow-2: 0 4px 12px rgba(15, 23, 42, .12);   /* 드롭다운·hover */
+  --ks-shadow-3: 0 16px 40px rgba(10, 16, 30, .28);  /* 모달 */
+
+  /* ── 12. z-index ─────────────────────────────────────────────────────── */
+  --ks-z-base: 0;  --ks-z-sticky: 10;  --ks-z-dropdown: 100;
+  --ks-z-overlay: 200;  --ks-z-modal: 210;  --ks-z-toast: 300;
+
+  /* ── 13. 모션 ────────────────────────────────────────────────────────── */
+  --ks-motion-fast: 100ms;  --ks-motion-base: 150ms;  --ks-motion-slow: 200ms;
+  --ks-ease: cubic-bezier(.2, 0, 0, 1);
+
+  /* ── 14. 모달 폭 ─────────────────────────────────────────────────────── */
+  --ks-modal-w-sm: 420px;  --ks-modal-w-md: 560px;  --ks-modal-w-lg: 720px;
+  --ks-modal-w-xl: 1000px; --ks-modal-w-full: min(92vw, 1400px);
+
+  /* ── 15. 밀도 (기본 = desk. 아래 프로필이 덮어씀) ────────────────────── */
+  --ks-fs-caption: 11px;  --ks-fs-label: 12px;  --ks-fs-body: 13px;   --ks-fs-strong: 14px;
+  --ks-fs-title:   16px;  --ks-fs-h2:    19px;  --ks-fs-h1:   22px;   --ks-fs-metric: 28px;
+  --ks-control-h: 30px;  --ks-row-h: 32px;  --ks-btn-h: 30px;  --ks-btn-h-lg: 36px;
+  --ks-tap-min:   24px;  --ks-gap:    8px;  --ks-pad:  12px;   --ks-cell-py:     4px;
+}
+
+/* ── 프로필: 현장 터치 단말 ─────────────────────────────────────────────
+   적용: <body data-density="touch"> 또는 화면 루트 요소                     */
+[data-density="touch"] {
+  --ks-fs-caption: 13px;  --ks-fs-label: 14px;  --ks-fs-body: 15px;   --ks-fs-strong: 16px;
+  --ks-fs-title:   18px;  --ks-fs-h2:    22px;  --ks-fs-h1:   26px;   --ks-fs-metric: 34px;
+  --ks-control-h: 44px;  --ks-row-h: 48px;  --ks-btn-h: 48px;  --ks-btn-h-lg: 56px;
+  --ks-tap-min:   44px;  --ks-gap:   12px;  --ks-pad:  16px;   --ks-cell-py:     8px;
+}
+
+/* ── 프로필: 대형 표출(4K 사이니지) ─────────────────────────────────────
+   무인 상시 표출. 입력 컨트롤이 있으면 touch 프로필을 쓴다.                 */
+[data-density="signage"] {
+  --ks-fs-caption: 18px;  --ks-fs-label: 20px;  --ks-fs-body: 24px;   --ks-fs-strong: 28px;
+  --ks-fs-title:   32px;  --ks-fs-h2:    40px;  --ks-fs-h1:   56px;   --ks-fs-metric: 88px;
+  --ks-row-h: 60px;  --ks-gap: 16px;  --ks-pad: 20px;  --ks-cell-py: 12px;
+  --ks-shadow-1: none;  --ks-shadow-2: none;      /* 원거리에서 그림자는 정보가 아니다 */
+  --ks-motion-fast: 0ms; --ks-motion-base: 0ms; --ks-motion-slow: 0ms;  /* 상시 표출 = 깜빡임 금지 */
+}
+
+/* ── 접근성 전역 (ERP 웹 globals.css:96-145 의 올바른 패턴을 전사 승격) ──
+   ★ 2중선이다. 기하: 요소 채움 | 내곽 [0,2px] | 외곽 [2,4px] | 표면.
+     두 링은 서로 16.40 으로 대비하므로 어느 표면에서도 링 자체는 보인다(§4.3 F-1).
+     단선으로 줄이지 마라 — --ks-ink 는 --erp-titlebar #2e4a6b 위에서 1.80 으로 3:1 미달이다.
+
+   ★ 레이어: 이 블록은 언레이어드다(§2.7a). Tailwind 유틸리티는 @layer utilities 이므로
+     outline-none 52건 / focus:ring-* 21파일을 이 블록이 이긴다 — 의도된 것이다(2.4.7 복구).
+     손으로 쓴 억제 8건(E-26)은 레이어가 없어 특이도로 승부하므로 :is() 로 올려 둔다.
+     :where() 로 쓰면 (0,1,0) 이라 .pmx-control{outline:none} 과 동점·후순위로 진다.
+
+   ⚠ 이 목록은 삭제 대상 ERP globals.css:101(범용 :focus-visible)보다 **좁다**.
+     summary / [contenteditable] / audio[controls] / video[controls] / area 는 tabindex 없이도
+     포커스 가능하지만 여기서 링을 받지 못한다. 현행 사용 여부 미조사 → §9 U-19(P1에서 실측).
+     넓힐 때는 :is() 인자에 더하기만 하면 된다 — 인자가 전부 (0,1,0) 이라 특이도는 (0,2,0) 그대로다. */
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {   /* (0,2,0) */
+  outline: 2px solid var(--ks-ink);
+  outline-offset: var(--ks-focus-offset);        /* 토큰 소비 — 리터럴 금지(§7 G3) */
+  box-shadow: 0 0 0 2px var(--ks-ink-inverse);   /* 내곽 흰 링 — outline 과 요소 사이 */
+  /* ⚠ border-radius 를 여기에 두지 마라 — outline 과 box-shadow 는 요소 자신의 반경을 따라간다.
+     지정하면 --ks-radius-pill(9999px) 컴포넌트와 rounded-full 리터럴이 포커스 순간
+     3px 사각형으로 변형된다(R2-m6). ERP 웹 globals.css:104 가 정확히 그 상태였다. */
+}
+/* 어두운 "표면"(타이틀바·요약 바·CI 채움 밴드) 안에서는 역전 — 외곽 흰색 / 내곽 ink.
+   ★ 트리거는 요소의 채움이 아니라 요소를 담은 표면이다(§4.3 E-27).
+     채움 기준으로 걸면 밝은 페이지 위 프라이머리 버튼에서 외곽↔배경 1.12 / 내곽↔채움 2.30 으로
+     양쪽 경계가 동시에 무너진다. 부여 주체는 컨테이너 컴포넌트의 onDark prop 이다(§4.2).      */
+.ks-on-dark :is(a, button, input, select, textarea, [tabindex]):focus-visible,
+[data-on-dark="true"] :is(a, button, input, select, textarea, [tabindex]):focus-visible {  /* (0,3,0) */
+  outline-color: var(--ks-ink-inverse);
+  box-shadow: 0 0 0 2px var(--ks-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
+.ks-skip-link {
+  position: absolute; left: -9999px; z-index: var(--ks-z-toast);
+  padding: var(--ks-space-2) var(--ks-space-4);
+  background: var(--ks-ci-ink); color: var(--ks-on-ci);
+  border-radius: var(--ks-radius-card);
+}
+.ks-skip-link:focus { left: var(--ks-space-2); top: var(--ks-space-2); }
+.ks-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}

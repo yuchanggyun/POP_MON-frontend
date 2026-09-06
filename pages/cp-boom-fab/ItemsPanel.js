@@ -23,15 +23,15 @@ function repLabel(labels) {
 
 const PREVIEW_COLS = [
   { key: 'sort', label: 'Sort', num: true },
-  { key: 'item_no', label: '품번' },
-  { key: 'item_name', label: '품명', grow: true }, // M-4new: 잉여 폭은 품명 열이 흡수
+  { key: 'item_no', label: '품번', mono: true }, // §2.4 --ks-font-mono
+  { key: 'item_name', label: '품명' },
   { key: 'asset_seq', label: '자산구분', num: true },
   { key: 'std_key', label: '표준유형키' },
 ];
-const ITEMSEQ_COL = { key: 'ItemSeq', label: 'ItemSeq', num: true };
+const ITEMSEQ_COL = { key: 'ItemSeq', label: 'ItemSeq', num: true, mono: true };
 
 function cellClass(c) {
-  return [c.num ? styles.num : '', c.grow ? styles.colGrow : ''].filter(Boolean).join(' ') || undefined;
+  return [c.num ? styles.num : '', c.mono ? styles.mono : ''].filter(Boolean).join(' ') || undefined;
 }
 
 function safeBoomItems(boomCode, modelName, modelSeq) {
@@ -110,8 +110,11 @@ export default function ItemsPanel({
           <span className={statusClass}>{status}</span>
         </span>
         <span className={styles.stepActions}>
-          <button className={styles.toolBtn} disabled={!canPreview} onClick={onPreview}>미리보기(dry-run)</button>
-          <button className={styles.primaryBtn} disabled={!canRegister} onClick={onRegister}>등록</button>
+          {/* §4.2⑤ disabledReason — 왜 못 누르는지를 title 로 말한다 */}
+          <button className={styles.toolBtn} disabled={!canPreview} onClick={onPreview}
+            title={canPreview ? undefined : (done ? '이미 등록됨' : (!writeEnabled ? '쓰기 게이트 닫힘' : (locked ? '기종을 먼저 선택' : '')))}>미리보기(dry-run)</button>
+          <button className={styles.primaryBtn} disabled={!canRegister} onClick={onRegister}
+            title={canRegister ? undefined : (done ? '이미 등록됨' : (!previewOk ? '미리보기(dry-run) 통과 후 활성화' : ''))}>등록</button>
         </span>
       </div>
       <div className={styles.stepBody}>
