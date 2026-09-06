@@ -1,13 +1,23 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { PopVirtWorkEntryProcRepository } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.proc.repository';
 import { Row } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.repository';
+import { VirtWorkSaveDto } from 'src/api/at/pop-virt-work-entry/dto/request/write.dto';
 import { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
 import { OutsrcRepository } from './outsrc.repository';
+import { resolveOutsrcProfile, slotEmpSeqs } from './outsrc.profiles';
 import {
   OutsrcVirtOrdersQueryDto,
   OutsrcVirtProcsQueryDto,
   OutsrcVirtWorkersQueryDto,
 } from './dto/outsrc-query.dto';
+import {
+  OutsrcWorkSaveDto,
+  OutsrcWorkerSaveDto,
+} from './dto/outsrc-write.dto';
 
 /** CP 사업부. 외주 페이지는 CP 붐제관 전용이므로 서버가 고정한다 — 요청에서 받지 않는다. */
 const CP_FACT_UNIT = 2;
@@ -70,5 +80,109 @@ export class OutsrcService {
     if (loc === null || loc !== ctx.procLocSeq) {
       throw new ForbiddenException('이 작업구역의 실적이 아닙니다.');
     }
+  }
+
+  /**
+   * 실적 쓰기.
+   *
+   * `start` 는 `saveWork` 밖에서 두 가지를 **선행 검사**한다:
+   *   ① 같은 공정 두 번 시작 차단 — `saveWork` 의 공정키 검증은 존재 확인뿐이고
+   *      중복차단은 `EmpSeq` 만 보므로, 슬롯이 다르면 같은 공정이 두 번 열린다.
+   *   ② 슬롯 자동 배정 — 그 구역 대역에서 비어 있는 최소 슬롯. 다 차면 400.
+   *      `saveWork` 의 중복차단 2블록이 그대로 **슬롯 잠금** 역할을 한다(검증 무수정).
+   *
+   * ⚠ ①·② 와 실제 INSERT 사이에는 틈이 있다(TOCTOU). 완전한 차단이 아니라 사고 축소다.
+   */
+  async workSave(
+    ctx: OutsrcContext,
+    dto: OutsrcWorkSaveDto,
+    userSeq: number,
+  ): Promise<{ virtWorkSeq?: number }> {
+    const empSeqs =
+      dto.action === 'start'
+        ? [await this.prepareStart(ctx, dto)]
+        : await this.assertExistingWork(ctx, dto);
+
+    const inner: VirtWorkSaveDto = {
+      action: dto.action,
+      virtOrderSeq: dto.virtOrderSeq,
+      virtWorkSeq: dto.virtWorkSeq,
+      procTypeSeq: dto.procTypeSeq,
+      procSeq: dto.procSeq,
+      stopType: dto.stopType,
+      actualQty: dto.actualQty,
+      empSeqs,
+      userSeq,
+    };
+    return this.virtRepo.saveWork(inner);
+  }
+
+  /** start 선행검사 — 중복 공정 차단 후 빈 슬롯 하나를 배정해 돌려준다. */
+  private async prepareStart(
+    ctx: OutsrcContext,
+    dto: OutsrcWorkSaveDto,
+  ): Promise<number> {
+    if (dto.procTypeSeq == null || dto.procSeq == null) {
+      throw new BadRequestException('공정 정보(procTypeSeq/procSeq)가 필요합니다.');
+    }
+    const profile = resolveOutsrcProfile(ctx.slug);
+    if (!profile) throw new ForbiddenException('알 수 없는 외주 페이지입니다.');
+
+    if (
+      await this.outsrcRepo.isProcAlreadyRunning(
+        dto.virtOrderSeq,
+        dto.procTypeSeq,
+        dto.procSeq,
+      )
+    ) {
+      throw new BadRequestException('이미 시작된 공정입니다.');
+    }
+
+    const all = slotEmpSeqs(profile);
+    const occupied = await this.outsrcRepo.findOccupiedSlots(all);
+    const free = all.find((e) => !occupied.has(e));
+    if (free === undefined) {
+      throw new BadRequestException(
+        `이 업체의 동시 작업 상한(${profile.slots})에 도달했습니다.`,
+      );
+    }
+    return free;
+  }
+
+  /**
+   * start 외 동작(end·stop·delete)의 대상 검증.
+   * 실적행이 세션 구역 소속이어야 한다 — `delete` 는 물리 삭제이므로
+   * 대조가 빠지면 타 구역·타사 실적이 지워진다.
+   */
+  private async assertExistingWork(
+    ctx: OutsrcContext,
+    dto: OutsrcWorkSaveDto,
+  ): Promise<number[]> {
+    if (dto.virtWorkSeq == null) {
+      throw new BadRequestException('virtWorkSeq 가 필요합니다.');
+    }
+    await this.assertWorkInZone(ctx, dto.virtWorkSeq);
+    return [];
+  }
+
+  /**
+   * 작업자행 수정 — 수량만.
+   * DTO 가 `action:'qty'` 만 받으므로 시간 수정은 400 으로 걸러지고 repository 에 닿지 않는다.
+   */
+  async workerSave(
+    ctx: OutsrcContext,
+    dto: OutsrcWorkerSaveDto,
+    userSeq: number,
+  ): Promise<unknown> {
+    await this.assertWorkInZone(ctx, dto.virtWorkSeq);
+    return this.virtRepo.saveWorker({
+      action: 'qty',
+      virtWorkSeq: dto.virtWorkSeq,
+      workSerl: dto.workSerl,
+      empSeq: dto.empSeq,
+      empSerl: dto.empSerl,
+      actualQty: dto.actualQty,
+      userSeq,
+    });
   }
 }

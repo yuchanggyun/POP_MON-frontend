@@ -9,7 +9,9 @@
  *   ① 외주 세션은 `@AllowOutsrc()` 가 붙은 핸들러에서만 통과한다 (기본값 거부)
  *   ② kiosk 세션은 이 컨트롤러 어디에도 닿지 못한다 — `@AllowKiosk` 를 재사용하지 않았다
  *   ③ 복수 클레임(kiosk+outsrc)은 조용히 한쪽으로 판정되지 않고 401
- *   ④ 로그인 세션은 통과한다(사내 관리자가 같은 화면을 열어 볼 수 있다)
+ *   ④ 사내 로그인 세션도 401 — 구역이 없어 필터 축이 사라지기 때문이다.
+ *      사내 관리자는 기존 `/pop/virt-work-entry` 를 쓴다.
+ *   ⑤ 요청은 구역·업체·사업부·작업자·사용자·시각을 **주장할 수 없다**(400)
  */
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
@@ -26,6 +28,8 @@ const service = {
   fetchVirtProcs: jest.fn().mockResolvedValue([]),
   fetchVirtWorkers: jest.fn().mockResolvedValue([]),
   assertWorkInZone: jest.fn().mockResolvedValue(undefined),
+  workSave: jest.fn().mockResolvedValue({ virtWorkSeq: 1 }),
+  workerSave: jest.fn().mockResolvedValue({ ok: true }),
 };
 
 /** 이 컨트롤러의 @Get 전수 — 하나라도 늘면 여기 등재해야 한다 */
@@ -189,5 +193,112 @@ describe('outsrc API 인증 경계', () => {
         .set('Cookie', outsrcCookie())
         .expect(404);
     }
+  });
+
+  describe('쓰기 경로 입력 표면', () => {
+    const START = {
+      action: 'start',
+      virtOrderSeq: 1,
+      procTypeSeq: 325,
+      procSeq: 5001,
+    };
+
+    it('쿠키 없음 → 401, 서비스 미도달', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/work-save`)
+        .send(START)
+        .expect(401);
+      expect(service.workSave).not.toHaveBeenCalled();
+    });
+
+    it('kiosk 세션 → 401', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/work-save`)
+        .set('Cookie', kioskCookie())
+        .send(START)
+        .expect(401);
+      expect(service.workSave).not.toHaveBeenCalled();
+    });
+
+    it('외주 세션 → 통과하고 userSeq 는 세션에서 온다', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/work-save`)
+        .set('Cookie', outsrcCookie())
+        .send(START)
+        .expect(201);
+      const [ctx, dto, userSeq] = service.workSave.mock.calls[0];
+      expect(ctx.procLocSeq).toBe(97);
+      expect(userSeq).toBe(LOGIN.userSeq);
+      expect(dto).not.toHaveProperty('userSeq');
+    });
+
+    it('🔴 empSeqs 를 보내면 400 — 서버가 슬롯을 배정한다', async () => {
+      // 두면 외주가 실제 사원 번호를 보내 사내 직원을 작업중으로 묶을 수 있다.
+      await request(app.getHttpServer())
+        .post(`${BASE}/work-save`)
+        .set('Cookie', outsrcCookie())
+        .send({ ...START, empSeqs: [603] })
+        .expect(400);
+      expect(service.workSave).not.toHaveBeenCalled();
+    });
+
+    it('🔴 userSeq 를 보내면 400 — 감사 기록 위조 차단', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/work-save`)
+        .set('Cookie', outsrcCookie())
+        .send({ ...START, userSeq: 1 })
+        .expect(400);
+      expect(service.workSave).not.toHaveBeenCalled();
+    });
+
+    it("🔴 worker-save 의 action='time' → 400, 서비스 미도달", async () => {
+      // 경로째로 막으면 수량 수정까지 죽고, 경로째로 열면 시간 수정이 열린다.
+      // 갈리는 지점이 body 의 action 이므로 DTO 에서 거른다.
+      await request(app.getHttpServer())
+        .post(`${BASE}/worker-save`)
+        .set('Cookie', outsrcCookie())
+        .send({
+          action: 'time',
+          virtWorkSeq: 1,
+          workSerl: 1,
+          empSeq: 9900101,
+          empSerl: 1,
+        })
+        .expect(400);
+      expect(service.workerSave).not.toHaveBeenCalled();
+    });
+
+    it("worker-save 의 action='qty' → 통과", async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/worker-save`)
+        .set('Cookie', outsrcCookie())
+        .send({
+          action: 'qty',
+          virtWorkSeq: 1,
+          workSerl: 1,
+          empSeq: 9900101,
+          empSerl: 1,
+          actualQty: 3,
+        })
+        .expect(201);
+      expect(service.workerSave).toHaveBeenCalled();
+    });
+
+    it('🔴 시간 필드를 보내면 400 — 서버 관측 시각이 유일한 위조 불가 축이다', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/worker-save`)
+        .set('Cookie', outsrcCookie())
+        .send({
+          action: 'qty',
+          virtWorkSeq: 1,
+          workSerl: 1,
+          empSeq: 9900101,
+          empSerl: 1,
+          workingHourFr: '0800',
+          workingHourTo: '1700',
+        })
+        .expect(400);
+      expect(service.workerSave).not.toHaveBeenCalled();
+    });
   });
 });

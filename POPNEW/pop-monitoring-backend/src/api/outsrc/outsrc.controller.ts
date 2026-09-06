@@ -1,11 +1,14 @@
 import {
+  Body,
   Controller,
   Get,
+  Post,
   Query,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
+import { SessionUserSeq } from 'src/common/auth/session-user.decorator';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PopSessionGuard } from 'src/common/auth/pop-session.guard';
 import { AllowOutsrc } from 'src/common/auth/allow-outsrc.decorator';
@@ -19,6 +22,7 @@ import {
   OutsrcVirtProcsQueryDto,
   OutsrcVirtWorkersQueryDto,
 } from './dto/outsrc-query.dto';
+import { OutsrcWorkSaveDto, OutsrcWorkerSaveDto } from './dto/outsrc-write.dto';
 
 /**
  * CP 붐제관 외주업체 전용 API.
@@ -85,5 +89,33 @@ export class OutsrcController {
     @Query() q: OutsrcVirtWorkersQueryDto,
   ) {
     return this.service.fetchVirtWorkers(ctx, q);
+  }
+
+  /**
+   * 실적 시작·종료·중단·삭제.
+   * 투입 작업자는 받지 않는다 — 서버가 업체 슬롯을 배정한다.
+   * `userSeq` 도 body 가 아니라 세션에서 온다.
+   */
+  @Post('/work-save')
+  @AllowOutsrc()
+  @ApiOperation({ summary: '실적 쓰기 (슬롯 자동배정 · 구역 대조)' })
+  workSave(
+    @OutsrcCtx() ctx: OutsrcContext,
+    @Body() dto: OutsrcWorkSaveDto,
+    @SessionUserSeq() userSeq: number,
+  ) {
+    return this.service.workSave(ctx, dto, userSeq);
+  }
+
+  /** 작업자행 수량 수정. 시간 수정은 DTO 에 없어 400 으로 걸러진다. */
+  @Post('/worker-save')
+  @AllowOutsrc()
+  @ApiOperation({ summary: '작업자행 수량 수정 (시간 수정 불가)' })
+  workerSave(
+    @OutsrcCtx() ctx: OutsrcContext,
+    @Body() dto: OutsrcWorkerSaveDto,
+    @SessionUserSeq() userSeq: number,
+  ) {
+    return this.service.workerSave(ctx, dto, userSeq);
   }
 }

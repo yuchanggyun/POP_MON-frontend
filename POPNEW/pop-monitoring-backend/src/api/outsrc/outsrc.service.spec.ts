@@ -1,0 +1,220 @@
+/**
+ * 외주 서비스 로직 — 구역 필터 · 슬롯 배정 · 선행검사.
+ *
+ * 이 계층이 하는 일은 전부 「막는 것」이라, 동작하지 않으면 조용히 넓게 열린다.
+ * repository 는 mock 하고 판단 로직만 검증한다.
+ */
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { OutsrcService } from './outsrc.service';
+import { OUTSRC_PROFILES, slotEmpSeqs } from './outsrc.profiles';
+import type { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
+
+const CTX: OutsrcContext = {
+  slug: 'sunghyun-jegwan',
+  vendorKey: 'sunghyun',
+  procLocSeq: 97,
+};
+const PROFILE = OUTSRC_PROFILES[0];
+
+function build(overrides: {
+  virtRepo?: Partial<Record<string, jest.Mock>>;
+  outsrcRepo?: Partial<Record<string, jest.Mock>>;
+} = {}) {
+  const virtRepo = {
+    fetchVirtOrders: jest.fn().mockResolvedValue([]),
+    fetchVirtProcs: jest.fn().mockResolvedValue([]),
+    fetchVirtWorkers: jest.fn().mockResolvedValue([]),
+    saveWork: jest.fn().mockResolvedValue({ virtWorkSeq: 1 }),
+    saveWorker: jest.fn().mockResolvedValue({ ok: true }),
+    ...overrides.virtRepo,
+  };
+  const outsrcRepo = {
+    findWorkProcLocSeq: jest.fn().mockResolvedValue(97),
+    findOccupiedSlots: jest.fn().mockResolvedValue(new Set<number>()),
+    isProcAlreadyRunning: jest.fn().mockResolvedValue(false),
+    ...overrides.outsrcRepo,
+  };
+  return {
+    svc: new OutsrcService(virtRepo as never, outsrcRepo as never),
+    virtRepo,
+    outsrcRepo,
+  };
+}
+
+const START = {
+  action: 'start' as const,
+  virtOrderSeq: 10,
+  procTypeSeq: 325,
+  procSeq: 5001,
+};
+
+describe('OutsrcService — 조회 필터', () => {
+  it('사업부는 서버가 CP(2)로 고정한다', async () => {
+    const { svc, virtRepo } = build();
+    await svc.fetchVirtOrders({ status: 1 });
+    expect(virtRepo.fetchVirtOrders).toHaveBeenCalledWith(
+      expect.objectContaining({ factUnit: 2 }),
+    );
+  });
+
+  it('공정 전개행은 세션 구역만 남긴다 — 사내 조립 구역이 섞이지 않는다', async () => {
+    const { svc } = build({
+      virtRepo: {
+        fetchVirtProcs: jest.fn().mockResolvedValue([
+          { ProcLocSeq: 97, ProcSeq: 1 },
+          { ProcLocSeq: 98, ProcSeq: 2 },
+          { ProcLocSeq: 55, ProcSeq: 3 }, // 사내 조립 — TS75 에 2행 섞여 있다
+          { ProcLocSeq: 97, ProcSeq: 4 },
+        ]),
+      },
+    });
+    const rows = await svc.fetchVirtProcs(CTX, { virtOrderSeq: 10 });
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.ProcSeq)).toEqual([1, 4]);
+  });
+
+  it('타 구역 실적행의 작업자 조회는 403', async () => {
+    const { svc } = build({
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(103) },
+    });
+    await expect(
+      svc.fetchVirtWorkers(CTX, { virtWorkSeq: 1 }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('존재하지 않는 실적행도 403 — 구역 판정 불가는 거부다', async () => {
+    const { svc } = build({
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(null) },
+    });
+    await expect(
+      svc.fetchVirtWorkers(CTX, { virtWorkSeq: 999 }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
+describe('OutsrcService — start 선행검사와 슬롯 배정', () => {
+  it('빈 슬롯 중 최소값을 배정한다 — 요청은 작업자를 지정하지 않는다', async () => {
+    const { svc, virtRepo } = build();
+    await svc.workSave(CTX, START, 603);
+    const [inner] = virtRepo.saveWork.mock.calls[0];
+    expect(inner.empSeqs).toEqual([slotEmpSeqs(PROFILE)[0]]); // 9,900,101
+    expect(inner.userSeq).toBe(603);
+  });
+
+  it('앞 슬롯이 점유돼 있으면 다음 빈 슬롯으로 넘어간다', async () => {
+    const all = slotEmpSeqs(PROFILE);
+    const { svc, virtRepo } = build({
+      outsrcRepo: {
+        findOccupiedSlots: jest
+          .fn()
+          .mockResolvedValue(new Set([all[0], all[1], all[2]])),
+      },
+    });
+    await svc.workSave(CTX, START, 603);
+    expect(virtRepo.saveWork.mock.calls[0][0].empSeqs).toEqual([all[3]]);
+  });
+
+  it('슬롯이 다 차면 400 — 상한을 메시지에 담는다', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: {
+        findOccupiedSlots: jest
+          .fn()
+          .mockResolvedValue(new Set(slotEmpSeqs(PROFILE))),
+      },
+    });
+    await expect(svc.workSave(CTX, START, 603)).rejects.toThrow(
+      `동시 작업 상한(${PROFILE.slots})`,
+    );
+    expect(virtRepo.saveWork).not.toHaveBeenCalled();
+  });
+
+  it('🔴 같은 공정을 두 번 시작하면 400 — saveWork 의 공정키 검증은 존재 확인뿐이다', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: { isProcAlreadyRunning: jest.fn().mockResolvedValue(true) },
+    });
+    await expect(svc.workSave(CTX, START, 603)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(virtRepo.saveWork).not.toHaveBeenCalled();
+  });
+
+  it('공정 정보 없이 start 하면 400', async () => {
+    const { svc } = build();
+    await expect(
+      svc.workSave(CTX, { action: 'start', virtOrderSeq: 10 }, 603),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('점유 조회는 그 구역 대역만 묻는다 — 옆 업체 슬롯을 세지 않는다', async () => {
+    const { svc, outsrcRepo } = build();
+    await svc.workSave(CTX, START, 603);
+    const [asked] = outsrcRepo.findOccupiedSlots.mock.calls[0];
+    expect(asked).toEqual(slotEmpSeqs(PROFILE));
+    expect(asked).toHaveLength(PROFILE.slots);
+  });
+});
+
+describe('OutsrcService — start 외 동작', () => {
+  it.each(['end', 'stop', 'delete'] as const)(
+    '%s 는 대상 실적행이 세션 구역인지 확인한다',
+    async (action) => {
+      const { svc, outsrcRepo } = build();
+      await svc.workSave(CTX, { action, virtOrderSeq: 10, virtWorkSeq: 77 }, 603);
+      expect(outsrcRepo.findWorkProcLocSeq).toHaveBeenCalledWith(77);
+    },
+  );
+
+  it('🔴 타 구역 실적 삭제는 403 — 물리 삭제라 대조가 빠지면 남의 실적이 지워진다', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(103) },
+    });
+    await expect(
+      svc.workSave(CTX, { action: 'delete', virtOrderSeq: 10, virtWorkSeq: 77 }, 603),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(virtRepo.saveWork).not.toHaveBeenCalled();
+  });
+
+  it('virtWorkSeq 없이 end 하면 400', async () => {
+    const { svc } = build();
+    await expect(
+      svc.workSave(CTX, { action: 'end', virtOrderSeq: 10 }, 603),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('start 외에는 슬롯을 배정하지 않는다 — 기존 행을 수정하는 것이다', async () => {
+    const { svc, virtRepo, outsrcRepo } = build();
+    await svc.workSave(CTX, { action: 'end', virtOrderSeq: 10, virtWorkSeq: 77 }, 603);
+    expect(outsrcRepo.findOccupiedSlots).not.toHaveBeenCalled();
+    expect(virtRepo.saveWork.mock.calls[0][0].empSeqs).toEqual([]);
+  });
+});
+
+describe('OutsrcService — 작업자행 수정', () => {
+  it("항상 action='qty' 로 넘긴다 — 시간 수정 경로가 없다", async () => {
+    const { svc, virtRepo } = build();
+    await svc.workerSave(
+      CTX,
+      { action: 'qty', virtWorkSeq: 1, workSerl: 1, empSeq: 9900101, empSerl: 1, actualQty: 5 },
+      603,
+    );
+    const [payload] = virtRepo.saveWorker.mock.calls[0];
+    expect(payload.action).toBe('qty');
+    expect(payload.userSeq).toBe(603);
+    expect(payload).not.toHaveProperty('workingHourFr');
+    expect(payload).not.toHaveProperty('workingHourTo');
+  });
+
+  it('타 구역 실적행의 수량 수정은 403', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(99) },
+    });
+    await expect(
+      svc.workerSave(
+        CTX,
+        { action: 'qty', virtWorkSeq: 1, workSerl: 1, empSeq: 1, empSerl: 1 },
+        603,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(virtRepo.saveWorker).not.toHaveBeenCalled();
+  });
+});
