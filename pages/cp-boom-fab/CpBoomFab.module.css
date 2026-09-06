@@ -144,7 +144,7 @@
 .previewStale { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-warn-soft); color: var(--ks-warn); border: 1px solid var(--ks-warn); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-normal); }
 .hint { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-surface-2); color: var(--ks-ink-muted); border: 1px solid var(--ks-line); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-normal); }
 
-/* ── Field §4.1 #20 — 라벨 상단 고정 · 컨트롤 높이 --ks-control-h · 포커스는 전역 2중선(억제 금지) ── */
+/* ── Field §4.1 #20 — 라벨 상단 고정 · 컨트롤 높이 --ks-control-h · 포커스 억제 금지(링은 P1 ⑥ 도입 전까지 globals 기본) ── */
 .fieldGroup { display: flex; flex-direction: column; gap: var(--ks-space-2); }
 .fieldLabel { font-size: var(--ks-fs-label); font-weight: var(--ks-fw-semibold); color: var(--ks-ink-muted); }
 .fieldGroup input[type='text'], .fieldGroup input[type='number'] {
