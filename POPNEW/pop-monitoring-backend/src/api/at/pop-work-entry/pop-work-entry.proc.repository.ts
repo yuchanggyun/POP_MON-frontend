@@ -216,6 +216,7 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
     if (resolvePopLine(query.line) && rows.length > 0) {
       const realErrorSeqs = await this.fetchProcErrorFlags(
         rows.map((r) => r.ProdPlanSeq),
+        query.procLocSeq,
       );
       return rows.map((r) => ({
         ...r,
@@ -235,9 +236,21 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
    * 사실(EVDM_TPDPOPDailyWork ⋈ EVDM_TPDPOPDailyWorker의 ProcErrorYN='1')을 구해 웹에서
    * 재판정한다(_line/lineTheme.ts resolvePlanStatus). 계획 N개를 IN(...) 한 번으로 묶어
    * N+1을 피한다 — 파라미터는 전부 sql.Int로 바인딩(파라미터화 쿼리).
+   *
+   * ★ 범위는 SP 와 정확히 같아야 한다(2026-09-06 교정). SP 의 #ProcStatus 는
+   *     FROM #EVDM_TPDPOPDailyProdPlan A
+   *     OUTER APPLY (SELECT TOP 1 WorkSeq FROM EVDM_TPDPOPDailyWork
+   *                  WHERE ProdPlanSeq=A.ProdPlanSeq AND ProcTypeSeq=A.ProcTypeSeq AND ProcSeq=A.ProcSeq
+   *                  ORDER BY WorkSeq) W
+   *     WHERE A.ProcLocSeq = @ProcLocSeq
+   *   즉 (1) 선택 구역의 공정만 보고 (2) 공정마다 첫 WorkSeq 하나만 본다.
+   *   구역 조건을 빼면 다른 구역에서 난 이상이 이 구역 계획에 묻어난다 —
+   *   실측: FE 진짜 공정이상 1건(ProdPlanSeq 551163)은 구역 28(FE_사다리 사다리제관)에서 났는데
+   *   그 계획이 28개 구역에 걸쳐 있어 구역 2(FE_아웃트리거)에서도 공정이상으로 표시됐다.
    */
   private async fetchProcErrorFlags(
     prodPlanSeqs: number[],
+    procLocSeq: number,
   ): Promise<Set<number>> {
     const unique = [...new Set(prodPlanSeqs)];
     if (unique.length === 0) return new Set();
@@ -246,14 +259,25 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
       request.input(`p${i}`, sql.Int, seq);
       return `@p${i}`;
     });
+    request.input('procLocSeq', sql.Int, procLocSeq);
     const result = await request.query(`
-      SELECT DISTINCT W.ProdPlanSeq
-      FROM EVDM_TPDPOPDailyWork W
+      SELECT DISTINCT P.ProdPlanSeq
+      FROM EVDM_TPDPOPDailyProdPlan P
+      CROSS APPLY (
+        SELECT TOP 1 WorkSeq
+        FROM EVDM_TPDPOPDailyWork
+        WHERE CompanySeq = P.CompanySeq
+          AND ProdPlanSeq = P.ProdPlanSeq
+          AND ProcTypeSeq = P.ProcTypeSeq
+          AND ProcSeq     = P.ProcSeq
+        ORDER BY WorkSeq
+      ) AS W
       JOIN EVDM_TPDPOPDailyWorker K
-        ON K.CompanySeq = W.CompanySeq AND K.WorkSeq = W.WorkSeq
-      WHERE W.CompanySeq = 1
+        ON K.CompanySeq = P.CompanySeq AND K.WorkSeq = W.WorkSeq
+      WHERE P.CompanySeq = 1
+        AND P.ProcLocSeq = @procLocSeq
         AND K.ProcErrorYN = '1'
-        AND W.ProdPlanSeq IN (${placeholders.join(', ')})
+        AND P.ProdPlanSeq IN (${placeholders.join(', ')})
     `);
     const rows = (result.recordset ?? []) as { ProdPlanSeq: number }[];
     return new Set(rows.map((r) => r.ProdPlanSeq));

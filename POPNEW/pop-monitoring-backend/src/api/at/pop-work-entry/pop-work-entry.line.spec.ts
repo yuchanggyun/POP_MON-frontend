@@ -213,3 +213,33 @@ describe('PopWorkEntryProcRepository — fetchPlans HasProcError (결함2)', () 
     expect(requests).toHaveLength(1);
   });
 });
+
+// 결함2 후속 교정(2026-09-06) — 오류 집계 범위가 SP 와 같아야 한다.
+// SP(#ProcStatus)는 A.ProcLocSeq = @ProcLocSeq 로 선택 구역의 공정만 보고,
+// 공정마다 OUTER APPLY TOP 1 WorkSeq 하나만 본다. 구역 조건을 빼면 다른 구역에서 난
+// 이상이 이 구역 계획에 묻어난다 — 실측: FE 진짜 공정이상 1건(ProdPlanSeq 551163)이
+// 구역 28(FE_사다리 사다리제관)에서 났는데 그 계획이 28개 구역에 걸쳐 있어
+// 구역 2(FE_아웃트리거)에서도 공정이상으로 표시됐다.
+describe('PopWorkEntryProcRepository — HasProcError 집계 범위 (구역 한정)', () => {
+  it('집계 쿼리가 선택 구역(procLocSeq)으로 한정되고 공정키 3종으로 Work 를 잇는다', async () => {
+    const { repo, requests } = makeRepo();
+    await repo.fetchPlans({
+      factUnit: 3,
+      procLocSeq: 2,
+      startDate: '20260101',
+      endDate: '20261231',
+      line: 'fe',
+    } as never);
+    // 0번째는 SP 실행, 1번째가 오류 집계 쿼리
+    const agg = requests[1];
+    const sqlText = agg.query.mock.calls[0][0] as string;
+    expect(sqlText).toMatch(/P\.ProcLocSeq\s*=\s*@procLocSeq/);
+    expect(agg.input).toHaveBeenCalledWith('procLocSeq', expect.anything(), 2);
+    // SP 와 동일하게 계획-공정 키 3종으로 잇고, 공정당 첫 WorkSeq 하나만 본다
+    expect(sqlText).toMatch(/ProcTypeSeq\s*=\s*P\.ProcTypeSeq/);
+    expect(sqlText).toMatch(/ProcSeq\s*=\s*P\.ProcSeq/);
+    expect(sqlText).toMatch(/TOP 1 WorkSeq/);
+    expect(sqlText).toMatch(/ORDER BY WorkSeq/);
+    expect(sqlText).toMatch(/ProcErrorYN\s*=\s*'1'/);
+  });
+});
