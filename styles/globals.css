@@ -1,7 +1,7 @@
 /* KSDS 토큰 정본 — docs/design-system/DESIGN-SYSTEM.md §2.6 (2026-09-06 ERP 웹 소비 시작: CSS Modules 가 var(--ks-*) 참조).
    ★ @import 는 파일 최상단이어야 한다(:root 뒤면 사양상 무시, E-23). ★ @layer 로 감싸지 마라(§2.7a).
-   ⚠ 아래 :root 별칭 21개 치환·:focus 블록 삭제·전역 폰트 교체는 §6 P1(122 라우트 영향)이라 별도 승인 — 여기서는 정의만 들여온다.
-   토큰 파일의 전역 접근성 블록(:focus-visible 2중선·reduced-motion)은 전 라우트에 도달한다(설계서 §2.6 의도). */
+   이 파일은 :root 정의 + 밀도 프로필만 담는다(렌더 변화 0). ⚠ §6 P1(122 라우트 영향)에 속하는 것 — 아래 :root 별칭 21개 치환·
+   :96-105 구 :focus 블록 삭제·전역 폰트 교체·styles/ks-a11y.css(전역 :focus-visible 2중선) 도입 — 은 별도 승인 후 한 커밋으로. */
 @import "./ks-tokens.css";
 
 /* Design Tokens as CSS Variables */

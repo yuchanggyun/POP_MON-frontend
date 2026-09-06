@@ -3,8 +3,9 @@
    전부 frontend/styles/ks-tokens.css 의 var(--ks-*) 로만 참조한다(§1 P1 · §7 G1~G3). 하드코딩 hex 0건.
    컴포넌트 계약: Button §4.2⑤(primary/secondary/danger 아웃라인·높이 --ks-btn-h·반경 control) · Badge §4.2⑦(pill·caption·
    semibold·subtle) · EmptyState §4.2④(점선 아이콘·ink-faint·fw-medium) · DataGrid 시각(헤더 --ks-surface-2·zebra) ·
-   상태 §4.3(비활성 opacity .45 + not-allowed + disabledReason · focus 2중선은 ks-tokens.css 전역 블록 — 여기서 outline 을
-   억제하지 않는다, E-26) · 타이포 §2.4(본문 normal · 라벨/헤더 semibold · 제목/수치 bold · 품번은 --ks-font-mono).
+   상태 §4.3(비활성 opacity .45 + not-allowed + disabledReason · 포커스는 억제하지 않는다(E-26) — 2중선 자체는 styles/ks-a11y.css 가
+   P1 승인 후 도입되기 전까지 브라우저/globals 기본 링) · 의도 이탈 2건: .empty 는 패널 안 배치라 §4.2④ min-height 160/padding 40 대신
+   60/24 축소 · .faultBanner z 는 --ks-z-sticky 가 .grid th 와 동점이라 --ks-z-dropdown 사용(스케일에 sticky 상위 단계 없음) · 타이포 §2.4(본문 normal · 라벨/헤더 semibold · 제목/수치 bold · 품번은 --ks-font-mono).
    ⚠ lib/__smoke__/cpBoomFabContrast.test.mjs 가 이 파일을 읽어 토큰을 해석해 대비(AA)·G1(hex)·G2(px 폰트)·G3(z/반경 리터럴)를 재판한다.
 
    레이아웃(디자인 리뷰 7라운드 APPROVE 유지): ①·② 2열 + ③ 전폭 하단(≤1400 1열). 표는 TableWrap.js(.tableWrapOuter >
@@ -30,7 +31,7 @@
 .gateBanner {
   flex: none; padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-danger-soft); color: var(--ks-danger);
   border: 1px solid var(--ks-danger); border-radius: var(--ks-radius-card); font-size: var(--ks-fs-label);
-  font-weight: var(--ks-fw-semibold); display: flex; align-items: center; gap: var(--ks-space-2);
+  font-weight: var(--ks-fw-normal); display: flex; align-items: center; gap: var(--ks-space-2);
 }
 /* 실패 배너 — alert() 대체(상주). 1열(페이지 스크롤) 모드에서 ③ 실패 시에도 상단에 남도록 sticky, index.js 가
    새 실패마다 scrollIntoView. 본문 높이 상한(SP_REJECTED 는 행 수만큼 줄이 생긴다). */
@@ -38,7 +39,7 @@
   position: sticky; top: 0; z-index: var(--ks-z-dropdown);
   flex: none; display: flex; align-items: flex-start; gap: var(--ks-space-3); padding: var(--ks-space-2) var(--ks-space-3);
   border-radius: var(--ks-radius-card); background: var(--ks-danger-soft); color: var(--ks-danger);
-  border: 1px solid var(--ks-danger); font-weight: var(--ks-fw-semibold); box-shadow: var(--ks-shadow-2);
+  border: 1px solid var(--ks-danger); font-weight: var(--ks-fw-normal); box-shadow: var(--ks-shadow-2); /* 본문 문장 = normal(§2.4 굵기 규율) */
 }
 /* ROLLBACK_FAILED — 잔재가 남았을 수 있는 가장 위험한 상태. 사용자가 직접 닫기 전까지 남는다. */
 .faultBannerSevere { composes: faultBanner; border-width: 2px; }
@@ -131,7 +132,7 @@
 .gateUnknown { composes: gateBadge; background: var(--ks-surface-2); color: var(--ks-ink-muted); border-color: var(--ks-line-strong); border-style: dashed; }
 
 /* ── 인라인 2단 확인(브라우저 confirm() 대체) ─────────────────────────── */
-.confirmInline { display: inline-flex; align-items: center; gap: var(--ks-space-2); font-weight: var(--ks-fw-semibold); color: var(--ks-danger); }
+.confirmInline { display: inline-flex; align-items: center; gap: var(--ks-space-2); font-weight: var(--ks-fw-normal); color: var(--ks-danger); }
 
 /* 표+액션 그룹 — 파괴 버튼은 자기 표 우측 끝(디자인 리뷰 round4 I-3). 액션 행은 width:0;min-width:100% 로 그룹의
    max-content 계산에 기여하지 않게(인라인 확인 문구가 그룹을 부풀리지 않고 안에서 줄바꿈). danger 인접 gap ≥ space-4. */
@@ -139,9 +140,9 @@
 .resultActions { display: flex; justify-content: flex-end; align-items: center; gap: var(--ks-space-4); flex-wrap: wrap; width: 0; min-width: 100%; box-sizing: border-box; }
 
 /* ── 상태 문구(soft 배너) — 피드백 색은 UI 의 말, 데이터 상태색과 섞지 않는다(§2.6 5) ── */
-.previewOk { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-success-soft); color: var(--ks-success); border: 1px solid var(--ks-success); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-semibold); }
-.previewStale { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-warn-soft); color: var(--ks-warn); border: 1px solid var(--ks-warn); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-semibold); }
-.hint { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-info-soft); color: var(--ks-info); border: 1px solid var(--ks-info); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-normal); }
+.previewOk { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-success-soft); color: var(--ks-success); border: 1px solid var(--ks-success); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-normal); }
+.previewStale { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-warn-soft); color: var(--ks-warn); border: 1px solid var(--ks-warn); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-normal); }
+.hint { padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-surface-2); color: var(--ks-ink-muted); border: 1px solid var(--ks-line); border-radius: var(--ks-radius-card); font-weight: var(--ks-fw-normal); }
 
 /* ── Field §4.1 #20 — 라벨 상단 고정 · 컨트롤 높이 --ks-control-h · 포커스는 전역 2중선(억제 금지) ── */
 .fieldGroup { display: flex; flex-direction: column; gap: var(--ks-space-2); }
@@ -195,7 +196,7 @@
   gap: var(--ks-gap); flex-wrap: wrap; background: var(--ks-surface-2);
 }
 .paneTitleText { display: flex; align-items: baseline; gap: var(--ks-space-2); }
-.paneTitleText::before { content: ''; align-self: center; width: var(--ks-space-1); height: 14px; border-radius: var(--ks-radius-control); background: var(--ks-ci); margin-right: var(--ks-space-1); }
+.paneTitleText::before { content: ''; align-self: center; width: var(--ks-space-1); height: var(--ks-space-3); border-radius: var(--ks-radius-control); background: var(--ks-ci); margin-right: var(--ks-space-1); }
 .paneBody { padding: var(--ks-space-2) var(--ks-pad) var(--ks-pad); display: flex; flex-direction: column; gap: var(--ks-space-2); }
 
 /* ── DataGrid 시각 계약(variant ks) — 헤더 --ks-surface-2 · zebra · 선택은 인셋 바(이 화면엔 선택 없음) ── */
@@ -233,7 +234,7 @@
 .stepPaneLocked .empty { padding: var(--ks-space-3) var(--ks-space-5); }
 .error { margin: 0; padding: var(--ks-space-2) var(--ks-space-3); background: var(--ks-danger-soft); color: var(--ks-danger); border: 1px solid var(--ks-danger); border-radius: var(--ks-radius-card); }
 /* LoadingState §4.1 #16 — 스피너 1벌 */
-.spinner { display: inline-block; width: var(--ks-space-4); height: var(--ks-space-4); border: 3px solid var(--ks-ci-soft); border-top-color: var(--ks-ci-ink); border-radius: var(--ks-radius-pill); animation: cbfspin var(--ks-motion-slow) linear infinite; animation-duration: .8s; }
+.spinner { display: inline-block; width: var(--ks-space-4); height: var(--ks-space-4); border: 3px solid var(--ks-ci-soft); border-top-color: var(--ks-ci-ink); border-radius: var(--ks-radius-pill); animation: cbfspin calc(var(--ks-motion-slow) * 4) linear infinite; } /* 800ms = slow×4 — signage 0ms 면 정지(깜빡임 금지) */
 @keyframes cbfspin { to { transform: rotate(360deg); } }
 
 /* 1열(페이지 스크롤) 모드의 표 상한 — 기본 .tableWrap(46vh) 선언보다 뒤에 있어야 이긴다.
