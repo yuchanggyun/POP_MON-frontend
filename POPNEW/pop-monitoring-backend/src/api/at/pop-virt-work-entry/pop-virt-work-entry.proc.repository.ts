@@ -40,6 +40,11 @@ import {
 const MAP_CANDIDATE_DEFAULT_WINDOW_DAYS = 90;
 const MAP_CANDIDATE_CAP = 500;
 
+/** 기종 코드의 `_TDAUMinor.MajorSeq`. POP 계획이 쓰는 ModelSeq 는 실측상 전건 이 값이다(150/150). */
+const MODEL_MAJOR_SEQ = 2001;
+/** 기종 검색 상한. 마스터가 4,879건이라 넓은 검색어에서 필요하다. */
+const MODEL_SEARCH_CAP = 200;
+
 function defaultFromDate(): string {
   const d = new Date();
   d.setDate(d.getDate() - MAP_CANDIDATE_DEFAULT_WINDOW_DAYS);
@@ -179,15 +184,35 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
 
   async fetchModels(q: ModelsQueryDto): Promise<Row[]> {
     // 기종 목록: 템플릿 테이블에는 기종 컬럼이 없음(.206 실측 — ClassSeq만).
-    // POP 생산계획에 실사용된 기종을 소스로 함 (발행 대상으로 실질적)
+    //
+    // ① POP 생산계획에 실사용된 기종 — 기존 원천. 검색어가 없으면 이것만 나온다.
+    // ② 🆕 기종 마스터(`_TDAUMinor` MajorSeq=2001) — **검색어가 있을 때만** 합집합.
+    //
+    // 왜 ②를 더했나: 가상지시는 **계획이 없는 것을 위한 체계**인데 발행 화면의 기종 목록을
+    //   「계획에 쓰인 기종」에서만 뽑으면 자기모순이다. 실제로 CP 붐제관 기종 22개는
+    //   마스터에 있으나 계획 사용이 0건이라 드롭다운에 한 건도 뜨지 않았고, 그래서
+    //   붐제관 가상지시를 **발행할 수 없었다**.
+    //
+    // 무회귀 실증 [측정: ERP-DB-MAIN / EVDM · 2026-09-07 08:45 · READ-ONLY]:
+    //   검색어 없음 → 기존 150건 / 신규 150건, **집합·정렬 완전 동일**(양쪽 차집합 0).
+    //   '붐제관' → 기존 0건 → 신규 22건.
+    //   넓은 검색어('C'·'Z')는 TOP 200 에서 잘린다 — 마스터가 4,879건이라 상한이 필요하다.
+    const keyword = q.keyword ?? '';
     const req = this.mssql.request();
-    req.input('Keyword', sql.NVarChar(100), `%${q.keyword ?? ''}%`);
+    req.input('Keyword', sql.NVarChar(100), `%${keyword}%`);
+    req.input('HasKeyword', sql.Int, keyword.length > 0 ? 1 : 0);
     const r = await req.query(`
-      SELECT DISTINCT P.ModelSeq, ISNULL(M.MinorName, '') AS ModelName
-      FROM EVDM_TPDPOPDailyProdPlan P
-      JOIN _TDAUMinor M ON M.CompanySeq = P.CompanySeq AND M.MinorSeq = P.ModelSeq
-      WHERE P.CompanySeq = 1 AND P.ModelSeq IS NOT NULL AND M.MinorName LIKE @Keyword
-      ORDER BY ModelName
+      SELECT TOP ${MODEL_SEARCH_CAP} X.ModelSeq, X.ModelName FROM (
+        SELECT P.ModelSeq AS ModelSeq, ISNULL(M.MinorName, '') AS ModelName
+        FROM EVDM_TPDPOPDailyProdPlan P
+        JOIN _TDAUMinor M ON M.CompanySeq = P.CompanySeq AND M.MinorSeq = P.ModelSeq
+        WHERE P.CompanySeq = 1 AND P.ModelSeq IS NOT NULL AND M.MinorName LIKE @Keyword
+        UNION
+        SELECT M.MinorSeq, ISNULL(M.MinorName, '')
+        FROM _TDAUMinor M
+        WHERE @HasKeyword = 1 AND M.CompanySeq = 1 AND M.MajorSeq = ${MODEL_MAJOR_SEQ}
+          AND M.MinorName LIKE @Keyword
+      ) X ORDER BY X.ModelName
     `);
     return (r.recordset ?? []) as Row[];
   }
