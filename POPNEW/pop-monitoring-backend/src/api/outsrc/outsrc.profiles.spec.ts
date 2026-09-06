@@ -1,0 +1,135 @@
+import {
+  OUTSRC_PROFILES,
+  OUTSRC_SLUGS,
+  OUTSRC_VENDOR_KEYS,
+  SLOT_BASE,
+  SLOT_MAX_NO,
+  SLOT_STRIDE,
+  isSlotEmpSeq,
+  resolveOutsrcProfile,
+  slotEmpSeq,
+  slotEmpSeqs,
+} from './outsrc.profiles';
+
+/**
+ * 프로필 상수의 불변식을 기계로 강제한다.
+ * 이 값들은 손으로 유지되므로, 한 줄 고칠 때 옆 업체 대역을 침범하거나
+ * 사내 사원 번호와 겹치는 것을 사람이 알아채기 어렵다.
+ */
+describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
+  it('slug 는 8종이고 전부 유일하다', () => {
+    expect(OUTSRC_PROFILES).toHaveLength(8);
+    const slugs = OUTSRC_PROFILES.map((p) => p.slug);
+    expect(new Set(slugs).size).toBe(8);
+    expect([...slugs].sort()).toEqual([...OUTSRC_SLUGS].sort());
+  });
+
+  it('vendorKey 는 6종이다 — 성현테크·가람테크가 2구역씩 맡는다', () => {
+    const keys = new Set(OUTSRC_PROFILES.map((p) => p.vendorKey));
+    expect(keys.size).toBe(6);
+    expect([...keys].sort()).toEqual([...OUTSRC_VENDOR_KEYS].sort());
+    const bySunghyun = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'sunghyun');
+    const byGaram = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'garam');
+    expect(bySunghyun.map((p) => p.procLocSeq).sort()).toEqual([97, 98]);
+    expect(byGaram.map((p) => p.procLocSeq).sort()).toEqual([100, 101]);
+  });
+
+  it('idx 는 1..8 이고 중복이 없다 — 대역 계산의 축이다', () => {
+    const idxs = OUTSRC_PROFILES.map((p) => p.idx).sort((a, b) => a - b);
+    expect(idxs).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('구역은 97~103 안에 있고, 103 만 두 업체가 공유한다', () => {
+    const locs = OUTSRC_PROFILES.map((p) => p.procLocSeq);
+    for (const loc of locs) expect(loc).toBeGreaterThanOrEqual(97);
+    for (const loc of locs) expect(loc).toBeLessThanOrEqual(103);
+    const shared = locs.filter((l, _i, arr) => arr.filter((x) => x === l).length > 1);
+    expect(new Set(shared)).toEqual(new Set([103]));
+  });
+
+  it('slots 는 구역 공정 수 이상이고 대역 상한(99)을 넘지 않는다', () => {
+    for (const p of OUTSRC_PROFILES) {
+      expect(p.slots).toBeGreaterThanOrEqual(p.procRows);
+      expect(p.slots).toBeLessThanOrEqual(SLOT_MAX_NO);
+    }
+  });
+
+  it('슬롯 합계는 250 이다 (7·6·7·6·6·6·6·6 × 5)', () => {
+    const total = OUTSRC_PROFILES.reduce((s, p) => s + p.slots, 0);
+    expect(total).toBe(250);
+    // 대역 용량 8 × 99 = 792 → 여유 542
+    expect(OUTSRC_PROFILES.length * SLOT_MAX_NO - total).toBe(542);
+  });
+
+  it('업체별 슬롯은 구역별 값의 합으로 자동 결정된다', () => {
+    const sum = (key: string) =>
+      OUTSRC_PROFILES.filter((p) => p.vendorKey === key).reduce((s, p) => s + p.slots, 0);
+    expect(sum('sunghyun')).toBe(65);
+    expect(sum('garam')).toBe(60);
+  });
+
+  it('슬롯 EmpSeq 대역이 업체 간에 겹치지 않는다', () => {
+    const seen = new Map<number, string>();
+    for (const p of OUTSRC_PROFILES) {
+      for (const empSeq of slotEmpSeqs(p)) {
+        const prev = seen.get(empSeq);
+        if (prev) {
+          throw new Error(`EmpSeq ${empSeq} 가 ${prev} 와 ${p.slug} 에서 겹친다`);
+        }
+        seen.set(empSeq, p.slug);
+      }
+    }
+    expect(seen.size).toBe(250);
+  });
+
+  it('모든 슬롯 EmpSeq 가 안전 임계(500,000) 위에 있다 — 사내 사원과 섞이지 않는다', () => {
+    for (const p of OUTSRC_PROFILES) {
+      for (const empSeq of slotEmpSeqs(p)) {
+        expect(empSeq).toBeGreaterThanOrEqual(500_000);
+        expect(isSlotEmpSeq(empSeq)).toBe(true);
+      }
+    }
+    // 운영 실사용 최대치(3,518)와 신규 채번은 이 대역에 닿지 않는다
+    expect(isSlotEmpSeq(3_518)).toBe(false);
+    expect(isSlotEmpSeq(3_519)).toBe(false);
+    expect(isSlotEmpSeq(0)).toBe(false);
+  });
+
+  it('슬롯 번호는 대역 공식대로 계산된다', () => {
+    const first = OUTSRC_PROFILES[0];
+    expect(first.slug).toBe('sunghyun-jegwan');
+    expect(slotEmpSeq(first, 1)).toBe(SLOT_BASE + SLOT_STRIDE + 1); // 9,900,101
+    expect(slotEmpSeq(first, first.slots)).toBe(9_900_135);
+    const last = OUTSRC_PROFILES[7];
+    expect(slotEmpSeq(last, 1)).toBe(9_900_801);
+    expect(slotEmpSeq(last, last.slots)).toBe(9_900_830);
+  });
+
+  it('슬롯 범위를 벗어난 번호는 던진다 — 옆 대역 침범 차단', () => {
+    const p = OUTSRC_PROFILES[0];
+    expect(() => slotEmpSeq(p, 0)).toThrow();
+    expect(() => slotEmpSeq(p, p.slots + 1)).toThrow();
+    expect(() => slotEmpSeq(p, 1.5)).toThrow();
+  });
+
+  it('미등재 slug 는 null 이다 — 임의 URL 로 세션이 발급되지 않는다', () => {
+    expect(resolveOutsrcProfile('sunghyun-jegwan')?.procLocSeq).toBe(97);
+    expect(resolveOutsrcProfile('sunghyun')).toBeNull();
+    expect(resolveOutsrcProfile('')).toBeNull();
+    expect(resolveOutsrcProfile(undefined)).toBeNull();
+    expect(resolveOutsrcProfile('cp-fab')).toBeNull();
+    expect(resolveOutsrcProfile('../admin')).toBeNull();
+  });
+
+  it('EntryPath 최장 경로가 NVARCHAR(60) 안에 들어간다', () => {
+    const longest = OUTSRC_PROFILES.map(
+      (p) => `/pop/outsourcing/${p.slug}/status`,
+    ).sort((a, b) => b.length - a.length)[0];
+    expect(longest).toBe('/pop/outsourcing/sunghyun-jegwan/status');
+    expect(longest.length).toBeLessThanOrEqual(60);
+  });
+
+  it('vendorKey 가 NVARCHAR(20) 안에 들어간다', () => {
+    for (const k of OUTSRC_VENDOR_KEYS) expect(k.length).toBeLessThanOrEqual(20);
+  });
+});
