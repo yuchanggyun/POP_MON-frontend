@@ -211,9 +211,12 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
     });
     const rows = (result.recordset ?? []) as PopWorkEntryPlanRow[];
 
-    // 결함2 — line 지정 조회(라인 전용 페이지)에만 실제 공정이상 여부를 덧붙인다.
-    // 통합 페이지(line 미지정)는 이 블록을 타지 않으므로 응답 형태가 그대로 유지된다.
-    if (resolvePopLine(query.line) && rows.length > 0) {
+    // 결함2 — 라인·통합 공통 적용(2026-09-06 사용자 지시). 처음엔 라인 전용 페이지에만
+    // 붙였으나, 통합 페이지(/pop/work-entry)와 발주 페이지(/pop/order-entry)도 SP의
+    // '중단'→'공정이상' 승격을 그대로 노출하고 있어 같은 재판정이 필요하다고 확정됐다.
+    // line 지정 여부와 무관하게 항상 실제 공정이상 여부를 집계해 덧붙인다.
+    // procLocSeq는 이미 필수 파라미터라 그대로 넘긴다 — 쿼리 1회가 늘 뿐 N+1은 없다.
+    if (rows.length > 0) {
       const realErrorSeqs = await this.fetchProcErrorFlags(
         rows.map((r) => r.ProdPlanSeq),
         query.procLocSeq,
@@ -234,8 +237,10 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
    * 최근 1년 실측(FE=FactUnit 3): 진짜 공정이상(ProcErrorYN=1) 1건 vs 중단 7,071건 / 전체 8,881건
    * (표본 EVDM_TPDPOPDailyProdPlan 'FE202601010023' 등). 운영 SP는 고치지 않고 이 보조쿼리로
    * 사실(EVDM_TPDPOPDailyWork ⋈ EVDM_TPDPOPDailyWorker의 ProcErrorYN='1')을 구해 웹에서
-   * 재판정한다(_line/lineTheme.ts resolvePlanStatus). 계획 N개를 IN(...) 한 번으로 묶어
-   * N+1을 피한다 — 파라미터는 전부 sql.Int로 바인딩(파라미터화 쿼리).
+   * 재판정한다(_lib/planStatus.ts resolvePlanStatus — _line/lineTheme.ts가 재노출해서 쓴다).
+   * 계획 N개를 IN(...) 한 번으로 묶어 N+1을 피한다 — 파라미터는 전부 sql.Int로 바인딩
+   * (파라미터화 쿼리). 라인 전용 페이지뿐 아니라 통합·발주 페이지의 fetchPlans에서도
+   * 항상 호출된다(2026-09-06 사용자 지시로 적용 범위 확대).
    *
    * ★ 범위는 SP 와 정확히 같아야 한다(2026-09-06 교정). SP 의 #ProcStatus 는
    *     FROM #EVDM_TPDPOPDailyProdPlan A

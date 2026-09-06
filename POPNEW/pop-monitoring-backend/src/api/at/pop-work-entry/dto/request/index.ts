@@ -87,9 +87,9 @@ export class PopPlansQueryDto {
 
   @ApiPropertyOptional({
     description:
-      '라인 전용 페이지 키 (fe|cp-assy|cp-fab|rd|at). factUnit/procLocSeq는 그대로 쓰되, ' +
-      '지정 시에만 계획별 실제 공정이상 존재 여부(HasProcError)를 함께 반환한다 (결함2 — ' +
-      '통합 페이지 응답 형태는 이 값을 보내지 않는 한 바뀌지 않는다).',
+      '라인 전용 페이지 키 (fe|cp-assy|cp-fab|rd|at). factUnit/procLocSeq는 그대로 쓴다. ' +
+      '계획별 실제 공정이상 존재 여부(HasProcError)는 이 값의 지정 여부와 무관하게 항상 ' +
+      '함께 반환한다 (결함2 — 2026-09-06부터 통합/발주 페이지도 동일하게 재판정한다).',
     enum: ['fe', 'cp-assy', 'cp-fab', 'rd', 'at'],
   })
   @IsOptional()

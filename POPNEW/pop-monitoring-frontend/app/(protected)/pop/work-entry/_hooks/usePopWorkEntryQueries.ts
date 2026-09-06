@@ -68,7 +68,8 @@ export function usePlansQuery(
     startDate: string;
     endDate: string;
     prodPlanNo?: string;
-    // 결함2 — 라인 전용 페이지가 넘기면 응답에 HasProcError가 붙는다(../_lib/api.ts fetchPlans 참고)
+    // 결함2 — HasProcError는 line 지정 여부와 무관하게 항상 응답에 붙는다
+    // (../_lib/api.ts fetchPlans 참고). line 자체는 라인 전용 페이지 식별 용도.
     line?: LineKey;
   },
   apiBase: string | null,

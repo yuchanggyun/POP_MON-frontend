@@ -41,10 +41,12 @@ export interface PopWorkEntryPlanRow {
   CompleteDate: string | null;
   CompleteYN: string | number | null;
   /**
-   * 결함2 (line 지정 조회에만 부여) — evdm_SPDPOPDailyWorkModelSerialQuery의 종합 상태 계산이
-   * '중단'을 '공정이상'으로 승격한다(SP 본문 169~170행 실측). 실제 ProcErrorYN=1 존재 여부를
-   * PopWorkEntryProcRepository.fetchPlans가 별도 집계해 덧붙인다. line 미지정(통합 페이지)
-   * 조회에는 이 필드가 없다(undefined) — 응답 형태를 바꾸지 않기 위함.
+   * 결함2 — evdm_SPDPOPDailyWorkModelSerialQuery의 종합 상태 계산이 '중단'을 '공정이상'으로
+   * 승격한다(SP 본문 169~170행 실측). 실제 ProcErrorYN=1 존재 여부를
+   * PopWorkEntryProcRepository.fetchPlans가 별도 집계해 덧붙인다. 처음엔 line 지정 조회
+   * (라인 전용 페이지)에만 부여했으나, 2026-09-06부터 line 지정 여부와 무관하게 계획이
+   * 1건 이상이면 항상 부여한다(통합/발주 페이지 포함) — optional(`?`)로 남긴 것은 SP가
+   * 0건을 반환하는 경우 이 집계 자체를 생략하기 때문이다.
    */
   HasProcError?: 0 | 1;
 }

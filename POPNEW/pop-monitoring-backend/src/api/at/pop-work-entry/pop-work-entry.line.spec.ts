@@ -145,7 +145,9 @@ describe('PopWorkEntryProcRepository — line', () => {
 });
 
 // 결함2 (2026-09-06 실측) — evdm_SPDPOPDailyWorkModelSerialQuery가 '중단'을 '공정이상'으로
-// 승격한다. line 지정 조회에만 실제 ProcErrorYN=1 존재 여부(HasProcError)를 덧붙인다.
+// 승격한다. 처음엔 line 지정 조회에만 실제 ProcErrorYN=1 존재 여부(HasProcError)를 덧붙였으나,
+// 같은 날 사용자 지시로 통합 페이지(/pop/work-entry)·발주 페이지(/pop/order-entry)까지
+// 확대했다 — line 지정 여부와 무관하게 항상 덧붙인다.
 describe('PopWorkEntryProcRepository — fetchPlans HasProcError (결함2)', () => {
   it('line 지정 시: 실제 ProcErrorYN=1인 계획만 HasProcError=1, 나머지는 0', async () => {
     const { repo, requests } = makeRepo({
@@ -179,14 +181,21 @@ describe('PopWorkEntryProcRepository — fetchPlans HasProcError (결함2)', () 
     expect(requests[1].input).toHaveBeenCalledWith('p2', expect.anything(), 1003);
   });
 
-  it('line 미지정(통합 페이지): HasProcError를 붙이지 않고 집계 쿼리도 안 한다', async () => {
+  // 2026-09-06 사용자 지시로 반전 — 예전엔 line 미지정 시 HasProcError를 붙이지 않는 것이
+  // 정상이었으나, 통합 페이지도 라인 페이지와 동일한 재판정이 필요해져 이제는 붙는 것이 정상이다.
+  it('line 미지정(통합 페이지): line 지정 때와 동일하게 HasProcError를 붙인다', async () => {
     const { repo, requests } = makeRepo({
       executeResults: [
         {
-          recordset: [{ ProdPlanSeq: 1001, WorkStatusName: '공정이상' }],
+          recordset: [
+            { ProdPlanSeq: 1001, WorkStatusName: '공정이상' },
+            { ProdPlanSeq: 1002, WorkStatusName: '공정이상' },
+            { ProdPlanSeq: 1003, WorkStatusName: '작업중' },
+          ],
           recordsets: [[]],
         },
       ],
+      queryResults: [undefined, { recordset: [{ ProdPlanSeq: 1001 }] }],
     });
     const rows = await repo.fetchPlans({
       factUnit: 4,
@@ -194,8 +203,12 @@ describe('PopWorkEntryProcRepository — fetchPlans HasProcError (결함2)', () 
       startDate: '20260101',
       endDate: '20261231',
     });
-    expect(rows[0]).not.toHaveProperty('HasProcError');
-    expect(requests).toHaveLength(1); // execSp만 — 집계 쿼리 없음
+    expect(rows.find((r) => r.ProdPlanSeq === 1001)?.HasProcError).toBe(1);
+    expect(rows.find((r) => r.ProdPlanSeq === 1002)?.HasProcError).toBe(0);
+    expect(rows.find((r) => r.ProdPlanSeq === 1003)?.HasProcError).toBe(0);
+    // line 지정 때와 동일하게 집계 쿼리가 1회 추가된다(execSp 1 + 집계 1 = 2)
+    expect(requests).toHaveLength(2);
+    expect(requests[1].input).toHaveBeenCalledWith('procLocSeq', expect.anything(), 36);
   });
 
   it('line 지정이어도 계획이 0건이면 집계 쿼리를 생략한다', async () => {

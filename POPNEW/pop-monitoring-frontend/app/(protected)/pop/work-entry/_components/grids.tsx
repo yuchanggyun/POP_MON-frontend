@@ -10,7 +10,8 @@ import type {
   WorkerPairRow,
   ProcWorkerRow,
 } from "../_lib/types";
-import { ERP_COLORS, planRowColor, procStatusCellColor } from "../_lib/colors";
+import { ERP_COLORS, planRowColor } from "../_lib/colors";
+import { resolvePlanStatus, procStatusColorLine } from "../_lib/planStatus";
 import { formatYmd, formatQty } from "../_lib/constants";
 import { useT } from "../_lib/terms";
 
@@ -21,6 +22,42 @@ const ROWNUM_CLS =
 
 function cellStyle(bg: string, fg = "#000000") {
   return { backgroundColor: bg, color: fg };
+}
+
+// 결함2 재판정(../_lib/planStatus.ts) — 통합 페이지(PlanGrid/ProcGrid)도 라인 전용 페이지와
+// 같은 규칙을 쓴다(2026-09-06 사용자 지시). 이 파일의 모든 상태색 매핑(_lib/colors.ts 실측)에서
+// 흰 글자가 필요한 배경은 error(빨강) 하나뿐이고 나머지는 전부 검정 글자다 — 그 불변식을 그대로
+// 재사용해 재판정된 배경색에도 같은 규칙으로 글자색을 맞춘다.
+function statusTextColor(bg: string): string {
+  return bg === ERP_COLORS.error ? "#FFFFFF" : "#000000";
+}
+
+/**
+ * SS6(생산계획) 상태 라벨·색 — WorkStatusName이 '공정이상'인데 HasProcError!==1이면
+ * 실제로는 정상적인 '중단'이므로 라벨·색을 재판정한다(resolvePlanStatus, 결함2).
+ * 라벨이 없는 경우(빈 값)는 기존과 동일하게 cellDefault 배경을 쓴다.
+ */
+function planStatusDisplay(
+  workStatusName: string | null | undefined,
+  hasProcError: 0 | 1 | null | undefined,
+): { label: string; bg: string; fg: string } {
+  const resolved = resolvePlanStatus(workStatusName, hasProcError);
+  const label = resolved?.label ?? workStatusName ?? "";
+  const bg = resolved?.bg ?? planRowColor(workStatusName).bg;
+  return { label, bg, fg: statusTextColor(bg) };
+}
+
+/**
+ * SS3(공정) 상태 색 — evdm_SPDPOPDailyWorkProcQuery_AT가 이미 행 단위로 '중단'/'공정이상'을
+ * 구분해 주므로 라벨은 그대로 두고(재판정 불필요) 색만 procStatusColorLine 규칙
+ * (중단→notStarted, 공정이상→error, 그 외는 기존 매핑)으로 맞춘다(결함2).
+ */
+function procStatusDisplay(
+  workStatus: number | null | undefined,
+  workStatusName: string | null | undefined,
+): { bg: string; fg: string } {
+  const { bg } = procStatusColorLine(workStatus, workStatusName);
+  return { bg, fg: statusTextColor(bg) };
 }
 
 /** SS1 작업장(구역) */
@@ -117,9 +154,12 @@ export function PlanGrid({
         <tbody>
           {rows.map((r, i) => {
             const selected = r.ProdPlanSeq === selectedSeq;
+            // 결함2 — 라벨·색은 항상 재판정 결과를 쓰고(선택 여부와 무관하게 실제 상태를
+            // 그대로 보여준다), 선택 시에만 배경·글자색을 선택색으로 덮어쓴다.
+            const status = planStatusDisplay(r.WorkStatusName, r.HasProcError);
             const { bg, fg } = selected
               ? { bg: ERP_COLORS.selected, fg: "#000000" }
-              : planRowColor(r.WorkStatusName);
+              : status;
             const tdBase =
               "border border-[#c3c9d1] px-1.5 py-2.5 text-center align-middle";
             return (
@@ -149,7 +189,7 @@ export function PlanGrid({
                   </td>
                 )}
                 <td className={`${tdBase} text-[13px] font-bold`} style={cellStyle(bg, fg)}>
-                  {r.WorkStatusName ?? ""}
+                  {status.label}
                 </td>
               </tr>
             );
@@ -215,7 +255,9 @@ export function ProcGrid({
             const key = procKey(r);
             const selected = key === selectedKey;
             const hasError = (r.ProcErrorYN ?? "") !== "";
-            const status = procStatusCellColor(r.WorkStatus, r.WorkStatusName);
+            // 결함2 — SP가 이미 행 단위로 '중단'/'공정이상'을 구분해 주므로 라벨은 그대로
+            // 두고 색만 재판정한다(procStatusDisplay).
+            const status = procStatusDisplay(r.WorkStatus, r.WorkStatusName);
             // 선택 행: WorkStatusName·ActualQty 셀 제외 #FDC2A7 (Lua SS3Click)
             const rowBg = selected ? ERP_COLORS.selectedProc : ERP_COLORS.cellDefault;
             const errFg = hasError ? ERP_COLORS.error : "#000000";

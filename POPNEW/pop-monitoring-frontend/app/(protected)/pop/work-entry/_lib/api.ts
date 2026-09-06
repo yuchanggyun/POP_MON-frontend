@@ -61,7 +61,8 @@ const planSchema = z.object({
   WorkStatusName: strN,
   CompleteDate: strN.optional(),
   CompleteYN: z.union([z.string(), z.number()]).nullable().optional(),
-  // 결함2 — line 지정 조회에만 존재(../_line/lineTheme.ts resolvePlanStatus)
+  // 결함2 — line 지정 여부와 무관하게 항상 존재(../_lib/planStatus.ts resolvePlanStatus).
+  // optional인 이유는 SP가 계획 0건을 반환하면 백엔드가 이 집계 자체를 생략하기 때문.
   HasProcError: z.union([z.literal(0), z.literal(1)]).optional(),
 });
 
@@ -158,8 +159,9 @@ export const fetchPlans = (
     startDate: string;
     endDate: string;
     prodPlanNo?: string;
-    // 결함2 — 지정 시에만 백엔드가 계획별 HasProcError를 덧붙인다(라인 전용 페이지 전용).
-    // 통합 페이지(Client.tsx)는 이 필드를 넘기지 않으므로 응답 형태가 그대로 유지된다.
+    // 결함2 — 백엔드는 이 값의 지정 여부와 무관하게 계획별 HasProcError를 항상 덧붙인다
+    // (2026-09-06부터 통합/발주 페이지도 라인 페이지와 동일하게 받는다). line은 factUnit/
+    // 부서/구역 출처를 서버 상수로 고정하는 라인 전용 페이지 식별 용도로만 쓰인다.
     line?: LineKey;
   },
   apiBase: string | null,

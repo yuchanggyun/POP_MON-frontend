@@ -18,4 +18,11 @@ describe("LINE_PROFILES", () => {
   it("부서 번호는 프론트에 두지 않는다", () => {
     for (const k of LINE_ORDER) expect(LINE_PROFILES[k]).not.toHaveProperty("depts");
   });
+  it("zoneSource 정본: cp-fab·rd=location(단말 매핑 0건), 나머지=terminal (결함1)", () => {
+    expect(LINE_PROFILES["cp-fab"].zoneSource).toBe("location");
+    expect(LINE_PROFILES.rd.zoneSource).toBe("location");
+    expect(LINE_PROFILES.fe.zoneSource).toBe("terminal");
+    expect(LINE_PROFILES["cp-assy"].zoneSource).toBe("terminal");
+    expect(LINE_PROFILES.at.zoneSource).toBe("terminal");
+  });
 });
