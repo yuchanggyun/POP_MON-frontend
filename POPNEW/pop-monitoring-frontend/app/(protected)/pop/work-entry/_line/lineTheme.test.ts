@@ -4,10 +4,13 @@ import {
   procRowStyle,
   workerRowStyle,
   chipStyle,
+  resolvePlanStatus,
+  procStatusColorLine,
   CI,
   SELECT_ZONE_PLAN,
   SELECT_PROC,
 } from "./lineTheme";
+import { ERP_COLORS } from "../_lib/colors";
 
 describe("lineTheme row/selection styles", () => {
   it("zonePlanRowStyle: 미선택 시 빈 스타일, 선택 시 인셋 4px + 배경", () => {
@@ -38,5 +41,65 @@ describe("lineTheme row/selection styles", () => {
     expect(chipStyle("#74E993")).toEqual({ backgroundColor: "#74E993", color: "#000000" });
     expect(chipStyle("#F61D52")).toEqual({ backgroundColor: "#F61D52", color: "#000000" });
     expect(chipStyle("#7187EA")).toEqual({ backgroundColor: "#7187EA", color: "#000000" });
+  });
+});
+
+// 결함2 — evdm_SPDPOPDailyWorkModelSerialQuery가 '중단'을 '공정이상'으로 승격하는 문제의
+// 웹 재판정. SP 본문 실측·수치 근거는 lineTheme.ts 주석 참고.
+describe("resolvePlanStatus (SS6 생산계획 재판정)", () => {
+  it("공정이상 + HasProcError=1(진짜) → 라벨 유지, error 배경", () => {
+    expect(resolvePlanStatus("공정이상", 1)).toEqual({
+      label: "공정이상",
+      bg: ERP_COLORS.error,
+    });
+  });
+
+  it("공정이상 + HasProcError=0(가짜=중단 승격분) → 중단으로 재표기, notStarted 배경", () => {
+    expect(resolvePlanStatus("공정이상", 0)).toEqual({
+      label: "중단",
+      bg: ERP_COLORS.notStarted,
+    });
+  });
+
+  it("공정이상 + HasProcError 미지정(값이 없으면 진짜라고 확인된 것이 아니므로 안전하게 중단 취급)", () => {
+    expect(resolvePlanStatus("공정이상", undefined)).toEqual({
+      label: "중단",
+      bg: ERP_COLORS.notStarted,
+    });
+    expect(resolvePlanStatus("공정이상", null)).toEqual({
+      label: "중단",
+      bg: ERP_COLORS.notStarted,
+    });
+  });
+
+  it("공정이상이 아닌 라벨은 그대로 두고 기존 planRowColor 매핑을 쓴다(현행 그대로)", () => {
+    expect(resolvePlanStatus("작업중", 0)).toEqual({ label: "작업중", bg: ERP_COLORS.working });
+    expect(resolvePlanStatus("완료", 0)).toEqual({ label: "완료", bg: ERP_COLORS.done });
+    expect(resolvePlanStatus("부분진행", 1)).toEqual({
+      label: "부분진행",
+      bg: ERP_COLORS.partial,
+    });
+  });
+
+  it("라벨 없음 → null(칩 미표시, 기존 동작과 동일)", () => {
+    expect(resolvePlanStatus(null, 0)).toBeNull();
+    expect(resolvePlanStatus(undefined, 1)).toBeNull();
+    expect(resolvePlanStatus("", 0)).toBeNull();
+  });
+});
+
+describe("procStatusColorLine (SS3 공정 — SP가 이미 중단/공정이상을 구분해 준다)", () => {
+  it("중단 → notStarted(노랑)", () => {
+    expect(procStatusColorLine(2000278002, "중단")).toEqual({ bg: ERP_COLORS.notStarted });
+  });
+
+  it("공정이상 → error(빨강)", () => {
+    expect(procStatusColorLine(2000278002, "공정이상")).toEqual({ bg: ERP_COLORS.error });
+  });
+
+  it("그 외 상태는 기존 procStatusCellColor 매핑을 그대로 쓴다(현행 그대로)", () => {
+    expect(procStatusColorLine(2000278001, "작업중")).toEqual({ bg: ERP_COLORS.working });
+    expect(procStatusColorLine(2000278004, "완료")).toEqual({ bg: ERP_COLORS.done });
+    expect(procStatusColorLine(null, null)).toEqual({ bg: ERP_COLORS.notStarted });
   });
 });

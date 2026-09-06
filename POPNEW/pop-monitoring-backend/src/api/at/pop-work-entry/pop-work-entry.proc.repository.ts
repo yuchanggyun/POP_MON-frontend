@@ -116,14 +116,25 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
   async fetchZones(query: PopZonesQueryDto): Promise<PopWorkEntryZoneRow[]> {
     const line = resolvePopLine(query.line);
     const factUnit = line ? line.factUnit : (query.factUnit ?? DEFAULT_FACT_UNIT);
+    let rows: PopWorkEntryZoneRow[];
     if (line?.zoneSource === 'location') {
-      return this.fetchZonesFromLocation(factUnit);
+      rows = await this.fetchZonesFromLocation(factUnit);
+    } else {
+      const result = await this.execSp('evdm_SPDPOPDailyWorkProcLocAllQuery', {
+        FactUnit: factUnit,
+        ShopCode: query.shopCode ?? 0,
+      });
+      rows = (result.recordset ?? []) as PopWorkEntryZoneRow[];
     }
-    const result = await this.execSp('evdm_SPDPOPDailyWorkProcLocAllQuery', {
-      FactUnit: factUnit,
-      ShopCode: query.shopCode ?? 0,
-    });
-    return (result.recordset ?? []) as PopWorkEntryZoneRow[];
+    // 결함1 — 라인 프로파일의 zoneInclude/zoneExclude로 구역을 재분배한다
+    // (cp-fab=제관만, cp-assy=제관 제외). 상세 근거는 sp.util.ts POP_LINE_PROFILES 주석 참고.
+    if (line?.zoneInclude) {
+      rows = rows.filter((r) => line.zoneInclude!.test(r.ProcLocName));
+    }
+    if (line?.zoneExclude) {
+      rows = rows.filter((r) => !line.zoneExclude!.test(r.ProcLocName));
+    }
+    return rows;
   }
 
   /**
@@ -198,7 +209,54 @@ export class PopWorkEntryProcRepository extends PopWorkEntryRepository {
       StartDate: query.startDate,
       EndDate: query.endDate,
     });
-    return (result.recordset ?? []) as PopWorkEntryPlanRow[];
+    const rows = (result.recordset ?? []) as PopWorkEntryPlanRow[];
+
+    // 결함2 — line 지정 조회(라인 전용 페이지)에만 실제 공정이상 여부를 덧붙인다.
+    // 통합 페이지(line 미지정)는 이 블록을 타지 않으므로 응답 형태가 그대로 유지된다.
+    if (resolvePopLine(query.line) && rows.length > 0) {
+      const realErrorSeqs = await this.fetchProcErrorFlags(
+        rows.map((r) => r.ProdPlanSeq),
+      );
+      return rows.map((r) => ({
+        ...r,
+        HasProcError: realErrorSeqs.has(r.ProdPlanSeq) ? 1 : 0,
+      }));
+    }
+    return rows;
+  }
+
+  /**
+   * 계획별 "진짜" 공정이상 존재 여부 (결함2 실측 — .206 SP 본문, 2026-09-06 READ-ONLY).
+   * evdm_SPDPOPDailyWorkModelSerialQuery의 종합 상태 계산이 아래처럼 '중단'을
+   * '공정이상'으로 승격한다(SP 본문 169~170행):
+   *   WHEN SUM(CASE WHEN ProcStatus IN ('공정이상','중단') THEN 1 ELSE 0 END) > 0 THEN '공정이상'
+   * 최근 1년 실측(FE=FactUnit 3): 진짜 공정이상(ProcErrorYN=1) 1건 vs 중단 7,071건 / 전체 8,881건
+   * (표본 EVDM_TPDPOPDailyProdPlan 'FE202601010023' 등). 운영 SP는 고치지 않고 이 보조쿼리로
+   * 사실(EVDM_TPDPOPDailyWork ⋈ EVDM_TPDPOPDailyWorker의 ProcErrorYN='1')을 구해 웹에서
+   * 재판정한다(_line/lineTheme.ts resolvePlanStatus). 계획 N개를 IN(...) 한 번으로 묶어
+   * N+1을 피한다 — 파라미터는 전부 sql.Int로 바인딩(파라미터화 쿼리).
+   */
+  private async fetchProcErrorFlags(
+    prodPlanSeqs: number[],
+  ): Promise<Set<number>> {
+    const unique = [...new Set(prodPlanSeqs)];
+    if (unique.length === 0) return new Set();
+    const request = this.mssql.request();
+    const placeholders = unique.map((seq, i) => {
+      request.input(`p${i}`, sql.Int, seq);
+      return `@p${i}`;
+    });
+    const result = await request.query(`
+      SELECT DISTINCT W.ProdPlanSeq
+      FROM EVDM_TPDPOPDailyWork W
+      JOIN EVDM_TPDPOPDailyWorker K
+        ON K.CompanySeq = W.CompanySeq AND K.WorkSeq = W.WorkSeq
+      WHERE W.CompanySeq = 1
+        AND K.ProcErrorYN = '1'
+        AND W.ProdPlanSeq IN (${placeholders.join(', ')})
+    `);
+    const rows = (result.recordset ?? []) as { ProdPlanSeq: number }[];
+    return new Set(rows.map((r) => r.ProdPlanSeq));
   }
 
   async fetchProcs(query: PopProcsQueryDto): Promise<PopWorkEntryProcRow[]> {

@@ -68,6 +68,8 @@ export function usePlansQuery(
     startDate: string;
     endDate: string;
     prodPlanNo?: string;
+    // 결함2 — 라인 전용 페이지가 넘기면 응답에 HasProcError가 붙는다(../_lib/api.ts fetchPlans 참고)
+    line?: LineKey;
   },
   apiBase: string | null,
   isHidden: boolean,
@@ -80,6 +82,7 @@ export function usePlansQuery(
       params.startDate,
       params.endDate,
       params.prodPlanNo ?? "",
+      params.line ?? null,
       apiBase,
     ],
     queryFn: () =>
@@ -90,6 +93,7 @@ export function usePlansQuery(
           startDate: params.startDate,
           endDate: params.endDate,
           prodPlanNo: params.prodPlanNo,
+          line: params.line,
         },
         apiBase,
       ),

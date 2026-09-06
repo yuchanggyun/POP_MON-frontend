@@ -178,6 +178,7 @@ export default function LineClient() {
       procLocSeq: selectedZoneSeq,
       startDate: dateFrom,
       endDate: dateTo,
+      line: line.key, // 결함2 — 백엔드가 계획별 HasProcError를 덧붙이게 한다(resolvePlanStatus)
     },
     apiBase,
     true, // 라인 페이지는 5초 자동 갱신을 끈다(사용자 지시) — usePlansQuery의 isHidden 자리를 항상 true로 고정
@@ -535,29 +536,36 @@ export default function LineClient() {
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <span className={FIELD_LABEL}>워크센터</span>
-                  <div className="relative">
-                    <select
-                      className={`${CTL} w-[118px] appearance-none pr-6`}
-                      value={shopCode}
-                      onChange={(e) => setShopCode(Number(e.target.value))}
-                    >
-                      <option value={0}></option>
-                      {shops.map(([code, name]) => (
-                        <option key={code} value={code}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                    <span
-                      className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-semibold"
-                      style={{ color: SUB }}
-                    >
-                      ▼
-                    </span>
+                {/* 결함1 — zoneSource:'location' 라인(cp-fab/rd)은 EVDM_TPDPOPLocation을 직접
+                    조회해 전 구역이 ShopCode=0·Shop=''로 온다(단말 매핑 2000301 미등록).
+                    그러면 이 콤보는 위 기본 빈 옵션과 겹치는 빈 옵션 하나만 더 생겨(둘 다
+                    value=0, 둘 다 빈 라벨) 어색해지므로 숨긴다. 단말 매핑이 등록돼 'terminal'로
+                    되돌리면(sp.util.ts 주석 참고) 이 조건도 함께 지우면 된다. */}
+                {line.zoneSource === "terminal" ? (
+                  <div className="flex flex-col gap-1">
+                    <span className={FIELD_LABEL}>워크센터</span>
+                    <div className="relative">
+                      <select
+                        className={`${CTL} w-[118px] appearance-none pr-6`}
+                        value={shopCode}
+                        onChange={(e) => setShopCode(Number(e.target.value))}
+                      >
+                        <option value={0}></option>
+                        {shops.map(([code, name]) => (
+                          <option key={code} value={code}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                      <span
+                        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-semibold"
+                        style={{ color: SUB }}
+                      >
+                        ▼
+                      </span>
+                    </div>
                   </div>
-                </div>
+                ) : null}
 
                 <div className="flex flex-col gap-1">
                   <span className={FIELD_LABEL}>{atMode ? "제품명" : "기종"}</span>

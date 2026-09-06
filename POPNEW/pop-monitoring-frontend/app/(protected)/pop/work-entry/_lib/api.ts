@@ -61,6 +61,8 @@ const planSchema = z.object({
   WorkStatusName: strN,
   CompleteDate: strN.optional(),
   CompleteYN: z.union([z.string(), z.number()]).nullable().optional(),
+  // 결함2 — line 지정 조회에만 존재(../_line/lineTheme.ts resolvePlanStatus)
+  HasProcError: z.union([z.literal(0), z.literal(1)]).optional(),
 });
 
 const procSchema = z.object({
@@ -156,6 +158,9 @@ export const fetchPlans = (
     startDate: string;
     endDate: string;
     prodPlanNo?: string;
+    // 결함2 — 지정 시에만 백엔드가 계획별 HasProcError를 덧붙인다(라인 전용 페이지 전용).
+    // 통합 페이지(Client.tsx)는 이 필드를 넘기지 않으므로 응답 형태가 그대로 유지된다.
+    line?: LineKey;
   },
   apiBase: string | null,
 ): Promise<PlanRow[]> => {
@@ -166,6 +171,7 @@ export const fetchPlans = (
     endDate: params.endDate,
   });
   if (params.prodPlanNo) qs.set("prodPlanNo", params.prodPlanNo);
+  if (params.line) qs.set("line", params.line);
   return getJson(
     `/api/at/pop-work-entry/plans?${qs.toString()}`,
     planSchema,

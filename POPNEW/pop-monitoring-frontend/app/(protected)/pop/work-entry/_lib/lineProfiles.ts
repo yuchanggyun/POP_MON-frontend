@@ -13,14 +13,21 @@ export interface LineProfile {
   /** 타이틀 바·metadata.title */
   title: string;
   path: string;
+  /**
+   * 백엔드 POP_LINE_PROFILES.zoneSource와 동일한 값(그대로 복제, 부서 번호처럼 민감하지
+   * 않다 — factUnit과 같은 표시/분기용 상수). 'location' 경로(EVDM_TPDPOPLocation 직접
+   * 조회)는 ShopCode=0·Shop=''로만 오므로 워크센터 필터가 무의미해진다(결함1) — 이 값으로
+   * LineClient.tsx가 그 필터 UI를 숨긴다. 'terminal'로 복귀하면 이 값도 함께 되돌릴 것.
+   */
+  zoneSource: "terminal" | "location";
 }
 
 export const LINE_ORDER: readonly LineKey[] = ["fe", "cp-assy", "cp-fab", "rd", "at"];
 
 export const LINE_PROFILES: Record<LineKey, LineProfile> = {
-  fe: { key: "fe", factUnit: 3, label: "특장 · FE", title: "POP 공정실적등록(N) · FE", path: "/pop/work-entry/fe" },
-  "cp-assy": { key: "cp-assy", factUnit: 2, label: "CPT · CP 조립", title: "POP 공정실적등록(N) · CP 조립", path: "/pop/work-entry/cp-assy" },
-  "cp-fab": { key: "cp-fab", factUnit: 2, label: "CPT · CP 제관", title: "POP 공정실적등록(N) · CP 제관", path: "/pop/work-entry/cp-fab" },
-  rd: { key: "rd", factUnit: 6, label: "RD · RD 조립", title: "POP 공정실적등록(N) · RD 조립", path: "/pop/work-entry/rd" },
-  at: { key: "at", factUnit: 4, label: "ATT · AT", title: "POP 공정실적등록(N) · AT", path: "/pop/work-entry/at" },
+  fe: { key: "fe", factUnit: 3, label: "특장 · FE", title: "POP 공정실적등록(N) · FE", path: "/pop/work-entry/fe", zoneSource: "terminal" },
+  "cp-assy": { key: "cp-assy", factUnit: 2, label: "CPT · CP 조립", title: "POP 공정실적등록(N) · CP 조립", path: "/pop/work-entry/cp-assy", zoneSource: "terminal" },
+  "cp-fab": { key: "cp-fab", factUnit: 2, label: "CPT · CP 제관", title: "POP 공정실적등록(N) · CP 제관", path: "/pop/work-entry/cp-fab", zoneSource: "location" },
+  rd: { key: "rd", factUnit: 6, label: "RD · RD 조립", title: "POP 공정실적등록(N) · RD 조립", path: "/pop/work-entry/rd", zoneSource: "location" },
+  at: { key: "at", factUnit: 4, label: "ATT · AT", title: "POP 공정실적등록(N) · AT", path: "/pop/work-entry/at", zoneSource: "terminal" },
 };

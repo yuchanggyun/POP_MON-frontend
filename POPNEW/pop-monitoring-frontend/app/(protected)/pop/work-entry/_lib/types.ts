@@ -42,6 +42,13 @@ export interface PlanRow {
   /** FactUnit=4(.206)에서는 미반환 */
   CompleteDate?: string | null;
   CompleteYN?: string | number | null;
+  /**
+   * 결함2 — /plans 요청에 line을 실었을 때만 백엔드가 채워준다(라인 전용 페이지 전용).
+   * WorkStatusName='공정이상'인데 이 값이 0이면 실제로는 정상적인 '중단'이다
+   * (evdm_SPDPOPDailyWorkModelSerialQuery가 중단을 공정이상으로 승격하는 버그 — 웹에서
+   * 재판정, ../_line/lineTheme.ts resolvePlanStatus 참고). 통합 페이지 조회에는 없다.
+   */
+  HasProcError?: 0 | 1;
 }
 
 /** SS3 공정 목록 */

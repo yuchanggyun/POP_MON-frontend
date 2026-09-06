@@ -40,6 +40,13 @@ export interface PopWorkEntryPlanRow {
   WorkStatusName: string | null;
   CompleteDate: string | null;
   CompleteYN: string | number | null;
+  /**
+   * 결함2 (line 지정 조회에만 부여) — evdm_SPDPOPDailyWorkModelSerialQuery의 종합 상태 계산이
+   * '중단'을 '공정이상'으로 승격한다(SP 본문 169~170행 실측). 실제 ProcErrorYN=1 존재 여부를
+   * PopWorkEntryProcRepository.fetchPlans가 별도 집계해 덧붙인다. line 미지정(통합 페이지)
+   * 조회에는 이 필드가 없다(undefined) — 응답 형태를 바꾸지 않기 위함.
+   */
+  HasProcError?: 0 | 1;
 }
 
 /** evdm_SPDPOPDailyWorkProcQuery_AT 행 (SS3 공정 목록) */

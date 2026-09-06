@@ -25,7 +25,7 @@ import type {
   ProcRow,
   ProcWorkerRow,
 } from "../_lib/types";
-import { ERP_COLORS, planRowColor, procStatusCellColor } from "../_lib/colors";
+import { ERP_COLORS } from "../_lib/colors";
 import { formatYmd, formatQty } from "../_lib/constants";
 import {
   TH,
@@ -42,6 +42,8 @@ import {
   procRowStyle,
   workerRowStyle,
   chipStyle,
+  resolvePlanStatus,
+  procStatusColorLine,
 } from "./lineTheme";
 
 /* ---------- 내부 공용 부품 (그리드 5종이 공유) ---------- */
@@ -418,7 +420,10 @@ export function PlanGridLine({
         <tbody>
           {rows.map((r) => {
             const selected = r.ProdPlanSeq === selectedSeq;
-            const status = r.WorkStatusName ? planRowColor(r.WorkStatusName) : null;
+            // 결함2 — SP가 '중단'을 '공정이상'으로 승격하는 문제를 HasProcError로 재판정
+            // (lineTheme.ts resolvePlanStatus 주석 참고). 라벨도 원본 WorkStatusName이 아니라
+            // 재판정 결과(status.label)를 그린다.
+            const status = resolvePlanStatus(r.WorkStatusName, r.HasProcError);
             return (
               <tr
                 key={r.ProdPlanSeq}
@@ -440,7 +445,7 @@ export function PlanGridLine({
                 <td className={TD_C}>
                   {status ? (
                     <span className={CHIP_BASE} style={chipStyle(status.bg)}>
-                      {r.WorkStatusName}
+                      {status.label}
                     </span>
                   ) : null}
                 </td>
@@ -546,7 +551,9 @@ export function ProcGridLine({
             const key = procKey(r);
             const selected = key === selectedKey;
             const hasErrorFlag = (r.ProcErrorYN ?? "") !== "";
-            const status = procStatusCellColor(r.WorkStatus, r.WorkStatusName);
+            // 결함2 — 이 표는 SP가 이미 '중단'/'공정이상'을 구분해 주므로 라벨은 그대로 두고
+            // 색만 새 규칙(중단=노랑/공정이상=빨강)으로 맞춘다(lineTheme.ts procStatusColorLine).
+            const status = procStatusColorLine(r.WorkStatus, r.WorkStatusName);
             const statusLabel = r.WorkStatusName || "미진행";
             const qtyValue =
               actualQtyOverride[key] ?? (r.ActualQty != null ? String(r.ActualQty) : "0");

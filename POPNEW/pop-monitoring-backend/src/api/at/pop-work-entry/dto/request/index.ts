@@ -84,6 +84,17 @@ export class PopPlansQueryDto {
   @ApiProperty({ description: '생산계획시작일 To (YYYYMMDD)', example: '20261231' })
   @Matches(/^\d{8}$/, { message: 'endDate는 YYYYMMDD 형식이어야 합니다.' })
   endDate!: string;
+
+  @ApiPropertyOptional({
+    description:
+      '라인 전용 페이지 키 (fe|cp-assy|cp-fab|rd|at). factUnit/procLocSeq는 그대로 쓰되, ' +
+      '지정 시에만 계획별 실제 공정이상 존재 여부(HasProcError)를 함께 반환한다 (결함2 — ' +
+      '통합 페이지 응답 형태는 이 값을 보내지 않는 한 바뀌지 않는다).',
+    enum: ['fe', 'cp-assy', 'cp-fab', 'rd', 'at'],
+  })
+  @IsOptional()
+  @IsIn(POP_LINE_KEYS as readonly string[])
+  line?: PopLineKey;
 }
 
 /** GET /procs — evdm_SPDPOPDailyWorkProcQuery_AT */

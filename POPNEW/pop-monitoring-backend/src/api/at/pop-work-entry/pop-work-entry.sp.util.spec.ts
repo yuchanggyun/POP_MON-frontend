@@ -64,8 +64,20 @@ describe('POP_LINE_PROFILES (라인 전용 페이지, 스펙 §2)', () => {
   it('라인 5종의 factUnit·부서·구역출처가 정본과 일치한다', () => {
     expect(POP_LINE_KEYS).toEqual(['fe', 'cp-assy', 'cp-fab', 'rd', 'at']);
     expect(POP_LINE_PROFILES['fe']).toEqual({ key: 'fe', factUnit: 3, depts: [20, 949], zoneSource: 'terminal' });
-    expect(POP_LINE_PROFILES['cp-assy']).toEqual({ key: 'cp-assy', factUnit: 2, depts: [19], zoneSource: 'terminal' });
-    expect(POP_LINE_PROFILES['cp-fab']).toEqual({ key: 'cp-fab', factUnit: 2, depts: [852], zoneSource: 'terminal' });
+    expect(POP_LINE_PROFILES['cp-assy']).toEqual({
+      key: 'cp-assy',
+      factUnit: 2,
+      depts: [19],
+      zoneSource: 'terminal',
+      zoneExclude: /제관/,
+    });
+    expect(POP_LINE_PROFILES['cp-fab']).toEqual({
+      key: 'cp-fab',
+      factUnit: 2,
+      depts: [852],
+      zoneSource: 'location',
+      zoneInclude: /제관/,
+    });
     expect(POP_LINE_PROFILES['rd']).toEqual({ key: 'rd', factUnit: 6, depts: [176], zoneSource: 'location' });
     expect(POP_LINE_PROFILES['at']).toEqual({ key: 'at', factUnit: 4, depts: [941], zoneSource: 'terminal' });
   });

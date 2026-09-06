@@ -64,6 +64,17 @@ export const POP_PRODUCTION_DEPTS: Record<number, readonly number[]> = {
  * zoneSource: 'terminal' = evdm_SPDPOPDailyWorkProcLocAllQuery(단말 매핑 2000301 파생)
  *             'location' = EVDM_TPDPOPLocation 직접 조회 (RD는 단말 매핑 0건 — ERP 등록 후 'terminal'로 전환)
  * 조직개편·ERP 등록 시 이 상수만 수정한다.
+ *
+ * zoneInclude/zoneExclude — 결함1 (2026-09-06 실측, ERP-DB-MAIN/EVDM · READ-ONLY):
+ *   BizUnit=1(CP)의 EVDM_TPDPOPLocation에 제관 구역 8개 — 96 'CP_BP_제관'(09-05 14:00) +
+ *   97~103 'CP_붐제관_{제관,로봇용접,수용접,교정마킹,가공,이송라인,쇼트하도}'(09-05 17:36).
+ *   97~103은 단말 매핑(_TDAUMinor MajorSeq=2000301, Serl=1000003)이 0건이라 zoneSource:'terminal'
+ *   경로(evdm_SPDPOPDailyWorkProcLocAllQuery)에서 누락된다 — 96만 terminal에 걸려 있었다.
+ *   그래서 cp-fab을 'location'(EVDM_TPDPOPLocation 직접 조회, 단말 매핑 불필요)으로 바꾸고
+ *   이름에 '제관'이 포함된 구역만 채택한다. cp-assy는 기존 'terminal' 그대로 두되(조립 구역은
+ *   전부 단말 매핑이 있다) 이름에 '제관'이 포함된 구역(96)만 제외해 cp-fab과 겹치지 않게 한다.
+ *   ERP에 97~103의 단말 매핑이 등록되면 cp-fab도 zoneSource:'terminal'로 되돌리고
+ *   zoneInclude/zoneExclude를 지우면 된다(그때는 cp-assy도 fe/at처럼 필터 불필요).
  */
 export type PopLineKey = 'fe' | 'cp-assy' | 'cp-fab' | 'rd' | 'at';
 
@@ -74,12 +85,28 @@ export interface PopLineProfile {
   factUnit: number;
   depts: readonly number[];
   zoneSource: 'terminal' | 'location';
+  /** 지정 시 ProcLocName이 이 패턴에 매치하는 구역만 채택 (결함1) */
+  zoneInclude?: RegExp;
+  /** 지정 시 ProcLocName이 이 패턴에 매치하는 구역을 제외 (결함1) */
+  zoneExclude?: RegExp;
 }
 
 export const POP_LINE_PROFILES: Record<PopLineKey, PopLineProfile> = {
   fe: { key: 'fe', factUnit: 3, depts: [20, 949], zoneSource: 'terminal' },
-  'cp-assy': { key: 'cp-assy', factUnit: 2, depts: [19], zoneSource: 'terminal' },
-  'cp-fab': { key: 'cp-fab', factUnit: 2, depts: [852], zoneSource: 'terminal' },
+  'cp-assy': {
+    key: 'cp-assy',
+    factUnit: 2,
+    depts: [19],
+    zoneSource: 'terminal',
+    zoneExclude: /제관/,
+  },
+  'cp-fab': {
+    key: 'cp-fab',
+    factUnit: 2,
+    depts: [852],
+    zoneSource: 'location',
+    zoneInclude: /제관/,
+  },
   rd: { key: 'rd', factUnit: 6, depts: [176], zoneSource: 'location' },
   at: { key: 'at', factUnit: 4, depts: [941], zoneSource: 'terminal' },
 };
