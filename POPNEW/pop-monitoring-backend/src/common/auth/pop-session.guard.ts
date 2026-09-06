@@ -5,8 +5,22 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { verifyPopSession } from './pop-session.util';
+import {
+  verifyPopSession,
+  popSessionKind,
+  PopSessionKind,
+} from './pop-session.util';
 import { POP_ALLOW_KIOSK } from './allow-kiosk.decorator';
+import { POP_ALLOW_OUTSRC } from './allow-outsrc.decorator';
+
+/**
+ * 비로그인 세션 종류별 허용 메타데이터 키 — **기본값이 「거부」다.**
+ * 새 종류를 PopNonLoginSession 에 추가하고 여기 등재하지 않으면 tsc 에러가 난다.
+ */
+const ALLOW_KEY_BY_KIND: Record<Exclude<PopSessionKind, 'login'>, string> = {
+  kiosk: POP_ALLOW_KIOSK,
+  outsrc: POP_ALLOW_OUTSRC,
+};
 
 const COOKIE_NAME = 'pop_sess';
 
@@ -41,11 +55,19 @@ export class PopSessionGuard implements CanActivate {
       readCookie(req.headers?.cookie, COOKIE_NAME),
     );
     if (!session) throw new UnauthorizedException('로그인이 필요합니다.');
-    if (session.kiosk) {
-      const allow = this.reflector.getAllAndOverride<boolean>(POP_ALLOW_KIOSK, [
-        context.getHandler(),
-        context.getClass(),
-      ]);
+
+    let kind: PopSessionKind;
+    try {
+      kind = popSessionKind(session);
+    } catch {
+      // 복수 클레임(위조·버그) — 조용히 한쪽으로 판정하지 않고 거부한다
+      throw new UnauthorizedException('로그인이 필요합니다.');
+    }
+    if (kind !== 'login') {
+      const allow = this.reflector.getAllAndOverride<boolean>(
+        ALLOW_KEY_BY_KIND[kind],
+        [context.getHandler(), context.getClass()],
+      );
       if (!allow) throw new UnauthorizedException('로그인이 필요합니다.');
     }
     req.popSession = session;
