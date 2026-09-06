@@ -10,8 +10,9 @@ import { HedModule } from './hed/hed.module';
 import { MonitorModule } from './monitor/monitor.module';
 import { AuthModule } from './auth/auth.module';
 import { SvcModule } from './svc/svc.module';
+import { OutsrcModule } from './outsrc/outsrc.module';
 
 @Module({
-  imports: [CpModule, FeModule, AtModule, PopModule, PdModule, PartsModule, AdminModule, HedModule, MonitorModule, AuthModule, SvcModule],
+  imports: [CpModule, FeModule, AtModule, PopModule, PdModule, PartsModule, AdminModule, HedModule, MonitorModule, AuthModule, SvcModule, OutsrcModule],
 })
 export class ApiModule {}
