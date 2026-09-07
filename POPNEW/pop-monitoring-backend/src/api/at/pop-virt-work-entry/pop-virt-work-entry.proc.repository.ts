@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import * as sql from 'mssql';
 import { PinoLogger } from 'nestjs-pino';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
@@ -14,6 +18,7 @@ import {
   calcTotalWorkingMinutes,
   judgeProcMatch,
   ProcKey,
+  mapBlockReason,
 } from './pop-virt-work-entry.rules.util';
 import {
   PopVirtWorkEntryRepository,
@@ -717,6 +722,10 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
     if (Number(hRes.recordset[0]['Status']) !== 1) {
       throw new BadRequestException('이미 매핑되었거나 취소된 지시입니다.');
     }
+    // ①-b 사업부 잠금 — 사용자 결정 ⑦ (CP 는 섀도 원장이 정본, 실테이블 이관 금지).
+    //     헤더를 읽은 직후·어떤 DML 보다 앞이 유일한 차단 지점이다(DTO 엔 FactUnit 이 없다).
+    const blockReason = mapBlockReason(Number(hRes.recordset[0]['FactUnit']));
+    if (blockReason) throw new ForbiddenException(blockReason);
 
     // ② 실계획 전개행 존재 + 공정 전량매칭 검증
     const pReq = new sql.Request(tx);

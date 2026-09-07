@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import * as sql from 'mssql';
 import { PinoLogger } from 'nestjs-pino';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
@@ -23,6 +27,7 @@ import {
 import { PopVirtWorkEntryProcRepository } from './pop-virt-work-entry.proc.repository';
 import { Row } from './pop-virt-work-entry.repository';
 import { PlanLinkExecuteDto } from './dto/request/plan-link.dto';
+import { mapBlockReason } from './pop-virt-work-entry.rules.util';
 
 export interface PlanLinkPreviewDefaults {
   itemSeq: number | null;
@@ -325,6 +330,11 @@ export class PopVirtPlanLinkRepository {
     if (Number(order['Status']) !== 1) {
       throw new BadRequestException('이미 매핑되었거나 취소된 지시입니다.');
     }
+    // 사업부 잠금 — 사용자 결정 ⑦ (CP 는 섀도 원장이 정본, 실테이블 이관 금지).
+    // 트랜잭션·Check SP 어느 것보다 앞에서 끊는다. executeMapWithin 에도 같은 검사가 있지만
+    // 이 체인은 그 전에 생산계획을 이미 만들어 버리므로 여기서 먼저 막아야 한다.
+    const blockReason = mapBlockReason(Number(order['FactUnit']));
+    if (blockReason) throw new ForbiddenException(blockReason);
 
     const procsReq = this.mssql.request();
     procsReq.input('VirtOrderSeq', sql.Int, dto.virtOrderSeq);

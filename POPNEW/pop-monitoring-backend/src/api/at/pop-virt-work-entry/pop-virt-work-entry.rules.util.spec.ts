@@ -2,7 +2,34 @@ import {
   buildVirtOrderNo,
   calcTotalWorkingMinutes,
   judgeProcMatch,
+  MAP_BLOCKED_FACT_UNITS,
+  mapBlockReason,
 } from './pop-virt-work-entry.rules.util';
+
+// 사용자 결정 ⑦ (2026-09-06 "CP 잠그자") — CP(FactUnit 2) 가상지시는 실테이블 매핑 금지.
+// 근거: CP 제관 가상계획 v3 (지시 363·실적 4,420) 는 섀도 테이블이 정본이고, 붐조립(TS43) 실 POP 원장과
+// 겹치는 호기가 있어 /map·/link-execute 로 실테이블에 이관하면 이중 원장이 된다.
+// 되돌리기(D-6) 전제 "매핑 미실행" 을 이 규칙이 보장한다.
+describe('mapBlockReason (사용자 결정 ⑦ CP 매핑 잠금)', () => {
+  it('CP(2)는 사유 문자열을 돌려준다 — 실테이블 이관 금지', () => {
+    const r = mapBlockReason(2);
+    expect(r).toEqual(expect.any(String));
+    expect(r).toMatch(/CP/);
+    expect(r).toMatch(/매핑/);
+  });
+  it('FE(3)·ATT(4)는 null — 기존 동작 불변', () => {
+    expect(mapBlockReason(3)).toBeNull();
+    expect(mapBlockReason(4)).toBeNull();
+  });
+  it('차단 목록은 정확히 {2} 다 — 늘리거나 줄이면 결정 없이 바뀐 것', () => {
+    expect([...MAP_BLOCKED_FACT_UNITS].sort()).toEqual([2]);
+  });
+  it('NaN·0·음수 같은 비정상 FactUnit 도 차단한다 — 헤더 읽기 실패를 통과로 바꾸지 않는다', () => {
+    expect(mapBlockReason(Number.NaN)).toEqual(expect.any(String));
+    expect(mapBlockReason(0)).toEqual(expect.any(String));
+    expect(mapBlockReason(-1)).toEqual(expect.any(String));
+  });
+});
 
 describe('buildVirtOrderNo', () => {
   it('ATT는 VAT+일자+4자리 순번', () => {
