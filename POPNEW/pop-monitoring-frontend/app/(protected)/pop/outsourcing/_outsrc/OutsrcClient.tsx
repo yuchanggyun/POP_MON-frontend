@@ -189,12 +189,17 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
    * 구역 단위 완료 — 「이 호기의 <구역>공정이 끝났다」.
    * 공정 하나하나가 아니라 그 호기의 이 구역 전체를 한 번에 세운다.
    */
-  async function toggleComplete(row: VirtOrderRow, done: boolean) {
+  async function toggleComplete(
+    row: VirtOrderRow,
+    procLocSeq: number,
+    done: boolean,
+  ) {
     setBusy(true);
     setError(null);
     try {
       const r = await outsrcApi.setComplete({
         virtOrderSeq: row.VirtOrderSeq,
+        procLocSeq,
         done,
       });
       // 실적이 아직 없는 공정이 남아 있으면 구역이 끝난 것이 아니다 — 그대로 알린다
@@ -317,8 +322,8 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
             rows={shownOrders}
             selectedSeq={orderSeq}
             onSelect={(r) => setOrderSeq(r.VirtOrderSeq)}
-            onToggleComplete={(r, done) => void toggleComplete(r, done)}
-            zoneName={profile.procName}
+            onToggleComplete={(r, z, done) => void toggleComplete(r, z, done)}
+            zones={profile.zones}
             loading={loadingOrders}
             busy={busy}
           />

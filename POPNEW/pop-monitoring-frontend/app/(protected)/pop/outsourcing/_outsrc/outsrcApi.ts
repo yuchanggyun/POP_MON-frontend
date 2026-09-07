@@ -116,7 +116,12 @@ export function outsrcApiFor(slug: string) {
      * 구역 단위 완료 — 「이 호기의 제관공정이 끝났다」.
      * 구역은 서버가 세션·화면에서 정하므로 보내지 않는다.
      */
-    setComplete: (p: { virtOrderSeq: number; done: boolean }) =>
+    setComplete: (p: {
+      virtOrderSeq: number;
+      done: boolean;
+      /** 구역을 둘 이상 다루는 화면에서는 필수 */
+      procLocSeq?: number;
+    }) =>
       postJson<{ done: boolean; updated: number; total: number; withWork: number }>(
         '/complete',
         { ...p, slug },

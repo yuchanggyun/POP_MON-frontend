@@ -199,6 +199,7 @@ describe('outsrc API 인증 경계', () => {
       slug: 'dongyeon-shot',
       vendorKey: 'dongyeon',
       procLocSeq: 103,
+      zones: [103],
       isVendor: false, // 사내 입력분 — 업체 귀속을 남기지 않는다
     });
   });
@@ -213,6 +214,7 @@ describe('outsrc API 인증 경계', () => {
       slug: 'sunghyun-jegwan', // 세션 값
       vendorKey: 'sunghyun',
       procLocSeq: 97,
+      zones: [97],
       isVendor: true,
     });
   });

@@ -13,6 +13,7 @@ const CTX: OutsrcContext = {
   slug: 'sunghyun-jegwan',
   vendorKey: 'sunghyun',
   procLocSeq: 97,
+  zones: [97],
   isVendor: true,
 };
 
@@ -37,6 +38,7 @@ function zoneProcs(
   return Array.from({ length: 7 }, (_, i) => ({
     VirtOrderSeq: orderSeq,
     ModelSeq: modelSeq,
+    ProcLocSeq: 97,
     ProcTypeProcNo: i + 1,
     HasWork: i < withWork ? 1 : 0,
     EndYN: i < done ? '1' : '0',
@@ -334,12 +336,14 @@ describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
       slug: 'dongyeon-shot',
       vendorKey: 'dongyeon',
       procLocSeq: 103,
+      zones: [103],
       isVendor: true,
     };
     const reb = {
       slug: 'rebility-shot',
       vendorKey: 'rebility',
       procLocSeq: 103,
+      zones: [103],
       isVendor: true,
     };
     const a = build();
@@ -364,7 +368,13 @@ describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
     for (const p of OUTSRC_PROFILES) {
       const { svc, virtRepo } = build();
       await svc.workSave(
-        { slug: p.slug, vendorKey: p.vendorKey, procLocSeq: p.procLocSeq, isVendor: true },
+        {
+          slug: p.slug,
+          vendorKey: p.vendorKey,
+          procLocSeq: p.procLocSeq,
+          zones: p.zones.map((z) => z.procLocSeq),
+          isVendor: true,
+        },
         START,
         603,
       );
@@ -672,6 +682,7 @@ describe('OutsrcService — 단수는 계획에서 온다 (기종 표가 아니�
           [1, 2, 3, 4, 7].map((n) => ({
             VirtOrderSeq: 10,
             ModelSeq: 0,
+            ProcLocSeq: 97,
             ProcTypeProcNo: n,
             HasWork: 1,
             EndYN: '1',

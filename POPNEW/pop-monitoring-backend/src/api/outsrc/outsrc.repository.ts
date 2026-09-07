@@ -58,6 +58,8 @@ export interface StatusRow {
 export interface ZoneProcState {
   VirtOrderSeq: number;
   ModelSeq: number;
+  /** 어느 구역의 공정인가 — 한 페이지가 여러 구역을 다룰 수 있다 */
+  ProcLocSeq: number;
   /** 단 번호(1~6) 또는 검사(7↑). 숫자가 아니면 null — 감추지 않는다 */
   ProcTypeProcNo: number | null;
   /** 실적행이 있으면 1 */
@@ -216,11 +218,14 @@ export class OutsrcRepository {
    * 6단을 전개한다) **어디까지가 그 호기의 단인지는 기종을 알아야 정해지기 때문**이다.
    * 그 판정은 {@link boomStepsOf} 를 아는 서비스가 한다.
    */
-  async fetchZoneProcs(procLocSeq: number): Promise<ZoneProcState[]> {
+  async fetchZoneProcs(zones: readonly number[]): Promise<ZoneProcState[]> {
+    // 구역 집합은 **서버 상수**에서 온 값이라 요청이 주장할 수 없다.
+    // 그래도 정수만 통과시켜 인라인 전개가 안전하도록 한 번 더 거른다.
+    const list = zones.map((z) => Number(z)).filter(Number.isInteger);
+    if (list.length === 0) return [];
     const req = this.mssql.request();
-    req.input('ProcLocSeq', sql.Int, procLocSeq);
     const r = await req.query(`
-      SELECT P.VirtOrderSeq, O.ModelSeq,
+      SELECT P.VirtOrderSeq, O.ModelSeq, P.ProcLocSeq,
              TRY_CAST(P.ProcTypeProcNo AS int) AS ProcTypeProcNo,
              CASE WHEN W.VirtWorkSeq IS NULL THEN 0 ELSE 1 END AS HasWork,
              W.EndYN
@@ -234,11 +239,12 @@ export class OutsrcRepository {
           AND X.ProcTypeSeq = P.ProcTypeSeq AND X.ProcSeq = P.ProcSeq
         ORDER BY X.VirtWorkSeq DESC
       ) AS W
-      WHERE P.CompanySeq = 1 AND P.ProcLocSeq = @ProcLocSeq
+      WHERE P.CompanySeq = 1 AND P.ProcLocSeq IN (${list.join(',')})
     `);
     return (r.recordset ?? []).map((row: Record<string, unknown>) => ({
       VirtOrderSeq: Number(row.VirtOrderSeq),
       ModelSeq: Number(row.ModelSeq),
+      ProcLocSeq: Number(row.ProcLocSeq),
       ProcTypeProcNo:
         row.ProcTypeProcNo === null || row.ProcTypeProcNo === undefined
           ? null

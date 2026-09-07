@@ -17,10 +17,10 @@ import {
  * 사내 사원 번호와 겹치는 것을 사람이 알아채기 어렵다.
  */
 describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
-  it('slug 는 10종이고 전부 유일하다 (강호산업 2구역 추가 2026-09-07)', () => {
-    expect(OUTSRC_PROFILES).toHaveLength(10);
+  it('slug 는 9종이고 전부 유일하다 — 강호산업은 2구역을 한 페이지에서 다룬다', () => {
+    expect(OUTSRC_PROFILES).toHaveLength(9);
     const slugs = OUTSRC_PROFILES.map((p) => p.slug);
-    expect(new Set(slugs).size).toBe(10);
+    expect(new Set(slugs).size).toBe(9);
     expect([...slugs].sort()).toEqual([...OUTSRC_SLUGS].sort());
   });
 
@@ -32,17 +32,19 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
     const byGaram = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'garam');
     expect(bySunghyun.map((p) => p.procLocSeq).sort()).toEqual([97, 98]);
     expect(byGaram.map((p) => p.procLocSeq).sort()).toEqual([100, 101]);
+    // 강호는 페이지가 하나이고 그 페이지가 두 구역을 다룬다
     const byKangho = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'kangho');
-    expect(byKangho.map((p) => p.procLocSeq).sort()).toEqual([104, 105]);
+    expect(byKangho).toHaveLength(1);
+    expect(byKangho[0].zones.map((z) => z.procLocSeq)).toEqual([104, 105]);
   });
 
-  it('idx 는 1..10 이고 중복이 없다 — 대역 계산의 축이다', () => {
+  it('idx 는 1..9 이고 중복이 없다 — 대역 계산의 축이다', () => {
     const idxs = OUTSRC_PROFILES.map((p) => p.idx).sort((a, b) => a - b);
-    expect(idxs).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(idxs).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it('구역은 97~105 안에 있고, 103 만 두 업체가 공유한다', () => {
-    const locs = OUTSRC_PROFILES.map((p) => p.procLocSeq);
+    const locs = OUTSRC_PROFILES.flatMap((p) => p.zones.map((z) => z.procLocSeq));
     for (const loc of locs) expect(loc).toBeGreaterThanOrEqual(97);
     for (const loc of locs) expect(loc).toBeLessThanOrEqual(105);
     const shared = locs.filter((l, _i, arr) => arr.filter((x) => x === l).length > 1);
@@ -56,11 +58,11 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
     }
   });
 
-  it('슬롯 합계는 260 이다 (7·6·7·6·6·6·6·6·1·1 × 5) — 강호 2구역은 공정 1개다', () => {
+  it('슬롯 합계는 260 이다 (7·6·7·6·6·6·6·6·2 × 5) — 강호는 두 구역 합쳐 공정 2개다', () => {
     const total = OUTSRC_PROFILES.reduce((s, p) => s + p.slots, 0);
     expect(total).toBe(260);
-    // 대역 용량 10 × 99 = 990 → 여유 730
-    expect(OUTSRC_PROFILES.length * SLOT_MAX_NO - total).toBe(730);
+    // 대역 용량 9 × 99 = 891 → 여유 631
+    expect(OUTSRC_PROFILES.length * SLOT_MAX_NO - total).toBe(631);
   });
 
   it('업체별 슬롯은 구역별 값의 합으로 자동 결정된다', () => {
@@ -173,16 +175,17 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
 describe('강호산업 2구역 (2026-09-07 추가)', () => {
   const KANGHO = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'kangho');
 
-  it('절단·절단가공 2개다', () => {
-    expect(KANGHO.map((p) => p.slug)).toEqual(['kangho-cut', 'kangho-cutmc']);
+  it('페이지는 하나이고 구역이 둘이다', () => {
+    expect(KANGHO.map((p) => p.slug)).toEqual(['kangho']);
+    expect(KANGHO[0].zones.map((z) => z.procName)).toEqual(['절단', '절단가공']);
   });
 
   it('같은 거래처(117795)를 쓴다 — 동명 60035 는 거래 0건인 사문 거래처다', () => {
     expect(new Set(KANGHO.map((p) => p.custSeq))).toEqual(new Set([117795]));
   });
 
-  it('🔴 구역 번호만이 아니라 등록명도 갖는다 — 번호는 우리가 정하지 않는다', () => {
-    expect(KANGHO.map((p) => p.expectedLocName)).toEqual([
+  it('🔴 구역마다 등록명을 갖는다 — 번호는 우리가 정하지 않는다', () => {
+    expect(KANGHO[0].zones.map((z) => z.expectedLocName)).toEqual([
       'CP_붐제관_절단',
       'CP_붐제관_절단가공',
     ]);
@@ -190,7 +193,7 @@ describe('강호산업 2구역 (2026-09-07 추가)', () => {
 
   it('🔴 모든 프로필의 등록명이 채워져 있다', () => {
     for (const p of OUTSRC_PROFILES) {
-      expect(p.expectedLocName).toMatch(/^CP_붐제관_/);
+      for (const z of p.zones) expect(z.expectedLocName).toMatch(/^CP_붐제관_/);
     }
   });
 

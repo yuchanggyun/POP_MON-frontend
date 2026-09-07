@@ -69,7 +69,7 @@ export class OutsrcService {
 
   /** 이 세션이 접근 가능한 구역 집합 */
   private allowedZones(ctx: OutsrcContext): readonly number[] {
-    return this.zoneScope() === 'own' ? [ctx.procLocSeq] : OUTSRC_STATUS_ZONES;
+    return this.zoneScope() === 'own' ? ctx.zones : OUTSRC_STATUS_ZONES;
   }
 
   private assertWriteEnabled(): void {
@@ -96,7 +96,7 @@ export class OutsrcService {
         fromDate: q.fromDate,
         toDate: q.toDate,
       }),
-      this.outsrcRepo.fetchZoneProcs(ctx.procLocSeq),
+      this.outsrcRepo.fetchZoneProcs(ctx.zones),
     ]);
     const stat = OutsrcService.zoneStat(zoneStat);
     const steps = await this.outsrcRepo.fetchOrderBoomSteps();
@@ -117,15 +117,31 @@ export class OutsrcService {
       .filter((o) => stat.has(Number(o.VirtOrderSeq)))
       .sort(compareByModelSerial)
       .map((o) => {
-        const st = stat.get(Number(o.VirtOrderSeq));
-        const total = st?.total ?? 0;
+        const byZone = stat.get(Number(o.VirtOrderSeq));
+        // 화면이 완료 버튼을 구역마다 그린다 — 프로필 순서를 그대로 따른다
+        const zones = (resolveOutsrcProfile(ctx.slug)?.zones ?? []).map((z) => {
+          const st = byZone?.get(z.procLocSeq);
+          const total = st?.total ?? 0;
+          return {
+            ProcLocSeq: z.procLocSeq,
+            ProcName: z.procName,
+            Total: total,
+            WithWork: st?.withWork ?? 0,
+            DoneCnt: st?.done ?? 0,
+            Done: total > 0 && (st?.done ?? 0) === total ? 1 : 0,
+          };
+        });
+        const total = zones.reduce((n, z) => n + z.Total, 0);
+        const doneCnt = zones.reduce((n, z) => n + z.DoneCnt, 0);
         return {
           ...o,
           BoomSteps: steps.get(Number(o.VirtOrderSeq)) ?? null,
+          Zones: zones,
+          // 진행률은 이 페이지가 맡은 구역 전체 기준이다
           ZoneTotal: total,
-          ZoneWithWork: st?.withWork ?? 0,
-          ZoneDoneCnt: st?.done ?? 0,
-          ZoneDone: total > 0 && (st?.done ?? 0) === total ? 1 : 0,
+          ZoneWithWork: zones.reduce((n, z) => n + z.WithWork, 0),
+          ZoneDoneCnt: doneCnt,
+          ZoneDone: total > 0 && doneCnt === total ? 1 : 0,
         };
       });
   }
@@ -144,45 +160,77 @@ export class OutsrcService {
    */
   private async assertZoneIdentity(ctx: OutsrcContext): Promise<void> {
     // 기대 이름은 세션이 아니라 **서버 상수**에서 온다 — 요청이 주장할 수 없어야 한다
-    const expected = resolveOutsrcProfile(ctx.slug)?.expectedLocName;
-    if (!expected) return; // 프로필이 없으면 앞단(OutsrcCtx)에서 이미 걸린다
+    const profile = resolveOutsrcProfile(ctx.slug);
+    if (!profile) return; // 프로필이 없으면 앞단(OutsrcCtx)에서 이미 걸린다
 
     this.zoneNameCache ??= await this.outsrcRepo.fetchZoneNames();
-    const actual = this.zoneNameCache.get(ctx.procLocSeq);
-    if (actual === undefined) {
-      throw new BadRequestException(
-        `작업구역이 아직 등록되지 않았습니다 — ProcLocSeq ${ctx.procLocSeq}` +
-          ` (${expected}). 템플릿 등록이 끝난 뒤 이용할 수 있습니다.`,
-      );
-    }
-    if (actual !== expected) {
-      throw new BadRequestException(
-        `작업구역 번호가 예상과 다릅니다 — ${ctx.procLocSeq} 는 '${actual}' 로` +
-          ` 등록되어 있습니다(기대: '${expected}'). 프로필 정정이 필요합니다.`,
-      );
+    // 페이지가 다루는 **모든** 구역을 확인한다 — 하나만 맞아도 나머지가 남의 구역일 수 있다
+    for (const z of profile.zones) {
+      const actual = this.zoneNameCache.get(z.procLocSeq);
+      if (actual === undefined) {
+        throw new BadRequestException(
+          `작업구역이 아직 등록되지 않았습니다 — ProcLocSeq ${z.procLocSeq}` +
+            ` (${z.expectedLocName}). 템플릿 등록이 끝난 뒤 이용할 수 있습니다.`,
+        );
+      }
+      if (actual !== z.expectedLocName) {
+        throw new BadRequestException(
+          `작업구역 번호가 예상과 다릅니다 — ${z.procLocSeq} 는 '${actual}' 로` +
+            ` 등록되어 있습니다(기대: '${z.expectedLocName}'). 프로필 정정이 필요합니다.`,
+        );
+      }
     }
   }
 
   /**
-   * 구역의 공정 상태를 지시별로 집계한다.
+   * 구역의 공정 상태를 **지시 × 구역**으로 집계한다.
    *
-   * ★ 여기서 단수를 자르지 않는다. **계획 전개가 이미 호기별 단수만큼만 깔려 있다**
+   * ★ 단수를 자르지 않는다. **계획 전개가 이미 호기별 단수만큼만 깔려 있다**
    *   (전개 공정수 = 단수 × 7구역 + 검사 2, 실측 363건 전수 일치). 계획에 있는 행이
    *   곧 그 호기가 해야 할 일이므로, 그 위에 코드가 또 자르면 **있는 단을 감춘다** —
    *   실제로 기종 기준 표로 자르던 판에서 CP37ZXM 0007 호기의 5단이 감춰지고 있었다.
+   *
+   * 구역별로 나누는 이유: 한 페이지가 두 구역을 다룰 수 있고(강호산업), 담당이
+   * 공정별로 달라 **완료도 구역 단위로 따로** 눌러야 하기 때문이다.
    */
   private static zoneStat(
     procs: ZoneProcState[],
-  ): Map<number, { total: number; withWork: number; done: number }> {
-    const out = new Map<number, { total: number; withWork: number; done: number }>();
+  ): Map<number, Map<number, { total: number; withWork: number; done: number }>> {
+    const out = new Map<
+      number,
+      Map<number, { total: number; withWork: number; done: number }>
+    >();
     for (const p of procs) {
-      const cur = out.get(p.VirtOrderSeq) ?? { total: 0, withWork: 0, done: 0 };
+      const byZone = out.get(p.VirtOrderSeq) ?? new Map();
+      const cur = byZone.get(p.ProcLocSeq) ?? { total: 0, withWork: 0, done: 0 };
       cur.total += 1;
       if (p.HasWork) cur.withWork += 1;
       if (p.EndYN === '1') cur.done += 1;
-      out.set(p.VirtOrderSeq, cur);
+      byZone.set(p.ProcLocSeq, cur);
+      out.set(p.VirtOrderSeq, byZone);
     }
     return out;
+  }
+
+  /**
+   * 요청이 지정한 구역이 이 페이지 것인지 확인한다.
+   *
+   * 구역이 하나뿐이면 생략을 허용한다(그 구역으로 본다). 여럿이면 **반드시 지정**해야
+   * 한다 — 기본값을 두면 담당이 다른 공정을 대신 완료시킬 수 있다.
+   */
+  private resolveZone(ctx: OutsrcContext, given?: number): number {
+    if (given === undefined) {
+      if (ctx.zones.length === 1) return ctx.zones[0];
+      throw new BadRequestException(
+        '어느 구역인지 지정해야 합니다 — 이 화면은 구역을 둘 이상 다룹니다.',
+      );
+    }
+    if (!ctx.zones.includes(given)) {
+      throw new BadRequestException(
+        `이 화면에서 다룰 수 없는 작업구역입니다 (${given}).`,
+      );
+    }
+    return given;
   }
 
   /**
@@ -379,9 +427,10 @@ export class OutsrcService {
   ): Promise<{ done: boolean; updated: number; total: number; withWork: number }> {
     this.assertWriteEnabled();
     await this.assertZoneIdentity(ctx);
+    const zone = this.resolveZone(ctx, dto.procLocSeq);
     const updated = await this.outsrcRepo.setZoneEndYn(
       dto.virtOrderSeq,
-      ctx.procLocSeq,
+      zone,
       dto.done,
       userSeq,
     );
@@ -391,8 +440,10 @@ export class OutsrcService {
       );
     }
     const stat = OutsrcService.zoneStat(
-      await this.outsrcRepo.fetchZoneProcs(ctx.procLocSeq),
-    ).get(dto.virtOrderSeq);
+      await this.outsrcRepo.fetchZoneProcs([zone]),
+    )
+      .get(dto.virtOrderSeq)
+      ?.get(zone);
     const total = stat?.total ?? 0;
     return {
       done: total > 0 && (stat?.done ?? 0) === total,

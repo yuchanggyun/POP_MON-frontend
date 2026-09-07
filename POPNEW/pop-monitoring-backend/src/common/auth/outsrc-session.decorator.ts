@@ -8,6 +8,13 @@ import { PopOutsrcSession, popSessionKind } from './pop-session.util';
 
 export type OutsrcContext = PopOutsrcSession['outsrc'] & {
   /**
+   * 이 페이지가 다룰 수 있는 작업구역 — **서버 상수(프로필)에서** 온다.
+   *
+   * 세션이나 요청이 주장하는 값이 아니다. 대부분 1개이고 강호산업만 2개다.
+   * 요청은 이 집합 밖의 구역을 지정할 수 없다.
+   */
+  zones: readonly number[];
+  /**
    * 외주 단말 세션인가.
    *
    * `true`  — 외주업체가 자기 링크로 들어왔다. 실적에 **업체 귀속을 기록**한다.
@@ -49,7 +56,12 @@ export const OutsrcCtx = createParamDecorator(
       if (!outsrc || typeof outsrc.procLocSeq !== 'number' || !outsrc.vendorKey) {
         throw new UnauthorizedException('외주 세션이 아닙니다.');
       }
-      return { ...outsrc, isVendor: true };
+      const p = resolveOutsrcProfile(outsrc.slug);
+      return {
+        ...outsrc,
+        zones: p ? p.zones.map((z) => z.procLocSeq) : [outsrc.procLocSeq],
+        isVendor: true,
+      };
     }
 
     // ② 사내 로그인 — URL 의 slug 로 화면을 특정한다
@@ -67,6 +79,7 @@ export const OutsrcCtx = createParamDecorator(
         slug: profile.slug,
         vendorKey: profile.vendorKey,
         procLocSeq: profile.procLocSeq,
+        zones: profile.zones.map((z) => z.procLocSeq),
         isVendor: false,
       };
     }

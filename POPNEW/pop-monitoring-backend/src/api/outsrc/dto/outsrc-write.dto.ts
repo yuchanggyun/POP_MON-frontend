@@ -58,4 +58,15 @@ export class OutsrcCompleteDto {
 
   @IsInt() virtOrderSeq!: number;
   @IsBoolean() done!: boolean;
+
+  /**
+   * 어느 구역을 완료하는가.
+   *
+   * 구역이 하나뿐인 페이지에서는 생략할 수 있다(서버가 그 구역으로 본다).
+   * 강호산업처럼 **한 페이지가 두 구역**을 다루면 필수다 — 담당이 공정별로 달라
+   * 기본값을 두면 남의 공정을 대신 완료시킬 수 있다.
+   *
+   * 값은 그 페이지의 구역 집합 안에 있어야 한다. 밖이면 400 이다.
+   */
+  @IsOptional() @IsInt() procLocSeq?: number;
 }

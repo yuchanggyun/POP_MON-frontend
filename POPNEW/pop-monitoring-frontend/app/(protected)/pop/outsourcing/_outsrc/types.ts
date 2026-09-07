@@ -31,8 +31,17 @@ export interface VirtOrderRow {
   ZoneWithWork?: number;
   /** 그중 EndYN='1' 인 수 */
   ZoneDoneCnt?: number;
-  /** 그 구역이 전부 끝났는가(1/0) — 좌측 표의 완료 체크 */
+  /** 이 페이지 구역 전체가 끝났는가(1/0) */
   ZoneDone?: number;
+  /** 구역별 현황 — 완료 체크를 구역마다 그린다(담당이 공정별로 다르다) */
+  Zones?: {
+    ProcLocSeq: number;
+    ProcName: string;
+    Total: number;
+    WithWork: number;
+    DoneCnt: number;
+    Done: number;
+  }[];
   /** 그 호기의 붐 단수 — **계획에서** 온다. 계획이 없으면 null */
   BoomSteps?: number | null;
 }

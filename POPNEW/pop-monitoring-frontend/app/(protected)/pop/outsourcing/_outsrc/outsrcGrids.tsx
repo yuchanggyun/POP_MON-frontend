@@ -176,7 +176,7 @@ export function OrderGridOutsrc({
   selectedSeq,
   onSelect,
   onToggleComplete,
-  zoneName,
+  zones,
   loading,
   busy,
 }: {
@@ -184,13 +184,17 @@ export function OrderGridOutsrc({
   selectedSeq: number | null;
   onSelect: (row: VirtOrderRow) => void;
   /** 구역 단위 완료 — 「이 호기의 <구역>공정이 끝났다」 */
-  onToggleComplete: (row: VirtOrderRow, done: boolean) => void;
-  /** 이 화면의 구역명 — 완료 열 머리에 그대로 쓴다(예: 「제관 완료」) */
-  zoneName: string;
+  onToggleComplete: (row: VirtOrderRow, procLocSeq: number, done: boolean) => void;
+  /**
+   * 이 화면이 다루는 구역. 완료 열을 **구역마다** 그린다 —
+   * 강호산업은 절단·절단가공 담당이 달라 하나로 묶으면 남의 공정을 대신 완료시킨다.
+   */
+  zones: readonly { procLocSeq: number; procName: string }[];
   loading: boolean;
   busy: boolean;
 }) {
   const { widths, resize } = useColWidths([124, 96, 92, 76]);
+  const doneCols = zones.length;
   const lastIdx = widths.length - 1;
 
   return (
@@ -212,7 +216,11 @@ export function OrderGridOutsrc({
             <Th isLast={lastIdx === 2} onResize={(dx) => resize(2, dx)}>
               진행률
             </Th>
-            <Th isLast>{zoneName} 완료</Th>
+            {zones.map((z, i) => (
+              <Th key={z.procLocSeq} isLast={i === doneCols - 1}>
+                {z.procName} 완료
+              </Th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -228,19 +236,26 @@ export function OrderGridOutsrc({
                 <td className={`${TD_C} font-bold`}>{r.ModelName ?? ""}</td>
                 <td className={`${TD_C} font-bold`}>{r.SerialNo ?? ""}</td>
                 <td className={TD_C}>{zoneProgress(r)}</td>
-                <td className={TD_C}>
-                  <CompleteBox
-                    checked={r.ZoneDone === 1}
-                    // 이 구역에 저장된 실적이 하나도 없으면 세울 대상이 없다
-                    disabled={busy || (r.ZoneWithWork ?? 0) === 0}
-                    onToggle={() => onToggleComplete(r, r.ZoneDone !== 1)}
-                  />
-                </td>
+                {zones.map((z) => {
+                  const zs = r.Zones?.find((x) => x.ProcLocSeq === z.procLocSeq);
+                  return (
+                    <td key={z.procLocSeq} className={TD_C}>
+                      <CompleteBox
+                        checked={zs?.Done === 1}
+                        // 그 구역에 저장된 실적이 하나도 없으면 세울 대상이 없다
+                        disabled={busy || (zs?.WithWork ?? 0) === 0}
+                        onToggle={() =>
+                          onToggleComplete(r, z.procLocSeq, zs?.Done !== 1)
+                        }
+                      />
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
           {!loading && rows.length === 0 ? (
-            <EmptyRow colSpan={4} text="작업지시 없음 — 사내 관리자가 발행하면 나타납니다" />
+            <EmptyRow colSpan={3 + doneCols} text="작업지시 없음 — 사내 관리자가 발행하면 나타납니다" />
           ) : null}
         </tbody>
       </table>

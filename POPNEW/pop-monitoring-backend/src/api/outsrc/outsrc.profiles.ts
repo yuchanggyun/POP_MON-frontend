@@ -34,10 +34,20 @@ export const OUTSRC_SLUGS = [
   'daekyung-line',
   'dongyeon-shot',
   'rebility-shot',
-  'kangho-cut',
-  'kangho-cutmc',
+  'kangho',
 ] as const;
 export type OutsrcSlug = (typeof OUTSRC_SLUGS)[number];
+
+/** 페이지가 다루는 작업구역 하나 */
+export interface OutsrcZone {
+  readonly procLocSeq: number;
+  /** 화면 표기용 짧은 이름 */
+  readonly procName: string;
+  /** `EVDM_TPDPOPLocation.ProcLocName` — 번호만 믿지 않기 위한 대조값 */
+  readonly expectedLocName: string;
+  /** 이 구역의 공정 수 — 슬롯 하한의 근거 */
+  readonly procRows: number;
+}
 
 export interface OutsrcProfile {
   /** 슬롯 대역 계산용 인덱스(1~8). 값을 바꾸면 기존 실적의 EmpSeq 대역과 어긋난다 — 고정이다. */
@@ -45,7 +55,17 @@ export interface OutsrcProfile {
   readonly slug: OutsrcSlug;
   readonly vendorKey: VendorKey;
   readonly vendorName: string;
-  /** 이 페이지가 고정으로 보는 작업구역. (B) 구역별 페이지이므로 단수다. */
+  /**
+   * 이 페이지가 다루는 작업구역 **집합**.
+   *
+   * 대부분 1개다(구역별 페이지). 강호산업만 2개인데, 절단·절단가공이 각각 **공정 1개**라
+   * 페이지를 가르면 우측 표가 1행짜리 화면 둘이 된다 — 한 화면에 두 줄이면 끝날 일이다.
+   *
+   * ★ 요청은 이 집합 **밖의 구역을 주장할 수 없다.** 구역이 1개일 때와 보장이 같고
+   *   허용 목록만 길어질 뿐이다.
+   */
+  readonly zones: readonly OutsrcZone[];
+  /** 대표 구역(= `zones[0]`). 구역이 하나인 페이지에서는 그 구역이다. */
   readonly procLocSeq: number;
   /**
    * 그 구역의 등록명(`EVDM_TPDPOPLocation.ProcLocName`).
@@ -108,6 +128,9 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     slug: 'sunghyun-jegwan',
     vendorKey: 'sunghyun',
     vendorName: '성현테크',
+    zones: [
+      { procLocSeq: 97, procName: '제관', expectedLocName: 'CP_붐제관_제관', procRows: 7 },
+    ],
     procLocSeq: 97,
     expectedLocName: 'CP_붐제관_제관',
     procName: '제관',
@@ -120,6 +143,9 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     slug: 'sunghyun-robot',
     vendorKey: 'sunghyun',
     vendorName: '성현테크',
+    zones: [
+      { procLocSeq: 98, procName: '로봇용접', expectedLocName: 'CP_붐제관_로봇용접', procRows: 6 },
+    ],
     procLocSeq: 98,
     expectedLocName: 'CP_붐제관_로봇용접',
     procName: '로봇용접',
@@ -132,6 +158,9 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     slug: 'dawoo-weld',
     vendorKey: 'dawoo',
     vendorName: '다우스틸',
+    zones: [
+      { procLocSeq: 99, procName: '수용접', expectedLocName: 'CP_붐제관_수용접', procRows: 7 },
+    ],
     procLocSeq: 99,
     expectedLocName: 'CP_붐제관_수용접',
     procName: '수용접',
@@ -144,6 +173,9 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     slug: 'garam-mark',
     vendorKey: 'garam',
     vendorName: '가람테크',
+    zones: [
+      { procLocSeq: 100, procName: '교정마킹', expectedLocName: 'CP_붐제관_교정마킹', procRows: 6 },
+    ],
     procLocSeq: 100,
     expectedLocName: 'CP_붐제관_교정마킹',
     procName: '교정마킹',
@@ -156,6 +188,9 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     slug: 'garam-mc',
     vendorKey: 'garam',
     vendorName: '가람테크',
+    zones: [
+      { procLocSeq: 101, procName: '가공', expectedLocName: 'CP_붐제관_가공', procRows: 6 },
+    ],
     procLocSeq: 101,
     expectedLocName: 'CP_붐제관_가공',
     procName: '가공',
@@ -168,6 +203,9 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     slug: 'daekyung-line',
     vendorKey: 'daekyung',
     vendorName: '대경기계',
+    zones: [
+      { procLocSeq: 102, procName: '이송라인', expectedLocName: 'CP_붐제관_이송라인', procRows: 6 },
+    ],
     procLocSeq: 102,
     expectedLocName: 'CP_붐제관_이송라인',
     procName: '이송라인',
@@ -180,6 +218,9 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     slug: 'dongyeon-shot',
     vendorKey: 'dongyeon',
     vendorName: '동연',
+    zones: [
+      { procLocSeq: 103, procName: '쇼트하도', expectedLocName: 'CP_붐제관_쇼트하도', procRows: 6 },
+    ],
     procLocSeq: 103,
     expectedLocName: 'CP_붐제관_쇼트하도',
     procName: '쇼트하도',
@@ -192,6 +233,9 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     slug: 'rebility-shot',
     vendorKey: 'rebility',
     vendorName: '리빌리티',
+    zones: [
+      { procLocSeq: 103, procName: '쇼트하도', expectedLocName: 'CP_붐제관_쇼트하도', procRows: 6 },
+    ],
     procLocSeq: 103,
     expectedLocName: 'CP_붐제관_쇼트하도',
     procName: '쇼트하도',
@@ -218,26 +262,22 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
    */
   {
     idx: 9,
-    slug: 'kangho-cut',
+    slug: 'kangho',
     vendorKey: 'kangho',
     vendorName: '강호산업',
+    // 한 업체가 두 공정을 이어서 맡는다. 각 구역이 공정 1개뿐이라 페이지를 가르면
+    // 우측 표가 1행짜리 화면 둘이 된다 — 합쳐서 두 줄로 둔다.
+    // ⚠ 담당은 공정별로 다르다(현업 확인) — 화면이 구역을 구분해 보여야 하고,
+    //   기본 선택을 두지 않아 실수로 남의 공정을 누르지 않게 한다.
+    zones: [
+      { procLocSeq: 104, procName: '절단', expectedLocName: 'CP_붐제관_절단', procRows: 1 },
+      { procLocSeq: 105, procName: '절단가공', expectedLocName: 'CP_붐제관_절단가공', procRows: 1 },
+    ],
     procLocSeq: 104,
     expectedLocName: 'CP_붐제관_절단',
-    procName: '절단',
-    procRows: 1,
-    slots: 1 * SLOT_MULTIPLIER,
-    custSeq: 117795,
-  },
-  {
-    idx: 10,
-    slug: 'kangho-cutmc',
-    vendorKey: 'kangho',
-    vendorName: '강호산업',
-    procLocSeq: 105,
-    expectedLocName: 'CP_붐제관_절단가공',
-    procName: '절단가공',
-    procRows: 1,
-    slots: 1 * SLOT_MULTIPLIER,
+    procName: '절단·절단가공',
+    procRows: 2,
+    slots: 2 * SLOT_MULTIPLIER,
     custSeq: 117795,
   },
 ] as const;
