@@ -18,6 +18,7 @@ import {
   OutsrcVirtWorkersQueryDto,
 } from './dto/outsrc-query.dto';
 import {
+  OutsrcCompleteDto,
   OutsrcWorkSaveDto,
   OutsrcWorkerSaveDto,
 } from './dto/outsrc-write.dto';
@@ -249,6 +250,28 @@ export class OutsrcService {
     }
     await this.assertWorkInZone(ctx, dto.virtWorkSeq);
     return [];
+  }
+
+  /**
+   * 공정 완료여부 입력 — 「공정흐름별 완료」.
+   *
+   * 진행상태와 별개 축이라 종료를 누르지 않아도 켤 수 있고, 종료한 뒤에도 끌 수 있다.
+   * 대상 실적행이 접근 가능한 구역에 있어야 하며, 없거나 이관된 행이면 400 이다.
+   */
+  async setComplete(
+    ctx: OutsrcContext,
+    dto: OutsrcCompleteDto,
+    userSeq: number,
+  ): Promise<{ done: boolean }> {
+    this.assertWriteEnabled();
+    await this.assertWorkInZone(ctx, dto.virtWorkSeq);
+    const ok = await this.outsrcRepo.setEndYn(dto.virtWorkSeq, dto.done, userSeq);
+    if (!ok) {
+      throw new BadRequestException(
+        '완료여부를 바꿀 수 없습니다 — 실적이 없거나 이미 이관된 행입니다.',
+      );
+    }
+    return { done: dto.done };
   }
 
   /**

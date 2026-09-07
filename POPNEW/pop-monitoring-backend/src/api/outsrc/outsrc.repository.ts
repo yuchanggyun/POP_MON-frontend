@@ -148,6 +148,36 @@ export class OutsrcRepository {
   }
 
   /**
+   * 공정 완료여부(`EndYN`)를 세운다 — 「공정흐름별 완료 입력」.
+   *
+   * ★ 진행상태(`WorkStatus`)와 **다른 축**이다. 실테이블 실측상 작업완료(2000278004)인데
+   *   `EndYN=0` 인 행이 6,173건이다 — 사내에서 종료와 최종 완료를 따로 관리해 왔다는 뜻이다.
+   *   그래서 종료 버튼과 별개로 체크할 수 있어야 한다.
+   *
+   * 값 관행은 `'0'`/`'1'` 이다(`'Y'/'N'` 아님) — 소비 SP 들이 숫자 비교를 하므로
+   * 다른 값을 넣으면 변환 오류가 난다.
+   *
+   * 이관된 행(`TransferredWorkSeq IS NOT NULL`)은 건드리지 않는다.
+   */
+  async setEndYn(
+    virtWorkSeq: number,
+    done: boolean,
+    userSeq: number,
+  ): Promise<boolean> {
+    const req = this.mssql.request();
+    req.input('VirtWorkSeq', sql.Int, virtWorkSeq);
+    req.input('EndYN', sql.NChar(1), done ? '1' : '0');
+    req.input('UserSeq', sql.Int, userSeq);
+    const r = await req.query(`
+      UPDATE EVDM_TPDPOPVirtDailyWork
+      SET EndYN = @EndYN, LastUserSeq = @UserSeq, LastDateTime = GETDATE()
+      WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq
+        AND TransferredWorkSeq IS NULL
+    `);
+    return (r.rowsAffected[0] ?? 0) > 0;
+  }
+
+  /**
    * 이 지시의 이 공정이 이미 작업중인가 — 「같은 공정 두 번 시작」 차단용.
    *
    * `saveWork` 의 공정키 검증은 **존재 확인**뿐이고 중복차단은 `EmpSeq` 만 보므로,

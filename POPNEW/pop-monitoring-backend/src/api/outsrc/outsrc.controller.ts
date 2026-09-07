@@ -24,7 +24,11 @@ import {
   OutsrcVirtWorkersQueryDto,
   OutsrcStatusQueryDto,
 } from './dto/outsrc-query.dto';
-import { OutsrcWorkSaveDto, OutsrcWorkerSaveDto } from './dto/outsrc-write.dto';
+import {
+  OutsrcCompleteDto,
+  OutsrcWorkSaveDto,
+  OutsrcWorkerSaveDto,
+} from './dto/outsrc-write.dto';
 
 /**
  * CP 붐제관 외주업체 전용 API.
@@ -122,6 +126,18 @@ export class OutsrcController {
     @Ip() ip: string,
   ) {
     return this.service.workSave(ctx, dto, userSeq, ip);
+  }
+
+  /** 공정 완료여부(EndYN) — 진행상태와 별개 축이다. */
+  @Post('/complete')
+  @AllowOutsrc()
+  @ApiOperation({ summary: '공정 완료여부 입력 (진행상태와 별개)' })
+  setComplete(
+    @OutsrcCtx() ctx: OutsrcContext,
+    @Body() dto: OutsrcCompleteDto,
+    @SessionUserSeq() userSeq: number,
+  ) {
+    return this.service.setComplete(ctx, dto, userSeq);
   }
 
   /** 작업자행 수량 수정. 시간 수정은 DTO 에 없어 400 으로 걸러진다. */

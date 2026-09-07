@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsNumber, IsOptional } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional } from 'class-validator';
 import { OUTSRC_SLUGS } from '../outsrc.profiles';
 
 /**
@@ -44,4 +44,16 @@ export class OutsrcWorkerSaveDto {
   @IsInt() empSeq!: number;
   @IsInt() empSerl!: number;
   @IsOptional() @IsNumber() actualQty?: number;
+}
+
+/**
+ * 공정 완료여부 입력 — 진행상태와 별개 축(`EndYN`).
+ * 종료를 눌렀는지와 무관하게 켜고 끌 수 있다.
+ */
+export class OutsrcCompleteDto {
+  /** 사내 로그인 사용자용 화면 식별자. 외주 세션에서는 무시된다. */
+  @IsOptional() @IsIn(OUTSRC_SLUGS as unknown as string[]) slug?: string;
+
+  @IsInt() virtWorkSeq!: number;
+  @IsBoolean() done!: boolean;
 }

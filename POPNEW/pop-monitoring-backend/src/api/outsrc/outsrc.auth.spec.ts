@@ -32,6 +32,7 @@ const service = {
   fetchStatus: jest.fn().mockResolvedValue([]),
   workSave: jest.fn().mockResolvedValue({ virtWorkSeq: 1 }),
   workerSave: jest.fn().mockResolvedValue({ ok: true }),
+  setComplete: jest.fn().mockResolvedValue({ done: true }),
 };
 
 /** 이 컨트롤러의 @Get 전수 — 하나라도 늘면 여기 등재해야 한다 */
@@ -329,6 +330,40 @@ describe('outsrc API 인증 경계', () => {
         })
         .expect(201);
       expect(service.workerSave).toHaveBeenCalled();
+    });
+
+    it('완료여부 입력 — 외주 세션이면 통과하고 userSeq 는 세션에서 온다', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/complete`)
+        .set('Cookie', outsrcCookie())
+        .send({ virtWorkSeq: 1, done: true })
+        .expect(201);
+      const [ctx, dto, userSeq] = service.setComplete.mock.calls[0];
+      expect(ctx.procLocSeq).toBe(97);
+      expect(dto).toMatchObject({ virtWorkSeq: 1, done: true });
+      expect(userSeq).toBe(LOGIN.userSeq);
+    });
+
+    it('완료여부 — 무쿠키 401 · kiosk 401', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/complete`)
+        .send({ virtWorkSeq: 1, done: true })
+        .expect(401);
+      await request(app.getHttpServer())
+        .post(`${BASE}/complete`)
+        .set('Cookie', kioskCookie())
+        .send({ virtWorkSeq: 1, done: true })
+        .expect(401);
+      expect(service.setComplete).not.toHaveBeenCalled();
+    });
+
+    it('🔴 완료여부에 userSeq 를 주입하면 400', async () => {
+      await request(app.getHttpServer())
+        .post(`${BASE}/complete`)
+        .set('Cookie', outsrcCookie())
+        .send({ virtWorkSeq: 1, done: true, userSeq: 1 })
+        .expect(400);
+      expect(service.setComplete).not.toHaveBeenCalled();
     });
 
     it('🔴 시간 필드를 보내면 400 — 서버 관측 시각이 유일한 위조 불가 축이다', async () => {

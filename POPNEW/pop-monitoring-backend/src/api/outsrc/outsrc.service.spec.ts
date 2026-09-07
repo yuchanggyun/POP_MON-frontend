@@ -39,6 +39,7 @@ function build(overrides: {
     findPlanProcLoc: jest.fn().mockResolvedValue(97),
     findOccupiedSlots: jest.fn().mockResolvedValue(new Set<number>()),
     isProcAlreadyRunning: jest.fn().mockResolvedValue(false),
+    setEndYn: jest.fn().mockResolvedValue(true),
     ...overrides.outsrcRepo,
   };
   const config = {
@@ -498,5 +499,48 @@ describe('OutsrcService — 사내 로그인 사용자가 같은 화면을 열�
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(virtRepo.saveWork).not.toHaveBeenCalled();
+  });
+});
+
+describe('OutsrcService — 공정흐름별 완료 입력 (EndYN)', () => {
+  it('완료를 켜면 EndYN 을 세운다 — 진행상태와 별개 축이다', async () => {
+    const { svc, outsrcRepo } = build();
+    await svc.setComplete(CTX, { virtWorkSeq: 77, done: true }, 603);
+    expect(outsrcRepo.setEndYn).toHaveBeenCalledWith(77, true, 603);
+  });
+
+  it('완료를 끌 수도 있다 — 종료한 뒤에도 되돌릴 수 있어야 한다', async () => {
+    const { svc, outsrcRepo } = build();
+    await svc.setComplete(CTX, { virtWorkSeq: 77, done: false }, 603);
+    expect(outsrcRepo.setEndYn).toHaveBeenCalledWith(77, false, 603);
+  });
+
+  it('🔴 접근 불가 구역의 실적은 403 — 완료도 구역 대조를 거친다', async () => {
+    const { svc, outsrcRepo } = build({
+      zoneScope: 'own',
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(103) },
+    });
+    await expect(
+      svc.setComplete(CTX, { virtWorkSeq: 77, done: true }, 603),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(outsrcRepo.setEndYn).not.toHaveBeenCalled();
+  });
+
+  it('🔴 게이트가 닫히면 403 — 구역 조회보다 먼저 걸린다', async () => {
+    const { svc, outsrcRepo } = build({ writeEnabled: false });
+    await expect(
+      svc.setComplete(CTX, { virtWorkSeq: 77, done: true }, 603),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(outsrcRepo.findWorkProcLocSeq).not.toHaveBeenCalled();
+    expect(outsrcRepo.setEndYn).not.toHaveBeenCalled();
+  });
+
+  it('실적행이 없거나 이관된 행이면 400', async () => {
+    const { svc } = build({
+      outsrcRepo: { setEndYn: jest.fn().mockResolvedValue(false) },
+    });
+    await expect(
+      svc.setComplete(CTX, { virtWorkSeq: 77, done: true }, 603),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

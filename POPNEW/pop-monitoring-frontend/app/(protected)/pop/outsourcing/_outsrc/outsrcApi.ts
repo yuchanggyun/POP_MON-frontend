@@ -103,6 +103,10 @@ export function outsrcApiFor(slug: string) {
         slug,
       }),
 
+    /** 공정 완료여부(EndYN) — 진행상태와 별개 축이다. */
+    setComplete: (p: { virtWorkSeq: number; done: boolean }) =>
+      postJson<{ done: boolean }>('/complete', { ...p, slug }),
+
     /** 작업자행 수량 수정. 시간 수정 경로는 없다. */
     saveQty: (p: {
       virtWorkSeq: number;

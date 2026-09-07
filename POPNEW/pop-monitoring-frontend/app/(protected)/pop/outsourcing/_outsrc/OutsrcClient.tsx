@@ -154,6 +154,21 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
     }
   }
 
+  /** 공정흐름별 완료 입력 — 진행상태와 별개라 종료를 누르지 않아도 켤 수 있다 */
+  async function toggleComplete(row: VirtProcRow, done: boolean) {
+    if (orderSeq === null || row.VirtWorkSeq === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await outsrcApi.setComplete({ virtWorkSeq: row.VirtWorkSeq, done });
+      await loadProcs(orderSeq);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "완료여부를 바꾸지 못했습니다.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const canStart = !!selectedProc && action !== "end" && !busy;
   const canEnd = !!selectedProc && action === "end" && !busy;
   const canDelete = !!selectedProc && selectedProc.VirtWorkSeq !== null && !busy;
@@ -217,8 +232,10 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
             rows={procs}
             selectedSerl={procSerl}
             onSelect={(r) => setProcSerl(r.VirtProcSerl)}
+            onToggleComplete={(r, done) => void toggleComplete(r, done)}
             ownZone={profile.procLocSeq}
             loading={loadingProcs}
+            busy={busy}
           />
         </div>
       </div>
