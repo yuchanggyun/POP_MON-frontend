@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GroupBox } from "../work-entry/_components/GroupBox";
 import { MessageDialog, type DialogState } from "../work-entry/_components/MessageDialog";
 import { virtApi, fetchFactUnits, fetchWorkerPairs } from "./_lib/api";
@@ -46,6 +46,8 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<VirtOrderRow | null>(null);
+  /** 기종 조회 조건 — 이미 받아 온 목록을 좁힌다(서버 왕복 없음) */
+  const [modelQ, setModelQ] = useState("");
 
   const [procs, setProcs] = useState<VirtProcRow[]>([]);
   const [procsLoading, setProcsLoading] = useState(false);
@@ -56,6 +58,23 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
   const [workers, setWorkers] = useState<VirtWorkerRow[]>([]);
   const [workersLoading, setWorkersLoading] = useState(false);
   const [workersError, setWorkersError] = useState(false);
+
+  /** 조회 조건에 쓸 기종 목록 — 받은 데이터에서 뽑는다(마스터를 따로 부르지 않는다) */
+  const modelOptions = useMemo(
+    () => [...new Set(orders.map((o) => o.ModelName).filter(Boolean))].sort() as string[],
+    [orders],
+  );
+
+  /**
+   * 기종으로 좁힌 목록.
+   *
+   * ★ 걸러도 **선택은 지우지 않는다** — 작업 중에 조건을 바꿨다고 고르던 지시를 잃으면
+   *   가운데·오른쪽 표가 통째로 비어 그게 더 나쁘다.
+   */
+  const shownOrders = useMemo(
+    () => (modelQ ? orders.filter((o) => o.ModelName === modelQ) : orders),
+    [orders, modelQ],
+  );
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -152,7 +171,12 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProc?.VirtWorkSeq]);
 
-  const onChangeFactUnit = (next: number) => setFactUnit(next);
+  const onChangeFactUnit = (next: number) => {
+    setFactUnit(next);
+    // 사업부가 바뀌면 기종 목록 자체가 갈린다 — 조건을 남겨 두면 빈 표가 뜨고
+    // 그 원인이 화면에 보이지 않는다.
+    setModelQ("");
+  };
 
   const onSelectOrder = (row: VirtOrderRow) => {
     setSelectedOrder(row);
@@ -347,6 +371,22 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
                 </option>
               ))}
             </select>
+            <span className={TOOLBAR_LABEL}>기종</span>
+            <select
+              className={`${CTL} w-[200px]`}
+              value={modelQ}
+              onChange={(e) => setModelQ(e.target.value)}
+            >
+              <option value="">전체</option>
+              {modelOptions.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <span className={TOOLBAR_LABEL}>
+              {modelQ ? `${shownOrders.length} / ${orders.length}건` : `${orders.length}건`}
+            </span>
             <button
               type="button"
               onClick={() => setIssueDialogOpen(true)}
@@ -377,7 +417,7 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
                 <p className={`p-3 ${TEXT_ERROR}`}>가상지시 로딩 실패</p>
               ) : (
                 <VirtOrderGrid
-                  rows={orders}
+                  rows={shownOrders}
                   selectedSeq={selectedOrder?.VirtOrderSeq ?? null}
                   onSelect={onSelectOrder}
                   loading={ordersLoading}
