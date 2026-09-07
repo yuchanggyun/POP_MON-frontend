@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { OUTSRC_PAGES, outsrcPage } from '@/lib/auth/outsrcProfiles';
 import OutsrcStatusClient from '../../_outsrc/OutsrcStatusClient';
+import { t } from '../../_outsrc/terms';
 
 /**
  * 전체 공정진행현황 — 실적 입력과 **별도 URL**로 둔다.
@@ -19,7 +20,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const p = outsrcPage(slug);
   return {
-    title: p ? `${p.vendorName} · 붐제관 진행현황` : '붐제관 진행현황',
+    title: t(p ? `${p.vendorName} · 붐제관 진행현황` : '붐제관 진행현황'),
   };
 }
 

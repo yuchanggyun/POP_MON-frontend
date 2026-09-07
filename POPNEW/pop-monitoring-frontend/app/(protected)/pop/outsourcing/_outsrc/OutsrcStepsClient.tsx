@@ -21,6 +21,7 @@ import {
   chipStyle,
 } from "../../work-entry/_line/lineTheme";
 import { outsrcApiFor } from "./outsrcApi";
+import { t } from "./terms";
 import type { ModelStepRow } from "./types";
 
 /**
@@ -101,7 +102,7 @@ export default function OutsrcStepsClient({
             href={`/pop/outsourcing/${profile.slug}`}
             className={`${BTN_BASE} ${TYPE.T4} ml-auto h-9 px-3`}
           >
-            실적 입력으로
+            {t("실적 입력으로")}
           </Link>
           <Link
             href={`/pop/outsourcing/${profile.slug}/status`}

@@ -22,6 +22,7 @@ import {
 import { outsrcApiFor } from "./outsrcApi";
 import { OrderGridOutsrc, ProcGridOutsrc } from "./outsrcGrids";
 import { procAction, PROC_ACTION_LABEL, needsConfirm } from "./procAction";
+import { t } from "./terms";
 import type { VirtOrderRow, VirtProcRow } from "./types";
 
 /**
@@ -104,7 +105,7 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
       );
     } catch (e) {
       setOrders([]);
-      setError(e instanceof Error ? e.message : "작업지시를 불러오지 못했습니다.");
+      setError(e instanceof Error ? e.message : t("작업지시를 불러오지 못했습니다."));
     } finally {
       setLoadingOrders(false);
     }
@@ -150,7 +151,7 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
     if (kind === "start" && action && needsConfirm(action)) {
       if (
         !window.confirm(
-          `${selectedProc.ProcName}\n\n이미 완료된 공정입니다. 다시 시작하시겠습니까?`,
+          `${selectedProc.ProcName}\n\n${t("이미 완료된 공정입니다. 다시 시작하시겠습니까?")}`,
         )
       ) {
         return;
@@ -231,7 +232,7 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
         <div className={`${CARD_HEADER} flex flex-wrap items-center gap-3`}>
           <span className={SECTION_BAR} />
           <h1 className={SECTION_TITLE}>
-            CP 붐제관 외주 · {profile.vendorName} · {profile.procName}
+            {t("CP 붐제관 외주")} · {profile.vendorName} · {profile.procName}
           </h1>
           <Link
             href={`/pop/outsourcing/${profile.slug}/status`}
@@ -348,7 +349,7 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
             onClick={() => void run("start")}
             className={`${BTN_BASE} ${BTN_PRIMARY_ACTION} ${TYPE.T6} h-14 w-[168px]`}
           >
-            {busy ? "처리 중…" : action === "restart" ? PROC_ACTION_LABEL.restart : "시작"}
+            {busy ? "처리 중…" : t(action === "restart" ? PROC_ACTION_LABEL.restart : PROC_ACTION_LABEL.start)}
           </button>
           <button
             type="button"
@@ -356,7 +357,7 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
             onClick={() => void run("end")}
             className={`${BTN_BASE} ${BTN_PRIMARY_ACTION} ${TYPE.T6} h-14 w-[168px]`}
           >
-            종료
+            {t(PROC_ACTION_LABEL.end)}
           </button>
           <button
             type="button"

@@ -20,6 +20,7 @@ import {
   procRowStyle,
   chipStyle,
 } from "../../work-entry/_line/lineTheme";
+import { t } from "./terms";
 import { WORK_STATUS, WORK_STATUS_LABEL } from "./types";
 import type { VirtOrderRow, VirtProcRow } from "./types";
 import { OUTSRC_PAGES } from "@/lib/auth/outsrcProfiles";
@@ -150,12 +151,12 @@ function fmtDateTime(d: string | null, t: string | null): string {
 /** 진행상태 칩 — 색은 ERP 정본 6색 안에서 고른다 */
 function statusChip(status: number | null): { label: string; bg: string } | null {
   if (status === null || status === undefined) return null;
-  if (status === WORK_STATUS.RUNNING) return { label: "작업중", bg: "#BDD7EE" };
-  if (status === WORK_STATUS.DONE) return { label: "작업완료", bg: "#C6E0B4" };
-  if (status === WORK_STATUS.STOPPED) return { label: "작업중단", bg: "#FECC4B" };
-  if (status === WORK_STATUS.AUTO_END) return { label: "자동종료", bg: "#D9D9D9" };
-  if (status === WORK_STATUS.IDLE) return { label: "비가동", bg: "#D9D9D9" };
-  return { label: WORK_STATUS_LABEL[status] ?? String(status), bg: "#D9D9D9" };
+  if (status === WORK_STATUS.RUNNING) return { label: t("작업중"), bg: "#BDD7EE" };
+  if (status === WORK_STATUS.DONE) return { label: t("작업완료"), bg: "#C6E0B4" };
+  if (status === WORK_STATUS.STOPPED) return { label: t("작업중단"), bg: "#FECC4B" };
+  if (status === WORK_STATUS.AUTO_END) return { label: t("자동종료"), bg: "#D9D9D9" };
+  if (status === WORK_STATUS.IDLE) return { label: t("비가동"), bg: "#D9D9D9" };
+  return { label: t(WORK_STATUS_LABEL[status] ?? String(status)), bg: "#D9D9D9" };
 }
 
 /**
@@ -255,7 +256,7 @@ export function OrderGridOutsrc({
             );
           })}
           {!loading && rows.length === 0 ? (
-            <EmptyRow colSpan={3 + doneCols} text="작업지시 없음 — 사내 관리자가 발행하면 나타납니다" />
+            <EmptyRow colSpan={3 + doneCols} text={t("작업지시 없음 — 사내 관리자가 발행하면 나타납니다")} />
           ) : null}
         </tbody>
       </table>
@@ -296,7 +297,7 @@ export function ProcGridOutsrc({
               진행상태
             </Th>
             <Th isLast={lastIdx === 1} onResize={(dx) => resize(1, dx)}>
-              작업구역
+              {t("작업구역")}
             </Th>
             <Th isLast={lastIdx === 2} onResize={(dx) => resize(2, dx)}>
               공정
@@ -305,10 +306,10 @@ export function ProcGridOutsrc({
               수순
             </Th>
             <Th isLast={lastIdx === 4} onResize={(dx) => resize(4, dx)}>
-              최초시작일자
+              {t("최초시작일자")}
             </Th>
             <Th isLast={lastIdx === 5} onResize={(dx) => resize(5, dx)}>
-              최종종료일자
+              {t("최종종료일자")}
             </Th>
             <Th isLast>투입</Th>
           </tr>
@@ -348,7 +349,7 @@ export function ProcGridOutsrc({
             );
           })}
           {!loading && rows.length === 0 ? (
-            <EmptyRow colSpan={7} text="공정 없음 — 작업지시를 선택하세요" />
+            <EmptyRow colSpan={7} text={t("공정 없음 — 작업지시를 선택하세요")} />
           ) : null}
         </tbody>
       </table>

@@ -24,6 +24,7 @@ import {
   chipStyle,
 } from "../../work-entry/_line/lineTheme";
 import { outsrcApiFor } from "./outsrcApi";
+import { t } from "./terms";
 import { WORK_STATUS } from "./types";
 import type { StatusRow } from "./types";
 
@@ -117,10 +118,10 @@ function cellOf(c: CellState | undefined): { bg: string; label: string } | null 
   if (c.endYn === "1") return { bg: "#C6E0B4", label: "완료" };
   const status = c.status;
   if (status === null || status === undefined) return null;
-  if (status === WORK_STATUS.RUNNING) return { bg: "#BDD7EE", label: "작업중" };
-  if (status === WORK_STATUS.DONE) return { bg: "#DDEBD3", label: "종료" };
+  if (status === WORK_STATUS.RUNNING) return { bg: "#BDD7EE", label: t("작업중") };
+  if (status === WORK_STATUS.DONE) return { bg: "#DDEBD3", label: t("종료") };
   if (status === WORK_STATUS.STOPPED) return { bg: "#FECC4B", label: "중단" };
-  if (status === WORK_STATUS.AUTO_END) return { bg: "#D9D9D9", label: "자동종료" };
+  if (status === WORK_STATUS.AUTO_END) return { bg: "#D9D9D9", label: t("자동종료") };
   if (status === WORK_STATUS.IDLE) return { bg: "#D9D9D9", label: "비가동" };
   return { bg: "#D9D9D9", label: "-" };
 }
@@ -149,9 +150,9 @@ function DateLine({ cell }: { cell: CellState }) {
   const plan = ymd(cell.planSrt);
   if (plan) parts.push(`계 ${plan}`);
   const st = ymd(cell.stDate);
-  if (st) parts.push(`시 ${st}`);
+  if (st) parts.push(`착 ${st}`);   // 착수(실적 시작) — 발주 용어(terms.ts 범례와 맞춘다)
   const en = ymd(cell.endDate);
-  if (en) parts.push(`종 ${en}`);
+  if (en) parts.push(`완 ${en}`);   // 완료(실적 종료)
   if (parts.length === 0) return null;
   return (
     <span
@@ -299,10 +300,10 @@ export default function OutsrcStatusClient({
         <div className={`${CARD_HEADER} flex flex-wrap items-center gap-3`}>
           <span className={SECTION_BAR} />
           <h1 className={SECTION_TITLE}>
-            CP 붐제관 전체 공정진행현황 · {profile.vendorName} · {profile.procName}
+            {t("CP 붐제관 전체 공정진행현황")} · {profile.vendorName} · {profile.procName}
           </h1>
           <span className={HINT}>
-            읽기 전용 · 한 행 = 한 단(段) · 계=계획 시작 / 시=실적 시작 / 종=실적 종료
+            읽기 전용 · 한 행 = 한 단(段) · {t("계=계획 시작 / 시=실적 시작 / 종=실적 종료")}
           </span>
           <Link
             href={`/pop/outsourcing/${profile.slug}/steps`}
@@ -314,7 +315,7 @@ export default function OutsrcStatusClient({
             href={`/pop/outsourcing/${profile.slug}`}
             className={`${BTN_BASE} ${TYPE.T4} h-9 px-3`}
           >
-            실적 입력으로
+            {t("실적 입력으로")}
           </Link>
         </div>
       </div>
@@ -387,7 +388,7 @@ export default function OutsrcStatusClient({
             className="px-3 py-8 text-center text-[13px] font-semibold"
             style={{ color: EMPTY_TEXT }}
           >
-            진행 중인 작업지시가 없습니다.
+            {t("진행 중인 작업지시가 없습니다.")}
           </p>
         ) : (
           <table className="w-full table-fixed border-collapse whitespace-nowrap">
@@ -436,7 +437,7 @@ export default function OutsrcStatusClient({
                     style={{ color: EMPTY_TEXT }}
                   >
                     {rows.length === 0
-                      ? "진행 중인 작업지시가 없습니다."
+                      ? t("진행 중인 작업지시가 없습니다.")
                       : "조회 조건에 맞는 호기가 없습니다."}
                   </td>
                 </tr>

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { OUTSRC_PAGES, outsrcPage } from '@/lib/auth/outsrcProfiles';
 import OutsrcClient from '../_outsrc/OutsrcClient';
+import { t } from '../_outsrc/terms';
 
 /**
  * 외주 실적 입력 페이지 — slug 하나가 「업체 × 구역」 하나다.
@@ -20,7 +21,7 @@ export async function generateMetadata({
 }) {
   const { slug } = await params;
   const p = outsrcPage(slug);
-  return { title: p ? `${p.vendorName} · ${p.procName} 실적 입력` : '외주 실적 입력' };
+  return { title: t(p ? `${p.vendorName} · ${p.procName} 실적 입력` : '외주 실적 입력') };
 }
 
 export default async function Page({
