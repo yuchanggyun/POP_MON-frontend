@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { OutsrcPageProfile } from '@/lib/auth/outsrcProfiles';
 import { outsrcApi } from './outsrcApi';
 import { WORK_STATUS, WORK_STATUS_LABEL } from './types';
+import { PROC_ACTION_LABEL, needsConfirm, procAction } from './procAction';
 import type { VirtOrderRow, VirtProcRow } from './types';
 
 /**
@@ -16,7 +17,9 @@ import type { VirtOrderRow, VirtProcRow } from './types';
  *   · 시간 입력·수정     — 서버 관측 시각이 유일한 위조 불가 축이다
  *   · 공수 표시          — 계산값이 신뢰 불가다(날짜를 참조하지 않아 여러 날 작업이 틀린다)
  *
- * 남는 것은 **시작·종료 두 동작**뿐이다.
+ * 남는 것은 **시작·종료**뿐이며, 이미 끝난 공정은 **재시작**으로 구분해 부른다 —
+ * 서버는 재작업을 허용하므로 막지 않지만, 화면이 미시작과 완료를 같은 말로 부르면
+ * 현장이 끝난 공정을 새로 시작하는 것으로 오해한다(운영 canary 에서 드러난 문제).
  */
 
 const S = {
@@ -97,12 +100,21 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
     void loadProcs(orderSeq);
   }, [orderSeq, loadProcs]);
 
-  async function act(row: VirtProcRow, kind: 'start' | 'end') {
+  async function act(row: VirtProcRow) {
     if (orderSeq === null) return;
+    const kind = procAction(row.WorkStatus);
+    if (
+      needsConfirm(kind) &&
+      !window.confirm(
+        `${row.ProcName}\n\n이미 완료된 공정입니다. 다시 시작하시겠습니까?`,
+      )
+    ) {
+      return;
+    }
     setBusySerl(row.VirtProcSerl);
     setError(null);
     try {
-      if (kind === 'start') {
+      if (kind !== 'end') {
         await outsrcApi.start({
           virtOrderSeq: orderSeq,
           procTypeSeq: row.ProcTypeSeq,
@@ -248,7 +260,7 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {procs.map((row) => {
                 const tone = statusTone(row.WorkStatus);
-                const running = row.WorkStatus === WORK_STATUS.RUNNING;
+                const action = procAction(row.WorkStatus);
                 const busy = busySerl === row.VirtProcSerl;
                 return (
                   <li
@@ -294,22 +306,33 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
 
                     <button
                       type="button"
-                      disabled={busy || (running ? row.VirtWorkSeq === null : false)}
-                      onClick={() => void act(row, running ? 'end' : 'start')}
+                      disabled={busy || (action === 'end' && row.VirtWorkSeq === null)}
+                      onClick={() => void act(row)}
                       style={{
                         minWidth: 108,
                         height: 48,
                         padding: '0 18px',
                         borderRadius: 6,
-                        border: 'none',
+                        // 재시작은 이미 끝난 공정을 다시 여는 것이라 주 동작처럼 보이면 안 된다
+                        border: action === 'restart' ? '1px solid #b9c2cc' : 'none',
                         cursor: busy ? 'default' : 'pointer',
-                        background: busy ? '#b9c2cc' : running ? '#1a6b38' : '#1f5fa8',
-                        color: '#ffffff',
+                        background: busy
+                          ? '#b9c2cc'
+                          : action === 'end'
+                            ? '#1a6b38'
+                            : action === 'restart'
+                              ? '#ffffff'
+                              : '#1f5fa8',
+                        color: busy
+                          ? '#ffffff'
+                          : action === 'restart'
+                            ? '#4a5260'
+                            : '#ffffff',
                         fontSize: 16,
                         fontWeight: 700,
                       }}
                     >
-                      {busy ? '처리 중…' : running ? '종료' : '시작'}
+                      {busy ? '처리 중…' : PROC_ACTION_LABEL[action]}
                     </button>
                   </li>
                 );
