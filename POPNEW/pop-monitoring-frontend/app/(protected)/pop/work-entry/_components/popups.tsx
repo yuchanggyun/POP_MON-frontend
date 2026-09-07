@@ -13,7 +13,7 @@ import { useT } from "../_lib/terms";
 import { ProcFlowCrossTab } from "../../_shared/ProcFlowCrossTab";
 
 const HEADER_CLS =
-  "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1.5 py-1 text-center text-[12px] font-bold text-[#1b2430]";
+  "sticky top-0 z-10 border border-[#78838f] bg-[#eef2f5] px-1.5 py-1 text-center text-[12px] font-bold text-[#18202b]";
 
 function ModalFrame({
   title,
@@ -30,15 +30,15 @@ function ModalFrame({
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
       <div
-        className={`${widthClass} flex h-[84vh] flex-col border border-[#8d949e] bg-[#f5f5f7] shadow-2xl`}
+        className={`${widthClass} flex h-[84vh] flex-col rounded border border-[#78838f] border-t-2 border-t-[#008D62] bg-[#eef2f7] shadow-2xl`}
       >
-        <div className="flex shrink-0 items-center border-b border-[#c9ced5] bg-[#2e4a6b] px-3 py-1.5">
-          <h3 className="text-[14px] font-bold text-white">{t(title)}</h3>
+        <div className="flex shrink-0 items-center border-b border-[#78838f] bg-white px-3 py-1.5">
+          <h3 className="text-[15px] font-bold leading-[1.2] text-[#18202b]">{t(title)}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="ml-auto h-[24px] w-[30px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] text-[12px] font-bold hover:to-[#cfd6de]"
+            className="ml-auto h-[24px] w-[30px] border border-[#78838f] bg-white text-[12px] font-bold hover:bg-[#eef2f5]"
           >
             ✕
           </button>
@@ -79,11 +79,11 @@ export function PbomModal({
         <div className="shrink-0 truncate text-[20px] font-bold text-[#12325e]">
           {label}
         </div>
-        <div className="min-h-0 flex-1 overflow-auto border border-[#b6bcc4] bg-white">
+        <div className="min-h-0 flex-1 overflow-auto border border-[#78838f] bg-white">
           {query.isLoading ? (
-            <p className="p-4 text-[13px] text-[#8a93a0]">조회 중…</p>
+            <p className="p-4 text-[13px] text-[#5c6675]">조회 중…</p>
           ) : query.isError ? (
-            <p className="p-4 text-[13px] text-[#c22]">부품목록 로딩 실패</p>
+            <p className="p-4 text-[13px] text-[#b3261e]">부품목록 로딩 실패</p>
           ) : (
             <table className="w-full border-collapse whitespace-nowrap">
               <thead>
@@ -104,10 +104,10 @@ export function PbomModal({
                 {rows.map((r, i) => {
                   // 원화면 Lua: Color==0 → #FFF1CB, else #FEFFE3 (사양그룹 줄무늬)
                   const bg = r.Color === 0 ? "#FFF1CB" : "#FEFFE3";
-                  const td = "border border-[#c3c9d1] px-1.5 py-1 text-[11px]";
+                  const td = "border border-[#78838f] px-1.5 py-1 text-[11px]";
                   return (
                     <tr key={i} style={{ backgroundColor: bg }}>
-                      <td className="border border-[#c3c9d1] bg-[#eef0f3] px-1 text-center text-[11px] text-[#5b6470]">
+                      <td className="border border-[#78838f] bg-[#eef2f5] px-1 text-center text-[11px] text-[#5c6675]">
                         {i + 1}
                       </td>
                       <td className={td}>{r.SpecDetailNameK ?? ""}</td>
@@ -124,7 +124,7 @@ export function PbomModal({
                 })}
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="p-4 text-center text-[12px] text-[#8a93a0]">
+                    <td colSpan={10} className="p-4 text-center text-[12px] text-[#5c6675]">
                       부품 없음
                     </td>
                   </tr>
@@ -162,9 +162,9 @@ export function ProcStatusModal({
     <ModalFrame title="공정진행현황 — 공정흐름별 완료확인" onClose={onClose}>
       <div className="flex h-full flex-col gap-2">
         <div className="flex shrink-0 items-center gap-2">
-          <span className="text-[13px] font-bold text-[#333c48]">호기</span>
+          <span className="text-[13px] font-bold text-[#18202b]">호기</span>
           <input
-            className="h-[26px] w-[140px] border border-[#9aa3ae] bg-white px-1.5 text-[13px] outline-none"
+            className="h-[26px] w-[140px] border border-[#78838f] bg-white px-1.5 text-[13px] outline-none"
             value={serialInput}
             onChange={(e) => setSerialInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && setSerialNo(serialInput.trim())}
@@ -172,15 +172,15 @@ export function ProcStatusModal({
           <button
             type="button"
             onClick={() => setSerialNo(serialInput.trim())}
-            className="h-[26px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-3 text-[12px] font-bold hover:to-[#cfd6de]"
+            className="h-[26px] border border-[#78838f] bg-white px-3 text-[12px] font-bold hover:bg-[#eef2f5]"
           >
             조회
           </button>
           {query.isFetching ? (
-            <span className="text-[12px] text-[#8a93a0]">조회 중… (최근 1년 실적 집계)</span>
+            <span className="text-[12px] text-[#5c6675]">조회 중… (최근 1년 실적 집계)</span>
           ) : null}
         </div>
-        <div className="min-h-0 flex-1 overflow-auto border border-[#b6bcc4] bg-white">
+        <div className="min-h-0 flex-1 overflow-auto border border-[#78838f] bg-white">
           <ProcFlowCrossTab
             data={data}
             isLoading={query.isLoading}

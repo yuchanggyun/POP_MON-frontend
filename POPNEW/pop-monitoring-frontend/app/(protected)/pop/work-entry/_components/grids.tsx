@@ -10,15 +10,16 @@ import type {
   WorkerPairRow,
   ProcWorkerRow,
 } from "../_lib/types";
+import { SELECT_PROC_BG, procRowStyle } from "../_line/lineTheme";
 import { ERP_COLORS, planRowColor } from "../_lib/colors";
 import { resolvePlanStatus, procStatusColorLine } from "../_lib/planStatus";
 import { formatYmd, formatQty } from "../_lib/constants";
 import { useT } from "../_lib/terms";
 
 const HEADER_CLS =
-  "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1 py-1 text-center text-[12px] font-bold text-[#1b2430]";
+  "sticky top-0 z-10 border border-[#78838f] bg-[#eef2f5] px-1 py-1 text-center text-[12px] font-bold text-[#18202b]";
 const ROWNUM_CLS =
-  "border border-[#c3c9d1] bg-[#eef0f3] px-1 text-center text-[11px] text-[#5b6470]";
+  "border border-[#78838f] bg-[#eef2f5] px-1 text-center text-[11px] text-[#5c6675]";
 
 function cellStyle(bg: string, fg = "#000000") {
   return { backgroundColor: bg, color: fg };
@@ -94,7 +95,7 @@ export function ZoneGrid({
               >
                 <td className={ROWNUM_CLS}>{i + 1}</td>
                 <td
-                  className="border border-[#c3c9d1] px-2 py-3 text-[15px] font-bold leading-tight"
+                  className="border border-[#78838f] px-2 py-3 text-[15px] font-bold leading-tight"
                   style={cellStyle(bg)}
                 >
                   {r.ProcLocName}
@@ -104,7 +105,7 @@ export function ZoneGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={2} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={2} className="px-2 py-4 text-center text-[12px] text-[#5c6675]">
                 {t("작업구역 없음")}
               </td>
             </tr>
@@ -161,7 +162,7 @@ export function PlanGrid({
               ? { bg: ERP_COLORS.selected, fg: "#000000" }
               : status;
             const tdBase =
-              "border border-[#c3c9d1] px-1.5 py-2.5 text-center align-middle";
+              "border border-[#78838f] px-1.5 py-2.5 text-center align-middle";
             return (
               <tr key={r.ProdPlanSeq} onClick={() => onSelect(r)} className="cursor-pointer">
                 <td className={ROWNUM_CLS}>{i + 1}</td>
@@ -196,7 +197,7 @@ export function PlanGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={colSpanAll} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={colSpanAll} className="px-2 py-4 text-center text-[12px] text-[#5c6675]">
                 {t("생산계획 없음 — 작업구역을 선택하세요")}
               </td>
             </tr>
@@ -259,13 +260,16 @@ export function ProcGrid({
             // 두고 색만 재판정한다(procStatusDisplay).
             const status = procStatusDisplay(r.WorkStatus, r.WorkStatusName);
             // 선택 행: WorkStatusName·ActualQty 셀 제외 #FDC2A7 (Lua SS3Click)
-            const rowBg = selected ? ERP_COLORS.selectedProc : ERP_COLORS.cellDefault;
+            // 선택 배경은 ERP 원본색(#FDC2A7)을 쓰지 않는다 — 흰/옅은 배경 대비 1.41 로
+            // 비텍스트 3:1 에 크게 미달해 선택 행이 식별되지 않는다(KSDS R4 Critical C-1).
+            // 색조를 유지한 옅은 톤을 셀 배경으로 두고, 식별은 행 왼쪽 인셋 바가 맡는다.
+            const rowBg = selected ? SELECT_PROC_BG : ERP_COLORS.cellDefault;
             const errFg = hasError ? ERP_COLORS.error : "#000000";
-            const tdBase = "border border-[#c3c9d1] px-1.5 py-2 text-center align-middle";
+            const tdBase = "border border-[#78838f] px-1.5 py-2 text-center align-middle";
             const qtyValue =
               actualQtyOverride[key] ?? (r.ActualQty != null ? String(r.ActualQty) : "0");
             return (
-              <tr key={key} onClick={() => onSelect(r)} className="cursor-pointer">
+              <tr key={key} onClick={() => onSelect(r)} className="cursor-pointer" style={procRowStyle(selected)}>
                 <td className={ROWNUM_CLS}>{i + 1}</td>
                 <td
                   className={`${tdBase} text-[13px] font-bold`}
@@ -335,7 +339,7 @@ export function ProcGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={atMode ? 12 : 9} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={atMode ? 12 : 9} className="px-2 py-4 text-center text-[12px] text-[#5c6675]">
                 {t("공정 없음 — 생산계획을 선택하세요")}
               </td>
             </tr>
@@ -363,8 +367,8 @@ export function WorkerSelectGrid({
     if (empSeq == null || !name)
       return (
         <>
-          <td className="border border-[#c3c9d1]" style={cellStyle(ERP_COLORS.cellDefault)} />
-          <td className="border border-[#c3c9d1]" style={cellStyle(ERP_COLORS.cellDefault)} />
+          <td className="border border-[#78838f]" style={cellStyle(ERP_COLORS.cellDefault)} />
+          <td className="border border-[#78838f]" style={cellStyle(ERP_COLORS.cellDefault)} />
         </>
       );
     const isSel = selected.has(String(empSeq));
@@ -372,14 +376,14 @@ export function WorkerSelectGrid({
     return (
       <>
         <td
-          className="w-[26px] border border-[#c3c9d1] text-center"
+          className="w-[26px] border border-[#78838f] text-center"
           style={cellStyle(bg)}
           onClick={() => onToggle(empSeq)}
         >
           <input type="checkbox" readOnly checked={isSel} className="pointer-events-none align-middle" />
         </td>
         <td
-          className="cursor-pointer border border-[#c3c9d1] px-1.5 py-2.5 text-center text-[15px] font-bold"
+          className="cursor-pointer border border-[#78838f] px-1.5 py-2.5 text-center text-[15px] font-bold"
           style={cellStyle(bg)}
           onClick={() => onToggle(empSeq)}
         >
@@ -411,7 +415,7 @@ export function WorkerSelectGrid({
           ))}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={5} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={5} className="px-2 py-4 text-center text-[12px] text-[#5c6675]">
                 {t("작업자 없음")}
               </td>
             </tr>
@@ -462,7 +466,7 @@ export function ProcWorkerGrid({
             // Lua: 공정이상 행 전체 글자 빨강 (-647854), 그 외 검정
             const fg = hasError ? ERP_COLORS.error : "#000000";
             const tdBase =
-              "cursor-pointer border border-[#c3c9d1] px-1 py-2 text-center text-[13px] font-bold";
+              "cursor-pointer border border-[#78838f] px-1 py-2 text-center text-[13px] font-bold";
             return (
               <tr
                 key={key}
@@ -470,7 +474,7 @@ export function ProcWorkerGrid({
                 onDoubleClick={() => onRowDoubleClick?.(r)}
               >
                 <td className={ROWNUM_CLS}>{i + 1}</td>
-                <td className="border border-[#c3c9d1] text-center" style={cellStyle(bg)}>
+                <td className="border border-[#78838f] text-center" style={cellStyle(bg)}>
                   <input type="checkbox" readOnly checked={isSel} className="pointer-events-none align-middle" />
                 </td>
                 <td className={tdBase} style={cellStyle(bg, fg)}>{r.EmpName ?? ""}</td>
@@ -486,7 +490,7 @@ export function ProcWorkerGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={8} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={8} className="px-2 py-4 text-center text-[12px] text-[#5c6675]">
                 {t("투입 작업자 없음")}
               </td>
             </tr>

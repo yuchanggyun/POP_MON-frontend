@@ -21,10 +21,10 @@ import { defaultDateRange, formatYmd, formatQty } from "../_lib/constants";
 import { useT } from "../_lib/terms";
 
 const HEADER =
-  "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1 py-1 text-center text-[11px] font-bold text-[#1b2430]";
-const TD = "border border-[#c3c9d1] px-1 py-1 text-center text-[12px]";
+  "sticky top-0 z-10 border border-[#78838f] bg-[#eef2f5] px-1 py-1 text-center text-[11px] font-bold text-[#18202b]";
+const TD = "border border-[#78838f] px-1 py-1 text-center text-[12px]";
 const BTN =
-  "border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-2 text-[13px] font-bold text-[#1b2430] hover:to-[#cfd6de] active:translate-y-px disabled:opacity-50";
+  "border border-[#78838f] bg-white px-2 text-[13px] font-bold text-[#18202b] hover:bg-[#eef2f5] active:translate-y-px disabled:opacity-50";
 
 /** MultiWorkEndYN → 상태 텍스트/색 (Lua 실측: 0 진행중 / 1 종료 / 2 중단) */
 function statusOf(endYn: string | number | null | undefined): {
@@ -383,20 +383,20 @@ export function MultiWorkModal({
     });
   };
 
-  const panel = "flex min-h-0 flex-1 flex-col border border-[#b6bcc4] bg-white";
+  const panel = "flex min-h-0 flex-1 flex-col border border-[#78838f] bg-white";
   const panelTitle =
-    "shrink-0 border-b border-[#d7dbe0] bg-[#fbfcfd] px-2 py-1 text-[12px] font-bold text-[#1b2430]";
+    "shrink-0 border-b border-[#78838f] bg-[#eef2f5] px-2 py-1 text-[12px] font-bold text-[#18202b]";
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
-      <div className="flex h-[92vh] w-[96vw] max-w-[1700px] flex-col border border-[#8d949e] bg-[#f5f5f7] shadow-2xl">
-        <div className="flex shrink-0 items-center border-b border-[#c9ced5] bg-[#2e4a6b] px-3 py-1.5">
-          <h3 className="text-[14px] font-bold text-white">{t("POP 멀티작업관리")}</h3>
+      <div className="flex h-[92vh] w-[96vw] max-w-[1700px] flex-col rounded border border-[#78838f] border-t-2 border-t-[#008D62] bg-[#eef2f7] shadow-2xl">
+        <div className="flex shrink-0 items-center border-b border-[#78838f] bg-white px-3 py-1.5">
+          <h3 className="text-[15px] font-bold leading-[1.2] text-[#18202b]">{t("POP 멀티작업관리")}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="ml-auto h-[24px] w-[30px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] text-[12px] font-bold hover:to-[#cfd6de]"
+            className="ml-auto h-[24px] w-[30px] border border-[#78838f] bg-white text-[12px] font-bold hover:bg-[#eef2f5]"
           >
             ✕
           </button>
@@ -417,7 +417,7 @@ export function MultiWorkModal({
                       setPlanSeq(null);
                       setProcSel(new Set());
                     }}
-                    className="block w-full border-b border-[#e2e6ea] px-2 py-2 text-left text-[13px] font-bold"
+                    className="block w-full border-b border-[#78838f] px-2 py-2 text-left text-[13px] font-bold"
                     style={{
                       backgroundColor:
                         zoneSeq === z.ProcLocSeq ? ERP_COLORS.selected : ERP_COLORS.cellDefault,
@@ -515,7 +515,7 @@ export function MultiWorkModal({
                     key={w.empSeq}
                     type="button"
                     onClick={() => setWorkerSeq(w.empSeq === workerSeq ? null : w.empSeq)}
-                    className="block w-full border-b border-[#e2e6ea] px-2 py-1.5 text-left text-[13px] font-bold"
+                    className="block w-full border-b border-[#78838f] px-2 py-1.5 text-left text-[13px] font-bold"
                     style={{
                       backgroundColor: workerSeq === w.empSeq ? ERP_COLORS.selected : ERP_COLORS.cellDefault,
                     }}
@@ -528,7 +528,7 @@ export function MultiWorkModal({
           </div>
 
           {/* Row 1: 조합 버튼 + 검색바 */}
-          <div className="flex shrink-0 items-center gap-3 border border-[#b6bcc4] bg-white px-2 py-1.5">
+          <div className="flex shrink-0 items-center gap-3 border border-[#78838f] bg-white px-2 py-1.5">
             <button type="button" className={`${BTN} h-[34px]`} onClick={addPending}>
               ▼ {t("멀티작업 추가(만들기)")}
             </button>
@@ -546,9 +546,9 @@ export function MultiWorkModal({
             >
               ▲ {t("미저장 행 삭제")}
             </button>
-            <span className="ml-4 text-[13px] font-bold text-[#333c48]">{t("작업자")}</span>
+            <span className="ml-4 text-[13px] font-bold text-[#18202b]">{t("작업자")}</span>
             <input
-              className="h-[26px] w-[110px] border border-[#9aa3ae] bg-white px-1.5 text-[13px] outline-none"
+              className="h-[26px] w-[110px] border border-[#78838f] bg-white px-1.5 text-[13px] outline-none"
               value={empNameFilter}
               onChange={(e) => setEmpNameFilter(e.target.value)}
             />
@@ -559,12 +559,12 @@ export function MultiWorkModal({
             <button type="button" className={`${BTN} h-[30px]`} onClick={refreshList}>
               🔍 조회
             </button>
-            {listQ.isFetching ? <span className="text-[12px] text-[#8a93a0]">조회 중…</span> : null}
+            {listQ.isFetching ? <span className="text-[12px] text-[#5c6675]">조회 중…</span> : null}
           </div>
 
           {/* Row 2: 멀티작업 그리드 + 버튼 스택 */}
           <div className="flex min-h-0 flex-1 gap-1.5">
-            <div className="min-h-0 min-w-0 flex-1 overflow-auto border border-[#b6bcc4] bg-white">
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto border border-[#78838f] bg-white">
               <table className="w-full border-collapse whitespace-nowrap">
                 <thead>
                   <tr>
@@ -646,7 +646,7 @@ export function MultiWorkModal({
                   })}
                   {pending.length === 0 && list.length === 0 && !listQ.isLoading ? (
                     <tr>
-                      <td colSpan={16} className="p-4 text-center text-[12px] text-[#8a93a0]">
+                      <td colSpan={16} className="p-4 text-center text-[12px] text-[#5c6675]">
                         {t("멀티작업 없음")}
                       </td>
                     </tr>

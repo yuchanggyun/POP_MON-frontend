@@ -24,11 +24,11 @@ import { calcTotalWorkingHour, parseHm } from "../_lib/time";
 import { useT } from "../_lib/terms";
 import { formatYmd } from "../_lib/constants";
 
-const LABEL = "shrink-0 text-[13px] font-bold text-[#333c48]";
+const LABEL = "shrink-0 text-[13px] font-bold text-[#18202b]";
 const INPUT =
-  "h-[30px] border border-[#9aa3ae] bg-white px-1.5 text-[14px] outline-none disabled:bg-[#e8eaee]";
+  "h-[30px] border border-[#78838f] bg-white px-1.5 text-[14px] outline-none disabled:bg-[#e4e9f0]";
 const BTN =
-  "border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-3 text-[15px] font-bold text-[#1b2430] hover:to-[#cfd6de] active:translate-y-px disabled:opacity-50";
+  "border border-[#78838f] bg-white px-3 text-[15px] font-bold text-[#18202b] hover:bg-[#eef2f5] active:translate-y-px disabled:opacity-50";
 
 function DialogFrame({
   title,
@@ -44,14 +44,14 @@ function DialogFrame({
   const t = useT();
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40">
-      <div className={`${widthClass} max-h-[90vh] overflow-auto border border-[#8d949e] bg-[#f5f5f7] shadow-2xl`}>
-        <div className="flex items-center border-b border-[#c9ced5] bg-[#2e4a6b] px-3 py-1.5">
-          <h3 className="text-[14px] font-bold text-white">{t(title)}</h3>
+      <div className={`${widthClass} max-h-[90vh] overflow-auto rounded border border-[#78838f] border-t-2 border-t-[#008D62] bg-[#eef2f7] shadow-2xl`}>
+        <div className="flex items-center border-b border-[#78838f] bg-white px-3 py-1.5">
+          <h3 className="text-[15px] font-bold leading-[1.2] text-[#18202b]">{t(title)}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="ml-auto h-[24px] w-[30px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] text-[12px] font-bold hover:to-[#cfd6de]"
+            className="ml-auto h-[24px] w-[30px] border border-[#78838f] bg-white text-[12px] font-bold hover:bg-[#eef2f5]"
           >
             ✕
           </button>
@@ -178,21 +178,21 @@ export function ProcErrorModal({
     );
 
   const history = (historyQ.data ?? []) as RawRow[];
-  const hCell = "border border-[#c3c9d1] px-1.5 py-1 text-[11px]";
+  const hCell = "border border-[#78838f] px-1.5 py-1 text-[11px]";
 
   return (
     <DialogFrame title="POP 공정이상입력" onClose={onClose} widthClass="w-[880px]">
       <div className="flex flex-col gap-3">
         <section>
-          <p className="mb-1 text-[13px] font-bold text-[#333c48]">
+          <p className="mb-1 text-[13px] font-bold text-[#18202b]">
             {t("공정이상 발생/처리 이력")}
           </p>
-          <div className="max-h-[180px] overflow-auto border border-[#b6bcc4] bg-white">
+          <div className="max-h-[180px] overflow-auto border border-[#78838f] bg-white">
             <table className="w-full border-collapse whitespace-nowrap">
               <thead>
                 <tr>
                   {["작업자", "공정흐름명", "공정명", "발생일", "발생시간", "처리일", "처리시간", "발생사유", "비고"].map((h) => (
-                    <th key={h} className="sticky top-0 border border-[#aab4c0] bg-[#dce7f3] px-1.5 py-1 text-[12px] font-bold">
+                    <th key={h} className="sticky top-0 border border-[#78838f] bg-[#eef2f5] px-1.5 py-1 text-[12px] font-bold">
                       {t(h)}
                     </th>
                   ))}
@@ -221,7 +221,7 @@ export function ProcErrorModal({
                 })}
                 {history.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="p-3 text-center text-[12px] text-[#8a93a0]">
+                    <td colSpan={9} className="p-3 text-center text-[12px] text-[#5c6675]">
                       이력 없음
                     </td>
                   </tr>
@@ -232,7 +232,7 @@ export function ProcErrorModal({
         </section>
 
         {inError ? (
-          <p className="whitespace-pre-line border border-[#f0c0c9] bg-[#fdf1f3] p-2 text-[13px] font-bold text-[#c0264b]">
+          <p className="whitespace-pre-line border border-[#b3261e] bg-[#fbeeed] p-2 text-[13px] font-bold text-[#b3261e]">
             {"공정이상이 발생된 건입니다.\n현재 유관부서에서 처리중입니다."}
           </p>
         ) : null}
@@ -410,11 +410,11 @@ export function TimeEditModal({
         </div>
         <div>
           <span className={LABEL}>{t("작업내용")}</span>
-          <textarea className="mt-1 w-full border border-[#9aa3ae] bg-white p-1.5 text-[13px] outline-none" rows={3} value={workingIssue} onChange={(e) => setWorkingIssue(e.target.value)} />
+          <textarea className="mt-1 w-full border border-[#78838f] bg-white p-1.5 text-[13px] outline-none" rows={3} value={workingIssue} onChange={(e) => setWorkingIssue(e.target.value)} />
         </div>
         <div>
           <span className={LABEL}>비고</span>
-          <textarea className="mt-1 w-full border border-[#9aa3ae] bg-white p-1.5 text-[13px] outline-none" rows={3} value={remark} onChange={(e) => setRemark(e.target.value)} />
+          <textarea className="mt-1 w-full border border-[#78838f] bg-white p-1.5 text-[13px] outline-none" rows={3} value={remark} onChange={(e) => setRemark(e.target.value)} />
         </div>
         <div className="flex justify-center pt-1">
           <button type="button" className={`${BTN} h-[50px] w-[160px] text-[18px]`} disabled={busy || !loaded} onClick={save}>
@@ -557,7 +557,7 @@ export function DownTimeModal({
         </div>
         <div>
           <span className={LABEL}>{t("작업자")} ({workers.length}명)</span>
-          <div className="mt-1 max-h-[110px] overflow-auto border border-[#b6bcc4] bg-white p-1.5 text-[13px] font-bold leading-relaxed">
+          <div className="mt-1 max-h-[110px] overflow-auto border border-[#78838f] bg-white p-1.5 text-[13px] font-bold leading-relaxed">
             {workers.map((w) => w.empName).join(", ") || "—"}
           </div>
         </div>
