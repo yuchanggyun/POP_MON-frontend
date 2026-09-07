@@ -36,6 +36,20 @@ import {
   VirtMapDto,
 } from './dto/request/write.dto';
 
+/**
+ * 외주 업체 귀속 컨텍스트 — `saveWork` 의 선택 파라미터.
+ *
+ * 전 필드가 **서버 세션 또는 서버 관측값**이다. 요청 body 에서 오는 값은 하나도 없다.
+ * 폭은 문자수 기준이며 DB 컬럼과 동일하다(20/·/100/60/45).
+ */
+export interface VendorContext {
+  vendorKey: string;
+  custSeq: number | null;
+  vendorName: string;
+  entryPath: string;
+  entryIp: string | null;
+}
+
 /** 매핑 후보 무필터 기본 기간창(일). SP 전범위=6만행+(렌더 크래시 실측) */
 const MAP_CANDIDATE_DEFAULT_WINDOW_DAYS = 90;
 const MAP_CANDIDATE_CAP = 500;
@@ -404,7 +418,21 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
     return { ymd, hm };
   }
 
-  async saveWork(dto: VirtWorkSaveDto): Promise<{ virtWorkSeq?: number }> {
+  /**
+   * 실적 저장.
+   *
+   * `vendorCtx` 는 **외주 경로 전용 선택 파라미터**다(설계 §6.1 가산 확장 AE-1~AE-5).
+   * 없으면 업체 컬럼이 전부 NULL 로 들어가고 **발행되는 SQL 문장의 개수·순서·종류가 불변**이다 —
+   * 사내 화면(`/pop/virt-work-entry`)의 동작이 바뀌지 않는다는 뜻이며,
+   * 그 불변을 `pop-virt-work-entry.savework-shape.spec.ts`(증명 E)가 기계로 지킨다.
+   *
+   * ⚠ 이 값은 **서버 세션·서버 관측값**에서만 온다. 요청 body 에서 오면 안 된다 —
+   *   외주가 자기 업체를 주장할 수 있게 되어 귀속 기록이 위조 가능해진다(AE-5).
+   */
+  async saveWork(
+    dto: VirtWorkSaveDto,
+    vendorCtx?: VendorContext,
+  ): Promise<{ virtWorkSeq?: number }> {
     const { ymd, hm } = this.nowParts();
     const tx = new sql.Transaction(this.mssql.getPool());
     await tx.begin();
@@ -505,14 +533,23 @@ export class PopVirtWorkEntryProcRepository extends PopVirtWorkEntryRepository {
           kReq.input('Ymd', sql.NChar(8), ymd);
           kReq.input('Hm', sql.NChar(4), hm);
           kReq.input('UserSeq', sql.Int, dto.userSeq);
+          // 가산 확장(AE-3·AE-4) — 컬럼 목록에만 더한다. vendorCtx 가 없으면 전부 NULL 이고
+          // 발행 문장의 개수·순서는 그대로다. 사내 입력분이 VendorKey IS NULL 로 남는 것이 정상이다.
+          kReq.input('VendorKey', sql.NVarChar(20), vendorCtx?.vendorKey ?? null);
+          kReq.input('CustSeq', sql.Int, vendorCtx?.custSeq ?? null);
+          kReq.input('VendorName', sql.NVarChar(100), vendorCtx?.vendorName ?? null);
+          kReq.input('EntryPath', sql.NVarChar(60), vendorCtx?.entryPath ?? null);
+          kReq.input('EntryIp', sql.NVarChar(45), vendorCtx?.entryIp ?? null);
           await kReq.query(`
             INSERT EVDM_TPDPOPVirtDailyWorker
               (CompanySeq, VirtWorkSeq, WorkSerl, EmpSeq, EmpSerl, DeptSeq,
-               WorkingDate, WorkingHourFr, WorkStatus, ActualQty, ProcErrorYN, LastUserSeq)
+               WorkingDate, WorkingHourFr, WorkStatus, ActualQty, ProcErrorYN, LastUserSeq,
+               VendorKey, CustSeq, VendorName, EntryPath, EntryIp)
             VALUES (1, @VirtWorkSeq, @WorkSerl, @EmpSeq, 1,
                     (SELECT TOP 1 DeptSeq FROM _fnAdmEmpOrdResidId(1, CONVERT(NVARCHAR, GETDATE(), 112))
                      WHERE EmpSeq = @EmpSeq),
-                    @Ymd, @Hm, 2000278001, 0, '0', @UserSeq)
+                    @Ymd, @Hm, 2000278001, 0, '0', @UserSeq,
+                    @VendorKey, @CustSeq, @VendorName, @EntryPath, @EntryIp)
           `);
         }
         await tx.commit();

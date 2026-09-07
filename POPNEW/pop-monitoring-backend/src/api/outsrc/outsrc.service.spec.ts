@@ -264,3 +264,57 @@ describe('OutsrcService — 쓰기 게이트 (D-6 무력화 수단)', () => {
     expect(outsrcRepo.isProcAlreadyRunning).not.toHaveBeenCalled();
   });
 });
+
+describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
+  it('세션·서버 상수·서버 관측값으로 vendorCtx 를 만든다 — 요청은 개입하지 못한다', async () => {
+    const { svc, virtRepo } = build();
+    await svc.workSave(CTX, START, 603, '172.18.100.55');
+    const [, vendorCtx] = virtRepo.saveWork.mock.calls[0];
+    expect(vendorCtx).toEqual({
+      vendorKey: 'sunghyun', // 세션
+      custSeq: null, // 서버 상수(B-4 확정 전)
+      vendorName: '성현테크', // 서버 상수
+      entryPath: '/pop/outsourcing/sunghyun-jegwan', // 세션 slug
+      entryIp: '172.18.100.55', // 서버 관측
+    });
+  });
+
+  it('IP 를 못 얻어도 저장은 진행된다 — 귀속 축은 vendorKey 다', async () => {
+    const { svc, virtRepo } = build();
+    await svc.workSave(CTX, START, 603);
+    expect(virtRepo.saveWork.mock.calls[0][1].entryIp).toBeNull();
+    expect(virtRepo.saveWork.mock.calls[0][1].vendorKey).toBe('sunghyun');
+  });
+
+  it('🔴 쇼트하도 2사는 같은 구역이어도 다른 vendorKey 로 남는다', async () => {
+    const dong = { slug: 'dongyeon-shot', vendorKey: 'dongyeon', procLocSeq: 103 };
+    const reb = { slug: 'rebility-shot', vendorKey: 'rebility', procLocSeq: 103 };
+    const a = build();
+    await a.svc.workSave(dong, START, 603, '10.0.0.1');
+    const b = build();
+    await b.svc.workSave(reb, START, 603, '10.0.0.2');
+    expect(a.virtRepo.saveWork.mock.calls[0][1]).toMatchObject({
+      vendorKey: 'dongyeon',
+      vendorName: '동연',
+      entryPath: '/pop/outsourcing/dongyeon-shot',
+    });
+    expect(b.virtRepo.saveWork.mock.calls[0][1]).toMatchObject({
+      vendorKey: 'rebility',
+      vendorName: '리빌리티',
+      entryPath: '/pop/outsourcing/rebility-shot',
+    });
+  });
+
+  it('EntryPath 가 NVARCHAR(60) 안에 들어간다', async () => {
+    for (const p of OUTSRC_PROFILES) {
+      const { svc, virtRepo } = build();
+      await svc.workSave(
+        { slug: p.slug, vendorKey: p.vendorKey, procLocSeq: p.procLocSeq },
+        START,
+        603,
+      );
+      const path = virtRepo.saveWork.mock.calls[0][1].entryPath as string;
+      expect(path.length).toBeLessThanOrEqual(60);
+    }
+  });
+});

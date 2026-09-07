@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { PopVirtWorkEntryProcRepository } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.proc.repository';
 import { Row } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.repository';
 import { VirtWorkSaveDto } from 'src/api/at/pop-virt-work-entry/dto/request/write.dto';
+import type { VendorContext } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.proc.repository';
 import { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
 import { OutsrcRepository } from './outsrc.repository';
 import type { StatusRow } from './outsrc.repository';
@@ -125,6 +126,7 @@ export class OutsrcService {
     ctx: OutsrcContext,
     dto: OutsrcWorkSaveDto,
     userSeq: number,
+    entryIp?: string,
   ): Promise<{ virtWorkSeq?: number }> {
     this.assertWriteEnabled();
     const empSeqs =
@@ -143,7 +145,20 @@ export class OutsrcService {
       empSeqs,
       userSeq,
     };
-    return this.virtRepo.saveWork(inner);
+    // 업체 귀속은 세션·서버 상수·서버 관측값에서만 온다(AE-5). 요청은 여기에 개입할 수 없다.
+    return this.virtRepo.saveWork(inner, this.vendorContext(ctx, entryIp));
+  }
+
+  /** 세션과 서버 상수로 업체 귀속 컨텍스트를 만든다. */
+  private vendorContext(ctx: OutsrcContext, entryIp?: string): VendorContext {
+    const profile = resolveOutsrcProfile(ctx.slug);
+    return {
+      vendorKey: ctx.vendorKey,
+      custSeq: profile?.custSeq ?? null,
+      vendorName: profile?.vendorName ?? '',
+      entryPath: `/pop/outsourcing/${ctx.slug}`,
+      entryIp: entryIp ?? null,
+    };
   }
 
   /** start 선행검사 — 중복 공정 차단 후 빈 슬롯 하나를 배정해 돌려준다. */

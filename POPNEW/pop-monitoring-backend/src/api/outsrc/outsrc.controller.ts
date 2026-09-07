@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Ip,
   Post,
   Query,
   UseGuards,
@@ -118,8 +119,9 @@ export class OutsrcController {
     @OutsrcCtx() ctx: OutsrcContext,
     @Body() dto: OutsrcWorkSaveDto,
     @SessionUserSeq() userSeq: number,
+    @Ip() ip: string,
   ) {
-    return this.service.workSave(ctx, dto, userSeq);
+    return this.service.workSave(ctx, dto, userSeq, ip);
   }
 
   /** 작업자행 수량 수정. 시간 수정은 DTO 에 없어 400 으로 걸러진다. */

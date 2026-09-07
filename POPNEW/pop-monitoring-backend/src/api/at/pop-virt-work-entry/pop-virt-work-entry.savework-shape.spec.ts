@@ -12,8 +12,9 @@
  *
  * ⚠ 이 골든은 **외주 기능을 구현하기 전(코드 무변경 상태)** 에 캡처했다.
  *   구현 후에 뽑으면 RED 없는 GREEN 이라 아무것도 증명하지 못한다.
- *   ㉮(shape)·㉰(바인딩)·㉲(DTO)는 가산 확장 후에도 그대로 통과해야 한다.
- *   ㉯(컬럼 목록)만 「골든 12 + 정확히 5」 로 갱신되며, 그 변경은 diff 에 남아 검토 대상이 된다.
+ *   ㉮(shape)·㉲(DTO)는 가산 확장 후에도 그대로 통과했다 — 그것이 「문장 수 증가 0」의 실체다.
+ *   확장 시 갱신된 것은 ㉯(컬럼 12→17)·㉰(업체 5컬럼 null 바인딩)뿐이며 그 diff 가 검토 대상이다.
+ *   ㉱·㉱-2 는 확장과 함께 신설했다(vendorCtx 유무로 문장 수가 달라지지 않음 · 바인딩 폭 일치).
  */
 import * as sql from 'mssql';
 import { PopVirtWorkEntryProcRepository } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.proc.repository';
@@ -199,18 +200,74 @@ describe('증명 E — saveWork() SQL 방출 특성화 (골든)', () => {
     );
   });
 
-  it('㉯ INSERT VirtDailyWorker 컬럼 목록이 골든 12개다 [AE-3]', async () => {
+  it('㉯ 컬럼 목록이 「골든 12 + 정확히 5」다 — 순서도 보존된다 [AE-3]', async () => {
     await newRepo().saveWork(startDto());
     const cols = workerInsertColumns(log);
-    expect(cols).toEqual(GOLDEN_WORKER_COLUMNS);
-    expect(cols).toHaveLength(12);
+    expect(cols).toHaveLength(17);
+    // 기존 12개가 앞에 그대로, 순서까지 보존
+    expect(cols.slice(0, 12)).toEqual(GOLDEN_WORKER_COLUMNS);
+    // 더해진 것이 정확히 업체 5개
+    expect(cols.slice(12)).toEqual(VENDOR_COLUMNS);
   });
 
-  it('㉰ 업체 귀속 컬럼은 아직 바인딩되지 않는다 (확장 전 기준선) [AE-4]', async () => {
+  it('㉰ vendorCtx 가 없으면 업체 5컬럼이 전부 null 로 바인딩된다 [AE-4]', async () => {
     await newRepo().saveWork(startDto());
-    const names = workerInsertEvent(log).inputs.map((i) => i[0]);
-    expect(names).toEqual(['VirtWorkSeq', 'WorkSerl', 'EmpSeq', 'Ymd', 'Hm', 'UserSeq']);
-    for (const k of VENDOR_COLUMNS) expect(names).not.toContain(k);
+    const inputs = workerInsertEvent(log).inputs;
+    const names = inputs.map((i) => i[0]);
+    // 기존 바인딩 6개가 앞에 그대로
+    expect(names.slice(0, 6)).toEqual([
+      'VirtWorkSeq',
+      'WorkSerl',
+      'EmpSeq',
+      'Ymd',
+      'Hm',
+      'UserSeq',
+    ]);
+    for (const k of VENDOR_COLUMNS) {
+      const found = inputs.find((i) => i[0] === k);
+      expect(found).toBeDefined();
+      expect(found?.[2]).toBeNull();
+    }
+  });
+
+  it('㉱ vendorCtx 가 있어도 발행 문장 수·순서가 같다 — 값만 채워진다 [AE-2]', async () => {
+    const repo = newRepo();
+    await repo.saveWork(startDto(), {
+      vendorKey: 'sunghyun',
+      custSeq: null,
+      vendorName: '성현테크',
+      entryPath: '/pop/outsourcing/sunghyun-jegwan',
+      entryIp: '172.18.100.55',
+    });
+    // ★ 이것이 「2단 쓰기 소멸」·「문장 수 증가 0」 주장의 실체다
+    expect(shape(log)).toEqual(GOLDEN_SHAPE);
+    expect(workerInsertColumns(log)).toHaveLength(17);
+    const inputs = workerInsertEvent(log).inputs;
+    expect(inputs.find((i) => i[0] === 'VendorKey')?.[2]).toBe('sunghyun');
+    expect(inputs.find((i) => i[0] === 'VendorName')?.[2]).toBe('성현테크');
+    expect(inputs.find((i) => i[0] === 'EntryPath')?.[2]).toBe(
+      '/pop/outsourcing/sunghyun-jegwan',
+    );
+    expect(inputs.find((i) => i[0] === 'CustSeq')?.[2]).toBeNull();
+  });
+
+  it('㉱-2 업체 컬럼의 바인딩 폭이 DB 컬럼과 같다 — 무음 절단 차단', async () => {
+    const repo = newRepo();
+    await repo.saveWork(startDto(), {
+      vendorKey: 'sunghyun',
+      custSeq: 1,
+      vendorName: '성현테크',
+      entryPath: '/pop/outsourcing/sunghyun-jegwan',
+      entryIp: '172.18.100.55',
+    });
+    const inputs = workerInsertEvent(log).inputs;
+    const typeOf = (n: string) => inputs.find((i) => i[0] === n)?.[1];
+    // NVarChar(n) mock 이 `NVarChar(n)` 문자열을 돌려준다 — 문자수 기준이며 DB 와 같아야 한다
+    expect(typeOf('VendorKey')).toBe('NVarChar(20)');
+    expect(typeOf('VendorName')).toBe('NVarChar(100)');
+    expect(typeOf('EntryPath')).toBe('NVarChar(60)');
+    expect(typeOf('EntryIp')).toBe('NVarChar(45)');
+    expect(typeOf('CustSeq')).toBe('Int');
   });
 
   it('㉲ VirtWorkSaveDto 에 업체 필드가 없다 — body 위조 차단 [AE-5]', () => {
