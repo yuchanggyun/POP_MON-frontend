@@ -47,13 +47,15 @@ export class OutsrcWorkerSaveDto {
 }
 
 /**
- * 공정 완료여부 입력 — 진행상태와 별개 축(`EndYN`).
- * 종료를 눌렀는지와 무관하게 켜고 끌 수 있다.
+ * **구역 단위 완료** 입력 — 「이 호기의 제관공정이 끝났다」.
+ *
+ * 공정 하나하나가 아니라 그 지시의 **그 구역 전체**를 한 번에 세운다.
+ * 구역은 요청에서 받지 않는다 — 세션(외주) 또는 화면 식별자(사내)가 정한다.
  */
 export class OutsrcCompleteDto {
   /** 사내 로그인 사용자용 화면 식별자. 외주 세션에서는 무시된다. */
   @IsOptional() @IsIn(OUTSRC_SLUGS as unknown as string[]) slug?: string;
 
-  @IsInt() virtWorkSeq!: number;
+  @IsInt() virtOrderSeq!: number;
   @IsBoolean() done!: boolean;
 }

@@ -83,12 +83,31 @@ export class OutsrcService {
    * 가상 작업지시 목록.
    * ⚠ 지시는 **호기 단위**라 업체로 좁혀지지 않는다 — 사업부만 서버가 고정한다.
    */
-  async fetchVirtOrders(q: OutsrcVirtOrdersQueryDto): Promise<Row[]> {
-    return this.virtRepo.fetchVirtOrders({
-      factUnit: CP_FACT_UNIT,
-      status: q.status,
-      fromDate: q.fromDate,
-      toDate: q.toDate,
+  async fetchVirtOrders(
+    ctx: OutsrcContext,
+    q: OutsrcVirtOrdersQueryDto,
+  ): Promise<Row[]> {
+    const [orders, zoneStat] = await Promise.all([
+      this.virtRepo.fetchVirtOrders({
+        factUnit: CP_FACT_UNIT,
+        status: q.status,
+        fromDate: q.fromDate,
+        toDate: q.toDate,
+      }),
+      this.outsrcRepo.fetchZoneDone(ctx.procLocSeq),
+    ]);
+    // 좌측 표의 「이 구역 완료」 체크에 쓸 값을 덧붙인다.
+    // ZoneDone 은 **그 구역의 공정 전부**가 EndYN='1' 일 때만 참이다.
+    return orders.map((o) => {
+      const st = zoneStat.get(Number(o.VirtOrderSeq));
+      const total = st?.total ?? 0;
+      return {
+        ...o,
+        ZoneTotal: total,
+        ZoneWithWork: st?.withWork ?? 0,
+        ZoneDoneCnt: st?.done ?? 0,
+        ZoneDone: total > 0 && (st?.done ?? 0) === total ? 1 : 0,
+      };
     });
   }
 
@@ -253,25 +272,41 @@ export class OutsrcService {
   }
 
   /**
-   * 공정 완료여부 입력 — 「공정흐름별 완료」.
+   * **구역 단위 완료** — 「이 호기의 제관공정이 끝났다」.
    *
-   * 진행상태와 별개 축이라 종료를 누르지 않아도 켤 수 있고, 종료한 뒤에도 끌 수 있다.
-   * 대상 실적행이 접근 가능한 구역에 있어야 하며, 없거나 이관된 행이면 400 이다.
+   * 현장은 공정 하나하나가 아니라 구역 단위로 판단한다. 그 지시의 이 구역 실적행을
+   * 한 번에 세우고, 갱신 후 현황을 다시 읽어 **정말 전부 끝났는지**를 돌려준다 —
+   * 실적이 아직 없는 공정이 남아 있으면 완료로 보지 않는다.
+   *
+   * 구역은 세션(외주) 또는 화면 식별자(사내)가 정하며 요청이 지정할 수 없다.
    */
   async setComplete(
     ctx: OutsrcContext,
     dto: OutsrcCompleteDto,
     userSeq: number,
-  ): Promise<{ done: boolean }> {
+  ): Promise<{ done: boolean; updated: number; total: number; withWork: number }> {
     this.assertWriteEnabled();
-    await this.assertWorkInZone(ctx, dto.virtWorkSeq);
-    const ok = await this.outsrcRepo.setEndYn(dto.virtWorkSeq, dto.done, userSeq);
-    if (!ok) {
+    const updated = await this.outsrcRepo.setZoneEndYn(
+      dto.virtOrderSeq,
+      ctx.procLocSeq,
+      dto.done,
+      userSeq,
+    );
+    if (updated === 0) {
       throw new BadRequestException(
-        '완료여부를 바꿀 수 없습니다 — 실적이 없거나 이미 이관된 행입니다.',
+        '완료여부를 바꿀 수 없습니다 — 이 구역에 저장된 실적이 없습니다.',
       );
     }
-    return { done: dto.done };
+    const stat = (await this.outsrcRepo.fetchZoneDone(ctx.procLocSeq)).get(
+      dto.virtOrderSeq,
+    );
+    const total = stat?.total ?? 0;
+    return {
+      done: total > 0 && (stat?.done ?? 0) === total,
+      updated,
+      total,
+      withWork: stat?.withWork ?? 0,
+    };
   }
 
   /**

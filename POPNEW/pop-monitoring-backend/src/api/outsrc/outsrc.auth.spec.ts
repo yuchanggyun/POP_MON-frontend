@@ -32,7 +32,7 @@ const service = {
   fetchStatus: jest.fn().mockResolvedValue([]),
   workSave: jest.fn().mockResolvedValue({ virtWorkSeq: 1 }),
   workerSave: jest.fn().mockResolvedValue({ ok: true }),
-  setComplete: jest.fn().mockResolvedValue({ done: true }),
+  setComplete: jest.fn().mockResolvedValue({ done: true, updated: 7, total: 7, withWork: 7 }),
 };
 
 /** 이 컨트롤러의 @Get 전수 — 하나라도 늘면 여기 등재해야 한다 */
@@ -174,7 +174,8 @@ describe('outsrc API 인증 경계', () => {
       .get(`${BASE}/virt-orders?status=1&fromDate=20260901&toDate=20260930`)
       .set('Cookie', outsrcCookie())
       .expect(200);
-    const [q] = service.fetchVirtOrders.mock.calls[0];
+    // fetchVirtOrders(ctx, q) — 첫 인자는 세션 컨텍스트다
+    const [, q] = service.fetchVirtOrders.mock.calls[0];
     expect(q).toEqual({ status: 1, fromDate: '20260901', toDate: '20260930' });
   });
 
@@ -336,23 +337,23 @@ describe('outsrc API 인증 경계', () => {
       await request(app.getHttpServer())
         .post(`${BASE}/complete`)
         .set('Cookie', outsrcCookie())
-        .send({ virtWorkSeq: 1, done: true })
+        .send({ virtOrderSeq: 1, done: true })
         .expect(201);
       const [ctx, dto, userSeq] = service.setComplete.mock.calls[0];
       expect(ctx.procLocSeq).toBe(97);
-      expect(dto).toMatchObject({ virtWorkSeq: 1, done: true });
+      expect(dto).toMatchObject({ virtOrderSeq: 1, done: true });
       expect(userSeq).toBe(LOGIN.userSeq);
     });
 
     it('완료여부 — 무쿠키 401 · kiosk 401', async () => {
       await request(app.getHttpServer())
         .post(`${BASE}/complete`)
-        .send({ virtWorkSeq: 1, done: true })
+        .send({ virtOrderSeq: 1, done: true })
         .expect(401);
       await request(app.getHttpServer())
         .post(`${BASE}/complete`)
         .set('Cookie', kioskCookie())
-        .send({ virtWorkSeq: 1, done: true })
+        .send({ virtOrderSeq: 1, done: true })
         .expect(401);
       expect(service.setComplete).not.toHaveBeenCalled();
     });
@@ -361,7 +362,7 @@ describe('outsrc API 인증 경계', () => {
       await request(app.getHttpServer())
         .post(`${BASE}/complete`)
         .set('Cookie', outsrcCookie())
-        .send({ virtWorkSeq: 1, done: true, userSeq: 1 })
+        .send({ virtOrderSeq: 1, done: true, userSeq: 1 })
         .expect(400);
       expect(service.setComplete).not.toHaveBeenCalled();
     });

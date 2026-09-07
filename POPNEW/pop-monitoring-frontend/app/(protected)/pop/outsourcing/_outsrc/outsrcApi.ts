@@ -103,9 +103,15 @@ export function outsrcApiFor(slug: string) {
         slug,
       }),
 
-    /** 공정 완료여부(EndYN) — 진행상태와 별개 축이다. */
-    setComplete: (p: { virtWorkSeq: number; done: boolean }) =>
-      postJson<{ done: boolean }>('/complete', { ...p, slug }),
+    /**
+     * 구역 단위 완료 — 「이 호기의 제관공정이 끝났다」.
+     * 구역은 서버가 세션·화면에서 정하므로 보내지 않는다.
+     */
+    setComplete: (p: { virtOrderSeq: number; done: boolean }) =>
+      postJson<{ done: boolean; updated: number; total: number; withWork: number }>(
+        '/complete',
+        { ...p, slug },
+      ),
 
     /** 작업자행 수량 수정. 시간 수정 경로는 없다. */
     saveQty: (p: {

@@ -71,10 +71,10 @@ export class OutsrcController {
   @AllowOutsrc()
   @ApiOperation({ summary: '가상 작업지시 목록 (사업부는 서버가 CP로 고정)' })
   fetchVirtOrders(
-    @OutsrcCtx() _ctx: OutsrcContext,
+    @OutsrcCtx() ctx: OutsrcContext,
     @Query() q: OutsrcVirtOrdersQueryDto,
   ) {
-    return this.service.fetchVirtOrders(q);
+    return this.service.fetchVirtOrders(ctx, q);
   }
 
   @Get('/virt-procs')
@@ -128,10 +128,10 @@ export class OutsrcController {
     return this.service.workSave(ctx, dto, userSeq, ip);
   }
 
-  /** 공정 완료여부(EndYN) — 진행상태와 별개 축이다. */
+  /** 구역 단위 완료 — 「이 호기의 제관공정이 끝났다」. 구역은 세션·화면이 정한다. */
   @Post('/complete')
   @AllowOutsrc()
-  @ApiOperation({ summary: '공정 완료여부 입력 (진행상태와 별개)' })
+  @ApiOperation({ summary: '구역 단위 완료 입력 (지시 × 이 화면 구역)' })
   setComplete(
     @OutsrcCtx() ctx: OutsrcContext,
     @Body() dto: OutsrcCompleteDto,

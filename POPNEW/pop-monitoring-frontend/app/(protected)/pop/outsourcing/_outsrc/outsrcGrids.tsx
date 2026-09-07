@@ -164,14 +164,22 @@ export function OrderGridOutsrc({
   rows,
   selectedSeq,
   onSelect,
+  onToggleComplete,
+  zoneName,
   loading,
+  busy,
 }: {
   rows: VirtOrderRow[];
   selectedSeq: number | null;
   onSelect: (row: VirtOrderRow) => void;
+  /** 구역 단위 완료 — 「이 호기의 <구역>공정이 끝났다」 */
+  onToggleComplete: (row: VirtOrderRow, done: boolean) => void;
+  /** 이 화면의 구역명 — 완료 열 머리에 그대로 쓴다(예: 「제관 완료」) */
+  zoneName: string;
   loading: boolean;
+  busy: boolean;
 }) {
-  const { widths, resize } = useColWidths([132, 108, 60]);
+  const { widths, resize } = useColWidths([124, 100, 52, 76]);
   const lastIdx = widths.length - 1;
 
   return (
@@ -190,7 +198,10 @@ export function OrderGridOutsrc({
             <Th isLast={lastIdx === 1} onResize={(dx) => resize(1, dx)}>
               호기
             </Th>
-            <Th isLast>실적</Th>
+            <Th isLast={lastIdx === 2} onResize={(dx) => resize(2, dx)}>
+              실적
+            </Th>
+            <Th isLast>{zoneName} 완료</Th>
           </tr>
         </thead>
         <tbody>
@@ -206,11 +217,24 @@ export function OrderGridOutsrc({
                 <td className={`${TD_C} font-bold`}>{r.ModelName ?? ""}</td>
                 <td className={`${TD_C} font-bold`}>{r.SerialNo ?? ""}</td>
                 <td className={TD_C}>{r.WorkCnt ?? 0}</td>
+                <td className={TD_C}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CompleteBox
+                      checked={r.ZoneDone === 1}
+                      // 이 구역에 저장된 실적이 하나도 없으면 세울 대상이 없다
+                      disabled={busy || (r.ZoneWithWork ?? 0) === 0}
+                      onToggle={() => onToggleComplete(r, r.ZoneDone !== 1)}
+                    />
+                    <span className="text-[11px]" style={{ color: EMPTY_TEXT }}>
+                      {r.ZoneDoneCnt ?? 0}/{r.ZoneTotal ?? 0}
+                    </span>
+                  </span>
+                </td>
               </tr>
             );
           })}
           {!loading && rows.length === 0 ? (
-            <EmptyRow colSpan={3} text="작업지시 없음 — 사내 관리자가 발행하면 나타납니다" />
+            <EmptyRow colSpan={4} text="작업지시 없음 — 사내 관리자가 발행하면 나타납니다" />
           ) : null}
         </tbody>
       </table>
@@ -224,22 +248,17 @@ export function ProcGridOutsrc({
   rows,
   selectedSerl,
   onSelect,
-  onToggleComplete,
   ownZone,
   loading,
-  busy,
 }: {
   rows: VirtProcRow[];
   selectedSerl: number | null;
   onSelect: (row: VirtProcRow) => void;
-  /** 공정흐름별 완료 입력 — 진행상태와 별개 축(EndYN) */
-  onToggleComplete: (row: VirtProcRow, done: boolean) => void;
   /** 이 화면의 기본 구역 — 다른 구역 행은 구역명을 굵게 보여 구분한다 */
   ownZone: number;
   loading: boolean;
-  busy: boolean;
 }) {
-  const { widths, resize } = useColWidths([56, 72, 84, 150, 92, 116, 116]);
+  const { widths, resize } = useColWidths([72, 84, 150, 92, 116, 116, 60]);
   const lastIdx = widths.length - 1;
 
   return (
@@ -253,24 +272,24 @@ export function ProcGridOutsrc({
         <thead>
           <tr>
             <Th isLast={lastIdx === 0} onResize={(dx) => resize(0, dx)}>
-              완료
-            </Th>
-            <Th isLast={lastIdx === 1} onResize={(dx) => resize(1, dx)}>
               진행상태
             </Th>
-            <Th isLast={lastIdx === 2} onResize={(dx) => resize(2, dx)}>
+            <Th isLast={lastIdx === 1} onResize={(dx) => resize(1, dx)}>
               작업구역
             </Th>
-            <Th isLast={lastIdx === 3} onResize={(dx) => resize(3, dx)}>
+            <Th isLast={lastIdx === 2} onResize={(dx) => resize(2, dx)}>
               공정
             </Th>
-            <Th isLast={lastIdx === 4} onResize={(dx) => resize(4, dx)}>
+            <Th isLast={lastIdx === 3} onResize={(dx) => resize(3, dx)}>
               수순
             </Th>
-            <Th isLast={lastIdx === 5} onResize={(dx) => resize(5, dx)}>
+            <Th isLast={lastIdx === 4} onResize={(dx) => resize(4, dx)}>
               최초시작일자
             </Th>
-            <Th isLast>최종종료일자</Th>
+            <Th isLast={lastIdx === 5} onResize={(dx) => resize(5, dx)}>
+              최종종료일자
+            </Th>
+            <Th isLast>투입</Th>
           </tr>
         </thead>
         <tbody>
@@ -285,13 +304,6 @@ export function ProcGridOutsrc({
                 className="cursor-pointer"
                 style={procRowStyle(selected)}
               >
-                <td className={TD_C}>
-                  <CompleteBox
-                    checked={r.EndYN === "1"}
-                    disabled={busy || r.VirtWorkSeq === null}
-                    onToggle={() => onToggleComplete(r, r.EndYN !== "1")}
-                  />
-                </td>
                 <td className={TD_C}>
                   {chip ? (
                     <span className={CHIP_BASE} style={chipStyle(chip.bg)}>
@@ -310,6 +322,7 @@ export function ProcGridOutsrc({
                 <td className={TD_C}>
                   {fmtDateTime(r.WorkingENDDate, r.WorkingENDTime)}
                 </td>
+                <td className={TD_C}>{r.ToTWorkerCNT ?? ""}</td>
               </tr>
             );
           })}

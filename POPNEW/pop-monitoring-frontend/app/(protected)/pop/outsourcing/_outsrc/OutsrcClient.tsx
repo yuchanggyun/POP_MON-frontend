@@ -37,6 +37,9 @@ import type { VirtOrderRow, VirtProcRow } from "./types";
  *   · 시간 입력·수정   — 서버 관측 시각이 유일한 위조 불가 축이다
  *   · 공수 표시        — 계산값이 신뢰 불가다(날짜를 참조하지 않아 여러 날 작업이 틀린다)
  *   · 공정이상·비가동·멀티작업 — 사내 전용 동작이다
+ *
+ * 완료는 **구역 단위**다 — 좌측 표에서 「이 호기의 <구역>공정이 끝났다」로 체크한다.
+ * 공정 하나하나를 따로 완료하지 않는다(현업 확정).
  */
 export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }) {
   // 사내 로그인 사용자는 외주 세션이 없으므로 화면 식별자를 서버에 함께 보낸다
@@ -154,14 +157,26 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
     }
   }
 
-  /** 공정흐름별 완료 입력 — 진행상태와 별개라 종료를 누르지 않아도 켤 수 있다 */
-  async function toggleComplete(row: VirtProcRow, done: boolean) {
-    if (orderSeq === null || row.VirtWorkSeq === null) return;
+  /**
+   * 구역 단위 완료 — 「이 호기의 <구역>공정이 끝났다」.
+   * 공정 하나하나가 아니라 그 호기의 이 구역 전체를 한 번에 세운다.
+   */
+  async function toggleComplete(row: VirtOrderRow, done: boolean) {
     setBusy(true);
     setError(null);
     try {
-      await outsrcApi.setComplete({ virtWorkSeq: row.VirtWorkSeq, done });
-      await loadProcs(orderSeq);
+      const r = await outsrcApi.setComplete({
+        virtOrderSeq: row.VirtOrderSeq,
+        done,
+      });
+      // 실적이 아직 없는 공정이 남아 있으면 구역이 끝난 것이 아니다 — 그대로 알린다
+      if (done && !r.done) {
+        setError(
+          `실적이 없는 공정이 남아 있어 완료로 표시되지 않습니다 (${r.withWork}/${r.total}).`,
+        );
+      }
+      await loadOrders();
+      if (orderSeq !== null) await loadProcs(orderSeq);
     } catch (e) {
       setError(e instanceof Error ? e.message : "완료여부를 바꾸지 못했습니다.");
     } finally {
@@ -224,7 +239,10 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
             rows={orders}
             selectedSeq={orderSeq}
             onSelect={(r) => setOrderSeq(r.VirtOrderSeq)}
+            onToggleComplete={(r, done) => void toggleComplete(r, done)}
+            zoneName={profile.procName}
             loading={loadingOrders}
+            busy={busy}
           />
         </div>
         <div className={`${CARD} flex min-w-0 flex-1 flex-col overflow-hidden`}>
@@ -232,10 +250,8 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
             rows={procs}
             selectedSerl={procSerl}
             onSelect={(r) => setProcSerl(r.VirtProcSerl)}
-            onToggleComplete={(r, done) => void toggleComplete(r, done)}
             ownZone={profile.procLocSeq}
             loading={loadingProcs}
-            busy={busy}
           />
         </div>
       </div>

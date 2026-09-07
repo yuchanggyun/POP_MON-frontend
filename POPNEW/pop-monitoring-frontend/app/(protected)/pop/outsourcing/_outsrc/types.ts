@@ -25,6 +25,14 @@ export interface VirtOrderRow {
   LastWorkDate: string | null;
   MappedProdPlanSeq: number | null;
   MappedDateTime: string | null;
+  /** 이 화면 구역의 전개 공정 수 */
+  ZoneTotal?: number;
+  /** 그중 실적행이 생긴 수 */
+  ZoneWithWork?: number;
+  /** 그중 EndYN='1' 인 수 */
+  ZoneDoneCnt?: number;
+  /** 그 구역이 전부 끝났는가(1/0) — 좌측 표의 완료 체크 */
+  ZoneDone?: number;
 }
 
 export interface VirtProcRow {

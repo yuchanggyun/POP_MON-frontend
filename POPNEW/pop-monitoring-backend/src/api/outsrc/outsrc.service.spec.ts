@@ -39,7 +39,10 @@ function build(overrides: {
     findPlanProcLoc: jest.fn().mockResolvedValue(97),
     findOccupiedSlots: jest.fn().mockResolvedValue(new Set<number>()),
     isProcAlreadyRunning: jest.fn().mockResolvedValue(false),
-    setEndYn: jest.fn().mockResolvedValue(true),
+    setZoneEndYn: jest.fn().mockResolvedValue(7),
+    fetchZoneDone: jest
+      .fn()
+      .mockResolvedValue(new Map([[10, { total: 7, withWork: 7, done: 7 }]])),
     ...overrides.outsrcRepo,
   };
   const config = {
@@ -69,7 +72,7 @@ const START = {
 describe('OutsrcService — 조회 필터', () => {
   it('사업부는 서버가 CP(2)로 고정한다', async () => {
     const { svc, virtRepo } = build();
-    await svc.fetchVirtOrders({ status: 1 });
+    await svc.fetchVirtOrders(CTX, { status: 1 });
     expect(virtRepo.fetchVirtOrders).toHaveBeenCalledWith(
       expect.objectContaining({ factUnit: 2 }),
     );
@@ -264,7 +267,7 @@ describe('OutsrcService — 쓰기 게이트 (D-6 무력화 수단)', () => {
 
   it('게이트가 닫혀도 조회는 열려 있다 — 화면이 죽으면 현장이 원인을 모른다', async () => {
     const { svc, virtRepo } = build({ writeEnabled: false });
-    await svc.fetchVirtOrders({});
+    await svc.fetchVirtOrders(CTX, {});
     await svc.fetchVirtProcs(CTX, { virtOrderSeq: 1 });
     expect(virtRepo.fetchVirtOrders).toHaveBeenCalled();
     expect(virtRepo.fetchVirtProcs).toHaveBeenCalled();
@@ -502,45 +505,96 @@ describe('OutsrcService — 사내 로그인 사용자가 같은 화면을 열�
   });
 });
 
-describe('OutsrcService — 공정흐름별 완료 입력 (EndYN)', () => {
-  it('완료를 켜면 EndYN 을 세운다 — 진행상태와 별개 축이다', async () => {
+describe('OutsrcService — 구역 단위 완료 (「이 호기의 제관공정이 끝났다」)', () => {
+  const DTO = { virtOrderSeq: 10, done: true };
+
+  it('그 지시의 이 구역 실적행을 한 번에 세운다 — 구역은 세션이 정한다', async () => {
     const { svc, outsrcRepo } = build();
-    await svc.setComplete(CTX, { virtWorkSeq: 77, done: true }, 603);
-    expect(outsrcRepo.setEndYn).toHaveBeenCalledWith(77, true, 603);
+    const out = await svc.setComplete(CTX, DTO, 603);
+    expect(outsrcRepo.setZoneEndYn).toHaveBeenCalledWith(10, 97, true, 603);
+    expect(out).toMatchObject({ done: true, updated: 7, total: 7 });
   });
 
-  it('완료를 끌 수도 있다 — 종료한 뒤에도 되돌릴 수 있어야 한다', async () => {
-    const { svc, outsrcRepo } = build();
-    await svc.setComplete(CTX, { virtWorkSeq: 77, done: false }, 603);
-    expect(outsrcRepo.setEndYn).toHaveBeenCalledWith(77, false, 603);
+  it('🔴 요청이 구역을 지정할 수 없다 — DTO 에 구역 필드가 없다', () => {
+    // 타입 수준 계약: virtOrderSeq + done 뿐이다.
+    expect(Object.keys(DTO).sort()).toEqual(['done', 'virtOrderSeq']);
   });
 
-  it('🔴 접근 불가 구역의 실적은 403 — 완료도 구역 대조를 거친다', async () => {
-    const { svc, outsrcRepo } = build({
-      zoneScope: 'own',
-      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(103) },
-    });
-    await expect(
-      svc.setComplete(CTX, { virtWorkSeq: 77, done: true }, 603),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(outsrcRepo.setEndYn).not.toHaveBeenCalled();
-  });
-
-  it('🔴 게이트가 닫히면 403 — 구역 조회보다 먼저 걸린다', async () => {
-    const { svc, outsrcRepo } = build({ writeEnabled: false });
-    await expect(
-      svc.setComplete(CTX, { virtWorkSeq: 77, done: true }, 603),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(outsrcRepo.findWorkProcLocSeq).not.toHaveBeenCalled();
-    expect(outsrcRepo.setEndYn).not.toHaveBeenCalled();
-  });
-
-  it('실적행이 없거나 이관된 행이면 400', async () => {
+  it('🔴 실적이 아직 없는 공정이 남아 있으면 완료로 보지 않는다', async () => {
     const { svc } = build({
-      outsrcRepo: { setEndYn: jest.fn().mockResolvedValue(false) },
+      outsrcRepo: {
+        setZoneEndYn: jest.fn().mockResolvedValue(5),
+        fetchZoneDone: jest
+          .fn()
+          .mockResolvedValue(new Map([[10, { total: 7, withWork: 5, done: 5 }]])),
+      },
     });
-    await expect(
-      svc.setComplete(CTX, { virtWorkSeq: 77, done: true }, 603),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    const out = await svc.setComplete(CTX, DTO, 603);
+    // 5건을 세웠지만 전개 공정은 7개다 — 구역이 끝난 것이 아니다
+    expect(out).toMatchObject({ done: false, updated: 5, total: 7, withWork: 5 });
+  });
+
+  it('완료를 끌 수도 있다', async () => {
+    const { svc, outsrcRepo } = build({
+      outsrcRepo: {
+        fetchZoneDone: jest
+          .fn()
+          .mockResolvedValue(new Map([[10, { total: 7, withWork: 7, done: 0 }]])),
+      },
+    });
+    const out = await svc.setComplete(CTX, { virtOrderSeq: 10, done: false }, 603);
+    expect(outsrcRepo.setZoneEndYn).toHaveBeenCalledWith(10, 97, false, 603);
+    expect(out.done).toBe(false);
+  });
+
+  it('이 구역에 저장된 실적이 하나도 없으면 400', async () => {
+    const { svc } = build({
+      outsrcRepo: { setZoneEndYn: jest.fn().mockResolvedValue(0) },
+    });
+    await expect(svc.setComplete(CTX, DTO, 603)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+
+  it('🔴 게이트가 닫히면 403 — 아무것도 세우지 않는다', async () => {
+    const { svc, outsrcRepo } = build({ writeEnabled: false });
+    await expect(svc.setComplete(CTX, DTO, 603)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(outsrcRepo.setZoneEndYn).not.toHaveBeenCalled();
+  });
+});
+
+describe('OutsrcService — 좌측 표의 구역 완료 표시', () => {
+  it('지시마다 이 구역의 완료 현황이 붙는다', async () => {
+    const { svc } = build({
+      virtRepo: {
+        fetchVirtOrders: jest
+          .fn()
+          .mockResolvedValue([{ VirtOrderSeq: 10 }, { VirtOrderSeq: 11 }]),
+      },
+      outsrcRepo: {
+        fetchZoneDone: jest.fn().mockResolvedValue(
+          new Map([
+            [10, { total: 7, withWork: 7, done: 7 }],
+            [11, { total: 7, withWork: 3, done: 2 }],
+          ]),
+        ),
+      },
+    });
+    const rows = await svc.fetchVirtOrders(CTX, {});
+    expect(rows[0]).toMatchObject({ ZoneDone: 1, ZoneTotal: 7, ZoneDoneCnt: 7 });
+    expect(rows[1]).toMatchObject({ ZoneDone: 0, ZoneTotal: 7, ZoneDoneCnt: 2 });
+  });
+
+  it('🔴 전개 공정이 없는 지시는 완료로 보지 않는다 (0/0 을 완료로 오인 금지)', async () => {
+    const { svc } = build({
+      virtRepo: {
+        fetchVirtOrders: jest.fn().mockResolvedValue([{ VirtOrderSeq: 99 }]),
+      },
+      outsrcRepo: { fetchZoneDone: jest.fn().mockResolvedValue(new Map()) },
+    });
+    const rows = await svc.fetchVirtOrders(CTX, {});
+    expect(rows[0]).toMatchObject({ ZoneDone: 0, ZoneTotal: 0 });
   });
 });

@@ -148,33 +148,81 @@ export class OutsrcRepository {
   }
 
   /**
-   * 공정 완료여부(`EndYN`)를 세운다 — 「공정흐름별 완료 입력」.
+   * 지시별 **그 구역의 완료 현황** — 좌측 표의 「제관 완료」 체크에 쓴다.
    *
-   * ★ 진행상태(`WorkStatus`)와 **다른 축**이다. 실테이블 실측상 작업완료(2000278004)인데
-   *   `EndYN=0` 인 행이 6,173건이다 — 사내에서 종료와 최종 완료를 따로 관리해 왔다는 뜻이다.
-   *   그래서 종료 버튼과 별개로 체크할 수 있어야 한다.
-   *
-   * 값 관행은 `'0'`/`'1'` 이다(`'Y'/'N'` 아님) — 소비 SP 들이 숫자 비교를 하므로
-   * 다른 값을 넣으면 변환 오류가 난다.
-   *
-   * 이관된 행(`TransferredWorkSeq IS NOT NULL`)은 건드리지 않는다.
+   * 완료 판정은 **그 구역의 공정 전부**를 본다:
+   *   · `total`   그 구역에 전개된 공정 수(1~6단 + 검사)
+   *   · `withWork` 실적행이 생긴 공정 수
+   *   · `done`    `EndYN='1'` 인 공정 수
+   * 체크 표시는 `total > 0 && done === total` 일 때만 — 실적이 아직 없는 공정이
+   * 하나라도 있으면 그 구역은 끝난 것이 아니다.
    */
-  async setEndYn(
-    virtWorkSeq: number,
+  async fetchZoneDone(
+    procLocSeq: number,
+  ): Promise<Map<number, { total: number; withWork: number; done: number }>> {
+    const req = this.mssql.request();
+    req.input('ProcLocSeq', sql.Int, procLocSeq);
+    const r = await req.query(`
+      SELECT P.VirtOrderSeq,
+             COUNT(*) AS Total,
+             SUM(CASE WHEN W.VirtWorkSeq IS NULL THEN 0 ELSE 1 END) AS WithWork,
+             SUM(CASE WHEN W.EndYN = '1' THEN 1 ELSE 0 END) AS DoneCnt
+      FROM EVDM_TPDPOPVirtPlanProc P
+      OUTER APPLY (
+        SELECT TOP 1 X.VirtWorkSeq, X.EndYN
+        FROM EVDM_TPDPOPVirtDailyWork X
+        WHERE X.CompanySeq = P.CompanySeq AND X.VirtOrderSeq = P.VirtOrderSeq
+          AND X.ProcTypeSeq = P.ProcTypeSeq AND X.ProcSeq = P.ProcSeq
+        ORDER BY X.VirtWorkSeq DESC
+      ) AS W
+      WHERE P.CompanySeq = 1 AND P.ProcLocSeq = @ProcLocSeq
+      GROUP BY P.VirtOrderSeq
+    `);
+    const out = new Map<number, { total: number; withWork: number; done: number }>();
+    for (const row of (r.recordset ?? []) as Record<string, number>[]) {
+      out.set(Number(row.VirtOrderSeq), {
+        total: Number(row.Total ?? 0),
+        withWork: Number(row.WithWork ?? 0),
+        done: Number(row.DoneCnt ?? 0),
+      });
+    }
+    return out;
+  }
+
+  /**
+   * **구역 단위 완료** — 그 지시의 그 구역에 속한 실적행 전부의 `EndYN` 을 한 번에 세운다.
+   *
+   * 현장은 공정 하나하나가 아니라 「이 호기의 제관공정이 끝났다」로 판단한다.
+   * 실적행이 없는 공정은 세울 대상이 없으므로 건너뛴다 — 그래서 갱신 건수를 돌려주고,
+   * 호출측이 「전부 끝났는지」를 다시 조회해 판정한다.
+   *
+   * 이관된 행은 건드리지 않는다.
+   */
+  async setZoneEndYn(
+    virtOrderSeq: number,
+    procLocSeq: number,
     done: boolean,
     userSeq: number,
-  ): Promise<boolean> {
+  ): Promise<number> {
     const req = this.mssql.request();
-    req.input('VirtWorkSeq', sql.Int, virtWorkSeq);
+    req.input('VirtOrderSeq', sql.Int, virtOrderSeq);
+    req.input('ProcLocSeq', sql.Int, procLocSeq);
     req.input('EndYN', sql.NChar(1), done ? '1' : '0');
     req.input('UserSeq', sql.Int, userSeq);
     const r = await req.query(`
-      UPDATE EVDM_TPDPOPVirtDailyWork
-      SET EndYN = @EndYN, LastUserSeq = @UserSeq, LastDateTime = GETDATE()
-      WHERE CompanySeq = 1 AND VirtWorkSeq = @VirtWorkSeq
-        AND TransferredWorkSeq IS NULL
+      UPDATE W
+      SET W.EndYN = @EndYN, W.LastUserSeq = @UserSeq, W.LastDateTime = GETDATE()
+      FROM EVDM_TPDPOPVirtDailyWork W
+      JOIN EVDM_TPDPOPVirtPlanProc P
+        ON P.CompanySeq = W.CompanySeq
+       AND P.VirtOrderSeq = W.VirtOrderSeq
+       AND P.ProcTypeSeq = W.ProcTypeSeq
+       AND P.ProcSeq = W.ProcSeq
+      WHERE W.CompanySeq = 1 AND W.VirtOrderSeq = @VirtOrderSeq
+        AND P.ProcLocSeq = @ProcLocSeq
+        AND W.TransferredWorkSeq IS NULL
     `);
-    return (r.rowsAffected[0] ?? 0) > 0;
+    return r.rowsAffected[0] ?? 0;
   }
 
   /**
