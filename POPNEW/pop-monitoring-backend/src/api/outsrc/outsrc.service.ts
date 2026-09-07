@@ -10,7 +10,13 @@ import { VirtWorkSaveDto } from 'src/api/at/pop-virt-work-entry/dto/request/writ
 import type { VendorContext } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.proc.repository';
 import { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
 import { OutsrcRepository, OUTSRC_STATUS_ZONES } from './outsrc.repository';
-import type { StatusRow } from './outsrc.repository';
+import type { StatusRow, ZoneProcState } from './outsrc.repository';
+import {
+  boomStepsOf,
+  isProcVisibleForModel,
+  MODEL_BOOM_STEPS,
+  BOOM_STEP_DEFAULT,
+} from './model-boom-steps';
 import { resolveOutsrcProfile, slotEmpSeqs } from './outsrc.profiles';
 import {
   OutsrcVirtOrdersQueryDto,
@@ -94,21 +100,62 @@ export class OutsrcService {
         fromDate: q.fromDate,
         toDate: q.toDate,
       }),
-      this.outsrcRepo.fetchZoneDone(ctx.procLocSeq),
+      this.outsrcRepo.fetchZoneProcs(ctx.procLocSeq),
     ]);
-    // 좌측 표의 「이 구역 완료」 체크에 쓸 값을 덧붙인다.
-    // ZoneDone 은 **그 구역의 공정 전부**가 EndYN='1' 일 때만 참이다.
+    const stat = OutsrcService.zoneStat(zoneStat);
+    // 좌측 표의 진행률·완료 체크에 쓸 값을 덧붙인다.
+    // 분모는 **그 기종의 단수까지**다 — 4단짜리 호기에 5·6단을 세면 영원히 100% 가 안 된다.
     return orders.map((o) => {
-      const st = zoneStat.get(Number(o.VirtOrderSeq));
+      const st = stat.get(Number(o.VirtOrderSeq));
       const total = st?.total ?? 0;
       return {
         ...o,
+        BoomSteps: boomStepsOf(Number(o.ModelSeq)),
         ZoneTotal: total,
         ZoneWithWork: st?.withWork ?? 0,
         ZoneDoneCnt: st?.done ?? 0,
         ZoneDone: total > 0 && (st?.done ?? 0) === total ? 1 : 0,
       };
     });
+  }
+
+  /**
+   * 구역의 공정 상태를 **기종 단수로 잘라** 지시별로 집계한다.
+   *
+   * 템플릿은 기종을 가리지 않고 6단을 전개하므로, 자르지 않으면 4단짜리 호기의
+   * 진행률 분모가 항상 2 만큼 크다 — 다 끝내도 100% 가 되지 않는다.
+   * 검사 공정(7 이상)은 단이 아니므로 그대로 센다.
+   */
+  private static zoneStat(
+    procs: ZoneProcState[],
+  ): Map<number, { total: number; withWork: number; done: number }> {
+    const out = new Map<number, { total: number; withWork: number; done: number }>();
+    for (const p of procs) {
+      const steps = boomStepsOf(p.ModelSeq);
+      if (!isProcVisibleForModel(p.ProcTypeProcNo, steps)) continue;
+      const cur = out.get(p.VirtOrderSeq) ?? { total: 0, withWork: 0, done: 0 };
+      cur.total += 1;
+      if (p.HasWork) cur.withWork += 1;
+      if (p.EndYN === '1') cur.done += 1;
+      out.set(p.VirtOrderSeq, cur);
+    }
+    return out;
+  }
+
+  /**
+   * 기종별 **단수 마스터** — 관리 화면용(읽기 전용).
+   *
+   * 채택값과 그 근거(관측 최대 단·실적 행수)를 함께 돌려준다. 근거가 얇은 기종은
+   * 채택하지 않고 기본값으로 두므로, 화면이 그 사실을 그대로 보여 현업이 확정하게 한다.
+   */
+  async fetchModelSteps(): Promise<Row[]> {
+    const ev = await this.outsrcRepo.fetchModelStepEvidence();
+    return ev.map((e) => ({
+      ...e,
+      Steps: boomStepsOf(e.ModelSeq),
+      IsAdopted: MODEL_BOOM_STEPS[e.ModelSeq] === undefined ? 0 : 1,
+      DefaultSteps: BOOM_STEP_DEFAULT,
+    })) as unknown as Row[];
   }
 
   /**
@@ -145,7 +192,11 @@ export class OutsrcService {
    * 업체는 남의 구역 **진행 상태**를 볼 수 있지만 그 구역에 쓰지는 못한다(쓰기 경로 미적용).
    */
   async fetchStatus(status?: number): Promise<StatusRow[]> {
-    return this.outsrcRepo.fetchStatusRows(status);
+    const rows = await this.outsrcRepo.fetchStatusRows(status);
+    // 그 기종에 없는 단은 아예 내보내지 않는다 — 화면이 걸러야 할 일이 아니다.
+    return rows.filter((r) =>
+      isProcVisibleForModel(r.ProcTypeProcNo, boomStepsOf(r.ModelSeq)),
+    );
   }
 
   /**
@@ -297,9 +348,9 @@ export class OutsrcService {
         '완료여부를 바꿀 수 없습니다 — 이 구역에 저장된 실적이 없습니다.',
       );
     }
-    const stat = (await this.outsrcRepo.fetchZoneDone(ctx.procLocSeq)).get(
-      dto.virtOrderSeq,
-    );
+    const stat = OutsrcService.zoneStat(
+      await this.outsrcRepo.fetchZoneProcs(ctx.procLocSeq),
+    ).get(dto.virtOrderSeq);
     const total = stat?.total ?? 0;
     return {
       done: total > 0 && (stat?.done ?? 0) === total,

@@ -7,7 +7,13 @@
 //
 // ★ 구역·업체·사업부·작업자·사용자·시각을 **보내지 않는다.** 서버가 세션과 상수에서 정하며,
 //   보내면 400 이다(백엔드 컨트롤러가 forbidNonWhitelisted).
-import type { VirtOrderRow, VirtProcRow, VirtWorkerRow, StatusRow } from './types';
+import type {
+  VirtOrderRow,
+  VirtProcRow,
+  VirtWorkerRow,
+  StatusRow,
+  ModelStepRow,
+} from './types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3003';
 const OUTSRC_BASE = '/api/outsrc';
@@ -102,6 +108,9 @@ export function outsrcApiFor(slug: string) {
         ...p,
         slug,
       }),
+
+    /** 기종별 단수 마스터 (읽기 전용 · 근거 포함) */
+    modelSteps: () => getJson<ModelStepRow[]>('/model-steps', { slug }),
 
     /**
      * 구역 단위 완료 — 「이 호기의 제관공정이 끝났다」.

@@ -33,6 +33,22 @@ export interface VirtOrderRow {
   ZoneDoneCnt?: number;
   /** 그 구역이 전부 끝났는가(1/0) — 좌측 표의 완료 체크 */
   ZoneDone?: number;
+  /** 그 기종의 붐 단수 — 화면에 보이는 단은 여기까지다 */
+  BoomSteps?: number;
+}
+
+/** 기종별 단수 마스터 한 줄 — 채택값과 그 근거 */
+export interface ModelStepRow {
+  ModelSeq: number;
+  ModelName: string;
+  Steps: number;
+  /** 실적에서 관측된 최대 단(검사 제외). 0 이면 관측 없음 */
+  ObservedMaxStep: number;
+  WorkRows: number;
+  Orders: number;
+  /** 관측을 채택했는가(0 이면 기본값을 쓰는 중 = 현업 확정 대상) */
+  IsAdopted: number;
+  DefaultSteps: number;
 }
 
 export interface VirtProcRow {
@@ -96,6 +112,7 @@ export const WORK_STATUS_LABEL: Record<number, string> = {
 export interface StatusRow {
   VirtOrderSeq: number;
   VirtOrderNo: string;
+  ModelSeq: number;
   ModelName: string;
   SerialNo: string | null;
   ProcLocSeq: number;
@@ -103,6 +120,8 @@ export interface StatusRow {
   ProcName: string;
   ProcTypeSeq: number;
   TemplatProcNo: string;
+  /** 구역 안 순번 — 1~6 이 곧 **단**, 그보다 크면 검사 공정이다 */
+  ProcTypeProcNo: number;
   WorkStatus: number | null;
   WorkingSTDate: string | null;
   WorkingENDDate: string | null;

@@ -46,17 +46,24 @@ const ZONE_LABEL: Record<number, string> = Object.fromEntries(
 
 const TD_C = `h-9 ${TD_BASE} text-center text-[13px]`;
 
-/** 단 없는 공정(비파괴 등)을 모으는 자리 — 정렬에서 맨 뒤로 간다 */
+/** 단이 아닌 공정(비파괴 등)을 모으는 자리 — 표의 맨 아래 「검사」 행이다 */
 const NO_STEP = 9999;
 
+/** 단 번호의 상한. 이보다 큰 순번은 단이 아니라 검사 공정이다 */
+const MAX_STEP = 6;
+
 /**
- * 공정명에서 단(段) 번호를 뽑는다 — 붐제관 공정은 `CP_붐제관_4단 …` 형태다.
- * 번호가 없는 공정(비파괴 등)은 NO_STEP 으로 모아 「검사」 행에 둔다.
+ * 그 공정이 몇 단인가 — `ProcTypeProcNo` 가 곧 단이다.
+ *
+ * 예전에는 공정명에서 `(\d+)단` 을 정규식으로 뽑았다. 이름 표기가 바뀌면 조용히
+ * 「검사」 행으로 굴러떨어지므로 계획행의 순번을 쓴다.
+ * 기종에 없는 단은 서버가 이미 걸러 보내지 않는다.
  */
-function stepNo(procName: string): number {
-  const m = /(\d+)\s*단/.exec(procName ?? "");
-  return m ? Number(m[1]) : NO_STEP;
+function stepNo(procNo: number | null | undefined): number {
+  if (procNo === null || procNo === undefined) return NO_STEP;
+  return procNo > MAX_STEP ? NO_STEP : procNo;
 }
+
 
 type CellState = { status: number | null; endYn: string | null };
 
@@ -142,7 +149,7 @@ export default function OutsrcStatusClient({
           serial: r.SerialNo,
           steps: new Map<number, Map<number, CellState>>(),
         };
-      const step = stepNo(r.ProcName);
+      const step = stepNo(r.ProcTypeProcNo);
       const zones = o.steps.get(step) ?? new Map<number, CellState>();
       zones.set(r.ProcLocSeq, { status: r.WorkStatus, endYn: r.EndYN });
       o.steps.set(step, zones);
@@ -173,8 +180,14 @@ export default function OutsrcStatusClient({
             읽기 전용 · 한 행 = 한 단(段) · 「완료」는 구역 완료 체크가 선 상태
           </span>
           <Link
-            href={`/pop/outsourcing/${profile.slug}`}
+            href={`/pop/outsourcing/${profile.slug}/steps`}
             className={`${BTN_BASE} ${TYPE.T4} ml-auto h-9 px-3`}
+          >
+            기종별 단수
+          </Link>
+          <Link
+            href={`/pop/outsourcing/${profile.slug}`}
+            className={`${BTN_BASE} ${TYPE.T4} h-9 px-3`}
           >
             실적 입력으로
           </Link>

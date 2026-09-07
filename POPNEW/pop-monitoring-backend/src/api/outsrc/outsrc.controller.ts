@@ -98,6 +98,19 @@ export class OutsrcController {
   }
 
   /**
+   * 기종별 **단수 마스터** — 읽기 전용.
+   *
+   * 템플릿은 기종을 가리지 않고 6단을 전개하므로, 「그 기종이 실제로 몇 단인가」를
+   * 이 표가 정한다. 채택값과 근거를 함께 돌려주어 현업이 확정할 수 있게 한다.
+   */
+  @Get('/model-steps')
+  @AllowOutsrc()
+  @ApiOperation({ summary: '기종별 붐 단수 마스터 (읽기 전용 · 근거 포함)' })
+  fetchModelSteps(@OutsrcCtx() _ctx: OutsrcContext) {
+    return this.service.fetchModelSteps();
+  }
+
+  /**
    * 붐제관 7구역 진행현황 — 읽기 전용.
    * 구역 목록은 서버 상수(OUTSRC_STATUS_ZONES)이며 요청에서 받지 않는다.
    */

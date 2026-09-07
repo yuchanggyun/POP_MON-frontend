@@ -23,6 +23,7 @@ export const OUTSRC_STATUS_ZONES = [97, 98, 99, 100, 101, 102, 103] as const;
 export interface StatusRow {
   VirtOrderSeq: number;
   VirtOrderNo: string;
+  ModelSeq: number;
   ModelName: string;
   SerialNo: string | null;
   ProcLocSeq: number;
@@ -30,11 +31,33 @@ export interface StatusRow {
   ProcName: string;
   ProcTypeSeq: number;
   TemplatProcNo: string;
+  /** 구역 안에서의 순번 — 1~6 이 곧 **단**, 그보다 크면 검사 공정이다 */
+  ProcTypeProcNo: number;
   WorkStatus: number | null;
   WorkingSTDate: string | null;
   WorkingENDDate: string | null;
   /** 완료 체크(구역 단위 완료가 세운다) — 진행상태와 별개 축이다 */
   EndYN: string | null;
+}
+
+/** 한 구역의 공정 한 줄 — 집계 전 상태 */
+export interface ZoneProcState {
+  VirtOrderSeq: number;
+  ModelSeq: number;
+  ProcTypeProcNo: number;
+  /** 실적행이 있으면 1 */
+  HasWork: number;
+  EndYN: string | null;
+}
+
+/** 기종 단수의 관측 근거 — 마스터 화면용 */
+export interface ModelStepEvidence {
+  ModelSeq: number;
+  ModelName: string;
+  /** 실적이 붙은 공정의 최대 단(검사 제외). 0 이면 관측 없음 */
+  ObservedMaxStep: number;
+  WorkRows: number;
+  Orders: number;
 }
 
 @Injectable()
@@ -53,9 +76,9 @@ export class OutsrcRepository {
     const zones = OUTSRC_STATUS_ZONES.join(',');
     const r = await req.query(`
       SELECT O.VirtOrderSeq, O.VirtOrderNo,
-             ISNULL(M.MinorName, '') AS ModelName, O.SerialNo,
+             O.ModelSeq, ISNULL(M.MinorName, '') AS ModelName, O.SerialNo,
              P.ProcLocSeq, P.ProcSeq, ISNULL(BP.ProcName, '') AS ProcName,
-             P.ProcTypeSeq, P.TemplatProcNo,
+             P.ProcTypeSeq, P.TemplatProcNo, P.ProcTypeProcNo,
              W.WorkStatus, W.WorkingSTDate, W.WorkingENDDate, W.EndYN
       FROM EVDM_TPDPOPVirtPlanProc P
       JOIN EVDM_TPDPOPVirtWorkOrder O
@@ -150,26 +173,22 @@ export class OutsrcRepository {
   }
 
   /**
-   * 지시별 **그 구역의 완료 현황** — 좌측 표의 「제관 완료」 체크에 쓴다.
+   * 지시별 **그 구역의 공정 상태** — 좌측 표의 진행률·완료 체크의 재료다.
    *
-   * 완료 판정은 **그 구역의 공정 전부**를 본다:
-   *   · `total`   그 구역에 전개된 공정 수(1~6단 + 검사)
-   *   · `withWork` 실적행이 생긴 공정 수
-   *   · `done`    `EndYN='1'` 인 공정 수
-   * 체크 표시는 `total > 0 && done === total` 일 때만 — 실적이 아직 없는 공정이
-   * 하나라도 있으면 그 구역은 끝난 것이 아니다.
+   * 집계하지 않고 공정 한 줄씩 돌려준다. 기종마다 단수가 달라(4단짜리 호기에도 템플릿은
+   * 6단을 전개한다) **어디까지가 그 호기의 단인지는 기종을 알아야 정해지기 때문**이다.
+   * 그 판정은 {@link boomStepsOf} 를 아는 서비스가 한다.
    */
-  async fetchZoneDone(
-    procLocSeq: number,
-  ): Promise<Map<number, { total: number; withWork: number; done: number }>> {
+  async fetchZoneProcs(procLocSeq: number): Promise<ZoneProcState[]> {
     const req = this.mssql.request();
     req.input('ProcLocSeq', sql.Int, procLocSeq);
     const r = await req.query(`
-      SELECT P.VirtOrderSeq,
-             COUNT(*) AS Total,
-             SUM(CASE WHEN W.VirtWorkSeq IS NULL THEN 0 ELSE 1 END) AS WithWork,
-             SUM(CASE WHEN W.EndYN = '1' THEN 1 ELSE 0 END) AS DoneCnt
+      SELECT P.VirtOrderSeq, O.ModelSeq, P.ProcTypeProcNo,
+             CASE WHEN W.VirtWorkSeq IS NULL THEN 0 ELSE 1 END AS HasWork,
+             W.EndYN
       FROM EVDM_TPDPOPVirtPlanProc P
+      JOIN EVDM_TPDPOPVirtWorkOrder O
+        ON O.CompanySeq = P.CompanySeq AND O.VirtOrderSeq = P.VirtOrderSeq
       OUTER APPLY (
         SELECT TOP 1 X.VirtWorkSeq, X.EndYN
         FROM EVDM_TPDPOPVirtDailyWork X
@@ -178,17 +197,54 @@ export class OutsrcRepository {
         ORDER BY X.VirtWorkSeq DESC
       ) AS W
       WHERE P.CompanySeq = 1 AND P.ProcLocSeq = @ProcLocSeq
-      GROUP BY P.VirtOrderSeq
     `);
-    const out = new Map<number, { total: number; withWork: number; done: number }>();
-    for (const row of (r.recordset ?? []) as Record<string, number>[]) {
-      out.set(Number(row.VirtOrderSeq), {
-        total: Number(row.Total ?? 0),
-        withWork: Number(row.WithWork ?? 0),
-        done: Number(row.DoneCnt ?? 0),
-      });
-    }
-    return out;
+    return (r.recordset ?? []).map((row: Record<string, unknown>) => ({
+      VirtOrderSeq: Number(row.VirtOrderSeq),
+      ModelSeq: Number(row.ModelSeq),
+      ProcTypeProcNo: Number(row.ProcTypeProcNo),
+      HasWork: Number(row.HasWork),
+      EndYN: (row.EndYN as string | null) ?? null,
+    }));
+  }
+
+  /**
+   * 기종별 단수의 **근거** — 마스터 화면이 「왜 이 값인가」를 보여 주기 위한 관측치.
+   *
+   * 실적이 붙은 공정의 `ProcTypeProcNo` 최댓값(단만, 검사 제외)과 실적 행수다.
+   * 행수가 적으면 관측이 실제보다 작을 수 있다 — 그 판단은 화면이 한다.
+   */
+  async fetchModelStepEvidence(): Promise<ModelStepEvidence[]> {
+    const r = await this.mssql.request().query(`
+      SELECT M.MinorSeq AS ModelSeq, ISNULL(M.MinorName,'') AS ModelName,
+             ISNULL(E.MaxStep, 0) AS ObservedMaxStep,
+             ISNULL(E.WorkRows, 0) AS WorkRows,
+             ISNULL(E.Orders, 0)   AS Orders
+      FROM (SELECT DISTINCT O.ModelSeq FROM EVDM_TPDPOPVirtWorkOrder O
+             WHERE O.CompanySeq = 1) D
+      JOIN _TDAUMinor M ON M.CompanySeq = 1 AND M.MinorSeq = D.ModelSeq
+      LEFT JOIN (
+        SELECT O.ModelSeq,
+               MAX(CASE WHEN P.ProcTypeProcNo <= 6 THEN P.ProcTypeProcNo END) AS MaxStep,
+               COUNT(*) AS WorkRows,
+               COUNT(DISTINCT O.VirtOrderSeq) AS Orders
+        FROM EVDM_TPDPOPVirtWorkOrder O
+        JOIN EVDM_TPDPOPVirtDailyWork W
+          ON W.CompanySeq = O.CompanySeq AND W.VirtOrderSeq = O.VirtOrderSeq
+        JOIN EVDM_TPDPOPVirtPlanProc P
+          ON P.CompanySeq = W.CompanySeq AND P.VirtOrderSeq = W.VirtOrderSeq
+         AND P.ProcTypeSeq = W.ProcTypeSeq AND P.ProcSeq = W.ProcSeq
+        WHERE O.CompanySeq = 1
+        GROUP BY O.ModelSeq
+      ) E ON E.ModelSeq = M.MinorSeq
+      ORDER BY M.MinorName
+    `);
+    return (r.recordset ?? []).map((row: Record<string, unknown>) => ({
+      ModelSeq: Number(row.ModelSeq),
+      ModelName: String(row.ModelName ?? ''),
+      ObservedMaxStep: Number(row.ObservedMaxStep),
+      WorkRows: Number(row.WorkRows),
+      Orders: Number(row.Orders),
+    }));
   }
 
   /**
