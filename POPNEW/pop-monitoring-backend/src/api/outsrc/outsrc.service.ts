@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PopVirtWorkEntryProcRepository } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.proc.repository';
 import { Row } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.repository';
 import { VirtWorkSaveDto } from 'src/api/at/pop-virt-work-entry/dto/request/write.dto';
@@ -33,7 +34,23 @@ export class OutsrcService {
   constructor(
     private readonly virtRepo: PopVirtWorkEntryProcRepository,
     private readonly outsrcRepo: OutsrcRepository,
+    private readonly config: ConfigService,
   ) {}
+
+  /**
+   * 쓰기 게이트 — **기본값은 차단**이다(D-6 즉시 무력화 수단).
+   *
+   * DDL 로 컬럼을 넣어도 이 게이트가 닫혀 있으면 외주는 아무것도 쓰지 못한다.
+   * 되돌리기가 필요할 때 컬럼을 드롭하는 것보다 이 값을 내리는 편이 빠르고 무손실이다.
+   * 조회는 막지 않는다 — 화면이 죽으면 현장이 원인을 알 수 없다.
+   */
+  private assertWriteEnabled(): void {
+    if (this.config.get('OUTSRC_WRITE_ENABLED') !== 'true') {
+      throw new ForbiddenException(
+        '외주 실적 쓰기가 비활성화되어 있습니다 (OUTSRC_WRITE_ENABLED).',
+      );
+    }
+  }
 
   /**
    * 가상 작업지시 목록.
@@ -98,6 +115,7 @@ export class OutsrcService {
     dto: OutsrcWorkSaveDto,
     userSeq: number,
   ): Promise<{ virtWorkSeq?: number }> {
+    this.assertWriteEnabled();
     const empSeqs =
       dto.action === 'start'
         ? [await this.prepareStart(ctx, dto)]
@@ -174,6 +192,7 @@ export class OutsrcService {
     dto: OutsrcWorkerSaveDto,
     userSeq: number,
   ): Promise<unknown> {
+    this.assertWriteEnabled();
     await this.assertWorkInZone(ctx, dto.virtWorkSeq);
     return this.virtRepo.saveWorker({
       action: 'qty',

@@ -19,6 +19,7 @@ const PROFILE = OUTSRC_PROFILES[0];
 function build(overrides: {
   virtRepo?: Partial<Record<string, jest.Mock>>;
   outsrcRepo?: Partial<Record<string, jest.Mock>>;
+  writeEnabled?: boolean;
 } = {}) {
   const virtRepo = {
     fetchVirtOrders: jest.fn().mockResolvedValue([]),
@@ -34,10 +35,18 @@ function build(overrides: {
     isProcAlreadyRunning: jest.fn().mockResolvedValue(false),
     ...overrides.outsrcRepo,
   };
+  const config = {
+    get: jest.fn((k: string) =>
+      k === 'OUTSRC_WRITE_ENABLED'
+        ? (overrides.writeEnabled ?? true) ? 'true' : 'false'
+        : undefined,
+    ),
+  };
   return {
-    svc: new OutsrcService(virtRepo as never, outsrcRepo as never),
+    svc: new OutsrcService(virtRepo as never, outsrcRepo as never, config as never),
     virtRepo,
     outsrcRepo,
+    config,
   };
 }
 
@@ -216,5 +225,42 @@ describe('OutsrcService — 작업자행 수정', () => {
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(virtRepo.saveWorker).not.toHaveBeenCalled();
+  });
+});
+
+describe('OutsrcService — 쓰기 게이트 (D-6 무력화 수단)', () => {
+  it('🔴 게이트가 닫히면 실적 쓰기는 403 — repository 에 닿지 않는다', async () => {
+    const { svc, virtRepo } = build({ writeEnabled: false });
+    await expect(svc.workSave(CTX, START, 603)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(virtRepo.saveWork).not.toHaveBeenCalled();
+  });
+
+  it('🔴 게이트가 닫히면 수량 수정도 403', async () => {
+    const { svc, virtRepo } = build({ writeEnabled: false });
+    await expect(
+      svc.workerSave(
+        CTX,
+        { action: 'qty', virtWorkSeq: 1, workSerl: 1, empSeq: 1, empSerl: 1 },
+        603,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(virtRepo.saveWorker).not.toHaveBeenCalled();
+  });
+
+  it('게이트가 닫혀도 조회는 열려 있다 — 화면이 죽으면 현장이 원인을 모른다', async () => {
+    const { svc, virtRepo } = build({ writeEnabled: false });
+    await svc.fetchVirtOrders({});
+    await svc.fetchVirtProcs(CTX, { virtOrderSeq: 1 });
+    expect(virtRepo.fetchVirtOrders).toHaveBeenCalled();
+    expect(virtRepo.fetchVirtProcs).toHaveBeenCalled();
+  });
+
+  it('게이트는 슬롯 배정보다 먼저 걸린다 — 닫힌 상태에서 슬롯을 소모하지 않는다', async () => {
+    const { svc, outsrcRepo } = build({ writeEnabled: false });
+    await expect(svc.workSave(CTX, START, 603)).rejects.toThrow();
+    expect(outsrcRepo.findOccupiedSlots).not.toHaveBeenCalled();
+    expect(outsrcRepo.isProcAlreadyRunning).not.toHaveBeenCalled();
   });
 });
