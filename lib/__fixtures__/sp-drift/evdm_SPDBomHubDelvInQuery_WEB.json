@@ -1,0 +1,39 @@
+{
+  "sp": "evdm_SPDBomHubDelvInQuery_WEB",
+  "생성": "2026-07-28 (사장 결재 ap-ms4dj1a6xcc 로 VIEW DEFINITION 부여 후)",
+  "출처": "ERP-DB-MAIN/EVDM — 운영 SP 본문에서 직접 추출(손으로 적지 않음)",
+  "용도": "웹이 복사해 온 조건절이 운영에서 바뀌었는지 감시. 본문 전체가 아니라 의존 조각만 본다.",
+  "fingerprint": "e12ef869c28b8ea6df1e1436221dbfb370c3269fe4a0e120a3ba1c13bae86697",
+  "snippets": {
+    "serial_replace_from": {
+      "count": 1,
+      "text": "SELECT @SerialNoFrom = REPLACE(@SerialNoFrom, '#', '')",
+      "pattern": "SELECT\\s+@SerialNoFrom\\s*=\\s*REPLACE\\s*\\(\\s*@SerialNoFrom\\s*,\\s*'#'\\s*,\\s*''\\s*\\)",
+      "note": "SP가 입력 From 에서 '#'을 제거한다. 웹의 판정 SQL이 그대로 재현하는 전제."
+    },
+    "serial_replace_to": {
+      "count": 1,
+      "text": "SELECT @SerialNoTo = REPLACE(@SerialNoTo, '#', '')",
+      "pattern": "SELECT\\s+@SerialNoTo\\s*=\\s*REPLACE\\s*\\(\\s*@SerialNoTo\\s*,\\s*'#'\\s*,\\s*''\\s*\\)",
+      "note": "SP가 입력 To 에서 '#'을 제거한다."
+    },
+    "serial_cond_from": {
+      "count": 1,
+      "text": "AND (@SerialNoFrom = '' OR REPLACE(A.SerialNo, '#', '') >= @SerialNoFrom)",
+      "pattern": "AND\\s*\\(\\s*@SerialNoFrom\\s*=\\s*''\\s*OR\\s*REPLACE\\s*\\(\\s*A\\.SerialNo\\s*,\\s*'#'\\s*,\\s*''\\s*\\)\\s*>=\\s*@SerialNoFrom\\s*\\)",
+      "note": "호기 하한 비교. 웹 countSerialsInRange 가 문자 단위로 복사한 조건."
+    },
+    "serial_cond_to": {
+      "count": 1,
+      "text": "AND (@SerialNoTo = '' OR REPLACE(A.SerialNo, '#', '') <= @SerialNoTo)",
+      "pattern": "AND\\s*\\(\\s*@SerialNoTo\\s*=\\s*''\\s*OR\\s*REPLACE\\s*\\(\\s*A\\.SerialNo\\s*,\\s*'#'\\s*,\\s*''\\s*\\)\\s*<=\\s*@SerialNoTo\\s*\\)",
+      "note": "호기 상한 비교. 위와 동일."
+    },
+    "base_table": {
+      "count": 1,
+      "text": "FROM Evdm_TPDSpecOrderInfo AS A",
+      "pattern": "FROM\\s+Evdm_TPDSpecOrderInfo\\s+AS\\s+A",
+      "note": "호기 조건이 걸리는 기준 테이블. 바뀌면 웹 판정이 다른 모집단을 세게 된다."
+    }
+  }
+}

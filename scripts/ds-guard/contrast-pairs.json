@@ -1,0 +1,121 @@
+{
+  "_": "KSDS 대비 검증 명세 — 설계서 §5.2① (계 165 = pass 135 · fail 3 · n/a 27)",
+  "_규칙": "축을 나열하고 곱한다. 사람이 대표 조합을 고르지 않는다(§5.2 말미). 조합군 #1~#10 은 §2.3 하위 7개 절(2.3.1~2.3.7)을 전부 덮는다.",
+  "_반박금지": "expect 'fail' 은 오타가 아니다. 통과하면 오히려 오류인 음성 케이스다(§5.2① 조합군 #4·#9).",
+
+  "axes": {
+    "surface13": [
+      "--ks-surface", "--ks-surface-2", "--erp-cell", "--ks-warn-soft", "--ks-bg",
+      "--ks-info-soft", "--ks-ci-accent-soft", "--ks-success-soft", "--ks-danger-soft",
+      "--ks-ci-soft", "--erp-zebra", "--ks-surface-3", "--erp-grid-head-bg"
+    ],
+    "ink3": ["--ks-ink", "--ks-ink-muted", "--ks-ink-faint"],
+    "border3": ["--ks-line", "--ks-line-strong", "--ks-line-control"],
+    "darkSurface5": ["--erp-titlebar", "--erp-summary", "--ks-ci-ink", "--ks-ci-hi", "--ks-ci-black"],
+    "lightFill2": ["--ks-surface", "--ks-surface-2"],
+    "darkFill4": ["--ks-ci-ink", "--ks-ci-hi", "--ks-ci-black", "--erp-titlebar"],
+    "feedback4": ["--ks-danger", "--ks-warn", "--ks-info", "--ks-success"],
+    "proc12": [
+      "--ks-proc-1", "--ks-proc-2", "--ks-proc-3", "--ks-proc-4", "--ks-proc-5", "--ks-proc-6",
+      "--ks-proc-7", "--ks-proc-8", "--ks-proc-9", "--ks-proc-10", "--ks-proc-11", "--ks-proc-12"
+    ]
+  },
+
+  "groups": [
+    {
+      "id": 1, "name": "잉크 × 표면", "sec": "2.3.2 × 2.3.1", "count": 39,
+      "kind": "cross", "fg": "ink3", "bg": "surface13",
+      "expect": "pass", "min": 4.5, "note": "실측 4.64~16.40 (E-11)"
+    },
+    {
+      "id": 2, "name": "테두리 × 표면", "sec": "2.3.3 × 2.3.1", "count": 39,
+      "kind": "cross", "fg": "border3", "bg": "surface13",
+      "expect": "pass", "min": 3.0,
+      "expectOverride": {
+        "--ks-line": { "expect": "n/a", "why": "장식 구분선 — 1.4.11 비대상(§2.3.3)" },
+        "--ks-line-strong": { "expect": "n/a", "why": "섹션 경계·비활성 — 1.4.11 비대상(§2.3.3)" }
+      },
+      "note": "line-control 13 = pass ≥3.0 (3.08~3.86, E-28) / 나머지 26 = n/a. R3-M2 로 신설된 축이다 — 지우지 마라"
+    },
+    {
+      "id": 3, "name": "--erp-* 배경 × --erp-on-*", "sec": "2.3.7", "count": 9,
+      "kind": "erpOnPairs", "expect": "pass", "min": 4.5,
+      "note": "토큰 파일에서 --erp-on-X 를 전수 찾아 --erp-X 와 짝짓는다. R2판이 titlebar 를 빠뜨려 8로 셌다(E-29) — 자동 도출이라 재발하지 않는다"
+    },
+    {
+      "id": 4, "name": "--erp-complete-fore × 배경", "sec": "2.3.7", "count": 5,
+      "kind": "explicit", "min": 4.5,
+      "pairs": [
+        { "fg": "--erp-complete-fore", "bg": "--erp-cell", "expect": "pass", "want": 7.89 },
+        { "fg": "--erp-complete-fore", "bg": "--ks-surface", "expect": "pass", "want": 8.59 },
+        { "fg": "--erp-complete-fore", "bg": "--erp-working", "expect": "pass", "want": 5.65 },
+        { "fg": "--erp-complete-fore", "bg": "--erp-not-started", "expect": "pass", "want": 5.71 },
+        { "fg": "--erp-complete-fore", "bg": "--erp-done", "expect": "fail", "want": 2.60,
+          "why": "★음성 — done 위에서는 --erp-on-done 을 쓴다(§2.3.7·§5.3). 통과로 바뀌면 누군가 값을 바꾼 것이다" }
+      ]
+    },
+    {
+      "id": 5, "name": "--erp-* 나머지 명시 조합", "sec": "2.3.7", "count": 4,
+      "kind": "explicit", "min": 4.5,
+      "pairs": [
+        { "fg": "--erp-grid-head-ink", "bg": "--erp-grid-head-bg", "expect": "pass", "want": 12.50 },
+        { "fg": "--erp-grid-head-line", "bg": "--erp-grid-head-bg", "expect": "n/a", "want": 1.68,
+          "why": "재현 계약상 동결·비텍스트 예외(§2.3.7)" },
+        { "fg": "--ks-ink", "bg": "--erp-select-zone-bg", "expect": "pass", "want": 15.16 },
+        { "fg": "--ks-ink", "bg": "--erp-select-proc-bg", "expect": "pass", "want": 14.85 }
+      ]
+    },
+    {
+      "id": 6, "name": "CI 계열", "sec": "2.3.4", "count": 7,
+      "kind": "explicit", "min": 4.5,
+      "pairs": [
+        { "fg": "--ks-ink-inverse", "bg": "--ks-ci", "expect": "pass", "min": 3.0, "want": 4.21,
+          "why": "§2.3.4 가 '텍스트 금지·비텍스트 전용'으로 판정 → 3.0 기준으로 건다" },
+        { "fg": "--ks-ink-inverse", "bg": "--ks-ci-ink", "expect": "pass", "want": 7.12 },
+        { "fg": "--ks-ink-inverse", "bg": "--ks-ci-hi", "expect": "pass", "want": 10.22 },
+        { "fg": "--ks-ink-inverse", "bg": "--ks-ci-accent", "expect": "pass", "want": 5.54 },
+        { "fg": "--ks-ci-ink", "bg": "--ks-ci-soft", "expect": "pass", "want": 6.21 },
+        { "fg": "--ks-ci-accent", "bg": "--ks-ci-accent-soft", "expect": "pass", "want": 4.90 },
+        { "fg": "--ks-ink-inverse", "bg": "--ks-ci-black", "expect": "pass", "want": 18.50 }
+      ]
+    },
+    {
+      "id": 7, "name": "피드백", "sec": "2.3.5", "count": 8,
+      "kind": "selfSoft", "fg": "feedback4", "on": ["--ks-surface", "@soft"],
+      "expect": "pass", "min": 4.5, "note": "@soft = 자기 이름 + '-soft'. 실측 4.73~6.54"
+    },
+    {
+      "id": 8, "name": "공정 팔레트", "sec": "2.3.6", "count": 24,
+      "kind": "selfSoft", "fg": "proc12", "on": ["--ks-surface", "@tint"],
+      "expect": "pass", "min": 4.5, "note": "@tint = 자기 이름 + '-tint'. 실측 4.52~5.47"
+    },
+    {
+      "id": 9, "name": "포커스 2중선 — 3경계 전개", "sec": "2.6 · 4.3", "count": 27,
+      "kind": "focus", "min": 3.0,
+      "sub": [
+        { "id": "F-2a", "what": "외곽↔표면 · 기본 링", "fg": "--ks-ink", "bg": "surface13", "expect": "pass", "count": 13 },
+        { "id": "F-2b", "what": "외곽↔표면 · 역전 링", "fg": "--ks-ink-inverse", "bg": "darkSurface5", "expect": "pass", "count": 5 },
+        { "id": "F-2c", "what": "내곽↔채움 · 기본 링", "fg": "--ks-ink-inverse", "bg": "darkFill4", "expect": "pass", "count": 4 },
+        { "id": "F-2d", "what": "내곽↔채움 · 역전 링", "fg": "--ks-ink", "bg": "lightFill2", "expect": "pass", "count": 2 },
+        { "id": "F-1", "what": "내곽↔외곽", "fg": "--ks-ink", "bg": "--ks-ink-inverse", "expect": "pass", "count": 1 }
+      ],
+      "negatives": [
+        { "id": "N1", "fg": "--ks-ink", "bg": "--erp-titlebar", "expect": "fail", "want": 1.80,
+          "why": "★음성 — 어두운 표면에 onDark 를 안 붙인 상태(§4.3 원형 2). 통과로 바뀌면 링 구성이 바뀐 것이다" },
+        { "id": "N2", "fg": "--ks-ink-inverse", "bg": "--ks-bg", "expect": "fail", "want": 1.12,
+          "why": "★음성 — 역전을 밝은 표면에 건 상태(§4.3 원형 3′). 역전 트리거는 채움이 아니라 표면이다" }
+      ]
+    },
+    {
+      "id": 10, "name": "선택 인셋 바", "sec": "2.3.7", "count": 3,
+      "kind": "explicit", "min": 3.0,
+      "pairs": [
+        { "fg": "--erp-select-bar", "bg": "--erp-select-zone-bg", "expect": "pass", "want": 7.83 },
+        { "fg": "--erp-select-bar", "bg": "--erp-select-proc-bg", "expect": "pass", "want": 7.67 },
+        { "fg": "--erp-select-bar", "bg": "--ks-surface", "expect": "pass", "want": 8.47 }
+      ]
+    }
+  ],
+
+  "totals": { "count": 165, "pass": 135, "fail": 3, "na": 27 }
+}
