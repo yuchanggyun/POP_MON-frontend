@@ -224,16 +224,25 @@
 
 .flowMetrics {
     display: flex;
+    /* [2026-09-07] 지표가 카드 폭을 넘으면 줄바꿈한다.
+       화면 생성(0e39cd8) 이후 index.js 가 지표를 계속 추가했는데(금액 2종·창고실물 배지·
+       실증/기록만 분리) 이 규칙은 그대로여서, 밴드가 1905px 안에 2152px 를 넣으려다
+       지표가 23~37px 로 짜부라졌다. 한글 라벨은 단어 경계가 없어 글자 단위로 쪼개진다. */
+    flex-wrap: wrap;
     gap: 1.5rem;
+    row-gap: 0.75rem;
 }
 
 .flowMetric {
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
+    /* 지표 하나는 통째로 유지 — 이게 없으면 flex 축소가 min-content(한 글자)까지 밀어붙인다 */
+    min-width: max-content;
 }
 
 .flowMetricLabel {
+    white-space: nowrap;
     font-size: 0.72rem;
     font-weight: 600;
     color: var(--ks-ink-muted);
