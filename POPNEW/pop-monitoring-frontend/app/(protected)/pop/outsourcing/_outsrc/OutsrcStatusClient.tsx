@@ -196,7 +196,7 @@ export default function OutsrcStatusClient({
         ) : (
           <table className="w-full table-fixed border-collapse whitespace-nowrap">
             <colgroup>
-              <col style={{ width: 210 }} />
+              <col style={{ width: 250 }} />
               <col style={{ width: 62 }} />
               {ZONE_COLUMNS.map((z) => (
                 <col key={z} style={{ width: 92 }} />
@@ -226,13 +226,14 @@ export default function OutsrcStatusClient({
                 b.steps.map((s, i) => (
                   <tr key={`${b.seq}-${s.step}`}>
                     {i === 0 ? (
-                      // 호기는 블록당 한 번만 — 크게 보여 식별성을 높인다
+                      // 호기·기종은 블록당 한 번만 — 현장 식별자이므로 크게 둔다
+                      // (호기 22px · 기종 17px). 지시번호는 표시하지 않는다.
                       <td
                         rowSpan={b.steps.length}
                         className={`${TD_BASE} border-r px-3 text-left align-middle`}
                       >
-                        <div className={TYPE.T5}>{b.serial ?? "호기 미지정"}</div>
-                        <div className="text-[12px] font-bold" style={{ color: EMPTY_TEXT }}>
+                        <div className={TYPE.T6}>{b.serial ?? "호기 미지정"}</div>
+                        <div className={TYPE.T5} style={{ color: "#3a4553" }}>
                           {b.model}
                         </div>
                       </td>
