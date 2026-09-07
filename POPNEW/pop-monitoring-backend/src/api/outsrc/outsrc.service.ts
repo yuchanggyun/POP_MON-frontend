@@ -9,7 +9,7 @@ import { Row } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.reposito
 import { VirtWorkSaveDto } from 'src/api/at/pop-virt-work-entry/dto/request/write.dto';
 import type { VendorContext } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.proc.repository';
 import { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
-import { OutsrcRepository } from './outsrc.repository';
+import { OutsrcRepository, OUTSRC_STATUS_ZONES } from './outsrc.repository';
 import type { StatusRow } from './outsrc.repository';
 import { resolveOutsrcProfile, slotEmpSeqs } from './outsrc.profiles';
 import {
@@ -29,7 +29,10 @@ const CP_FACT_UNIT = 2;
  * 외주 전용 조회 서비스.
  *
  * 기존 `pop-virt-work-entry` 의 repository 함수를 **재사용**하고, 그 위에
- * 세션 구역(`outsrc.procLocSeq`) 필터를 서버에서 덧씌운다. 기존 파일은 수정하지 않는다.
+ * 구역 필터를 서버에서 덧씌운다. 기존 파일은 수정하지 않는다.
+ *
+ * 구역 범위는 `OUTSRC_ZONE_SCOPE` 로 정한다 — `all` 일 때만 붐제관 7구역 전체, 그 외(기본)는 자기 구역.
+ * 어느 쪽이든 **7구역 밖은 차단**되고 **업체 귀속은 기록**된다.
  */
 @Injectable()
 export class OutsrcService {
@@ -46,6 +49,27 @@ export class OutsrcService {
    * 되돌리기가 필요할 때 컬럼을 드롭하는 것보다 이 값을 내리는 편이 빠르고 무손실이다.
    * 조회는 막지 않는다 — 화면이 죽으면 현장이 원인을 알 수 없다.
    */
+  /**
+   * 구역 범위 — `'own'`(자기 구역 1개) 또는 `'all'`(붐제관 7구역 전체).
+   *
+   * 초기 운영에서는 어느 업체가 어느 구역을 맡을지 확정하기 어려워 서버 env 에 **`all` 을 넣어 연다**
+   * (사용자 지시 2026-09-07). 구역 배정이 굳으면 그 줄을 지우기만 하면 `own` 으로 돌아온다.
+   *
+   * ★ `all` 이어도 **붐제관 7구역 밖은 여전히 차단**된다 — 전면 개방이 아니다.
+   * ★ `all` 이어도 **업체 귀속(`VendorKey`)은 그대로 기록된다** — 사전 차단이 사라질 뿐
+   *   「누가 입력했는지」는 남는다.
+   */
+  private zoneScope(): 'own' | 'all' {
+    // ★ 기본값은 좁은 쪽(own)이다 — env 를 잃거나 오타가 나면 **넓어지지 않고 좁아진다**.
+    //   개방은 서버 env 에 명시적으로 `all` 을 적었을 때만 일어난다.
+    return this.config.get('OUTSRC_ZONE_SCOPE') === 'all' ? 'all' : 'own';
+  }
+
+  /** 이 세션이 접근 가능한 구역 집합 */
+  private allowedZones(ctx: OutsrcContext): readonly number[] {
+    return this.zoneScope() === 'own' ? [ctx.procLocSeq] : OUTSRC_STATUS_ZONES;
+  }
+
   private assertWriteEnabled(): void {
     if (this.config.get('OUTSRC_WRITE_ENABLED') !== 'true') {
       throw new ForbiddenException(
@@ -77,8 +101,9 @@ export class OutsrcService {
     ctx: OutsrcContext,
     q: OutsrcVirtProcsQueryDto,
   ): Promise<Row[]> {
+    const zones = this.allowedZones(ctx);
     const rows = await this.virtRepo.fetchVirtProcs(q);
-    return rows.filter((r) => Number(r.ProcLocSeq) === ctx.procLocSeq);
+    return rows.filter((r) => zones.includes(Number(r.ProcLocSeq)));
   }
 
   /**
@@ -103,10 +128,13 @@ export class OutsrcService {
     return this.outsrcRepo.fetchStatusRows(status);
   }
 
-  /** 실적행이 세션 구역에 속하는지 확인한다. 아니면 403. */
+  /**
+   * 실적행이 접근 가능한 구역에 속하는지 확인한다. 아니면 403.
+   * 구역을 판정할 수 없는 행(마스터 없음)도 거부한다 — 「모르면 막는다」.
+   */
   async assertWorkInZone(ctx: OutsrcContext, virtWorkSeq: number): Promise<void> {
     const loc = await this.outsrcRepo.findWorkProcLocSeq(virtWorkSeq);
-    if (loc === null || loc !== ctx.procLocSeq) {
+    if (loc === null || !this.allowedZones(ctx).includes(loc)) {
       throw new ForbiddenException('이 작업구역의 실적이 아닙니다.');
     }
   }
@@ -171,6 +199,16 @@ export class OutsrcService {
     }
     const profile = resolveOutsrcProfile(ctx.slug);
     if (!profile) throw new ForbiddenException('알 수 없는 외주 페이지입니다.');
+
+    // 시작하려는 공정이 접근 가능한 구역인지 — 조회가 넓어졌으므로 쓰기도 같은 축으로 막는다
+    const procLoc = await this.outsrcRepo.findPlanProcLoc(
+      dto.virtOrderSeq,
+      dto.procTypeSeq,
+      dto.procSeq,
+    );
+    if (procLoc === null || !this.allowedZones(ctx).includes(procLoc)) {
+      throw new ForbiddenException('이 작업구역의 공정이 아닙니다.');
+    }
 
     if (
       await this.outsrcRepo.isProcAlreadyRunning(

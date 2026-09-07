@@ -3,16 +3,20 @@ import * as sql from 'mssql';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
 
 /**
- * 외주 전용 조회 — 세션 구역 소속 판정.
+ * 외주 전용 조회 — 구역 판정과 슬롯 점유.
  *
  * 기존 `pop-virt-work-entry` repository 는 **건드리지 않는다**(설계 §6.1 허용 diff ①:
  * 외주 전용 함수 추가만 허용). 여기 있는 것은 전부 신규 읽기 쿼리다.
  */
+
 /**
- * 진행현황 전용 구역 집합 — 붐제관 7구역.
+ * CP 붐제관 작업구역 집합 — **이 설계의 바깥 경계**다.
  *
- * ★ 요청에서 받지 않는다. 현황 페이지는 「자기 구역 1개」 원칙의 **명시적 예외**이며,
- *   읽기 전용이다. 쓰기 경로에는 절대 적용하지 않는다.
+ * ★ 요청에서 받지 않는다(서버 상수). 구역 범위 모드(`OUTSRC_ZONE_SCOPE`)가 `own` 이든
+ *   그 외이든, **이 7개 밖은 조회도 쓰기도 되지 않는다.**
+ *
+ * ✏ 이름이 `STATUS` 로 시작하지만 현황 전용이 아니다 — 초기 운영에서 구역 범위를
+ *   전 구역으로 열면서(2026-09-07) 조회·쓰기 판정에도 같은 집합을 쓴다.
  */
 export const OUTSRC_STATUS_ZONES = [97, 98, 99, 100, 101, 102, 103] as const;
 
@@ -91,6 +95,29 @@ export class OutsrcRepository {
        AND P.ProcTypeSeq = W.ProcTypeSeq
        AND P.ProcSeq = W.ProcSeq
       WHERE W.CompanySeq = 1 AND W.VirtWorkSeq = @VirtWorkSeq
+    `);
+    const row = r.recordset?.[0] as { ProcLocSeq?: number } | undefined;
+    return row?.ProcLocSeq ?? null;
+  }
+
+  /**
+   * 지시의 이 공정이 속한 작업구역. 없으면 null.
+   * `start` 는 아직 실적행이 없으므로 전개행(`VirtPlanProc`)에서 구역을 읽는다.
+   */
+  async findPlanProcLoc(
+    virtOrderSeq: number,
+    procTypeSeq: number,
+    procSeq: number,
+  ): Promise<number | null> {
+    const req = this.mssql.request();
+    req.input('VirtOrderSeq', sql.Int, virtOrderSeq);
+    req.input('ProcTypeSeq', sql.Int, procTypeSeq);
+    req.input('ProcSeq', sql.Int, procSeq);
+    const r = await req.query(`
+      SELECT TOP 1 ProcLocSeq
+      FROM EVDM_TPDPOPVirtPlanProc
+      WHERE CompanySeq = 1 AND VirtOrderSeq = @VirtOrderSeq
+        AND ProcTypeSeq = @ProcTypeSeq AND ProcSeq = @ProcSeq
     `);
     const row = r.recordset?.[0] as { ProcLocSeq?: number } | undefined;
     return row?.ProcLocSeq ?? null;

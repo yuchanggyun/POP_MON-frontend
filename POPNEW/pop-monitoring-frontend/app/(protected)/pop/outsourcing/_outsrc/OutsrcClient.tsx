@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { OutsrcPageProfile } from '@/lib/auth/outsrcProfiles';
+import { OUTSRC_PAGES } from '@/lib/auth/outsrcProfiles';
 import { outsrcApi } from './outsrcApi';
 import { WORK_STATUS, WORK_STATUS_LABEL } from './types';
 import { PROC_ACTION_LABEL, needsConfirm, procAction } from './procAction';
@@ -12,7 +13,10 @@ import type { VirtOrderRow, VirtProcRow } from './types';
  * 외주 실적 입력 화면.
  *
  * 이 화면에 **없는 것**이 설계의 핵심이다:
- *   · 사업장·작업구역 선택 — 서버가 고정한다
+ *   · 사업장 선택 — 서버가 고정한다
+ *   · 작업구역 선택 — 서버가 정한다. 초기 운영에서는 **붐제관 7구역 전체**가 내려오고
+ *                    (구역 배정이 아직 어렵다는 현업 판단), 자기 구역이 아닌 행에는 배지를 단다.
+ *                    그 밖 구역은 열어도 차단된다.
  *   · 작업자 선택        — 서버가 업체 슬롯을 배정한다
  *   · 시간 입력·수정     — 서버 관측 시각이 유일한 위조 불가 축이다
  *   · 공수 표시          — 계산값이 신뢰 불가다(날짜를 참조하지 않아 여러 날 작업이 틀린다)
@@ -37,6 +41,14 @@ const S = {
     boxShadow: '0 1px 3px rgba(16,24,40,0.06)',
   },
 };
+
+/**
+ * 구역 번호 → 공정명. 초기 운영에서는 전 구역이 한 화면에 섞여 내려오므로
+ * 행마다 어느 구역인지 보여야 한다 — 없으면 남의 구역 공정을 자기 것으로 오인한다.
+ */
+const ZONE_NAME: Record<number, string> = Object.fromEntries(
+  OUTSRC_PAGES.map((p) => [p.procLocSeq, p.procName]),
+);
 
 function statusTone(status: number | null): { bg: string; fg: string; label: string } {
   if (status === WORK_STATUS.RUNNING) return { bg: '#e8f3ff', fg: '#0b4d92', label: '작업중' };
@@ -157,6 +169,19 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
               {profile.procName}
             </h1>
           </div>
+          <span
+            style={{
+              padding: '6px 10px',
+              borderRadius: 4,
+              background: '#f4f6f8',
+              color: '#5a6472',
+              fontSize: 12,
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            붐제관 전 구역 표시
+          </span>
           <Link
             href={`/pop/outsourcing/${profile.slug}/status`}
             style={{
@@ -254,7 +279,7 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
             </p>
           ) : procs.length === 0 ? (
             <p style={{ padding: '28px 18px', margin: 0, color: '#8a94a2', fontSize: 15 }}>
-              이 지시에 우리 구역 공정이 없습니다.
+              이 지시에 표시할 공정이 없습니다.
             </p>
           ) : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
@@ -275,8 +300,32 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
                     }}
                   >
                     <div style={{ flex: 1, minWidth: 180 }}>
-                      <div style={{ fontSize: 18, fontWeight: 700, color: '#1b2430' }}>
-                        {row.ProcName}
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span style={{ fontSize: 18, fontWeight: 700, color: '#1b2430' }}>
+                          {row.ProcName}
+                        </span>
+                        {row.ProcLocSeq !== profile.procLocSeq ? (
+                          <span
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: 4,
+                              background: '#fff4e0',
+                              color: '#8a5300',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {ZONE_NAME[row.ProcLocSeq] ?? `구역 ${row.ProcLocSeq}`}
+                          </span>
+                        ) : null}
                       </div>
                       {row.WorkingSTDate ? (
                         <div style={{ fontSize: 13, color: '#7b8593', marginTop: 3 }}>

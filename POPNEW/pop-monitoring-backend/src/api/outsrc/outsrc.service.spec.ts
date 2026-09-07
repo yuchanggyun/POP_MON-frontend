@@ -20,6 +20,7 @@ function build(overrides: {
   virtRepo?: Partial<Record<string, jest.Mock>>;
   outsrcRepo?: Partial<Record<string, jest.Mock>>;
   writeEnabled?: boolean;
+  zoneScope?: 'own' | 'all';
 } = {}) {
   const virtRepo = {
     fetchVirtOrders: jest.fn().mockResolvedValue([]),
@@ -31,6 +32,7 @@ function build(overrides: {
   };
   const outsrcRepo = {
     findWorkProcLocSeq: jest.fn().mockResolvedValue(97),
+    findPlanProcLoc: jest.fn().mockResolvedValue(97),
     findOccupiedSlots: jest.fn().mockResolvedValue(new Set<number>()),
     isProcAlreadyRunning: jest.fn().mockResolvedValue(false),
     ...overrides.outsrcRepo,
@@ -39,7 +41,9 @@ function build(overrides: {
     get: jest.fn((k: string) =>
       k === 'OUTSRC_WRITE_ENABLED'
         ? (overrides.writeEnabled ?? true) ? 'true' : 'false'
-        : undefined,
+        : k === 'OUTSRC_ZONE_SCOPE'
+          ? (overrides.zoneScope ?? 'all')
+          : undefined,
     ),
   };
   return {
@@ -68,10 +72,11 @@ describe('OutsrcService — 조회 필터', () => {
 
   it('공정 전개행은 세션 구역만 남긴다 — 사내 조립 구역이 섞이지 않는다', async () => {
     const { svc } = build({
+      zoneScope: 'own',
       virtRepo: {
         fetchVirtProcs: jest.fn().mockResolvedValue([
           { ProcLocSeq: 97, ProcSeq: 1 },
-          { ProcLocSeq: 98, ProcSeq: 2 },
+          { ProcLocSeq: 98, ProcSeq: 2 }, // 같은 업체의 다른 구역 — own 에서는 빠진다
           { ProcLocSeq: 55, ProcSeq: 3 }, // 사내 조립 — TS75 에 2행 섞여 있다
           { ProcLocSeq: 97, ProcSeq: 4 },
         ]),
@@ -82,8 +87,9 @@ describe('OutsrcService — 조회 필터', () => {
     expect(rows.map((r) => r.ProcSeq)).toEqual([1, 4]);
   });
 
-  it('타 구역 실적행의 작업자 조회는 403', async () => {
+  it('own 모드: 타 구역 실적행의 작업자 조회는 403', async () => {
     const { svc } = build({
+      zoneScope: 'own',
       outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(103) },
     });
     await expect(
@@ -173,8 +179,9 @@ describe('OutsrcService — start 외 동작', () => {
     },
   );
 
-  it('🔴 타 구역 실적 삭제는 403 — 물리 삭제라 대조가 빠지면 남의 실적이 지워진다', async () => {
+  it('own 모드: 타 구역 실적 삭제는 403 — 물리 삭제라 대조가 빠지면 남의 실적이 지워진다', async () => {
     const { svc, virtRepo } = build({
+      zoneScope: 'own',
       outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(103) },
     });
     await expect(
@@ -213,8 +220,9 @@ describe('OutsrcService — 작업자행 수정', () => {
     expect(payload).not.toHaveProperty('workingHourTo');
   });
 
-  it('타 구역 실적행의 수량 수정은 403', async () => {
+  it('own 모드: 타 구역 실적행의 수량 수정은 403', async () => {
     const { svc, virtRepo } = build({
+      zoneScope: 'own',
       outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(99) },
     });
     await expect(
@@ -318,5 +326,123 @@ describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
       const path = virtRepo.saveWork.mock.calls[0][1].entryPath as string;
       expect(path.length).toBeLessThanOrEqual(60);
     }
+  });
+});
+
+describe('OutsrcService — 구역 범위 all (초기 운영 기본값)', () => {
+  it('전개행이 붐제관 7구역 전체로 내려온다 — 사내 조립(55)은 여전히 빠진다', async () => {
+    const { svc } = build({
+      virtRepo: {
+        fetchVirtProcs: jest.fn().mockResolvedValue([
+          { ProcLocSeq: 97, ProcSeq: 1 },
+          { ProcLocSeq: 98, ProcSeq: 2 },
+          { ProcLocSeq: 103, ProcSeq: 3 },
+          { ProcLocSeq: 55, ProcSeq: 4 }, // 사내 조립 — 열어도 안 보인다
+          { ProcLocSeq: 96, ProcSeq: 5 }, // 대상 밖 구역
+        ]),
+      },
+    });
+    const rows = await svc.fetchVirtProcs(CTX, { virtOrderSeq: 10 });
+    expect(rows.map((r) => r.ProcSeq)).toEqual([1, 2, 3]);
+  });
+
+  it('타 구역 실적행도 조회·수정할 수 있다 (7구역 안)', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(103) },
+    });
+    await svc.fetchVirtWorkers(CTX, { virtWorkSeq: 1 });
+    expect(virtRepo.fetchVirtWorkers).toHaveBeenCalled();
+    await svc.workSave(CTX, { action: 'end', virtOrderSeq: 10, virtWorkSeq: 77 }, 603);
+    expect(virtRepo.saveWork).toHaveBeenCalled();
+  });
+
+  it('🔴 7구역 밖은 열어도 차단된다 — 바깥 경계는 그대로다', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(55) },
+    });
+    await expect(
+      svc.workSave(CTX, { action: 'delete', virtOrderSeq: 10, virtWorkSeq: 77 }, 603),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(virtRepo.saveWork).not.toHaveBeenCalled();
+  });
+
+  it('🔴 구역을 판정할 수 없는 실적행은 거부한다 — 모르면 막는다', async () => {
+    const { svc } = build({
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(null) },
+    });
+    await expect(
+      svc.fetchVirtWorkers(CTX, { virtWorkSeq: 999 }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('start 도 7구역 밖 공정이면 403', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: { findPlanProcLoc: jest.fn().mockResolvedValue(55) },
+    });
+    await expect(svc.workSave(CTX, START, 603)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(virtRepo.saveWork).not.toHaveBeenCalled();
+  });
+
+  it('🔴 구역이 넓어져도 업체 귀속은 자기 것으로 기록된다', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: { findPlanProcLoc: jest.fn().mockResolvedValue(103) },
+    });
+    await svc.workSave(CTX, START, 603, '10.0.0.9');
+    const [, vendorCtx] = virtRepo.saveWork.mock.calls[0];
+    // 성현테크 세션으로 103(쇼트하도) 구역 공정을 시작해도 귀속은 성현테크다
+    expect(vendorCtx).toMatchObject({ vendorKey: 'sunghyun', custSeq: 109846 });
+  });
+});
+
+describe('OutsrcService — 구역 범위 기본값 (fail-closed)', () => {
+  it('🔴 env 가 없으면 own 으로 좁혀진다 — 잃어버렸을 때 넓어지지 않는다', async () => {
+    const virtRepo = {
+      fetchVirtProcs: jest.fn().mockResolvedValue([
+        { ProcLocSeq: 97, ProcSeq: 1 },
+        { ProcLocSeq: 103, ProcSeq: 2 },
+      ]),
+    };
+    const config = { get: jest.fn(() => undefined) }; // env 전무
+    const svc = new OutsrcService(
+      virtRepo as never,
+      {} as never,
+      config as never,
+    );
+    const rows = await svc.fetchVirtProcs(CTX, { virtOrderSeq: 10 });
+    expect(rows.map((r) => r.ProcSeq)).toEqual([1]);
+  });
+
+  it('🔴 오타가 나도 넓어지지 않는다', async () => {
+    const virtRepo = {
+      fetchVirtProcs: jest.fn().mockResolvedValue([
+        { ProcLocSeq: 97, ProcSeq: 1 },
+        { ProcLocSeq: 103, ProcSeq: 2 },
+      ]),
+    };
+    for (const bad of ['ALL', 'true', 'yes', '전체', '']) {
+      const config = {
+        get: jest.fn((k: string) => (k === 'OUTSRC_ZONE_SCOPE' ? bad : undefined)),
+      };
+      const svc = new OutsrcService(virtRepo as never, {} as never, config as never);
+      const rows = await svc.fetchVirtProcs(CTX, { virtOrderSeq: 10 });
+      expect(`${bad}:${rows.length}`).toBe(`${bad}:1`);
+    }
+  });
+
+  it("정확히 'all' 일 때만 열린다", async () => {
+    const virtRepo = {
+      fetchVirtProcs: jest.fn().mockResolvedValue([
+        { ProcLocSeq: 97, ProcSeq: 1 },
+        { ProcLocSeq: 103, ProcSeq: 2 },
+      ]),
+    };
+    const config = {
+      get: jest.fn((k: string) => (k === 'OUTSRC_ZONE_SCOPE' ? 'all' : undefined)),
+    };
+    const svc = new OutsrcService(virtRepo as never, {} as never, config as never);
+    const rows = await svc.fetchVirtProcs(CTX, { virtOrderSeq: 10 });
+    expect(rows.map((r) => r.ProcSeq)).toEqual([1, 2]);
   });
 });
