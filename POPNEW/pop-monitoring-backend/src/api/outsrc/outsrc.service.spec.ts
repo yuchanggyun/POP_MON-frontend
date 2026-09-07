@@ -272,7 +272,7 @@ describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
     const [, vendorCtx] = virtRepo.saveWork.mock.calls[0];
     expect(vendorCtx).toEqual({
       vendorKey: 'sunghyun', // 세션
-      custSeq: null, // 서버 상수(B-4 확정 전)
+      custSeq: 109846, // 서버 상수(_TDACust 확정)
       vendorName: '성현테크', // 서버 상수
       entryPath: '/pop/outsourcing/sunghyun-jegwan', // 세션 slug
       entryIp: '172.18.100.55', // 서버 관측
@@ -296,11 +296,13 @@ describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
     expect(a.virtRepo.saveWork.mock.calls[0][1]).toMatchObject({
       vendorKey: 'dongyeon',
       vendorName: '동연',
+      custSeq: 27043,
       entryPath: '/pop/outsourcing/dongyeon-shot',
     });
     expect(b.virtRepo.saveWork.mock.calls[0][1]).toMatchObject({
       vendorKey: 'rebility',
       vendorName: '리빌리티',
+      custSeq: 112835,
       entryPath: '/pop/outsourcing/rebility-shot',
     });
   });

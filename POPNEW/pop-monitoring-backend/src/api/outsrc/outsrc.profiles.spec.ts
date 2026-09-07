@@ -132,4 +132,38 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
   it('vendorKey 가 NVARCHAR(20) 안에 들어간다', () => {
     for (const k of OUTSRC_VENDOR_KEYS) expect(k.length).toBeLessThanOrEqual(20);
   });
+
+  it('CustSeq 가 전건 확정돼 있다 (B-4 해소)', () => {
+    for (const p of OUTSRC_PROFILES) {
+      expect(p.custSeq).not.toBeNull();
+      expect(Number.isInteger(p.custSeq)).toBe(true);
+      expect(p.custSeq as number).toBeGreaterThan(0);
+    }
+  });
+
+  it('🔴 같은 업체는 같은 CustSeq 다 — 2구역 업체가 갈리면 정산이 쪼개진다', () => {
+    const byVendor = new Map<string, Set<number | null>>();
+    for (const p of OUTSRC_PROFILES) {
+      const set = byVendor.get(p.vendorKey) ?? new Set();
+      set.add(p.custSeq);
+      byVendor.set(p.vendorKey, set);
+    }
+    for (const [vendor, seqs] of byVendor) {
+      expect(`${vendor}:${seqs.size}`).toBe(`${vendor}:1`);
+    }
+    // 실측 확정값 (매입 이력 기준, 2026-09-07)
+    const of = (k: string) =>
+      OUTSRC_PROFILES.find((p) => p.vendorKey === k)?.custSeq;
+    expect(of('sunghyun')).toBe(109846);
+    expect(of('dawoo')).toBe(108392);
+    expect(of('garam')).toBe(117677);
+    expect(of('daekyung')).toBe(107705);
+    expect(of('dongyeon')).toBe(27043);
+    expect(of('rebility')).toBe(112835);
+  });
+
+  it('CustSeq 가 서로 다른 업체끼리 겹치지 않는다', () => {
+    const seqs = [...new Set(OUTSRC_PROFILES.map((p) => p.custSeq))];
+    expect(seqs).toHaveLength(6);
+  });
 });

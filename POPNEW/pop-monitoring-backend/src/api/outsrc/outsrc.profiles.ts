@@ -50,8 +50,17 @@ export interface OutsrcProfile {
   /** 동시 작업 상한. 구역 공정 수 × 5. 안전 통제가 아니라 **용량 상수**다. */
   readonly slots: number;
   /**
-   * 거래처 마스터 키. 확정 전까지 null 이다(설계 §7 B-4).
-   * null 이어도 vendorKey 로 귀속은 성립한다 — CustSeq 는 나중에 발주·정산과 조인하기 위한 축이다.
+   * 거래처 마스터 키(`_TDACust.CustSeq`) — **매입 이력으로 확정** (B-4 해소).
+   * 측정: ERP-DB-MAIN / EVDM · 2026-09-07 10:56 · READ-ONLY
+   *
+   * 이름만으로는 갈리지 않아 `_TPUBuyingAcc` 매입 건수·최근일로 판별했다:
+   *   · 다우스틸  108392(635건·2026-08-31) vs 39101(1건·2011-12-07)
+   *   · 가람테크  117677(766건·2026-08-31) vs 38284(**0건**)
+   *   · 동연      27043(12,498건) — 나머지 '동연' 매칭 19건은 대표자명이거나
+   *               업종 무관(세탁소·의원·펌프카)
+   * 나머지 3사(성현테크 109846 · 대경기계 107705 · 리빌리티 112835)는 후보가 유일하다.
+   *
+   * ⚠ 타입은 `number | null` 을 유지한다 — 신규 업체가 추가될 때 확정 전 상태를 표현해야 한다.
    */
   readonly custSeq: number | null;
 }
@@ -85,7 +94,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procName: '제관',
     procRows: 7,
     slots: 7 * SLOT_MULTIPLIER,
-    custSeq: null,
+    custSeq: 109846,
   },
   {
     idx: 2,
@@ -96,7 +105,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procName: '로봇용접',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
-    custSeq: null,
+    custSeq: 109846,
   },
   {
     idx: 3,
@@ -107,7 +116,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procName: '수용접',
     procRows: 7,
     slots: 7 * SLOT_MULTIPLIER,
-    custSeq: null,
+    custSeq: 108392,
   },
   {
     idx: 4,
@@ -118,7 +127,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procName: '교정마킹',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
-    custSeq: null,
+    custSeq: 117677,
   },
   {
     idx: 5,
@@ -129,7 +138,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procName: '가공',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
-    custSeq: null,
+    custSeq: 117677,
   },
   {
     idx: 6,
@@ -140,7 +149,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procName: '이송라인',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
-    custSeq: null,
+    custSeq: 107705,
   },
   {
     idx: 7,
@@ -151,7 +160,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procName: '쇼트하도',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
-    custSeq: null,
+    custSeq: 27043,
   },
   {
     idx: 8,
@@ -162,7 +171,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procName: '쇼트하도',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
-    custSeq: null,
+    custSeq: 112835,
   },
 ] as const;
 
