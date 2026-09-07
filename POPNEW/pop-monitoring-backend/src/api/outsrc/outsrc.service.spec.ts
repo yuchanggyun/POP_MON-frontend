@@ -64,6 +64,8 @@ function build(overrides: {
     findOccupiedSlots: jest.fn().mockResolvedValue(new Set<number>()),
     isProcAlreadyRunning: jest.fn().mockResolvedValue(false),
     setZoneEndYn: jest.fn().mockResolvedValue(7),
+    // 구역 신원 확인 — 기본은 「제관(97)이 제대로 등록돼 있다」
+    fetchZoneNames: jest.fn().mockResolvedValue(new Map([[97, 'CP_붐제관_제관']])),
     fetchZoneProcs: jest.fn().mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 7)),
     ...overrides.outsrcRepo,
   };
@@ -730,5 +732,47 @@ describe('OutsrcService — 기종별 단수 마스터', () => {
       },
     });
     expect(await svc.fetchStatus(1)).toHaveLength(1);
+  });
+});
+
+describe('OutsrcService — 구역 신원 확인 (번호만 믿지 않는다)', () => {
+  it('등록명이 프로필과 같으면 통과한다', async () => {
+    const { svc } = build();
+    await expect(svc.fetchVirtOrders(CTX, {})).resolves.toBeDefined();
+  });
+
+  it('🔴 아직 등록되지 않은 구역이면 400 — 빈 화면 대신 이유를 말한다', async () => {
+    const { svc } = build({
+      outsrcRepo: { fetchZoneNames: jest.fn().mockResolvedValue(new Map()) },
+    });
+    await expect(svc.fetchVirtOrders(CTX, {})).rejects.toThrow(/등록되지 않았습니다/);
+  });
+
+  it('🔴 그 번호가 다른 구역이면 400 — 남의 구역을 자기 것처럼 보여 주지 않는다', async () => {
+    const { svc } = build({
+      outsrcRepo: {
+        fetchZoneNames: jest
+          .fn()
+          .mockResolvedValue(new Map([[97, 'CP_붐제관_절단']])),
+      },
+    });
+    await expect(svc.fetchVirtOrders(CTX, {})).rejects.toThrow(/예상과 다릅니다/);
+  });
+
+  it('🔴 쓰기(구역 완료)도 같은 확인을 거친다', async () => {
+    const { svc, outsrcRepo } = build({
+      outsrcRepo: { fetchZoneNames: jest.fn().mockResolvedValue(new Map()) },
+    });
+    await expect(
+      svc.setComplete(CTX, { virtOrderSeq: 10, done: true }, 603),
+    ).rejects.toThrow(/등록되지 않았습니다/);
+    expect(outsrcRepo.setZoneEndYn).not.toHaveBeenCalled();
+  });
+
+  it('한 번 확인하면 다시 묻지 않는다 (재기동 전까지 캐시)', async () => {
+    const { svc, outsrcRepo } = build();
+    await svc.fetchVirtOrders(CTX, {});
+    await svc.fetchVirtOrders(CTX, {});
+    expect(outsrcRepo.fetchZoneNames).toHaveBeenCalledTimes(1);
   });
 });

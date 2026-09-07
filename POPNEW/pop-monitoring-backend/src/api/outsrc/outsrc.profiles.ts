@@ -21,6 +21,7 @@ export const OUTSRC_VENDOR_KEYS = [
   'daekyung',
   'dongyeon',
   'rebility',
+  'kangho',
 ] as const;
 export type VendorKey = (typeof OUTSRC_VENDOR_KEYS)[number];
 
@@ -33,6 +34,8 @@ export const OUTSRC_SLUGS = [
   'daekyung-line',
   'dongyeon-shot',
   'rebility-shot',
+  'kangho-cut',
+  'kangho-cutmc',
 ] as const;
 export type OutsrcSlug = (typeof OUTSRC_SLUGS)[number];
 
@@ -44,6 +47,15 @@ export interface OutsrcProfile {
   readonly vendorName: string;
   /** 이 페이지가 고정으로 보는 작업구역. (B) 구역별 페이지이므로 단수다. */
   readonly procLocSeq: number;
+  /**
+   * 그 구역의 등록명(`EVDM_TPDPOPLocation.ProcLocName`).
+   *
+   * ★ 번호만 믿지 않기 위한 것이다. 구역은 **다른 세션이 등록**하며 우리가 번호를 정하지
+   *   않는다. 예상과 다른 번호로 등록되면 이 페이지는 엉뚱한 구역을 보게 되는데,
+   *   번호만으로는 그 사실을 알 수 없다 — 이름을 함께 확인해야 알 수 있다.
+   *   {@link OutsrcRepository.fetchZoneNames} 로 대조한다.
+   */
+  readonly expectedLocName: string;
   readonly procName: string;
   /** 이 구역의 공정(단) 행수 — 슬롯 하한의 근거 */
   readonly procRows: number;
@@ -59,6 +71,12 @@ export interface OutsrcProfile {
    *   · 동연      27043(12,498건) — 나머지 '동연' 매칭 19건은 대표자명이거나
    *               업종 무관(세탁소·의원·펌프카)
    * 나머지 3사(성현테크 109846 · 대경기계 107705 · 리빌리티 112835)는 후보가 유일하다.
+   *
+   * 강호산업 117795 — 측정: ERP-DB-MAIN / EVDM · 2026-09-07 17:5x · READ-ONLY.
+   * 동명 2건이라 거래 이력으로 갈랐다:
+   *   · 117795(나현숙) 납품 99건·발주 160건, 최근 **2026-08-28** — 기존 외주 6사와 같은 수준
+   *   · 60035(김형덕) 납품 **0건**·발주 **0건** — 사문 거래처
+   * ('강호' 매칭 30건 중 나머지는 대표자명이거나 업종 무관: 치킨·백정·호텔·주유소)
    *
    * ⚠ 타입은 `number | null` 을 유지한다 — 신규 업체가 추가될 때 확정 전 상태를 표현해야 한다.
    */
@@ -91,6 +109,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'sunghyun',
     vendorName: '성현테크',
     procLocSeq: 97,
+    expectedLocName: 'CP_붐제관_제관',
     procName: '제관',
     procRows: 7,
     slots: 7 * SLOT_MULTIPLIER,
@@ -102,6 +121,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'sunghyun',
     vendorName: '성현테크',
     procLocSeq: 98,
+    expectedLocName: 'CP_붐제관_로봇용접',
     procName: '로봇용접',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
@@ -113,6 +133,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'dawoo',
     vendorName: '다우스틸',
     procLocSeq: 99,
+    expectedLocName: 'CP_붐제관_수용접',
     procName: '수용접',
     procRows: 7,
     slots: 7 * SLOT_MULTIPLIER,
@@ -124,6 +145,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'garam',
     vendorName: '가람테크',
     procLocSeq: 100,
+    expectedLocName: 'CP_붐제관_교정마킹',
     procName: '교정마킹',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
@@ -135,6 +157,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'garam',
     vendorName: '가람테크',
     procLocSeq: 101,
+    expectedLocName: 'CP_붐제관_가공',
     procName: '가공',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
@@ -146,6 +169,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'daekyung',
     vendorName: '대경기계',
     procLocSeq: 102,
+    expectedLocName: 'CP_붐제관_이송라인',
     procName: '이송라인',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
@@ -157,6 +181,7 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'dongyeon',
     vendorName: '동연',
     procLocSeq: 103,
+    expectedLocName: 'CP_붐제관_쇼트하도',
     procName: '쇼트하도',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
@@ -168,10 +193,48 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'rebility',
     vendorName: '리빌리티',
     procLocSeq: 103,
+    expectedLocName: 'CP_붐제관_쇼트하도',
     procName: '쇼트하도',
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
     custSeq: 112835,
+  },
+  /*
+   * 강호산업 2구역 — 2026-09-07 추가.
+   *
+   * ⚠ **구역·공정타입은 다른 세션이 템플릿(TS75)에 등록 중**이며, 이 파일을 쓴 시점에는
+   *   운영에 없었다(실측 2026-09-07 17:4x: `EVDM_TPDPOPProcType` 325~331 만 존재,
+   *   `EVDM_TPDPOPLocation.ProcLocSeq` 최대 **103**).
+   *   104·105 는 **다음 번호라는 예상**이지 확인된 값이 아니다.
+   *   → `expectedLocName` 대조로 fail-closed 한다(등록 전이면 화면이 이유를 말한다).
+   *     등록이 끝나면 `outsrc_kangho/verify_zones.py` 로 확정하고, 다르면 여기를 고친다.
+   *
+   * ⚠ `procRows` 는 잠정 6 이다. 템플릿 전개가 확정되면 정정한다 — 이 값은 슬롯 상한의
+   *   근거일 뿐 안전 통제가 아니라서 잠정값이어도 데이터는 안전하다.
+   */
+  {
+    idx: 9,
+    slug: 'kangho-cut',
+    vendorKey: 'kangho',
+    vendorName: '강호산업',
+    procLocSeq: 104,
+    expectedLocName: 'CP_붐제관_절단',
+    procName: '절단',
+    procRows: 6,
+    slots: 6 * SLOT_MULTIPLIER,
+    custSeq: 117795,
+  },
+  {
+    idx: 10,
+    slug: 'kangho-cutmc',
+    vendorKey: 'kangho',
+    vendorName: '강호산업',
+    procLocSeq: 105,
+    expectedLocName: 'CP_붐제관_절단가공',
+    procName: '절단가공',
+    procRows: 6,
+    slots: 6 * SLOT_MULTIPLIER,
+    custSeq: 117795,
   },
 ] as const;
 

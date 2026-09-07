@@ -17,32 +17,34 @@ import {
  * 사내 사원 번호와 겹치는 것을 사람이 알아채기 어렵다.
  */
 describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
-  it('slug 는 8종이고 전부 유일하다', () => {
-    expect(OUTSRC_PROFILES).toHaveLength(8);
+  it('slug 는 10종이고 전부 유일하다 (강호산업 2구역 추가 2026-09-07)', () => {
+    expect(OUTSRC_PROFILES).toHaveLength(10);
     const slugs = OUTSRC_PROFILES.map((p) => p.slug);
-    expect(new Set(slugs).size).toBe(8);
+    expect(new Set(slugs).size).toBe(10);
     expect([...slugs].sort()).toEqual([...OUTSRC_SLUGS].sort());
   });
 
-  it('vendorKey 는 6종이다 — 성현테크·가람테크가 2구역씩 맡는다', () => {
+  it('vendorKey 는 7종이다 — 성현테크·가람테크·강호산업이 2구역씩 맡는다', () => {
     const keys = new Set(OUTSRC_PROFILES.map((p) => p.vendorKey));
-    expect(keys.size).toBe(6);
+    expect(keys.size).toBe(7);
     expect([...keys].sort()).toEqual([...OUTSRC_VENDOR_KEYS].sort());
     const bySunghyun = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'sunghyun');
     const byGaram = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'garam');
     expect(bySunghyun.map((p) => p.procLocSeq).sort()).toEqual([97, 98]);
     expect(byGaram.map((p) => p.procLocSeq).sort()).toEqual([100, 101]);
+    const byKangho = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'kangho');
+    expect(byKangho.map((p) => p.procLocSeq).sort()).toEqual([104, 105]);
   });
 
-  it('idx 는 1..8 이고 중복이 없다 — 대역 계산의 축이다', () => {
+  it('idx 는 1..10 이고 중복이 없다 — 대역 계산의 축이다', () => {
     const idxs = OUTSRC_PROFILES.map((p) => p.idx).sort((a, b) => a - b);
-    expect(idxs).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(idxs).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
-  it('구역은 97~103 안에 있고, 103 만 두 업체가 공유한다', () => {
+  it('구역은 97~105 안에 있고, 103 만 두 업체가 공유한다', () => {
     const locs = OUTSRC_PROFILES.map((p) => p.procLocSeq);
     for (const loc of locs) expect(loc).toBeGreaterThanOrEqual(97);
-    for (const loc of locs) expect(loc).toBeLessThanOrEqual(103);
+    for (const loc of locs) expect(loc).toBeLessThanOrEqual(105);
     const shared = locs.filter((l, _i, arr) => arr.filter((x) => x === l).length > 1);
     expect(new Set(shared)).toEqual(new Set([103]));
   });
@@ -54,11 +56,11 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
     }
   });
 
-  it('슬롯 합계는 250 이다 (7·6·7·6·6·6·6·6 × 5)', () => {
+  it('슬롯 합계는 310 이다 (7·6·7·6·6·6·6·6·6·6 × 5)', () => {
     const total = OUTSRC_PROFILES.reduce((s, p) => s + p.slots, 0);
-    expect(total).toBe(250);
-    // 대역 용량 8 × 99 = 792 → 여유 542
-    expect(OUTSRC_PROFILES.length * SLOT_MAX_NO - total).toBe(542);
+    expect(total).toBe(310);
+    // 대역 용량 10 × 99 = 990 → 여유 680
+    expect(OUTSRC_PROFILES.length * SLOT_MAX_NO - total).toBe(680);
   });
 
   it('업체별 슬롯은 구역별 값의 합으로 자동 결정된다', () => {
@@ -79,7 +81,7 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
         seen.set(empSeq, p.slug);
       }
     }
-    expect(seen.size).toBe(250);
+    expect(seen.size).toBe(310);
   });
 
   it('모든 슬롯 EmpSeq 가 안전 임계(500,000) 위에 있다 — 사내 사원과 섞이지 않는다', () => {
@@ -164,6 +166,36 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
 
   it('CustSeq 가 서로 다른 업체끼리 겹치지 않는다', () => {
     const seqs = [...new Set(OUTSRC_PROFILES.map((p) => p.custSeq))];
-    expect(seqs).toHaveLength(6);
+    expect(seqs).toHaveLength(7);
+  });
+});
+
+describe('강호산업 2구역 (2026-09-07 추가)', () => {
+  const KANGHO = OUTSRC_PROFILES.filter((p) => p.vendorKey === 'kangho');
+
+  it('절단·절단가공 2개다', () => {
+    expect(KANGHO.map((p) => p.slug)).toEqual(['kangho-cut', 'kangho-cutmc']);
+  });
+
+  it('같은 거래처(117795)를 쓴다 — 동명 60035 는 거래 0건인 사문 거래처다', () => {
+    expect(new Set(KANGHO.map((p) => p.custSeq))).toEqual(new Set([117795]));
+  });
+
+  it('🔴 구역 번호만이 아니라 등록명도 갖는다 — 번호는 우리가 정하지 않는다', () => {
+    expect(KANGHO.map((p) => p.expectedLocName)).toEqual([
+      'CP_붐제관_절단',
+      'CP_붐제관_절단가공',
+    ]);
+  });
+
+  it('🔴 모든 프로필의 등록명이 채워져 있다', () => {
+    for (const p of OUTSRC_PROFILES) {
+      expect(p.expectedLocName).toMatch(/^CP_붐제관_/);
+    }
+  });
+
+  it('🔴 슬롯 대역이 기존 8종과 겹치지 않는다', () => {
+    const bands = OUTSRC_PROFILES.map((p) => p.idx);
+    expect(new Set(bands).size).toBe(OUTSRC_PROFILES.length);
   });
 });

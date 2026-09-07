@@ -93,6 +93,7 @@ export class OutsrcService {
     ctx: OutsrcContext,
     q: OutsrcVirtOrdersQueryDto,
   ): Promise<Row[]> {
+    await this.assertZoneIdentity(ctx);
     const [orders, zoneStat] = await Promise.all([
       this.virtRepo.fetchVirtOrders({
         factUnit: CP_FACT_UNIT,
@@ -117,6 +118,39 @@ export class OutsrcService {
         ZoneDone: total > 0 && (st?.done ?? 0) === total ? 1 : 0,
       };
     });
+  }
+
+  /** 구역 신원 확인 결과 캐시 — 한 번 확인하면 재기동 전까지 다시 묻지 않는다 */
+  private zoneNameCache: Map<number, string> | null = null;
+
+  /**
+   * 이 페이지가 보는 구역이 **정말 그 구역인지** 확인한다.
+   *
+   * 구역 번호는 템플릿 등록 세션이 정하며 우리가 고르지 않는다. 예상과 다른 번호로
+   * 등록되면 화면은 조용히 **남의 구역**을 자기 것처럼 보여 준다 — 번호만으로는
+   * 그 사실을 알 수 없으므로 등록명을 대조한다.
+   *
+   * 아직 등록 전이면 「없음」이라고 분명히 말한다. 빈 화면은 고장으로 보인다.
+   */
+  private async assertZoneIdentity(ctx: OutsrcContext): Promise<void> {
+    // 기대 이름은 세션이 아니라 **서버 상수**에서 온다 — 요청이 주장할 수 없어야 한다
+    const expected = resolveOutsrcProfile(ctx.slug)?.expectedLocName;
+    if (!expected) return; // 프로필이 없으면 앞단(OutsrcCtx)에서 이미 걸린다
+
+    this.zoneNameCache ??= await this.outsrcRepo.fetchZoneNames();
+    const actual = this.zoneNameCache.get(ctx.procLocSeq);
+    if (actual === undefined) {
+      throw new BadRequestException(
+        `작업구역이 아직 등록되지 않았습니다 — ProcLocSeq ${ctx.procLocSeq}` +
+          ` (${expected}). 템플릿 등록이 끝난 뒤 이용할 수 있습니다.`,
+      );
+    }
+    if (actual !== expected) {
+      throw new BadRequestException(
+        `작업구역 번호가 예상과 다릅니다 — ${ctx.procLocSeq} 는 '${actual}' 로` +
+          ` 등록되어 있습니다(기대: '${expected}'). 프로필 정정이 필요합니다.`,
+      );
+    }
   }
 
   /**
@@ -337,6 +371,7 @@ export class OutsrcService {
     userSeq: number,
   ): Promise<{ done: boolean; updated: number; total: number; withWork: number }> {
     this.assertWriteEnabled();
+    await this.assertZoneIdentity(ctx);
     const updated = await this.outsrcRepo.setZoneEndYn(
       dto.virtOrderSeq,
       ctx.procLocSeq,

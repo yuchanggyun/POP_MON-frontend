@@ -15,6 +15,8 @@ export const OUTSRC_SLUGS = [
   'daekyung-line',
   'dongyeon-shot',
   'rebility-shot',
+  'kangho-cut',
+  'kangho-cutmc',
 ] as const;
 export type OutsrcSlug = (typeof OUTSRC_SLUGS)[number];
 
@@ -35,6 +37,11 @@ export const OUTSRC_PAGES: readonly OutsrcPageProfile[] = [
   { slug: 'daekyung-line', vendorKey: 'daekyung', vendorName: '대경기계', procName: '이송라인', procLocSeq: 102 },
   { slug: 'dongyeon-shot', vendorKey: 'dongyeon', vendorName: '동연', procName: '쇼트하도', procLocSeq: 103 },
   { slug: 'rebility-shot', vendorKey: 'rebility', vendorName: '리빌리티', procName: '쇼트하도', procLocSeq: 103 },
+  // 강호산업 — 구역 104·105 는 **다른 세션의 템플릿 등록 결과를 기다리는 예상값**이다.
+  // 서버가 등록명(`CP_붐제관_절단`/`_절단가공`)을 대조해 fail-closed 하므로,
+  // 번호가 다르면 화면이 조용히 남의 구역을 보여 주는 대신 그 사실을 말한다.
+  { slug: 'kangho-cut', vendorKey: 'kangho', vendorName: '강호산업', procName: '절단', procLocSeq: 104 },
+  { slug: 'kangho-cutmc', vendorKey: 'kangho', vendorName: '강호산업', procName: '절단가공', procLocSeq: 105 },
 ];
 
 const BY_SLUG = new Map<string, OutsrcPageProfile>(

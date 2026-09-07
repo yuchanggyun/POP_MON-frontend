@@ -39,8 +39,17 @@ import type { StatusRow } from "./types";
  * 표준 경로로는 이 데이터를 볼 수 없다 — 가상지시 실적은 매핑 전까지 실테이블에 없다.
  */
 
-/** 구역 열 순서 — 공정 흐름 순 */
-const ZONE_COLUMNS = [97, 98, 99, 100, 101, 102, 103];
+/**
+ * 구역 열 순서 — **공정 흐름 순**이다(번호 순이 아니다).
+ *
+ * 절단·절단가공(104·105)은 나중에 추가됐지만 흐름상 제관보다 **앞**이라 맨 왼쪽에 둔다.
+ * 한 행을 왼쪽에서 오른쪽으로 훑으면 그 단이 어디까지 왔는지 읽히는 것이 이 표의 전부이므로,
+ * 번호 순으로 두면 표가 거짓말을 한다.
+ *
+ * ⚠ 흐름의 정본은 TS75 템플릿의 `EVDM_TPDPOPTemplateItem.ProcNo` 다.
+ *   등록이 끝나면 `outsrc_kangho/verify_zones.py` 가 이 순서와 대조한다.
+ */
+const ZONE_COLUMNS = [104, 105, 97, 98, 99, 100, 101, 102, 103];
 
 const ZONE_LABEL: Record<number, string> = Object.fromEntries(
   OUTSRC_PAGES.map((p) => [p.procLocSeq, p.procName]),

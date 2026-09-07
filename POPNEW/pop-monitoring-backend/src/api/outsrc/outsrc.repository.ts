@@ -18,7 +18,11 @@ import { MssqlService } from 'src/infra/mssql/mssql.service';
  * ✏ 이름이 `STATUS` 로 시작하지만 현황 전용이 아니다 — 초기 운영에서 구역 범위를
  *   전 구역으로 열면서(2026-09-07) 조회·쓰기 판정에도 같은 집합을 쓴다.
  */
-export const OUTSRC_STATUS_ZONES = [97, 98, 99, 100, 101, 102, 103] as const;
+export const OUTSRC_STATUS_ZONES = [
+  97, 98, 99, 100, 101, 102, 103,
+  // 강호산업 — 다른 세션이 등록 중(2026-09-07). 등록 전에는 행이 0건이라 무해하다.
+  104, 105,
+] as const;
 
 export interface StatusRow {
   VirtOrderSeq: number;
@@ -183,6 +187,26 @@ export class OutsrcRepository {
     return new Set(
       (r.recordset ?? []).map((x) => Number((x as { EmpSeq: number }).EmpSeq)),
     );
+  }
+
+  /**
+   * 작업구역의 **등록명** — 프로필의 `expectedLocName` 과 대조하기 위한 것.
+   *
+   * 구역 번호는 우리가 정하지 않는다(템플릿 등록 세션이 정한다). 번호만 믿으면
+   * 다른 번호로 등록됐을 때 **엉뚱한 구역의 데이터를 자기 것처럼 보여 준다** —
+   * 그리고 번호만으로는 그 사실을 알 방법이 없다.
+   */
+  async fetchZoneNames(): Promise<Map<number, string>> {
+    const r = await this.mssql.request().query(`
+      SELECT ProcLocSeq, ISNULL(ProcLocName, '') AS ProcLocName
+      FROM EVDM_TPDPOPLocation
+      WHERE CompanySeq = 1 AND ProcLocSeq IN (${OUTSRC_STATUS_ZONES.join(',')})
+    `);
+    const out = new Map<number, string>();
+    for (const row of (r.recordset ?? []) as Record<string, unknown>[]) {
+      out.set(Number(row.ProcLocSeq), String(row.ProcLocName ?? '').trim());
+    }
+    return out;
   }
 
   /**
