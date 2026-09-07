@@ -11,6 +11,7 @@ import type { VendorContext } from 'src/api/at/pop-virt-work-entry/pop-virt-work
 import { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
 import { OutsrcRepository, OUTSRC_STATUS_ZONES } from './outsrc.repository';
 import type { StatusRow, ZoneProcState } from './outsrc.repository';
+import { compareByModelSerial } from './outsrc.sort';
 import {
   boomStepsOf,
   isProcVisibleForModel,
@@ -106,7 +107,10 @@ export class OutsrcService {
     const stat = OutsrcService.zoneStat(zoneStat);
     // 좌측 표의 진행률·완료 체크에 쓸 값을 덧붙인다.
     // 분모는 **그 기종의 단수까지**다 — 4단짜리 호기에 5·6단을 세면 영원히 100% 가 안 된다.
-    return orders.map((o) => {
+    //
+    // 정렬은 **기종 → 호기**다. 공용 repository 의 ORDER BY(지시번호 역순)는 발행 순서라
+    // 같은 기종이 표 여기저기에 흩어진다 — 현장은 기종·호기로 찾는다.
+    return [...orders].sort(compareByModelSerial).map((o) => {
       const st = stat.get(Number(o.VirtOrderSeq));
       const total = st?.total ?? 0;
       return {
@@ -228,9 +232,12 @@ export class OutsrcService {
   async fetchStatus(status?: number): Promise<StatusRow[]> {
     const rows = await this.outsrcRepo.fetchStatusRows(status);
     // 그 기종에 없는 단은 아예 내보내지 않는다 — 화면이 걸러야 할 일이 아니다.
-    return rows.filter((r) =>
+    const visible = rows.filter((r) =>
       isProcVisibleForModel(r.ProcTypeProcNo, boomStepsOf(r.ModelSeq)),
     );
+    // 화면은 받은 순서대로 호기 블록을 만든다 — 좌측 표와 **같은 순서**여야
+    // 두 화면을 오갈 때 같은 호기를 같은 자리에서 찾는다.
+    return visible.sort(compareByModelSerial);
   }
 
   /**
