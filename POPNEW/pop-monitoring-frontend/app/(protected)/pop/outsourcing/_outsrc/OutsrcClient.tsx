@@ -1,0 +1,323 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import type { OutsrcPageProfile } from '@/lib/auth/outsrcProfiles';
+import { outsrcApi } from './outsrcApi';
+import { WORK_STATUS, WORK_STATUS_LABEL } from './types';
+import type { VirtOrderRow, VirtProcRow } from './types';
+
+/**
+ * 외주 실적 입력 화면.
+ *
+ * 이 화면에 **없는 것**이 설계의 핵심이다:
+ *   · 사업장·작업구역 선택 — 서버가 고정한다
+ *   · 작업자 선택        — 서버가 업체 슬롯을 배정한다
+ *   · 시간 입력·수정     — 서버 관측 시각이 유일한 위조 불가 축이다
+ *   · 공수 표시          — 계산값이 신뢰 불가다(날짜를 참조하지 않아 여러 날 작업이 틀린다)
+ *
+ * 남는 것은 **시작·종료 두 동작**뿐이다.
+ */
+
+const S = {
+  page: {
+    minHeight: '100vh',
+    background: '#eef1f5',
+    padding: '20px 20px 40px',
+    boxSizing: 'border-box' as const,
+  },
+  shell: { maxWidth: 900, margin: '0 auto' },
+  card: {
+    background: '#ffffff',
+    border: '1px solid #d3d9e0',
+    borderRadius: 10,
+    boxShadow: '0 1px 3px rgba(16,24,40,0.06)',
+  },
+};
+
+function statusTone(status: number | null): { bg: string; fg: string; label: string } {
+  if (status === WORK_STATUS.RUNNING) return { bg: '#e8f3ff', fg: '#0b4d92', label: '작업중' };
+  if (status === WORK_STATUS.DONE) return { bg: '#e9f7ee', fg: '#1a6b38', label: '완료' };
+  if (status === WORK_STATUS.STOPPED) return { bg: '#fff4e0', fg: '#8a5300', label: '중단' };
+  if (status === WORK_STATUS.AUTO_END) return { bg: '#f0f0f3', fg: '#4a5260', label: '자동종료' };
+  if (status === WORK_STATUS.IDLE) return { bg: '#f0f0f3', fg: '#4a5260', label: '비가동' };
+  return { bg: '#f4f6f8', fg: '#6b7480', label: '미시작' };
+}
+
+export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }) {
+  const [orders, setOrders] = useState<VirtOrderRow[]>([]);
+  const [orderSeq, setOrderSeq] = useState<number | null>(null);
+  const [procs, setProcs] = useState<VirtProcRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busySerl, setBusySerl] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const selected = useMemo(
+    () => orders.find((o) => o.VirtOrderSeq === orderSeq) ?? null,
+    [orders, orderSeq],
+  );
+
+  const loadOrders = useCallback(async () => {
+    setError(null);
+    try {
+      const rows = await outsrcApi.virtOrders();
+      setOrders(rows ?? []);
+      setOrderSeq((prev) =>
+        prev !== null && rows?.some((r) => r.VirtOrderSeq === prev)
+          ? prev
+          : (rows?.[0]?.VirtOrderSeq ?? null),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '작업지시를 불러오지 못했습니다.');
+    }
+  }, []);
+
+  const loadProcs = useCallback(async (seq: number) => {
+    setLoading(true);
+    setError(null);
+    try {
+      setProcs((await outsrcApi.virtProcs(seq)) ?? []);
+    } catch (e) {
+      setProcs([]);
+      setError(e instanceof Error ? e.message : '공정을 불러오지 못했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadOrders();
+  }, [loadOrders]);
+
+  useEffect(() => {
+    if (orderSeq === null) {
+      setProcs([]);
+      return;
+    }
+    void loadProcs(orderSeq);
+  }, [orderSeq, loadProcs]);
+
+  async function act(row: VirtProcRow, kind: 'start' | 'end') {
+    if (orderSeq === null) return;
+    setBusySerl(row.VirtProcSerl);
+    setError(null);
+    try {
+      if (kind === 'start') {
+        await outsrcApi.start({
+          virtOrderSeq: orderSeq,
+          procTypeSeq: row.ProcTypeSeq,
+          procSeq: row.ProcSeq,
+        });
+      } else {
+        if (row.VirtWorkSeq === null) return;
+        await outsrcApi.end({ virtOrderSeq: orderSeq, virtWorkSeq: row.VirtWorkSeq });
+      }
+      await loadProcs(orderSeq);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '처리하지 못했습니다.');
+    } finally {
+      setBusySerl(null);
+    }
+  }
+
+  return (
+    <main style={S.page}>
+      <div style={S.shell}>
+        {/* 업체·구역 표시 — 고정값이고 바꿀 수 없다 */}
+        <header
+          style={{
+            ...S.card,
+            padding: '16px 18px',
+            marginBottom: 14,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <div style={{ fontSize: 13, color: '#7b8593', marginBottom: 2 }}>
+              CP 붐제관 외주
+            </div>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 800, color: '#16202c' }}>
+              {profile.vendorName}
+              <span style={{ color: '#c3cad3', margin: '0 8px', fontWeight: 400 }}>·</span>
+              {profile.procName}
+            </h1>
+          </div>
+          <Link
+            href={`/pop/outsourcing/${profile.slug}/status`}
+            style={{
+              padding: '11px 16px',
+              borderRadius: 6,
+              border: '1px solid #b9c2cc',
+              background: '#ffffff',
+              color: '#2c3742',
+              fontSize: 15,
+              fontWeight: 700,
+              textDecoration: 'none',
+            }}
+          >
+            진행현황 보기
+          </Link>
+        </header>
+
+        {/* 작업지시 선택 */}
+        <section style={{ ...S.card, padding: '14px 18px', marginBottom: 14 }}>
+          <label
+            htmlFor="outsrc-order"
+            style={{ display: 'block', fontSize: 13, color: '#5a6472', marginBottom: 6 }}
+          >
+            작업지시
+          </label>
+          {orders.length === 0 ? (
+            <p style={{ margin: 0, fontSize: 15, color: '#8a94a2' }}>
+              진행 중인 작업지시가 없습니다. 사내 관리자가 지시를 발행하면 여기에 나타납니다.
+            </p>
+          ) : (
+            <select
+              id="outsrc-order"
+              value={orderSeq ?? ''}
+              onChange={(e) => setOrderSeq(Number(e.target.value))}
+              style={{
+                width: '100%',
+                height: 48,
+                fontSize: 17,
+                padding: '0 12px',
+                borderRadius: 6,
+                border: '1px solid #b9c2cc',
+                background: '#ffffff',
+                color: '#1b2430',
+              }}
+            >
+              {orders.map((o) => (
+                <option key={o.VirtOrderSeq} value={o.VirtOrderSeq}>
+                  {o.VirtOrderNo} · {o.ModelName}
+                  {o.SerialNo ? ` · ${o.SerialNo}` : ''}
+                </option>
+              ))}
+            </select>
+          )}
+          {selected?.Remark ? (
+            <p style={{ margin: '10px 0 0', fontSize: 14, color: '#5a6472' }}>
+              {selected.Remark}
+            </p>
+          ) : null}
+        </section>
+
+        {error ? (
+          <div
+            role="alert"
+            style={{
+              ...S.card,
+              borderColor: '#e6b4b4',
+              background: '#fdf3f3',
+              color: '#8f2d2d',
+              padding: '12px 16px',
+              marginBottom: 14,
+              fontSize: 15,
+            }}
+          >
+            {error}
+          </div>
+        ) : null}
+
+        {/* 공정 목록 — 자기 구역 행만 서버가 내려준다 */}
+        <section style={{ ...S.card, overflow: 'hidden' }}>
+          <div
+            style={{
+              padding: '12px 18px',
+              borderBottom: '1px solid #e2e7ed',
+              fontSize: 15,
+              fontWeight: 700,
+              color: '#2c3742',
+            }}
+          >
+            공정 {loading ? '' : `(${procs.length})`}
+          </div>
+
+          {loading ? (
+            <p style={{ padding: '28px 18px', margin: 0, color: '#8a94a2', fontSize: 15 }}>
+              불러오는 중…
+            </p>
+          ) : procs.length === 0 ? (
+            <p style={{ padding: '28px 18px', margin: 0, color: '#8a94a2', fontSize: 15 }}>
+              이 지시에 우리 구역 공정이 없습니다.
+            </p>
+          ) : (
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {procs.map((row) => {
+                const tone = statusTone(row.WorkStatus);
+                const running = row.WorkStatus === WORK_STATUS.RUNNING;
+                const busy = busySerl === row.VirtProcSerl;
+                return (
+                  <li
+                    key={row.VirtProcSerl}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      padding: '14px 18px',
+                      borderTop: '1px solid #eef1f4',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 180 }}>
+                      <div style={{ fontSize: 18, fontWeight: 700, color: '#1b2430' }}>
+                        {row.ProcName}
+                      </div>
+                      {row.WorkingSTDate ? (
+                        <div style={{ fontSize: 13, color: '#7b8593', marginTop: 3 }}>
+                          시작 {row.WorkingSTDate} {row.WorkingSTTime ?? ''}
+                          {row.WorkingENDDate
+                            ? ` · 종료 ${row.WorkingENDDate} ${row.WorkingENDTime ?? ''}`
+                            : ''}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <span
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 999,
+                        background: tone.bg,
+                        color: tone.fg,
+                        fontSize: 14,
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {row.WorkStatus === null
+                        ? '미시작'
+                        : (WORK_STATUS_LABEL[row.WorkStatus] ?? tone.label)}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={busy || (running ? row.VirtWorkSeq === null : false)}
+                      onClick={() => void act(row, running ? 'end' : 'start')}
+                      style={{
+                        minWidth: 108,
+                        height: 48,
+                        padding: '0 18px',
+                        borderRadius: 6,
+                        border: 'none',
+                        cursor: busy ? 'default' : 'pointer',
+                        background: busy ? '#b9c2cc' : running ? '#1a6b38' : '#1f5fa8',
+                        color: '#ffffff',
+                        fontSize: 16,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {busy ? '처리 중…' : running ? '종료' : '시작'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
