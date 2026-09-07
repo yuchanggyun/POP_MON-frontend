@@ -8,9 +8,70 @@ import { MssqlService } from 'src/infra/mssql/mssql.service';
  * 기존 `pop-virt-work-entry` repository 는 **건드리지 않는다**(설계 §6.1 허용 diff ①:
  * 외주 전용 함수 추가만 허용). 여기 있는 것은 전부 신규 읽기 쿼리다.
  */
+/**
+ * 진행현황 전용 구역 집합 — 붐제관 7구역.
+ *
+ * ★ 요청에서 받지 않는다. 현황 페이지는 「자기 구역 1개」 원칙의 **명시적 예외**이며,
+ *   읽기 전용이다. 쓰기 경로에는 절대 적용하지 않는다.
+ */
+export const OUTSRC_STATUS_ZONES = [97, 98, 99, 100, 101, 102, 103] as const;
+
+export interface StatusRow {
+  VirtOrderSeq: number;
+  VirtOrderNo: string;
+  ModelName: string;
+  SerialNo: string | null;
+  ProcLocSeq: number;
+  ProcSeq: number;
+  ProcName: string;
+  ProcTypeSeq: number;
+  TemplatProcNo: string;
+  WorkStatus: number | null;
+  WorkingSTDate: string | null;
+  WorkingENDDate: string | null;
+}
+
 @Injectable()
 export class OutsrcRepository {
   constructor(private readonly mssql: MssqlService) {}
+
+  /**
+   * 붐제관 7구역 전체의 공정 진행 상태 — 현황 페이지용(읽기 전용).
+   *
+   * 표준 경로(`/plans`·`/procs`)로는 이 데이터를 볼 수 없다 — 가상지시 실적은
+   * 매핑 전까지 실테이블에 존재하지 않기 때문이다. 그래서 섀도 테이블을 직접 읽는다.
+   */
+  async fetchStatusRows(status?: number): Promise<StatusRow[]> {
+    const req = this.mssql.request();
+    req.input('Status', sql.Int, status ?? 1); // 기본 OPEN
+    const zones = OUTSRC_STATUS_ZONES.join(',');
+    const r = await req.query(`
+      SELECT O.VirtOrderSeq, O.VirtOrderNo,
+             ISNULL(M.MinorName, '') AS ModelName, O.SerialNo,
+             P.ProcLocSeq, P.ProcSeq, ISNULL(BP.ProcName, '') AS ProcName,
+             P.ProcTypeSeq, P.TemplatProcNo,
+             W.WorkStatus, W.WorkingSTDate, W.WorkingENDDate
+      FROM EVDM_TPDPOPVirtPlanProc P
+      JOIN EVDM_TPDPOPVirtWorkOrder O
+        ON O.CompanySeq = P.CompanySeq AND O.VirtOrderSeq = P.VirtOrderSeq
+      LEFT JOIN _TDAUMinor M
+        ON M.CompanySeq = O.CompanySeq AND M.MinorSeq = O.ModelSeq
+      LEFT JOIN EVDM_TPDPOPBaseProcess BP
+        ON BP.CompanySeq = P.CompanySeq AND BP.ProcSeq = P.ProcSeq
+      -- 최신 작업행 1건만 (재시작 시 다중행 팬아웃 방지)
+      OUTER APPLY (
+        SELECT TOP 1 X.WorkStatus, X.WorkingSTDate, X.WorkingENDDate
+        FROM EVDM_TPDPOPVirtDailyWork X
+        WHERE X.CompanySeq = P.CompanySeq AND X.VirtOrderSeq = P.VirtOrderSeq
+          AND X.ProcTypeSeq = P.ProcTypeSeq AND X.ProcSeq = P.ProcSeq
+        ORDER BY X.VirtWorkSeq DESC
+      ) AS W
+      WHERE P.CompanySeq = 1 AND O.Status = @Status
+        AND P.ProcLocSeq IN (${zones})
+      ORDER BY O.VirtOrderNo, P.ProcLocSeq, P.TemplatProcNo
+    `);
+    return (r.recordset ?? []) as unknown as StatusRow[];
+  }
 
   /**
    * 이 가상 실적행(VirtWorkSeq)이 속한 작업구역을 돌려준다. 없으면 null.

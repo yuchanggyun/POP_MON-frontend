@@ -9,6 +9,7 @@ import { Row } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.reposito
 import { VirtWorkSaveDto } from 'src/api/at/pop-virt-work-entry/dto/request/write.dto';
 import { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
 import { OutsrcRepository } from './outsrc.repository';
+import type { StatusRow } from './outsrc.repository';
 import { resolveOutsrcProfile, slotEmpSeqs } from './outsrc.profiles';
 import {
   OutsrcVirtOrdersQueryDto,
@@ -89,6 +90,16 @@ export class OutsrcService {
   ): Promise<Row[]> {
     await this.assertWorkInZone(ctx, q.virtWorkSeq);
     return this.virtRepo.fetchVirtWorkers(q);
+  }
+
+  /**
+   * 붐제관 7구역 전체 진행현황 — 읽기 전용.
+   *
+   * 「자기 구역 1개」 원칙의 명시적 예외다. 구역 목록은 서버 상수이며 요청에서 받지 않는다.
+   * 업체는 남의 구역 **진행 상태**를 볼 수 있지만 그 구역에 쓰지는 못한다(쓰기 경로 미적용).
+   */
+  async fetchStatus(status?: number): Promise<StatusRow[]> {
+    return this.outsrcRepo.fetchStatusRows(status);
   }
 
   /** 실적행이 세션 구역에 속하는지 확인한다. 아니면 403. */

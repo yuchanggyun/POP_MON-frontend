@@ -25,3 +25,9 @@ export class OutsrcVirtProcsQueryDto {
 export class OutsrcVirtWorkersQueryDto {
   @Transform(toInt) @IsInt() virtWorkSeq!: number;
 }
+
+/** 현황 조회 — 구역은 서버 상수이므로 받지 않는다. */
+export class OutsrcStatusQueryDto {
+  /** 미지정=OPEN(1) */
+  @Transform(toInt) @IsOptional() @IsInt() status?: number;
+}

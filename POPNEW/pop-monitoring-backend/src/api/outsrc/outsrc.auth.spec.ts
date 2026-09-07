@@ -28,6 +28,7 @@ const service = {
   fetchVirtProcs: jest.fn().mockResolvedValue([]),
   fetchVirtWorkers: jest.fn().mockResolvedValue([]),
   assertWorkInZone: jest.fn().mockResolvedValue(undefined),
+  fetchStatus: jest.fn().mockResolvedValue([]),
   workSave: jest.fn().mockResolvedValue({ virtWorkSeq: 1 }),
   workerSave: jest.fn().mockResolvedValue({ ok: true }),
 };
@@ -41,6 +42,7 @@ const READ_ROUTES: {
   { path: '/virt-orders', method: 'fetchVirtOrders', query: '' },
   { path: '/virt-procs', method: 'fetchVirtProcs', query: '?virtOrderSeq=1' },
   { path: '/virt-workers', method: 'fetchVirtWorkers', query: '?virtWorkSeq=1' },
+  { path: '/status-procs', method: 'fetchStatus', query: '' },
 ];
 
 function cookie(payload: Record<string, unknown>): string {
@@ -184,6 +186,14 @@ describe('outsrc API 인증 경계', () => {
         .send({})
         .expect(404);
     }
+  });
+
+  it('🔴 현황 경로에 구역을 지정할 수 없다 → 400 — 구역 집합은 서버 상수다', async () => {
+    await request(app.getHttpServer())
+      .get(`${BASE}/status-procs?procLocSeq=97`)
+      .set('Cookie', outsrcCookie())
+      .expect(400);
+    expect(service.fetchStatus).not.toHaveBeenCalled();
   });
 
   it('템플릿·기종 조회 경로도 없다 → 404 (발행은 사내 관리자가 한다)', async () => {

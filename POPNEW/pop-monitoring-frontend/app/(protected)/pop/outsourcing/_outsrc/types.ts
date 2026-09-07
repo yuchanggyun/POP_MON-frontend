@@ -83,3 +83,19 @@ export const WORK_STATUS_LABEL: Record<number, string> = {
   [WORK_STATUS.DONE]: '작업완료',
   [WORK_STATUS.IDLE]: '비가동',
 };
+
+/** 진행현황 행 — 붐제관 7구역 전체(읽기 전용) */
+export interface StatusRow {
+  VirtOrderSeq: number;
+  VirtOrderNo: string;
+  ModelName: string;
+  SerialNo: string | null;
+  ProcLocSeq: number;
+  ProcSeq: number;
+  ProcName: string;
+  ProcTypeSeq: number;
+  TemplatProcNo: string;
+  WorkStatus: number | null;
+  WorkingSTDate: string | null;
+  WorkingENDDate: string | null;
+}

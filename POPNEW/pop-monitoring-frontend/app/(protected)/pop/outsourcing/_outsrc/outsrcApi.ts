@@ -7,7 +7,7 @@
 //
 // ★ 구역·업체·사업부·작업자·사용자·시각을 **보내지 않는다.** 서버가 세션과 상수에서 정하며,
 //   보내면 400 이다(백엔드 컨트롤러가 forbidNonWhitelisted).
-import type { VirtOrderRow, VirtProcRow, VirtWorkerRow } from './types';
+import type { VirtOrderRow, VirtProcRow, VirtWorkerRow, StatusRow } from './types';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3003';
 const OUTSRC_BASE = '/api/outsrc';
@@ -62,6 +62,9 @@ export const outsrcApi = {
   /** 지시의 공정 전개행 — 서버가 세션 구역만 남겨 돌려준다. */
   virtProcs: (virtOrderSeq: number) =>
     getJson<VirtProcRow[]>('/virt-procs', { virtOrderSeq }),
+
+  /** 붐제관 7구역 진행현황 — 구역 집합은 서버 상수다(보내면 400). */
+  statusProcs: (status?: number) => getJson<StatusRow[]>('/status-procs', { status }),
 
   /** 실적행 투입 작업자 — 세션 구역 소속이 아니면 403. */
   virtWorkers: (virtWorkSeq: number) =>

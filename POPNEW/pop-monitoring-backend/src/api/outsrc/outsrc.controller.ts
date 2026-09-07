@@ -21,6 +21,7 @@ import {
   OutsrcVirtOrdersQueryDto,
   OutsrcVirtProcsQueryDto,
   OutsrcVirtWorkersQueryDto,
+  OutsrcStatusQueryDto,
 } from './dto/outsrc-query.dto';
 import { OutsrcWorkSaveDto, OutsrcWorkerSaveDto } from './dto/outsrc-write.dto';
 
@@ -89,6 +90,20 @@ export class OutsrcController {
     @Query() q: OutsrcVirtWorkersQueryDto,
   ) {
     return this.service.fetchVirtWorkers(ctx, q);
+  }
+
+  /**
+   * 붐제관 7구역 진행현황 — 읽기 전용.
+   * 구역 목록은 서버 상수(OUTSRC_STATUS_ZONES)이며 요청에서 받지 않는다.
+   */
+  @Get('/status-procs')
+  @AllowOutsrc()
+  @ApiOperation({ summary: '붐제관 7구역 진행현황 (읽기 전용 · 구역 고정집합)' })
+  fetchStatus(
+    @OutsrcCtx() _ctx: OutsrcContext,
+    @Query() q: OutsrcStatusQueryDto,
+  ) {
+    return this.service.fetchStatus(q.status);
   }
 
   /**
