@@ -158,6 +158,17 @@ function statusChip(status: number | null): { label: string; bg: string } | null
   return { label: WORK_STATUS_LABEL[status] ?? String(status), bg: "#D9D9D9" };
 }
 
+/**
+ * 이 구역의 진행률 — **몇 단이 끝났는지와 그 비율**.
+ * 실적 「건수」는 현장 판단에 쓰이지 않는다(현업 확정) — 몇 단까지 갔는지가 기준이다.
+ */
+function zoneProgress(r: VirtOrderRow): string {
+  const total = r.ZoneTotal ?? 0;
+  if (total === 0) return "—";
+  const done = r.ZoneDoneCnt ?? 0;
+  return `${done}/${total} (${Math.round((done / total) * 100)}%)`;
+}
+
 /* ---------- 좌: 작업지시 ---------- */
 
 export function OrderGridOutsrc({
@@ -179,7 +190,7 @@ export function OrderGridOutsrc({
   loading: boolean;
   busy: boolean;
 }) {
-  const { widths, resize } = useColWidths([124, 100, 52, 76]);
+  const { widths, resize } = useColWidths([124, 96, 92, 76]);
   const lastIdx = widths.length - 1;
 
   return (
@@ -199,7 +210,7 @@ export function OrderGridOutsrc({
               호기
             </Th>
             <Th isLast={lastIdx === 2} onResize={(dx) => resize(2, dx)}>
-              실적
+              진행률
             </Th>
             <Th isLast>{zoneName} 완료</Th>
           </tr>
@@ -216,19 +227,14 @@ export function OrderGridOutsrc({
               >
                 <td className={`${TD_C} font-bold`}>{r.ModelName ?? ""}</td>
                 <td className={`${TD_C} font-bold`}>{r.SerialNo ?? ""}</td>
-                <td className={TD_C}>{r.WorkCnt ?? 0}</td>
+                <td className={TD_C}>{zoneProgress(r)}</td>
                 <td className={TD_C}>
-                  <span className="inline-flex items-center gap-1.5">
-                    <CompleteBox
-                      checked={r.ZoneDone === 1}
-                      // 이 구역에 저장된 실적이 하나도 없으면 세울 대상이 없다
-                      disabled={busy || (r.ZoneWithWork ?? 0) === 0}
-                      onToggle={() => onToggleComplete(r, r.ZoneDone !== 1)}
-                    />
-                    <span className="text-[11px]" style={{ color: EMPTY_TEXT }}>
-                      {r.ZoneDoneCnt ?? 0}/{r.ZoneTotal ?? 0}
-                    </span>
-                  </span>
+                  <CompleteBox
+                    checked={r.ZoneDone === 1}
+                    // 이 구역에 저장된 실적이 하나도 없으면 세울 대상이 없다
+                    disabled={busy || (r.ZoneWithWork ?? 0) === 0}
+                    onToggle={() => onToggleComplete(r, r.ZoneDone !== 1)}
+                  />
                 </td>
               </tr>
             );

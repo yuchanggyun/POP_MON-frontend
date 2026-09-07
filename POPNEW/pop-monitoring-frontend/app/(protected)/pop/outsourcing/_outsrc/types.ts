@@ -106,4 +106,6 @@ export interface StatusRow {
   WorkStatus: number | null;
   WorkingSTDate: string | null;
   WorkingENDDate: string | null;
+  /** 완료 체크 — 진행상태와 별개 축 */
+  EndYN: string | null;
 }

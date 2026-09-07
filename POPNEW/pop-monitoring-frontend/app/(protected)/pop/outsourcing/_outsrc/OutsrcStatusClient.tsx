@@ -58,14 +58,25 @@ function stepNo(procName: string): number {
   return m ? Number(m[1]) : NO_STEP;
 }
 
-/** 셀 표시 — 그 단·그 구역의 상태 하나 */
-function cellOf(status: number | null | undefined): {
-  bg: string;
-  label: string;
-} | null {
+type CellState = { status: number | null; endYn: string | null };
+
+/**
+ * 셀 표시 — 그 단·그 구역의 상태 하나.
+ *
+ * ★ **완료 체크(`EndYN`)가 진행상태보다 우선**한다. 좌측 표에서 「이 호기의 제관공정이 끝났다」를
+ *   누르면 그 값이 서고, 현황은 그것을 곧바로 보여야 한다. 이전 판은 `WorkStatus` 만 봐서
+ *   완료를 눌러도 현황이 그대로였고 「데이터가 안 맞는다」로 나타났다.
+ *
+ * 진행상태만 있고 완료가 아직이면 「종료」로 구분해 보인다 — 작업은 끝났지만
+ * 구역 완료는 안 눌린 상태다(실테이블에서도 흔한 조합이다).
+ */
+function cellOf(c: CellState | undefined): { bg: string; label: string } | null {
+  if (!c) return null;
+  if (c.endYn === "1") return { bg: "#C6E0B4", label: "완료" };
+  const status = c.status;
   if (status === null || status === undefined) return null;
   if (status === WORK_STATUS.RUNNING) return { bg: "#BDD7EE", label: "작업중" };
-  if (status === WORK_STATUS.DONE) return { bg: "#C6E0B4", label: "완료" };
+  if (status === WORK_STATUS.DONE) return { bg: "#DDEBD3", label: "종료" };
   if (status === WORK_STATUS.STOPPED) return { bg: "#FECC4B", label: "중단" };
   if (status === WORK_STATUS.AUTO_END) return { bg: "#D9D9D9", label: "자동종료" };
   if (status === WORK_STATUS.IDLE) return { bg: "#D9D9D9", label: "비가동" };
@@ -74,8 +85,8 @@ function cellOf(status: number | null | undefined): {
 
 type StepRow = {
   step: number;
-  /** 구역 → 그 공정의 진행상태(공정이 없으면 키 자체가 없다) */
-  zones: Map<number, number | null>;
+  /** 구역 → 그 공정의 상태(공정이 없으면 키 자체가 없다) */
+  zones: Map<number, CellState>;
 };
 type OrderBlock = {
   seq: number;
@@ -121,7 +132,7 @@ export default function OutsrcStatusClient({
       {
         model: string;
         serial: string | null;
-        steps: Map<number, Map<number, number | null>>;
+        steps: Map<number, Map<number, CellState>>;
       }
     >();
     for (const r of rows) {
@@ -129,11 +140,11 @@ export default function OutsrcStatusClient({
         byOrder.get(r.VirtOrderSeq) ?? {
           model: r.ModelName,
           serial: r.SerialNo,
-          steps: new Map<number, Map<number, number | null>>(),
+          steps: new Map<number, Map<number, CellState>>(),
         };
       const step = stepNo(r.ProcName);
-      const zones = o.steps.get(step) ?? new Map<number, number | null>();
-      zones.set(r.ProcLocSeq, r.WorkStatus);
+      const zones = o.steps.get(step) ?? new Map<number, CellState>();
+      zones.set(r.ProcLocSeq, { status: r.WorkStatus, endYn: r.EndYN });
       o.steps.set(step, zones);
       byOrder.set(r.VirtOrderSeq, o);
     }
@@ -158,7 +169,9 @@ export default function OutsrcStatusClient({
           <h1 className={SECTION_TITLE}>
             CP 붐제관 전체 공정진행현황 · {profile.vendorName} · {profile.procName}
           </h1>
-          <span className={HINT}>읽기 전용 · 한 행 = 한 단(段)의 공정 흐름</span>
+          <span className={HINT}>
+            읽기 전용 · 한 행 = 한 단(段) · 「완료」는 구역 완료 체크가 선 상태
+          </span>
           <Link
             href={`/pop/outsourcing/${profile.slug}`}
             className={`${BTN_BASE} ${TYPE.T4} ml-auto h-9 px-3`}

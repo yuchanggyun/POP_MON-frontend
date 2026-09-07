@@ -33,6 +33,8 @@ export interface StatusRow {
   WorkStatus: number | null;
   WorkingSTDate: string | null;
   WorkingENDDate: string | null;
+  /** 완료 체크(구역 단위 완료가 세운다) — 진행상태와 별개 축이다 */
+  EndYN: string | null;
 }
 
 @Injectable()
@@ -54,7 +56,7 @@ export class OutsrcRepository {
              ISNULL(M.MinorName, '') AS ModelName, O.SerialNo,
              P.ProcLocSeq, P.ProcSeq, ISNULL(BP.ProcName, '') AS ProcName,
              P.ProcTypeSeq, P.TemplatProcNo,
-             W.WorkStatus, W.WorkingSTDate, W.WorkingENDDate
+             W.WorkStatus, W.WorkingSTDate, W.WorkingENDDate, W.EndYN
       FROM EVDM_TPDPOPVirtPlanProc P
       JOIN EVDM_TPDPOPVirtWorkOrder O
         ON O.CompanySeq = P.CompanySeq AND O.VirtOrderSeq = P.VirtOrderSeq
@@ -64,7 +66,7 @@ export class OutsrcRepository {
         ON BP.CompanySeq = P.CompanySeq AND BP.ProcSeq = P.ProcSeq
       -- 최신 작업행 1건만 (재시작 시 다중행 팬아웃 방지)
       OUTER APPLY (
-        SELECT TOP 1 X.WorkStatus, X.WorkingSTDate, X.WorkingENDDate
+        SELECT TOP 1 X.WorkStatus, X.WorkingSTDate, X.WorkingENDDate, X.EndYN
         FROM EVDM_TPDPOPVirtDailyWork X
         WHERE X.CompanySeq = P.CompanySeq AND X.VirtOrderSeq = P.VirtOrderSeq
           AND X.ProcTypeSeq = P.ProcTypeSeq AND X.ProcSeq = P.ProcSeq
