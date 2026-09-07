@@ -40,6 +40,10 @@ export interface StatusRow {
    */
   ProcTypeProcNo: number | null;
   WorkStatus: number | null;
+  /** 계획 시작·종료 — 계획행(VirtPlanProc)에 있다. 실적이 없어도 항상 있다 */
+  PlanSrtDate: string | null;
+  PlanEndDate: string | null;
+  /** 실적 시작·종료 — 실적행이 있어야 있다 */
   WorkingSTDate: string | null;
   WorkingENDDate: string | null;
   /** 완료 체크(구역 단위 완료가 세운다) — 진행상태와 별개 축이다 */
@@ -87,6 +91,7 @@ export class OutsrcRepository {
              P.ProcLocSeq, P.ProcSeq, ISNULL(BP.ProcName, '') AS ProcName,
              P.ProcTypeSeq, P.TemplatProcNo,
              TRY_CAST(P.ProcTypeProcNo AS int) AS ProcTypeProcNo,
+             P.SrtDate AS PlanSrtDate, P.EndDate AS PlanEndDate,
              W.WorkStatus, W.WorkingSTDate, W.WorkingENDDate, W.EndYN
       FROM EVDM_TPDPOPVirtPlanProc P
       JOIN EVDM_TPDPOPVirtWorkOrder O

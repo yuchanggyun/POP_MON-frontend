@@ -45,6 +45,11 @@ const ZONE_LABEL: Record<number, string> = Object.fromEntries(
 );
 
 const TD_C = `h-9 ${TD_BASE} text-center text-[13px]`;
+/**
+ * 구역 셀 — 높이를 고정하지 않는다. 상태 칩 아래에 계획·시작·종료 3줄이 붙으므로
+ * `h-9` 로 묶으면 날짜가 셀 밖으로 삐져나간다. 행 높이는 내용이 정한다.
+ */
+const TD_Z = `${TD_BASE} text-center text-[13px]`;
 
 /** 단이 아닌 공정(비파괴 등)을 모으는 자리 — 표의 맨 아래 「검사」 행이다 */
 const NO_STEP = 9999;
@@ -65,7 +70,22 @@ function stepNo(procNo: number | null | undefined): number {
 }
 
 
-type CellState = { status: number | null; endYn: string | null };
+type CellState = {
+  status: number | null;
+  endYn: string | null;
+  /** 계획 시작·종료 — 실적이 없어도 있다 */
+  planSrt: string | null;
+  planEnd: string | null;
+  /** 실적 시작·종료 */
+  stDate: string | null;
+  endDate: string | null;
+};
+
+/** `YYYYMMDD` → `MM/DD`. 셀이 좁아 연도는 접는다(같은 표 안에서 연도가 섞이는 일은 드물다) */
+function md(v: string | null | undefined): string {
+  const t = (v ?? "").trim();
+  return t.length === 8 ? `${t.slice(4, 6)}/${t.slice(6, 8)}` : "";
+}
 
 /**
  * 셀 표시 — 그 단·그 구역의 상태 하나.
@@ -101,6 +121,36 @@ type OrderBlock = {
   serial: string | null;
   steps: StepRow[];
 };
+
+/**
+ * 셀의 날짜 3줄 — **계획 / 시작 / 종료**.
+ *
+ * 계획은 계획행에 늘 있으므로 실적이 없어도 보인다(계획 대비 지연을 그 자리에서 읽는다).
+ * 시작·종료는 실적행이 있어야 나오며, 없는 줄은 아예 그리지 않는다 —
+ * 빈 줄을 채우면 표가 두 배로 길어지고 읽을 것이 늘지 않는다.
+ */
+function DateLines({ cell }: { cell: CellState }) {
+  const rows: [string, string][] = [];
+  const plan = md(cell.planSrt);
+  if (plan) rows.push(["계", plan]);
+  const st = md(cell.stDate);
+  if (st) rows.push(["시", st]);
+  const en = md(cell.endDate);
+  if (en) rows.push(["종", en]);
+  if (rows.length === 0) return null;
+  return (
+    <span
+      className="flex flex-col items-center leading-[1.15] tabular-nums"
+      style={{ fontSize: 10, color: EMPTY_TEXT }}
+    >
+      {rows.map(([k, v]) => (
+        <span key={k}>
+          {k} {v}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export default function OutsrcStatusClient({
   profile,
@@ -151,7 +201,14 @@ export default function OutsrcStatusClient({
         };
       const step = stepNo(r.ProcTypeProcNo);
       const zones = o.steps.get(step) ?? new Map<number, CellState>();
-      zones.set(r.ProcLocSeq, { status: r.WorkStatus, endYn: r.EndYN });
+      zones.set(r.ProcLocSeq, {
+        status: r.WorkStatus,
+        endYn: r.EndYN,
+        planSrt: r.PlanSrtDate,
+        planEnd: r.PlanEndDate,
+        stDate: r.WorkingSTDate,
+        endDate: r.WorkingENDDate,
+      });
       o.steps.set(step, zones);
       byOrder.set(r.VirtOrderSeq, o);
     }
@@ -177,7 +234,7 @@ export default function OutsrcStatusClient({
             CP 붐제관 전체 공정진행현황 · {profile.vendorName} · {profile.procName}
           </h1>
           <span className={HINT}>
-            읽기 전용 · 한 행 = 한 단(段) · 「완료」는 구역 완료 체크가 선 상태
+            읽기 전용 · 한 행 = 한 단(段) · 계=계획 시작 / 시=실적 시작 / 종=실적 종료
           </span>
           <Link
             href={`/pop/outsourcing/${profile.slug}/steps`}
@@ -236,11 +293,12 @@ export default function OutsrcStatusClient({
                   <th
                     key={z}
                     className={TH}
-                    style={
-                      z === profile.procLocSeq
+                    style={{
+                      minWidth: 84,
+                      ...(z === profile.procLocSeq
                         ? { color: "#18202b", textDecoration: "underline" }
-                        : undefined
-                    }
+                        : {}),
+                    }}
                   >
                     {ZONE_LABEL[z] ?? z}
                   </th>
@@ -268,18 +326,26 @@ export default function OutsrcStatusClient({
                       {s.step === NO_STEP ? "검사" : `${s.step}단`}
                     </td>
                     {ZONE_COLUMNS.map((z) => {
-                      const has = s.zones.has(z);
-                      const cell = has ? cellOf(s.zones.get(z)) : null;
+                      const st = s.zones.get(z);
+                      const cell = st ? cellOf(st) : null;
                       return (
-                        <td key={z} className={TD_C}>
-                          {!has ? (
+                        <td key={z} className={TD_Z}>
+                          {!st ? (
                             <span style={{ color: EMPTY_TEXT }}>—</span>
-                          ) : cell ? (
-                            <span className={CHIP_BASE} style={chipStyle(cell.bg)}>
-                              {cell.label}
-                            </span>
                           ) : (
-                            <span style={{ color: EMPTY_TEXT }}>대기</span>
+                            <div className="flex flex-col items-center gap-0.5 py-0.5">
+                              {cell ? (
+                                <span
+                                  className={CHIP_BASE}
+                                  style={chipStyle(cell.bg)}
+                                >
+                                  {cell.label}
+                                </span>
+                              ) : (
+                                <span style={{ color: EMPTY_TEXT }}>대기</span>
+                              )}
+                              <DateLines cell={st} />
+                            </div>
                           )}
                         </td>
                       );

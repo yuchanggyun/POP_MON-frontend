@@ -126,6 +126,10 @@ export interface StatusRow {
    */
   ProcTypeProcNo: number | null;
   WorkStatus: number | null;
+  /** 계획 시작·종료 — 계획행에 있다. 실적이 없어도 항상 있다 */
+  PlanSrtDate: string | null;
+  PlanEndDate: string | null;
+  /** 실적 시작·종료 — 실적행이 있어야 있다 */
   WorkingSTDate: string | null;
   WorkingENDDate: string | null;
   /** 완료 체크 — 진행상태와 별개 축 */
