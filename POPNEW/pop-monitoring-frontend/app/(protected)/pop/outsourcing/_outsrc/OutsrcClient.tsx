@@ -31,8 +31,8 @@ import type { VirtOrderRow, VirtProcRow } from "./types";
  *
  * 이 화면에 **없는 것**이 설계의 핵심이다:
  *   · 사업장 선택      — 서버가 CP 로 고정한다
- *   · 작업구역 선택    — 서버가 정한다. 초기 운영에서는 붐제관 7구역 전체가 내려오고,
- *                       자기 구역이 아닌 행은 구역명을 굵게 표시한다
+ *   · 작업구역 선택    — 서버가 이 페이지의 구역 하나로 고정한다(업체별 담당 공정이 정해져 있다).
+ *                       구역 범위는 OUTSRC_ZONE_SCOPE 로 바꿀 수 있고 기본값은 자기 구역이다
  *   · 작업자 선택      — 서버가 업체 슬롯을 배정한다
  *   · 시간 입력·수정   — 서버 관측 시각이 유일한 위조 불가 축이다
  *   · 공수 표시        — 계산값이 신뢰 불가다(날짜를 참조하지 않아 여러 날 작업이 틀린다)
@@ -170,7 +170,6 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
           <h1 className={SECTION_TITLE}>
             CP 붐제관 외주 · {profile.vendorName} · {profile.procName}
           </h1>
-          <span className={HINT}>붐제관 전 구역 표시</span>
           <Link
             href={`/pop/outsourcing/${profile.slug}/status`}
             className={`${BTN_BASE} ${TYPE.T4} ml-auto h-9 px-3`}

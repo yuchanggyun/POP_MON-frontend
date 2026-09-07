@@ -40,15 +40,51 @@ const ZONE_LABEL: Record<number, string> = Object.fromEntries(
 
 const TD_C = `h-9 ${TD_BASE} text-center text-[13px]`;
 
-type Cell = { done: number; running: number; total: number };
+type Cell = {
+  done: number;
+  running: number;
+  total: number;
+  /** 지금 작업중인 단(段) 번호 — 여러 개면 가장 작은 것 */
+  runningStep: number | null;
+  /** 완료된 단 중 가장 큰 번호 — 「어디까지 갔나」 */
+  doneStep: number | null;
+};
 
-/** 셀 색 — ERP 정본 6색 안에서 고르고 글자는 검정 고정(대비) */
+/**
+ * 공정명에서 단(段) 번호를 뽑는다 — 붐제관 공정은 `CP_붐제관_4단 …` 형태다.
+ * 번호가 없는 공정(비파괴 등)은 null 이며 단 표기에서 빠진다.
+ */
+function stepNo(procName: string): number | null {
+  const m = /(\d+)\s*단/.exec(procName ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * 셀 표시 — **수량과 단을 함께** 보여준다.
+ * 색은 ERP 정본 6색 안에서 고르고 글자는 검정 고정(대비).
+ *
+ * · 완료   `6/6 완료`
+ * · 진행중 `3/6 · 4단`   ← 지금 몇 단을 하고 있는지
+ * · 일부   `3/6 · 3단까지` ← 어디까지 갔는지
+ * · 대기   `0/6`
+ */
 function cellTone(c: Cell | undefined): { bg: string; text: string } {
   if (!c || c.total === 0) return { bg: "#ffffff", text: "—" };
-  if (c.done === c.total) return { bg: "#C6E0B4", text: "완료" };
-  if (c.running > 0) return { bg: "#BDD7EE", text: `진행 ${c.done}/${c.total}` };
-  if (c.done > 0) return { bg: "#FECC4B", text: `${c.done}/${c.total}` };
-  return { bg: "#ffffff", text: `0/${c.total}` };
+  const qty = `${c.done}/${c.total}`;
+  if (c.done === c.total) return { bg: "#C6E0B4", text: `${qty} 완료` };
+  if (c.running > 0) {
+    return {
+      bg: "#BDD7EE",
+      text: c.runningStep !== null ? `${qty} · ${c.runningStep}단` : `${qty} 진행`,
+    };
+  }
+  if (c.done > 0) {
+    return {
+      bg: "#FECC4B",
+      text: c.doneStep !== null ? `${qty} · ${c.doneStep}단까지` : qty,
+    };
+  }
+  return { bg: "#ffffff", text: qty };
 }
 
 export default function OutsrcStatusClient({
@@ -95,10 +131,28 @@ export default function OutsrcStatusClient({
           serial: r.SerialNo,
           cells: new Map<number, Cell>(),
         };
-      const cell = entry.cells.get(r.ProcLocSeq) ?? { done: 0, running: 0, total: 0 };
+      const cell = entry.cells.get(r.ProcLocSeq) ?? {
+        done: 0,
+        running: 0,
+        total: 0,
+        runningStep: null,
+        doneStep: null,
+      };
       cell.total += 1;
-      if (r.WorkStatus === WORK_STATUS.DONE) cell.done += 1;
-      else if (r.WorkStatus === WORK_STATUS.RUNNING) cell.running += 1;
+      const step = stepNo(r.ProcName);
+      if (r.WorkStatus === WORK_STATUS.DONE) {
+        cell.done += 1;
+        // 완료된 단 중 가장 큰 번호 = 어디까지 갔나
+        if (step !== null && (cell.doneStep === null || step > cell.doneStep)) {
+          cell.doneStep = step;
+        }
+      } else if (r.WorkStatus === WORK_STATUS.RUNNING) {
+        cell.running += 1;
+        // 동시에 여러 단이 돌면 가장 앞선(작은) 단을 대표로 보인다
+        if (step !== null && (cell.runningStep === null || step < cell.runningStep)) {
+          cell.runningStep = step;
+        }
+      }
       entry.cells.set(r.ProcLocSeq, cell);
       orders.set(r.VirtOrderSeq, entry);
     }
@@ -116,7 +170,9 @@ export default function OutsrcStatusClient({
           <h1 className={SECTION_TITLE}>
             CP 붐제관 전체 공정진행현황 · {profile.vendorName} · {profile.procName}
           </h1>
-          <span className={HINT}>읽기 전용 — 자기 구역 밖은 수정할 수 없습니다</span>
+          <span className={HINT}>
+            읽기 전용 · 셀 표기 = 완료수/전체 · 진행단
+          </span>
           <Link
             href={`/pop/outsourcing/${profile.slug}`}
             className={`${BTN_BASE} ${TYPE.T4} ml-auto h-9 px-3`}
