@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifySession, signSession, SESSION_COOKIE } from './lib/auth/session';
+import {
+  verifySession,
+  signSession,
+  isRealLogin,
+  SESSION_COOKIE,
+} from './lib/auth/session';
 import { resolveGate } from './lib/svc/next-path';
-import { decideAccess, kioskPayload } from './lib/auth/access';
+import { decideAccess, kioskPayload, outsrcPayload } from './lib/auth/access';
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = await verifySession(token);
-  const real = session && !session.kiosk ? session : null;
+  // 판정식을 여기 다시 적지 않는다 — access.ts 의 isRealLogin 이 유일한 정본이다.
+  // 부정 목록(`!session.kiosk`)으로 두면 새 세션 종류가 생겼을 때 조용히 통과한다.
+  const real = isRealLogin(session) ? session : null;
 
   if (pathname.startsWith('/svc')) {
     const gate = resolveGate(pathname, !!real);
@@ -25,6 +32,22 @@ export async function middleware(req: NextRequest) {
       sameSite: 'lax',
       path: '/',
       // 세션 쿠키(브라우저 종료 시 만료). 라인 페이지를 다시 열면 재발급된다.
+    });
+    return res;
+  }
+  if (d.action === 'issue-outsrc') {
+    const payload = outsrcPayload(d.slug);
+    // 미등재 slug 는 발급하지 않는다 — 정규식이 이미 막지만 이중으로 fail-closed.
+    if (!payload) {
+      const url = new URL('/login', req.url);
+      url.searchParams.set('next', pathname + search);
+      return NextResponse.redirect(url);
+    }
+    const res = NextResponse.next();
+    res.cookies.set(SESSION_COOKIE, await signSession(payload), {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
     });
     return res;
   }
