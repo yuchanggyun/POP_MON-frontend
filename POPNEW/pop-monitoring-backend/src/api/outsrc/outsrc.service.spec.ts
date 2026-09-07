@@ -6,7 +6,7 @@
  */
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { OutsrcService } from './outsrc.service';
-import { OUTSRC_PROFILES, slotEmpSeqs } from './outsrc.profiles';
+import { OUTSRC_PROFILES, OUTSRC_ZONES, slotEmpSeqs } from './outsrc.profiles';
 import type { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
 
 const CTX: OutsrcContext = {
@@ -46,12 +46,14 @@ function zoneProcs(
 }
 const PROFILE = OUTSRC_PROFILES[0];
 
-function build(overrides: {
-  virtRepo?: Partial<Record<string, jest.Mock>>;
-  outsrcRepo?: Partial<Record<string, jest.Mock>>;
-  writeEnabled?: boolean;
-  zoneScope?: 'own' | 'all';
-} = {}) {
+function build(
+  overrides: {
+    virtRepo?: Partial<Record<string, jest.Mock>>;
+    outsrcRepo?: Partial<Record<string, jest.Mock>>;
+    writeEnabled?: boolean;
+    zoneScope?: 'own' | 'all';
+  } = {},
+) {
   const virtRepo = {
     fetchVirtOrders: jest.fn().mockResolvedValue([]),
     fetchVirtProcs: jest.fn().mockResolvedValue([]),
@@ -67,8 +69,13 @@ function build(overrides: {
     isProcAlreadyRunning: jest.fn().mockResolvedValue(false),
     setZoneEndYn: jest.fn().mockResolvedValue(7),
     // 구역 신원 확인 — 기본은 「제관(97)이 제대로 등록돼 있다」
-    fetchZoneNames: jest.fn().mockResolvedValue(new Map([[97, 'CP_붐제관_제관']])),
-    fetchZoneProcs: jest.fn().mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 7)),
+    fetchZoneNames: jest
+      .fn()
+      .mockResolvedValue(new Map([[97, 'CP_붐제관_제관']])),
+    fetchStatusRows: jest.fn().mockResolvedValue([]),
+    fetchZoneProcs: jest
+      .fn()
+      .mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 7)),
     // 단수는 계획에서 온다 — 기종 표가 아니다
     fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map([[10, 6]])),
     fetchModelStepSpread: jest.fn().mockResolvedValue([]),
@@ -77,14 +84,20 @@ function build(overrides: {
   const config = {
     get: jest.fn((k: string) =>
       k === 'OUTSRC_WRITE_ENABLED'
-        ? (overrides.writeEnabled ?? true) ? 'true' : 'false'
+        ? (overrides.writeEnabled ?? true)
+          ? 'true'
+          : 'false'
         : k === 'OUTSRC_ZONE_SCOPE'
           ? (overrides.zoneScope ?? 'all')
           : undefined,
     ),
   };
   return {
-    svc: new OutsrcService(virtRepo as never, outsrcRepo as never, config as never),
+    svc: new OutsrcService(
+      virtRepo as never,
+      outsrcRepo as never,
+      config as never,
+    ),
     virtRepo,
     outsrcRepo,
     config,
@@ -211,7 +224,11 @@ describe('OutsrcService — start 외 동작', () => {
     '%s 는 대상 실적행이 세션 구역인지 확인한다',
     async (action) => {
       const { svc, outsrcRepo } = build();
-      await svc.workSave(CTX, { action, virtOrderSeq: 10, virtWorkSeq: 77 }, 603);
+      await svc.workSave(
+        CTX,
+        { action, virtOrderSeq: 10, virtWorkSeq: 77 },
+        603,
+      );
       expect(outsrcRepo.findWorkProcLocSeq).toHaveBeenCalledWith(77);
     },
   );
@@ -222,7 +239,11 @@ describe('OutsrcService — start 외 동작', () => {
       outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(103) },
     });
     await expect(
-      svc.workSave(CTX, { action: 'delete', virtOrderSeq: 10, virtWorkSeq: 77 }, 603),
+      svc.workSave(
+        CTX,
+        { action: 'delete', virtOrderSeq: 10, virtWorkSeq: 77 },
+        603,
+      ),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(virtRepo.saveWork).not.toHaveBeenCalled();
   });
@@ -236,7 +257,11 @@ describe('OutsrcService — start 외 동작', () => {
 
   it('start 외에는 슬롯을 배정하지 않는다 — 기존 행을 수정하는 것이다', async () => {
     const { svc, virtRepo, outsrcRepo } = build();
-    await svc.workSave(CTX, { action: 'end', virtOrderSeq: 10, virtWorkSeq: 77 }, 603);
+    await svc.workSave(
+      CTX,
+      { action: 'end', virtOrderSeq: 10, virtWorkSeq: 77 },
+      603,
+    );
     expect(outsrcRepo.findOccupiedSlots).not.toHaveBeenCalled();
     expect(virtRepo.saveWork.mock.calls[0][0].empSeqs).toEqual([]);
   });
@@ -247,7 +272,14 @@ describe('OutsrcService — 작업자행 수정', () => {
     const { svc, virtRepo } = build();
     await svc.workerSave(
       CTX,
-      { action: 'qty', virtWorkSeq: 1, workSerl: 1, empSeq: 9900101, empSerl: 1, actualQty: 5 },
+      {
+        action: 'qty',
+        virtWorkSeq: 1,
+        workSerl: 1,
+        empSeq: 9900101,
+        empSerl: 1,
+        actualQty: 5,
+      },
       603,
     );
     const [payload] = virtRepo.saveWorker.mock.calls[0];
@@ -366,7 +398,13 @@ describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
 
   it('EntryPath 가 NVARCHAR(60) 안에 들어간다', async () => {
     for (const p of OUTSRC_PROFILES) {
-      const { svc, virtRepo } = build();
+      // 구역은 프로필마다 다른 family(붐/프레임)에 속할 수 있으므로, 시작하려는 공정이
+      // 그 프로필 자신의 구역에 있다고 모킹한다(고정 97 은 프레임 프로필에서 403 이 난다).
+      const { svc, virtRepo } = build({
+        outsrcRepo: {
+          findPlanProcLoc: jest.fn().mockResolvedValue(p.procLocSeq),
+        },
+      });
       await svc.workSave(
         {
           slug: p.slug,
@@ -407,7 +445,11 @@ describe('OutsrcService — 구역 범위 all (초기 운영 기본값)', () => 
     });
     await svc.fetchVirtWorkers(CTX, { virtWorkSeq: 1 });
     expect(virtRepo.fetchVirtWorkers).toHaveBeenCalled();
-    await svc.workSave(CTX, { action: 'end', virtOrderSeq: 10, virtWorkSeq: 77 }, 603);
+    await svc.workSave(
+      CTX,
+      { action: 'end', virtOrderSeq: 10, virtWorkSeq: 77 },
+      603,
+    );
     expect(virtRepo.saveWork).toHaveBeenCalled();
   });
 
@@ -416,7 +458,11 @@ describe('OutsrcService — 구역 범위 all (초기 운영 기본값)', () => 
       outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(55) },
     });
     await expect(
-      svc.workSave(CTX, { action: 'delete', virtOrderSeq: 10, virtWorkSeq: 77 }, 603),
+      svc.workSave(
+        CTX,
+        { action: 'delete', virtOrderSeq: 10, virtWorkSeq: 77 },
+        603,
+      ),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(virtRepo.saveWork).not.toHaveBeenCalled();
   });
@@ -478,9 +524,15 @@ describe('OutsrcService — 구역 범위 기본값 (fail-closed)', () => {
     };
     for (const bad of ['ALL', 'true', 'yes', '전체', '']) {
       const config = {
-        get: jest.fn((k: string) => (k === 'OUTSRC_ZONE_SCOPE' ? bad : undefined)),
+        get: jest.fn((k: string) =>
+          k === 'OUTSRC_ZONE_SCOPE' ? bad : undefined,
+        ),
       };
-      const svc = new OutsrcService(virtRepo as never, {} as never, config as never);
+      const svc = new OutsrcService(
+        virtRepo as never,
+        {} as never,
+        config as never,
+      );
       const rows = await svc.fetchVirtProcs(CTX, { virtOrderSeq: 10 });
       expect(`${bad}:${rows.length}`).toBe(`${bad}:1`);
     }
@@ -494,9 +546,15 @@ describe('OutsrcService — 구역 범위 기본값 (fail-closed)', () => {
       ]),
     };
     const config = {
-      get: jest.fn((k: string) => (k === 'OUTSRC_ZONE_SCOPE' ? 'all' : undefined)),
+      get: jest.fn((k: string) =>
+        k === 'OUTSRC_ZONE_SCOPE' ? 'all' : undefined,
+      ),
     };
-    const svc = new OutsrcService(virtRepo as never, {} as never, config as never);
+    const svc = new OutsrcService(
+      virtRepo as never,
+      {} as never,
+      config as never,
+    );
     const rows = await svc.fetchVirtProcs(CTX, { virtOrderSeq: 10 });
     expect(rows.map((r) => r.ProcSeq)).toEqual([1, 2]);
   });
@@ -568,7 +626,12 @@ describe('OutsrcService — 구역 단위 완료 (「이 호기의 제관공정�
     });
     const out = await svc.setComplete(CTX, DTO, 603);
     // 5건을 세웠지만 전개 공정은 7개다 — 구역이 끝난 것이 아니다
-    expect(out).toMatchObject({ done: false, updated: 5, total: 7, withWork: 5 });
+    expect(out).toMatchObject({
+      done: false,
+      updated: 5,
+      total: 7,
+      withWork: 5,
+    });
   });
 
   it('완료를 끌 수도 있다', async () => {
@@ -579,7 +642,11 @@ describe('OutsrcService — 구역 단위 완료 (「이 호기의 제관공정�
           .mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 0)),
       },
     });
-    const out = await svc.setComplete(CTX, { virtOrderSeq: 10, done: false }, 603);
+    const out = await svc.setComplete(
+      CTX,
+      { virtOrderSeq: 10, done: false },
+      603,
+    );
     expect(outsrcRepo.setZoneEndYn).toHaveBeenCalledWith(10, 97, false, 603);
     expect(out.done).toBe(false);
   });
@@ -620,8 +687,16 @@ describe('OutsrcService — 좌측 표의 구역 완료 표시', () => {
       },
     });
     const rows = await svc.fetchVirtOrders(CTX, {});
-    expect(rows[0]).toMatchObject({ ZoneDone: 1, ZoneTotal: 7, ZoneDoneCnt: 7 });
-    expect(rows[1]).toMatchObject({ ZoneDone: 0, ZoneTotal: 7, ZoneDoneCnt: 2 });
+    expect(rows[0]).toMatchObject({
+      ZoneDone: 1,
+      ZoneTotal: 7,
+      ZoneDoneCnt: 7,
+    });
+    expect(rows[1]).toMatchObject({
+      ZoneDone: 0,
+      ZoneTotal: 7,
+      ZoneDoneCnt: 2,
+    });
   });
 
   it('🔴 이 구역에 계획공정이 없는 지시는 목록에서 빠진다 — 0/0 을 완료로 오인할 여지도 없다', async () => {
@@ -645,10 +720,12 @@ describe('OutsrcService — 좌측 표의 구역 완료 표시', () => {
         ]),
       },
       outsrcRepo: {
-        fetchZoneProcs: jest.fn().mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 7)),
-    // 단수는 계획에서 온다 — 기종 표가 아니다
-    fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map([[10, 6]])),
-    fetchModelStepSpread: jest.fn().mockResolvedValue([]),
+        fetchZoneProcs: jest
+          .fn()
+          .mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 7)),
+        // 단수는 계획에서 온다 — 기종 표가 아니다
+        fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map([[10, 6]])),
+        fetchModelStepSpread: jest.fn().mockResolvedValue([]),
       },
     });
     const rows = await svc.fetchVirtOrders(CTX, {});
@@ -692,7 +769,11 @@ describe('OutsrcService — 단수는 계획에서 온다 (기종 표가 아니�
       },
     });
     const rows = await svc.fetchVirtOrders(CTX, {});
-    expect(rows[0]).toMatchObject({ ZoneTotal: 5, ZoneDoneCnt: 5, ZoneDone: 1 });
+    expect(rows[0]).toMatchObject({
+      ZoneTotal: 5,
+      ZoneDoneCnt: 5,
+      ZoneDone: 1,
+    });
   });
 
   it('🔴 현황도 단을 걸러내지 않는다 — 계획에 있으면 보인다', async () => {
@@ -709,7 +790,7 @@ describe('OutsrcService — 단수는 계획에서 온다 (기종 표가 아니�
         ),
       },
     });
-    const rows = await svc.fetchStatus(1);
+    const rows = await svc.fetchStatus(CTX, 1);
     expect(rows.map((r) => r.ProcTypeProcNo)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
@@ -718,7 +799,9 @@ describe('OutsrcService — 단수는 계획에서 온다 (기종 표가 아니�
       virtRepo: {
         fetchVirtOrders: jest.fn().mockResolvedValue([{ VirtOrderSeq: 10 }]),
       },
-      outsrcRepo: { fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map()) },
+      outsrcRepo: {
+        fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map()),
+      },
     });
     const rows = await svc.fetchVirtOrders(CTX, {});
     expect(rows[0]).toMatchObject({ BoomSteps: null });
@@ -735,7 +818,9 @@ describe('OutsrcService — 구역 신원 확인 (번호만 믿지 않는다)', 
     const { svc } = build({
       outsrcRepo: { fetchZoneNames: jest.fn().mockResolvedValue(new Map()) },
     });
-    await expect(svc.fetchVirtOrders(CTX, {})).rejects.toThrow(/등록되지 않았습니다/);
+    await expect(svc.fetchVirtOrders(CTX, {})).rejects.toThrow(
+      /등록되지 않았습니다/,
+    );
   });
 
   it('🔴 그 번호가 다른 구역이면 400 — 남의 구역을 자기 것처럼 보여 주지 않는다', async () => {
@@ -746,7 +831,9 @@ describe('OutsrcService — 구역 신원 확인 (번호만 믿지 않는다)', 
           .mockResolvedValue(new Map([[97, 'CP_붐제관_절단']])),
       },
     });
-    await expect(svc.fetchVirtOrders(CTX, {})).rejects.toThrow(/예상과 다릅니다/);
+    await expect(svc.fetchVirtOrders(CTX, {})).rejects.toThrow(
+      /예상과 다릅니다/,
+    );
   });
 
   it('🔴 쓰기(구역 완료)도 같은 확인을 거친다', async () => {
@@ -764,5 +851,36 @@ describe('OutsrcService — 구역 신원 확인 (번호만 믿지 않는다)', 
     await svc.fetchVirtOrders(CTX, {});
     await svc.fetchVirtOrders(CTX, {});
     expect(outsrcRepo.fetchZoneNames).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('OutsrcService — 프레임제관(초평) family 구역 집합 (2026-09-08 추가)', () => {
+  it('🔴 프레임 slug 의 현황·구역 조회는 프레임 집합만 쓴다 — 붐 구역이 섞이지 않는다', async () => {
+    const fetchStatusRows = jest.fn().mockResolvedValue([]);
+    const fetchZoneNames = jest
+      .fn()
+      .mockResolvedValue(new Map([[106, 'CP_프레임제관_제관']]));
+    const { svc: s } = build({
+      outsrcRepo: { fetchStatusRows, fetchZoneNames },
+      zoneScope: 'all',
+    });
+    const ctx: OutsrcContext = {
+      slug: 'daekyung-fr-jegwan',
+      vendorKey: 'daekyung',
+      procLocSeq: 106,
+      zones: [106],
+      isVendor: true,
+    };
+    await s.fetchStatus(ctx, 1);
+    expect(fetchStatusRows).toHaveBeenCalledWith(1, OUTSRC_ZONES.frame);
+    await s.fetchVirtProcs(ctx, { virtOrderSeq: 1 });
+    // allowedZones 가 'all' 스코프에서는 family 집합이다 — 붐 97 은 포함되지 않는다
+    expect(
+      (
+        s as unknown as {
+          allowedZones: (c: OutsrcContext) => readonly number[];
+        }
+      ).allowedZones(ctx),
+    ).toEqual(OUTSRC_ZONES.frame);
   });
 });

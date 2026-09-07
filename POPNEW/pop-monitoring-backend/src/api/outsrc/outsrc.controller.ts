@@ -79,7 +79,9 @@ export class OutsrcController {
 
   @Get('/virt-procs')
   @AllowOutsrc()
-  @ApiOperation({ summary: '지시 공정 전개행 (응답을 세션 구역으로 서버 필터)' })
+  @ApiOperation({
+    summary: '지시 공정 전개행 (응답을 세션 구역으로 서버 필터)',
+  })
   fetchVirtProcs(
     @OutsrcCtx() ctx: OutsrcContext,
     @Query() q: OutsrcVirtProcsQueryDto,
@@ -111,17 +113,19 @@ export class OutsrcController {
   }
 
   /**
-   * 붐제관 7구역 진행현황 — 읽기 전용.
-   * 구역 목록은 서버 상수(OUTSRC_STATUS_ZONES)이며 요청에서 받지 않는다.
+   * 그 slug 가 속한 family(붐/프레임) 진행현황 — 읽기 전용.
+   * 구역 목록은 서버 상수(`OUTSRC_ZONES[family]`)이며 요청에서 받지 않는다.
    */
   @Get('/status-procs')
   @AllowOutsrc()
-  @ApiOperation({ summary: '붐제관 7구역 진행현황 (읽기 전용 · 구역 고정집합)' })
+  @ApiOperation({
+    summary: 'family(붐/프레임) 진행현황 (읽기 전용 · 구역 고정집합)',
+  })
   fetchStatus(
-    @OutsrcCtx() _ctx: OutsrcContext,
+    @OutsrcCtx() ctx: OutsrcContext,
     @Query() q: OutsrcStatusQueryDto,
   ) {
-    return this.service.fetchStatus(q.status);
+    return this.service.fetchStatus(ctx, q.status);
   }
 
   /**

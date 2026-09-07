@@ -9,10 +9,14 @@ import { Row } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.reposito
 import { VirtWorkSaveDto } from 'src/api/at/pop-virt-work-entry/dto/request/write.dto';
 import type { VendorContext } from 'src/api/at/pop-virt-work-entry/pop-virt-work-entry.proc.repository';
 import { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
-import { OutsrcRepository, OUTSRC_STATUS_ZONES } from './outsrc.repository';
+import { OutsrcRepository } from './outsrc.repository';
 import type { StatusRow, ZoneProcState } from './outsrc.repository';
 import { compareByModelSerial } from './outsrc.sort';
-import { resolveOutsrcProfile, slotEmpSeqs } from './outsrc.profiles';
+import {
+  familyZones,
+  resolveOutsrcProfile,
+  slotEmpSeqs,
+} from './outsrc.profiles';
 import {
   OutsrcVirtOrdersQueryDto,
   OutsrcVirtProcsQueryDto,
@@ -33,8 +37,8 @@ const CP_FACT_UNIT = 2;
  * 기존 `pop-virt-work-entry` 의 repository 함수를 **재사용**하고, 그 위에
  * 구역 필터를 서버에서 덧씌운다. 기존 파일은 수정하지 않는다.
  *
- * 구역 범위는 `OUTSRC_ZONE_SCOPE` 로 정한다 — `all` 일 때만 붐제관 7구역 전체, 그 외(기본)는 자기 구역.
- * 어느 쪽이든 **7구역 밖은 차단**되고 **업체 귀속은 기록**된다.
+ * 구역 범위는 `OUTSRC_ZONE_SCOPE` 로 정한다 — `all` 일 때만 그 slug 가 속한 family(붐/프레임)
+ * 전체, 그 외(기본)는 자기 구역. 어느 쪽이든 **자기 family 밖은 차단**되고 **업체 귀속은 기록**된다.
  */
 @Injectable()
 export class OutsrcService {
@@ -52,12 +56,12 @@ export class OutsrcService {
    * 조회는 막지 않는다 — 화면이 죽으면 현장이 원인을 알 수 없다.
    */
   /**
-   * 구역 범위 — `'own'`(자기 구역 1개) 또는 `'all'`(붐제관 7구역 전체).
+   * 구역 범위 — `'own'`(자기 구역 1개, 강호산업은 2개) 또는 `'all'`(그 slug 의 family 전체).
    *
    * 초기 운영에서는 어느 업체가 어느 구역을 맡을지 확정하기 어려워 서버 env 에 **`all` 을 넣어 연다**
    * (사용자 지시 2026-09-07). 구역 배정이 굳으면 그 줄을 지우기만 하면 `own` 으로 돌아온다.
    *
-   * ★ `all` 이어도 **붐제관 7구역 밖은 여전히 차단**된다 — 전면 개방이 아니다.
+   * ★ `all` 이어도 **자기 family(붐 또는 프레임) 밖은 여전히 차단**된다 — 전면 개방이 아니다.
    * ★ `all` 이어도 **업체 귀속(`VendorKey`)은 그대로 기록된다** — 사전 차단이 사라질 뿐
    *   「누가 입력했는지」는 남는다.
    */
@@ -67,9 +71,16 @@ export class OutsrcService {
     return this.config.get('OUTSRC_ZONE_SCOPE') === 'all' ? 'all' : 'own';
   }
 
-  /** 이 세션이 접근 가능한 구역 집합 */
+  /**
+   * 이 세션이 접근 가능한 구역 집합.
+   *
+   * `own` 은 세션(프로필)이 정한 구역 그대로다(강호산업처럼 한 페이지가 2구역을
+   * 다룰 수 있어 `ctx.procLocSeq` 하나만으로는 좁다 — `ctx.zones` 전체를 쓴다).
+   * `all` 은 **그 slug 가 속한 family** 전체다(2026-09-08 부터 — 이전에는 붐 고정값이었다).
+   * 어느 쪽이든 다른 family 의 구역은 섞이지 않는다.
+   */
   private allowedZones(ctx: OutsrcContext): readonly number[] {
-    return this.zoneScope() === 'own' ? ctx.zones : OUTSRC_STATUS_ZONES;
+    return this.zoneScope() === 'own' ? ctx.zones : familyZones(ctx.slug);
   }
 
   private assertWriteEnabled(): void {
@@ -100,6 +111,8 @@ export class OutsrcService {
     ]);
     const stat = OutsrcService.zoneStat(zoneStat);
     const steps = await this.outsrcRepo.fetchOrderBoomSteps();
+    // 프레임제관은 단(段) 개념이 없다 — 검사 공정(ProcTypeProcNo=2)이 「단」으로 잘못 세이지 않도록 null 로 둔다
+    const family = resolveOutsrcProfile(ctx.slug)?.family ?? 'boom';
     // ★ **이 구역에 계획공정이 있는 지시만** 남긴다.
     //
     //   목록 조회는 사업부·상태로만 걸러 오므로, 강호산업처럼 **별도 템플릿**으로 구성된
@@ -135,7 +148,10 @@ export class OutsrcService {
         const doneCnt = zones.reduce((n, z) => n + z.DoneCnt, 0);
         return {
           ...o,
-          BoomSteps: steps.get(Number(o.VirtOrderSeq)) ?? null,
+          BoomSteps:
+            family === 'frame'
+              ? null
+              : (steps.get(Number(o.VirtOrderSeq)) ?? null),
           Zones: zones,
           // 진행률은 이 페이지가 맡은 구역 전체 기준이다
           ZoneTotal: total,
@@ -195,14 +211,21 @@ export class OutsrcService {
    */
   private static zoneStat(
     procs: ZoneProcState[],
-  ): Map<number, Map<number, { total: number; withWork: number; done: number }>> {
+  ): Map<
+    number,
+    Map<number, { total: number; withWork: number; done: number }>
+  > {
     const out = new Map<
       number,
       Map<number, { total: number; withWork: number; done: number }>
     >();
     for (const p of procs) {
       const byZone = out.get(p.VirtOrderSeq) ?? new Map();
-      const cur = byZone.get(p.ProcLocSeq) ?? { total: 0, withWork: 0, done: 0 };
+      const cur = byZone.get(p.ProcLocSeq) ?? {
+        total: 0,
+        withWork: 0,
+        done: 0,
+      };
       cur.total += 1;
       if (p.HasWork) cur.withWork += 1;
       if (p.EndYN === '1') cur.done += 1;
@@ -275,13 +298,17 @@ export class OutsrcService {
   }
 
   /**
-   * 붐제관 7구역 전체 진행현황 — 읽기 전용.
+   * 그 slug 가 속한 family(붐 또는 프레임) 전체 진행현황 — 읽기 전용.
    *
    * 「자기 구역 1개」 원칙의 명시적 예외다. 구역 목록은 서버 상수이며 요청에서 받지 않는다.
    * 업체는 남의 구역 **진행 상태**를 볼 수 있지만 그 구역에 쓰지는 못한다(쓰기 경로 미적용).
+   * ★ 붐 slug 는 붐 9구역만, 프레임 slug 는 프레임 8구역만 본다 — family 가 섞이지 않는다.
    */
-  async fetchStatus(status?: number): Promise<StatusRow[]> {
-    const rows = await this.outsrcRepo.fetchStatusRows(status);
+  async fetchStatus(ctx: OutsrcContext, status?: number): Promise<StatusRow[]> {
+    const rows = await this.outsrcRepo.fetchStatusRows(
+      status,
+      familyZones(ctx.slug),
+    );
     // 단을 걸러내지 않는다 — 계획에 있는 행이 곧 그 호기가 해야 할 일이다.
     // 화면은 받은 순서대로 호기 블록을 만든다 — 좌측 표와 **같은 순서**여야
     // 두 화면을 오갈 때 같은 호기를 같은 자리에서 찾는다.
@@ -292,7 +319,10 @@ export class OutsrcService {
    * 실적행이 접근 가능한 구역에 속하는지 확인한다. 아니면 403.
    * 구역을 판정할 수 없는 행(마스터 없음)도 거부한다 — 「모르면 막는다」.
    */
-  async assertWorkInZone(ctx: OutsrcContext, virtWorkSeq: number): Promise<void> {
+  async assertWorkInZone(
+    ctx: OutsrcContext,
+    virtWorkSeq: number,
+  ): Promise<void> {
     const loc = await this.outsrcRepo.findWorkProcLocSeq(virtWorkSeq);
     if (loc === null || !this.allowedZones(ctx).includes(loc)) {
       throw new ForbiddenException('이 작업구역의 실적이 아닙니다.');
@@ -359,7 +389,9 @@ export class OutsrcService {
     dto: OutsrcWorkSaveDto,
   ): Promise<number> {
     if (dto.procTypeSeq == null || dto.procSeq == null) {
-      throw new BadRequestException('공정 정보(procTypeSeq/procSeq)가 필요합니다.');
+      throw new BadRequestException(
+        '공정 정보(procTypeSeq/procSeq)가 필요합니다.',
+      );
     }
     const profile = resolveOutsrcProfile(ctx.slug);
     if (!profile) throw new ForbiddenException('알 수 없는 외주 페이지입니다.');
@@ -424,7 +456,12 @@ export class OutsrcService {
     ctx: OutsrcContext,
     dto: OutsrcCompleteDto,
     userSeq: number,
-  ): Promise<{ done: boolean; updated: number; total: number; withWork: number }> {
+  ): Promise<{
+    done: boolean;
+    updated: number;
+    total: number;
+    withWork: number;
+  }> {
     this.assertWriteEnabled();
     await this.assertZoneIdentity(ctx);
     const zone = this.resolveZone(ctx, dto.procLocSeq);

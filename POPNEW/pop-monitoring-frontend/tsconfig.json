@@ -38,7 +38,11 @@
     ".next-new/types/**/*.ts",
     ".next-new/dev/types/**/*.ts",
     ".next-probe/types/**/*.ts",
-    ".next-probe/dev/types/**/*.ts"
+    ".next-probe/dev/types/**/*.ts",
+    ".next-ksdscheck/types/**/*.ts",
+    ".next-ksdscheck/dev/types/**/*.ts",
+    ".next-ksdscheck2/types/**/*.ts",
+    ".next-ksdscheck2/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

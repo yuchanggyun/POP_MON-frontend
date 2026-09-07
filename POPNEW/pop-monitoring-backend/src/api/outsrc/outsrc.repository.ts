@@ -1,28 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import * as sql from 'mssql';
 import { MssqlService } from 'src/infra/mssql/mssql.service';
+import { OUTSRC_ZONES } from './outsrc.profiles';
 
 /**
  * 외주 전용 조회 — 구역 판정과 슬롯 점유.
  *
  * 기존 `pop-virt-work-entry` repository 는 **건드리지 않는다**(설계 §6.1 허용 diff ①:
  * 외주 전용 함수 추가만 허용). 여기 있는 것은 전부 신규 읽기 쿼리다.
- */
-
-/**
- * CP 붐제관 작업구역 집합 — **이 설계의 바깥 경계**다.
  *
- * ★ 요청에서 받지 않는다(서버 상수). 구역 범위 모드(`OUTSRC_ZONE_SCOPE`)가 `own` 이든
- *   그 외이든, **이 7개 밖은 조회도 쓰기도 되지 않는다.**
- *
- * ✏ 이름이 `STATUS` 로 시작하지만 현황 전용이 아니다 — 초기 운영에서 구역 범위를
- *   전 구역으로 열면서(2026-09-07) 조회·쓰기 판정에도 같은 집합을 쓴다.
+ * ★ 구역 집합은 요청에서 받지 않는다(서버 상수) — `./outsrc.profiles` 의 `OUTSRC_ZONES`.
+ *   2026-09-08 부터 붐제관(진천)·프레임제관(초평) 두 family 로 나뉘므로, 호출측이
+ *   어느 family 를 쓸지 넘겨야 한다. 기본값은 붐(하위호환)이다.
  */
-export const OUTSRC_STATUS_ZONES = [
-  97, 98, 99, 100, 101, 102, 103,
-  // 강호산업 — 다른 세션이 등록 중(2026-09-07). 등록 전에는 행이 0건이라 무해하다.
-  104, 105,
-] as const;
 
 export interface StatusRow {
   VirtOrderSeq: number;
@@ -82,15 +72,21 @@ export class OutsrcRepository {
   constructor(private readonly mssql: MssqlService) {}
 
   /**
-   * 붐제관 7구역 전체의 공정 진행 상태 — 현황 페이지용(읽기 전용).
+   * family 구역 전체의 공정 진행 상태 — 현황 페이지용(읽기 전용).
    *
    * 표준 경로(`/plans`·`/procs`)로는 이 데이터를 볼 수 없다 — 가상지시 실적은
    * 매핑 전까지 실테이블에 존재하지 않기 때문이다. 그래서 섀도 테이블을 직접 읽는다.
+   *
+   * `zones` 는 호출측(서비스)이 세션 slug 의 family 로 정한다 — 기본값(붐 9구역)은
+   * 이 인자를 생략한 옛 호출과의 하위호환용이다.
    */
-  async fetchStatusRows(status?: number): Promise<StatusRow[]> {
+  async fetchStatusRows(
+    status?: number,
+    zones: readonly number[] = OUTSRC_ZONES.boom,
+  ): Promise<StatusRow[]> {
     const req = this.mssql.request();
     req.input('Status', sql.Int, status ?? 1); // 기본 OPEN
-    const zones = OUTSRC_STATUS_ZONES.join(',');
+    const zoneList = zones.join(',');
     const r = await req.query(`
       SELECT O.VirtOrderSeq, O.VirtOrderNo,
              O.ModelSeq, ISNULL(M.MinorName, '') AS ModelName, O.SerialNo,
@@ -115,7 +111,7 @@ export class OutsrcRepository {
         ORDER BY X.VirtWorkSeq DESC
       ) AS W
       WHERE P.CompanySeq = 1 AND O.Status = @Status
-        AND P.ProcLocSeq IN (${zones})
+        AND P.ProcLocSeq IN (${zoneList})
       ORDER BY O.VirtOrderNo, P.ProcLocSeq, P.TemplatProcNo
     `);
     return (r.recordset ?? []) as unknown as StatusRow[];
@@ -198,11 +194,13 @@ export class OutsrcRepository {
    * 다른 번호로 등록됐을 때 **엉뚱한 구역의 데이터를 자기 것처럼 보여 준다** —
    * 그리고 번호만으로는 그 사실을 알 방법이 없다.
    */
-  async fetchZoneNames(): Promise<Map<number, string>> {
+  async fetchZoneNames(
+    zones: readonly number[] = [...OUTSRC_ZONES.boom, ...OUTSRC_ZONES.frame],
+  ): Promise<Map<number, string>> {
     const r = await this.mssql.request().query(`
       SELECT ProcLocSeq, ISNULL(ProcLocName, '') AS ProcLocName
       FROM EVDM_TPDPOPLocation
-      WHERE CompanySeq = 1 AND ProcLocSeq IN (${OUTSRC_STATUS_ZONES.join(',')})
+      WHERE CompanySeq = 1 AND ProcLocSeq IN (${zones.join(',')})
     `);
     const out = new Map<number, string>();
     for (const row of (r.recordset ?? []) as Record<string, unknown>[]) {

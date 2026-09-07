@@ -35,8 +35,22 @@ export const OUTSRC_SLUGS = [
   'dongyeon-shot',
   'rebility-shot',
   'kangho',
+  // 프레임제관(초평공장) — 2026-09-08 추가. 설계 docs/superpowers/specs/2026-09-07-cp-frame-fab-design.md §7
+  'daekyung-fr-jegwan',
+  'dongyeon-fr-shot',
+  'daekyung-fr-pedweld',
+  'garam-fr-pedmc',
+  'daekyung-fr-structure',
+  'daekyung-fr-frameweld',
+  'dongyeon-fr-paint',
+  'daekyung-fr-final',
 ] as const;
 export type OutsrcSlug = (typeof OUTSRC_SLUGS)[number];
+
+/** 붐제관(진천) / 프레임제관(초평). 구역 집합·현황표 열·단 표시가 이 값으로 갈린다. */
+export type OutsrcFamily = 'boom' | 'frame';
+/** ERP 에는 공장 축이 없어 라벨로만 둔다. */
+export type OutsrcPlant = '진천' | '초평';
 
 /** 페이지가 다루는 작업구역 하나 */
 export interface OutsrcZone {
@@ -101,6 +115,12 @@ export interface OutsrcProfile {
    * ⚠ 타입은 `number | null` 을 유지한다 — 신규 업체가 추가될 때 확정 전 상태를 표현해야 한다.
    */
   readonly custSeq: number | null;
+  /**
+   * 붐제관(진천) / 프레임제관(초평). 구역 집합·현황표 열·단 표시가 이 값으로 갈린다.
+   * 2026-09-08 추가 — 프레임제관 8구역 도입 전에는 전부 암묵적으로 'boom' 이었다.
+   */
+  readonly family: OutsrcFamily;
+  readonly plant: OutsrcPlant;
 }
 
 /**
@@ -129,7 +149,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'sunghyun',
     vendorName: '성현테크',
     zones: [
-      { procLocSeq: 97, procName: '제관', expectedLocName: 'CP_붐제관_제관', procRows: 7 },
+      {
+        procLocSeq: 97,
+        procName: '제관',
+        expectedLocName: 'CP_붐제관_제관',
+        procRows: 7,
+      },
     ],
     procLocSeq: 97,
     expectedLocName: 'CP_붐제관_제관',
@@ -137,6 +162,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 7,
     slots: 7 * SLOT_MULTIPLIER,
     custSeq: 109846,
+    family: 'boom',
+    plant: '진천',
   },
   {
     idx: 2,
@@ -144,7 +171,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'sunghyun',
     vendorName: '성현테크',
     zones: [
-      { procLocSeq: 98, procName: '로봇용접', expectedLocName: 'CP_붐제관_로봇용접', procRows: 6 },
+      {
+        procLocSeq: 98,
+        procName: '로봇용접',
+        expectedLocName: 'CP_붐제관_로봇용접',
+        procRows: 6,
+      },
     ],
     procLocSeq: 98,
     expectedLocName: 'CP_붐제관_로봇용접',
@@ -152,6 +184,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
     custSeq: 109846,
+    family: 'boom',
+    plant: '진천',
   },
   {
     idx: 3,
@@ -159,7 +193,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'dawoo',
     vendorName: '다우스틸',
     zones: [
-      { procLocSeq: 99, procName: '수용접', expectedLocName: 'CP_붐제관_수용접', procRows: 7 },
+      {
+        procLocSeq: 99,
+        procName: '수용접',
+        expectedLocName: 'CP_붐제관_수용접',
+        procRows: 7,
+      },
     ],
     procLocSeq: 99,
     expectedLocName: 'CP_붐제관_수용접',
@@ -167,6 +206,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 7,
     slots: 7 * SLOT_MULTIPLIER,
     custSeq: 108392,
+    family: 'boom',
+    plant: '진천',
   },
   {
     idx: 4,
@@ -174,7 +215,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'garam',
     vendorName: '가람테크',
     zones: [
-      { procLocSeq: 100, procName: '교정마킹', expectedLocName: 'CP_붐제관_교정마킹', procRows: 6 },
+      {
+        procLocSeq: 100,
+        procName: '교정마킹',
+        expectedLocName: 'CP_붐제관_교정마킹',
+        procRows: 6,
+      },
     ],
     procLocSeq: 100,
     expectedLocName: 'CP_붐제관_교정마킹',
@@ -182,6 +228,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
     custSeq: 117677,
+    family: 'boom',
+    plant: '진천',
   },
   {
     idx: 5,
@@ -189,7 +237,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'garam',
     vendorName: '가람테크',
     zones: [
-      { procLocSeq: 101, procName: '가공', expectedLocName: 'CP_붐제관_가공', procRows: 6 },
+      {
+        procLocSeq: 101,
+        procName: '가공',
+        expectedLocName: 'CP_붐제관_가공',
+        procRows: 6,
+      },
     ],
     procLocSeq: 101,
     expectedLocName: 'CP_붐제관_가공',
@@ -197,6 +250,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
     custSeq: 117677,
+    family: 'boom',
+    plant: '진천',
   },
   {
     idx: 6,
@@ -204,7 +259,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'daekyung',
     vendorName: '대경기계',
     zones: [
-      { procLocSeq: 102, procName: '이송라인', expectedLocName: 'CP_붐제관_이송라인', procRows: 6 },
+      {
+        procLocSeq: 102,
+        procName: '이송라인',
+        expectedLocName: 'CP_붐제관_이송라인',
+        procRows: 6,
+      },
     ],
     procLocSeq: 102,
     expectedLocName: 'CP_붐제관_이송라인',
@@ -212,6 +272,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
     custSeq: 107705,
+    family: 'boom',
+    plant: '진천',
   },
   {
     idx: 7,
@@ -219,7 +281,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'dongyeon',
     vendorName: '동연',
     zones: [
-      { procLocSeq: 103, procName: '쇼트하도', expectedLocName: 'CP_붐제관_쇼트하도', procRows: 6 },
+      {
+        procLocSeq: 103,
+        procName: '쇼트하도',
+        expectedLocName: 'CP_붐제관_쇼트하도',
+        procRows: 6,
+      },
     ],
     procLocSeq: 103,
     expectedLocName: 'CP_붐제관_쇼트하도',
@@ -227,6 +294,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
     custSeq: 27043,
+    family: 'boom',
+    plant: '진천',
   },
   {
     idx: 8,
@@ -234,7 +303,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     vendorKey: 'rebility',
     vendorName: '리빌리티',
     zones: [
-      { procLocSeq: 103, procName: '쇼트하도', expectedLocName: 'CP_붐제관_쇼트하도', procRows: 6 },
+      {
+        procLocSeq: 103,
+        procName: '쇼트하도',
+        expectedLocName: 'CP_붐제관_쇼트하도',
+        procRows: 6,
+      },
     ],
     procLocSeq: 103,
     expectedLocName: 'CP_붐제관_쇼트하도',
@@ -242,6 +316,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 6,
     slots: 6 * SLOT_MULTIPLIER,
     custSeq: 112835,
+    family: 'boom',
+    plant: '진천',
   },
   /*
    * 강호산업 2구역 — 2026-09-07 추가.
@@ -270,8 +346,18 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     // ⚠ 담당은 공정별로 다르다(현업 확인) — 화면이 구역을 구분해 보여야 하고,
     //   기본 선택을 두지 않아 실수로 남의 공정을 누르지 않게 한다.
     zones: [
-      { procLocSeq: 104, procName: '절단', expectedLocName: 'CP_붐제관_절단', procRows: 1 },
-      { procLocSeq: 105, procName: '절단가공', expectedLocName: 'CP_붐제관_절단가공', procRows: 1 },
+      {
+        procLocSeq: 104,
+        procName: '절단',
+        expectedLocName: 'CP_붐제관_절단',
+        procRows: 1,
+      },
+      {
+        procLocSeq: 105,
+        procName: '절단가공',
+        expectedLocName: 'CP_붐제관_절단가공',
+        procRows: 1,
+      },
     ],
     procLocSeq: 104,
     expectedLocName: 'CP_붐제관_절단',
@@ -279,15 +365,225 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procRows: 2,
     slots: 2 * SLOT_MULTIPLIER,
     custSeq: 117795,
+    family: 'boom',
+    plant: '진천',
+  },
+  /*
+   * 프레임제관 8구역 — 2026-09-08. 초평공장(ERP 에는 공장 축이 없어 라벨로만 둔다).
+   * 설계: docs/superpowers/specs/2026-09-07-cp-frame-fab-design.md §7
+   *
+   * ⚠ 구역번호 106~113 은 **다음 번호 예상**이다(강호산업 104·105 선등록 가정) — 아직
+   *   운영에 등록되지 않았다. `expectedLocName` 대조가 fail-closed 하므로 번호가 틀리면
+   *   화면이 그 사실을 말한다. 등록 후 Task 11 에서 확정한다.
+   * 🔴 vendorKey 는 기존 daekyung·dongyeon·garam 을 **재사용**한다 — 신설 금지
+   *   (섀도 테이블 VendorKey 컬럼이 실적 귀속 축이고, 같은 업체는 같은 CustSeq 여야 정산이 갈리지 않는다).
+   * procRows 는 템플릿 규칙(수순당 1공정, 프레임용접만 용접+검사 2)이다.
+   * idx 는 기존 9종(1~9) 다음부터 **연속**으로 이어간다(10~17) — `isSlotEmpSeq` 의
+   *   상한이 `OUTSRC_PROFILES.length` 로 계산되므로 idx 에 빈 구간이 있으면 안전 경계가 어긋난다.
+   */
+  {
+    idx: 10,
+    slug: 'daekyung-fr-jegwan',
+    vendorKey: 'daekyung',
+    vendorName: '대경기계',
+    zones: [
+      {
+        procLocSeq: 106,
+        procName: '제관',
+        expectedLocName: 'CP_프레임제관_제관',
+        procRows: 1,
+      },
+    ],
+    procLocSeq: 106,
+    expectedLocName: 'CP_프레임제관_제관',
+    procName: '제관',
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
+    custSeq: 107705,
+    family: 'frame',
+    plant: '초평',
+  },
+  {
+    idx: 11,
+    slug: 'dongyeon-fr-shot',
+    vendorKey: 'dongyeon',
+    vendorName: '동연',
+    zones: [
+      {
+        procLocSeq: 107,
+        procName: '내부쇼트',
+        expectedLocName: 'CP_프레임제관_내부쇼트',
+        procRows: 1,
+      },
+    ],
+    procLocSeq: 107,
+    expectedLocName: 'CP_프레임제관_내부쇼트',
+    procName: '내부쇼트',
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
+    custSeq: 27043,
+    family: 'frame',
+    plant: '초평',
+  },
+  {
+    idx: 12,
+    slug: 'daekyung-fr-pedweld',
+    vendorKey: 'daekyung',
+    vendorName: '대경기계',
+    zones: [
+      {
+        procLocSeq: 108,
+        procName: '페데스탈용접',
+        expectedLocName: 'CP_프레임제관_페데스탈용접',
+        procRows: 1,
+      },
+    ],
+    procLocSeq: 108,
+    expectedLocName: 'CP_프레임제관_페데스탈용접',
+    procName: '페데스탈용접',
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
+    custSeq: 107705,
+    family: 'frame',
+    plant: '초평',
+  },
+  {
+    idx: 13,
+    slug: 'garam-fr-pedmc',
+    vendorKey: 'garam',
+    vendorName: '가람테크',
+    zones: [
+      {
+        procLocSeq: 109,
+        procName: '페데스탈가공',
+        expectedLocName: 'CP_프레임제관_페데스탈가공',
+        procRows: 1,
+      },
+    ],
+    procLocSeq: 109,
+    expectedLocName: 'CP_프레임제관_페데스탈가공',
+    procName: '페데스탈가공',
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
+    custSeq: 117677,
+    family: 'frame',
+    plant: '초평',
+  },
+  {
+    idx: 14,
+    slug: 'daekyung-fr-structure',
+    vendorKey: 'daekyung',
+    vendorName: '대경기계',
+    zones: [
+      {
+        procLocSeq: 110,
+        procName: '스트럭쳐',
+        expectedLocName: 'CP_프레임제관_스트럭쳐',
+        procRows: 1,
+      },
+    ],
+    procLocSeq: 110,
+    expectedLocName: 'CP_프레임제관_스트럭쳐',
+    procName: '스트럭쳐',
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
+    custSeq: 107705,
+    family: 'frame',
+    plant: '초평',
+  },
+  {
+    idx: 15,
+    slug: 'daekyung-fr-frameweld',
+    vendorKey: 'daekyung',
+    vendorName: '대경기계',
+    zones: [
+      {
+        procLocSeq: 111,
+        procName: '프레임용접',
+        expectedLocName: 'CP_프레임제관_프레임용접',
+        procRows: 2,
+      },
+    ],
+    procLocSeq: 111,
+    expectedLocName: 'CP_프레임제관_프레임용접',
+    procName: '프레임용접',
+    procRows: 2,
+    slots: 2 * SLOT_MULTIPLIER,
+    custSeq: 107705,
+    family: 'frame',
+    plant: '초평',
+  },
+  {
+    idx: 16,
+    slug: 'dongyeon-fr-paint',
+    vendorKey: 'dongyeon',
+    vendorName: '동연',
+    zones: [
+      {
+        procLocSeq: 112,
+        procName: '도장',
+        expectedLocName: 'CP_프레임제관_도장',
+        procRows: 1,
+      },
+    ],
+    procLocSeq: 112,
+    expectedLocName: 'CP_프레임제관_도장',
+    procName: '도장',
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
+    custSeq: 27043,
+    family: 'frame',
+    plant: '초평',
+  },
+  {
+    idx: 17,
+    slug: 'daekyung-fr-final',
+    vendorKey: 'daekyung',
+    vendorName: '대경기계',
+    zones: [
+      {
+        procLocSeq: 113,
+        procName: '파이널',
+        expectedLocName: 'CP_프레임제관_파이널',
+        procRows: 1,
+      },
+    ],
+    procLocSeq: 113,
+    expectedLocName: 'CP_프레임제관_파이널',
+    procName: '파이널',
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
+    custSeq: 107705,
+    family: 'frame',
+    plant: '초평',
   },
 ] as const;
+
+/**
+ * family 별 작업구역 집합 — 조회·쓰기 판정의 바깥 경계. 요청에서 받지 않는다.
+ *
+ * 붐 현황에 프레임 구역이 섞이면 「한 행 = 한 단」 표가 깨지고, 프레임 페이지에서
+ * 붐 공정을 쓰면 남의 실적이 된다. 두 집합은 서로 겹치지 않고 프로필 전체를 덮는다.
+ */
+export const OUTSRC_ZONES: Record<OutsrcFamily, readonly number[]> = {
+  boom: [97, 98, 99, 100, 101, 102, 103, 104, 105],
+  frame: [106, 107, 108, 109, 110, 111, 112, 113],
+};
+
+/** slug 가 속한 family 의 작업구역 집합. 미등재 slug 는 빈 배열 — 호출측이 이미 걸러진 뒤라 방어적 기본값이다. */
+export function familyZones(slug: string | undefined): readonly number[] {
+  const p = resolveOutsrcProfile(slug);
+  return p ? OUTSRC_ZONES[p.family] : [];
+}
 
 const BY_SLUG = new Map<string, OutsrcProfile>(
   OUTSRC_PROFILES.map((p) => [p.slug, p]),
 );
 
 /** slug 로 프로필을 찾는다. 미등재 slug 는 null — 호출측이 404/401 로 떨어뜨린다. */
-export function resolveOutsrcProfile(slug: string | undefined): OutsrcProfile | null {
+export function resolveOutsrcProfile(
+  slug: string | undefined,
+): OutsrcProfile | null {
   if (!slug) return null;
   return BY_SLUG.get(slug) ?? null;
 }
@@ -304,7 +600,9 @@ export function slotEmpSeq(profile: OutsrcProfile, slotNo: number): number {
 
 /** 이 프로필이 쓰는 EmpSeq 전체 목록 — 슬롯 배정 시 점유 조회의 IN 절에 쓴다 */
 export function slotEmpSeqs(profile: OutsrcProfile): number[] {
-  return Array.from({ length: profile.slots }, (_, i) => slotEmpSeq(profile, i + 1));
+  return Array.from({ length: profile.slots }, (_, i) =>
+    slotEmpSeq(profile, i + 1),
+  );
 }
 
 /** 합성 EmpSeq 가 이 대역에 속하는가 — 사내 사원 번호와 섞이지 않았는지 확인용 */
