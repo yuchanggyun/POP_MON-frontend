@@ -9,6 +9,8 @@ import {
   CARD,
   CARD_ACCENT,
   CARD_HEADER,
+  CTL,
+  FIELD_LABEL,
   HINT,
   LOAD_ERROR,
   PAGE_BG,
@@ -46,6 +48,9 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
   const outsrcApi = useMemo(() => outsrcApiFor(profile.slug), [profile.slug]);
 
   const [orders, setOrders] = useState<VirtOrderRow[]>([]);
+  /** 조회 조건 — 서버 왕복 없이 이미 받은 지시를 좁힌다 */
+  const [modelQ, setModelQ] = useState("");
+  const [serialQ, setSerialQ] = useState("");
   const [orderSeq, setOrderSeq] = useState<number | null>(null);
   const [procs, setProcs] = useState<VirtProcRow[]>([]);
   const [procSerl, setProcSerl] = useState<number | null>(null);
@@ -53,6 +58,29 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
   const [loadingProcs, setLoadingProcs] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const modelOptions = useMemo(
+    () =>
+      [...new Set(orders.map((o) => o.ModelName).filter(Boolean))].sort() as string[],
+    [orders],
+  );
+
+  /**
+   * 조회 조건 적용 — 기종은 정확히, 호기는 **부분일치**다.
+   * 현장은 「1042」 를 기억하지 `CP42RZ1-1042` 를 외우지 않는다.
+   *
+   * ★ 걸러도 **선택은 지우지 않는다** — 작업 중에 조건을 바꿨다고 고르던 호기를
+   *   잃으면 오른쪽 표가 통째로 비어 그게 더 나쁘다.
+   */
+  const shownOrders = useMemo(() => {
+    const sq = serialQ.trim();
+    if (!modelQ && !sq) return orders;
+    return orders.filter(
+      (o) =>
+        (!modelQ || o.ModelName === modelQ) &&
+        (!sq || String(o.SerialNo ?? "").includes(sq)),
+    );
+  }, [orders, modelQ, serialQ]);
 
   const selectedOrder = useMemo(
     () => orders.find((o) => o.VirtOrderSeq === orderSeq) ?? null,
@@ -241,8 +269,52 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
       {/* 좌우 2표 */}
       <div className="flex min-h-0 flex-1 gap-1.5">
         <div className={`${CARD} flex w-[380px] shrink-0 flex-col overflow-hidden`}>
+          {/* 조회 조건 — 좁은 칸이라 두 줄로 나눈다 */}
+          <div className="flex shrink-0 flex-col gap-1 border-b border-[#78838f] px-2 py-1.5">
+            <div className="flex items-center gap-2">
+              <span className={`${FIELD_LABEL} w-8 shrink-0`}>기종</span>
+              <select
+                className={`${CTL} min-w-0 flex-1`}
+                value={modelQ}
+                onChange={(e) => setModelQ(e.target.value)}
+              >
+                <option value="">전체</option>
+                {modelOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`${FIELD_LABEL} w-8 shrink-0`}>호기</span>
+              <input
+                className={`${CTL} min-w-0 flex-1`}
+                value={serialQ}
+                onChange={(e) => setSerialQ(e.target.value)}
+                placeholder="부분일치 (예: 1042)"
+                inputMode="numeric"
+              />
+              <button
+                type="button"
+                className={`${BTN_BASE} ${TYPE.T4} h-10 shrink-0 px-2`}
+                onClick={() => {
+                  setModelQ("");
+                  setSerialQ("");
+                }}
+                disabled={!modelQ && !serialQ.trim()}
+              >
+                초기화
+              </button>
+            </div>
+            <span className={HINT}>
+              {modelQ || serialQ.trim()
+                ? `${shownOrders.length} / ${orders.length} 건`
+                : `${orders.length} 건`}
+            </span>
+          </div>
           <OrderGridOutsrc
-            rows={orders}
+            rows={shownOrders}
             selectedSeq={orderSeq}
             onSelect={(r) => setOrderSeq(r.VirtOrderSeq)}
             onToggleComplete={(r, done) => void toggleComplete(r, done)}
