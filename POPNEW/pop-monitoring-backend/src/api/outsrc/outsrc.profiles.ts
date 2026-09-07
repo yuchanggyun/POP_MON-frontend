@@ -209,8 +209,12 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
    *   → `expectedLocName` 대조로 fail-closed 한다(등록 전이면 화면이 이유를 말한다).
    *     등록이 끝나면 `outsrc_kangho/verify_zones.py` 로 확정하고, 다르면 여기를 고친다.
    *
-   * ⚠ `procRows` 는 잠정 6 이다. 템플릿 전개가 확정되면 정정한다 — 이 값은 슬롯 상한의
-   *   근거일 뿐 안전 통제가 아니라서 잠정값이어도 데이터는 안전하다.
+   * ✅ 등록 확인 완료 (2026-09-07 23:30, ERP-DB-MAIN/EVDM · READ-ONLY):
+   *   구역 104·105 · ProcType 332·333 · **별도 템플릿 TS76 `CP_붐제관_절단_2609`** · 지시 13건.
+   *   구역 번호는 예상과 일치했다.
+   *
+   * ★ `procRows` 는 **1** 이다 — 절단·절단가공은 각각 공정이 1개이고 `IsLastProc=1` 이다.
+   *   제관 7구역처럼 단(段)별로 쪼개지지 않는다. 호기 전체에 한 번 일어나는 작업이다.
    */
   {
     idx: 9,
@@ -220,8 +224,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procLocSeq: 104,
     expectedLocName: 'CP_붐제관_절단',
     procName: '절단',
-    procRows: 6,
-    slots: 6 * SLOT_MULTIPLIER,
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
     custSeq: 117795,
   },
   {
@@ -232,8 +236,8 @@ export const OUTSRC_PROFILES: readonly OutsrcProfile[] = [
     procLocSeq: 105,
     expectedLocName: 'CP_붐제관_절단가공',
     procName: '절단가공',
-    procRows: 6,
-    slots: 6 * SLOT_MULTIPLIER,
+    procRows: 1,
+    slots: 1 * SLOT_MULTIPLIER,
     custSeq: 117795,
   },
 ] as const;

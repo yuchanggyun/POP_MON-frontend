@@ -269,6 +269,22 @@ export default function OutsrcStatusClient({
     }));
   }, [shown]);
 
+  /**
+   * **단 구분이 없는 구역** — 그 구역 전체에서 순번이 1 하나뿐인 곳.
+   *
+   * 절단·절단가공(강호산업)이 그렇다 — 공정이 1개이고 호기 전체에 한 번 일어난다.
+   * 그런 구역을 1단 행에만 그리면 「1단만 절단됐다」로 읽힌다. 데이터에서 판정해
+   * 블록 전체에 걸쳐(rowSpan) 한 번만 그린다 — 단 축이 적용되지 않는 구역임이 보인다.
+   */
+  const stepLessZones = useMemo(() => {
+    const maxNo = new Map<number, number>();
+    for (const r of rows) {
+      const n = r.ProcTypeProcNo ?? 0;
+      maxNo.set(r.ProcLocSeq, Math.max(maxNo.get(r.ProcLocSeq) ?? 0, n));
+    }
+    return new Set([...maxNo.entries()].filter(([, n]) => n === 1).map(([z]) => z));
+  }, [rows]);
+
   const totalOrders = useMemo(
     () => new Set(rows.map((r) => r.VirtOrderSeq)).size,
     [rows],
@@ -403,6 +419,9 @@ export default function OutsrcStatusClient({
                     }
                   >
                     {ZONE_LABEL[z] ?? z}
+                    {stepLessZones.has(z) ? (
+                      <div className="text-[10px] font-normal opacity-70">단 구분 없음</div>
+                    ) : null}
                   </th>
                 ))}
               </tr>
@@ -446,10 +465,19 @@ export default function OutsrcStatusClient({
                       {s.step === NO_STEP ? "검사" : `${s.step}단`}
                     </td>
                     {ZONE_COLUMNS.map((z) => {
-                      const st = s.zones.get(z);
+                      // 단이 없는 구역은 블록에 한 번만 — 어느 단 행에 있든 끌어온다
+                      const stepless = stepLessZones.has(z);
+                      if (stepless && i !== 0) return null;
+                      const st = stepless
+                        ? b.steps.map((x) => x.zones.get(z)).find(Boolean)
+                        : s.zones.get(z);
                       const cell = st ? cellOf(st) : null;
                       return (
-                        <td key={z} className={TD_Z}>
+                        <td
+                          key={z}
+                          className={TD_Z}
+                          rowSpan={stepless ? b.steps.length : undefined}
+                        >
                           {!st ? (
                             <span style={{ color: EMPTY_TEXT }}>—</span>
                           ) : (

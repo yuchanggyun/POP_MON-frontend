@@ -24,17 +24,15 @@ import { outsrcApiFor } from "./outsrcApi";
 import type { ModelStepRow } from "./types";
 
 /**
- * 기종별 **붐 단수 마스터** — 읽기 전용.
+ * 기종별 붐 단수 **분포** — 읽기 전용.
  *
- * ★ 왜 필요한가: CP 붐제관 템플릿(TS75)은 기종을 가리지 않고 **6단 전부**를 전개한다.
- *   4단짜리 호기에도 5·6단 공정이 만들어지므로, 화면이 계획을 그대로 보여 주면
- *   있지도 않은 단이 뜨고 진행률 분모도 부풀려져 **다 끝내도 100% 가 되지 않는다.**
- *   이 표가 「그 기종이 실제로 몇 단인가」를 정하고, 실적입력·진행현황이 그것을 따른다.
+ * ★ 정본은 **계획**이다. 2026-09-07 템플릿 재구축부터 계획 전개가 호기별 단수만큼만
+ *   깔린다(전개 공정수 = 단수 × 7구역 + 검사 2, 실측 363건 전수 일치). 그래서 화면은
+ *   따로 마스터를 두지 않고 계획을 읽는다 — 두 벌을 두면 반드시 어긋난다.
  *
- * ★ 지금 값은 **관측**이다 — 운영 실적에서 기종별로 관측된 최대 단이다.
- *   근거가 얇은 기종(실적 10행 미만)은 채택하지 않고 기본 6단으로 둔다.
- *   없는 단을 감추는 것보다 남는 단을 보여 주는 쪽이 안전하기 때문이다.
- *   최종 확정은 현업 몫이며, 편집은 마스터 테이블 승인 후에 연다.
+ * ★ **단수는 기종 속성이 아니다.** 같은 기종이라도 호기마다 다르다(실측 35종 중 16종).
+ *   그래서 하나로 뭉치지 않고 최소~최대로 보여 준다 — 「이 기종은 5단」이라고 쓰면
+ *   1단짜리 호기가 있는 기종에서 거짓이 된다.
  */
 
 const TD_C = `h-9 ${TD_BASE} text-center text-[13px]`;
@@ -82,10 +80,10 @@ export default function OutsrcStepsClient({
     };
   }, [profile.slug]);
 
-  const adopted = rows.filter((r) => r.IsAdopted === 1);
-  const pending = rows.filter((r) => r.IsAdopted !== 1);
+  const uniform = rows.filter((r) => r.IsUniform === 1);
+  const mixed = rows.filter((r) => r.IsUniform !== 1);
   const byStep = new Map<number, number>();
-  for (const r of adopted) byStep.set(r.Steps, (byStep.get(r.Steps) ?? 0) + 1);
+  for (const r of uniform) byStep.set(r.MinStep, (byStep.get(r.MinStep) ?? 0) + 1);
 
   return (
     <div
@@ -97,7 +95,7 @@ export default function OutsrcStepsClient({
           <span className={SECTION_BAR} />
           <h1 className={SECTION_TITLE}>CP 붐제관 기종별 단수 마스터</h1>
           <span className={HINT}>
-            읽기 전용 · 화면에 보이는 단은 여기 값까지다 · 편집은 마스터 승인 후
+            읽기 전용 · 정본은 계획이다 · 같은 기종도 호기마다 단수가 다를 수 있다
           </span>
           <Link
             href={`/pop/outsourcing/${profile.slug}`}
@@ -127,13 +125,13 @@ export default function OutsrcStepsClient({
                 {step}단 {n}종
               </span>
             ))}
-          {pending.length > 0 && (
+          {mixed.length > 0 && (
             <span className={CHIP_BASE} style={chipStyle("#FECC4B")}>
-              미확정 {pending.length}종
+              호기별 상이 {mixed.length}종
             </span>
           )}
           <span className={HINT}>
-            미확정 = 실적 근거가 얇아 관측을 채택하지 않은 기종. 기본 6단으로 보인다
+            호기별 상이 = 같은 기종인데 호기마다 단수가 다르다. 계획이 호기별로 정한다
           </span>
         </div>
       </div>
@@ -150,35 +148,26 @@ export default function OutsrcStepsClient({
               <th className={TH} style={{ width: 220 }}>
                 기종
               </th>
-              <th className={TH} style={{ width: 90 }}>
+              <th className={TH} style={{ width: 120 }}>
                 단수
               </th>
               <th className={TH} style={{ width: 90 }}>
-                확정
+                호기 수
               </th>
-              <th className={TH} style={{ width: 110 }}>
-                관측 최대 단
-              </th>
-              <th className={TH} style={{ width: 90 }}>
-                실적 행
-              </th>
-              <th className={TH} style={{ width: 90 }}>
-                지시
-              </th>
-              <th className={TH}>근거</th>
+              <th className={TH}>비고</th>
             </tr>
           </thead>
           <tbody>
             {loading && (
               <tr>
-                <td className={TD_C} colSpan={7} style={{ color: EMPTY_TEXT }}>
+                <td className={TD_C} colSpan={5} style={{ color: EMPTY_TEXT }}>
                   불러오는 중…
                 </td>
               </tr>
             )}
             {!loading && rows.length === 0 && (
               <tr>
-                <td className={TD_C} colSpan={7} style={{ color: EMPTY_TEXT }}>
+                <td className={TD_C} colSpan={5} style={{ color: EMPTY_TEXT }}>
                   기종 없음
                 </td>
               </tr>
@@ -189,29 +178,16 @@ export default function OutsrcStepsClient({
                 <td className={TD_C}>
                   <span
                     className={CHIP_BASE}
-                    style={chipStyle(STEP_BG[r.Steps] ?? "#D9D9D9")}
+                    style={chipStyle(STEP_BG[r.MaxStep] ?? "#D9D9D9")}
                   >
-                    {r.Steps}단
+                    {r.IsUniform === 1 ? `${r.MinStep}단` : `${r.MinStep}~${r.MaxStep}단`}
                   </span>
                 </td>
-                <td className={TD_C}>
-                  {r.IsAdopted === 1 ? (
-                    "확정"
-                  ) : (
-                    <span className={CHIP_BASE} style={chipStyle("#FECC4B")}>
-                      미확정
-                    </span>
-                  )}
-                </td>
-                <td className={TD_C}>
-                  {r.ObservedMaxStep > 0 ? `${r.ObservedMaxStep}단` : "—"}
-                </td>
-                <td className={TD_C}>{r.WorkRows}</td>
-                <td className={TD_C}>{r.Orders}</td>
-                <td className={`${TD_L}`} style={{ color: EMPTY_TEXT }}>
-                  {r.IsAdopted === 1
-                    ? `실적 ${r.WorkRows}행에서 ${r.ObservedMaxStep}단까지 관측`
-                    : `실적 ${r.WorkRows}행 — 근거가 얇아 기본 ${r.DefaultSteps}단 적용`}
+                <td className={TD_C}>{r.Units}</td>
+                <td className={TD_L} style={{ color: EMPTY_TEXT }}>
+                  {r.IsUniform === 1
+                    ? `호기 ${r.Units}대 모두 ${r.MinStep}단`
+                    : `호기마다 다름 — ${r.MinStep}단부터 ${r.MaxStep}단까지`}
                 </td>
               </tr>
             ))}

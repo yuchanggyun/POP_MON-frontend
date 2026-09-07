@@ -12,12 +12,6 @@ import { OutsrcContext } from 'src/common/auth/outsrc-session.decorator';
 import { OutsrcRepository, OUTSRC_STATUS_ZONES } from './outsrc.repository';
 import type { StatusRow, ZoneProcState } from './outsrc.repository';
 import { compareByModelSerial } from './outsrc.sort';
-import {
-  boomStepsOf,
-  isProcVisibleForModel,
-  MODEL_BOOM_STEPS,
-  BOOM_STEP_DEFAULT,
-} from './model-boom-steps';
 import { resolveOutsrcProfile, slotEmpSeqs } from './outsrc.profiles';
 import {
   OutsrcVirtOrdersQueryDto,
@@ -105,6 +99,7 @@ export class OutsrcService {
       this.outsrcRepo.fetchZoneProcs(ctx.procLocSeq),
     ]);
     const stat = OutsrcService.zoneStat(zoneStat);
+    const steps = await this.outsrcRepo.fetchOrderBoomSteps();
     // ★ **이 구역에 계획공정이 있는 지시만** 남긴다.
     //
     //   목록 조회는 사업부·상태로만 걸러 오므로, 강호산업처럼 **별도 템플릿**으로 구성된
@@ -126,7 +121,7 @@ export class OutsrcService {
         const total = st?.total ?? 0;
         return {
           ...o,
-          BoomSteps: boomStepsOf(Number(o.ModelSeq)),
+          BoomSteps: steps.get(Number(o.VirtOrderSeq)) ?? null,
           ZoneTotal: total,
           ZoneWithWork: st?.withWork ?? 0,
           ZoneDoneCnt: st?.done ?? 0,
@@ -169,19 +164,18 @@ export class OutsrcService {
   }
 
   /**
-   * 구역의 공정 상태를 **기종 단수로 잘라** 지시별로 집계한다.
+   * 구역의 공정 상태를 지시별로 집계한다.
    *
-   * 템플릿은 기종을 가리지 않고 6단을 전개하므로, 자르지 않으면 4단짜리 호기의
-   * 진행률 분모가 항상 2 만큼 크다 — 다 끝내도 100% 가 되지 않는다.
-   * 검사 공정(7 이상)은 단이 아니므로 그대로 센다.
+   * ★ 여기서 단수를 자르지 않는다. **계획 전개가 이미 호기별 단수만큼만 깔려 있다**
+   *   (전개 공정수 = 단수 × 7구역 + 검사 2, 실측 363건 전수 일치). 계획에 있는 행이
+   *   곧 그 호기가 해야 할 일이므로, 그 위에 코드가 또 자르면 **있는 단을 감춘다** —
+   *   실제로 기종 기준 표로 자르던 판에서 CP37ZXM 0007 호기의 5단이 감춰지고 있었다.
    */
   private static zoneStat(
     procs: ZoneProcState[],
   ): Map<number, { total: number; withWork: number; done: number }> {
     const out = new Map<number, { total: number; withWork: number; done: number }>();
     for (const p of procs) {
-      const steps = boomStepsOf(p.ModelSeq);
-      if (!isProcVisibleForModel(p.ProcTypeProcNo, steps)) continue;
       const cur = out.get(p.VirtOrderSeq) ?? { total: 0, withWork: 0, done: 0 };
       cur.total += 1;
       if (p.HasWork) cur.withWork += 1;
@@ -192,18 +186,16 @@ export class OutsrcService {
   }
 
   /**
-   * 기종별 **단수 마스터** — 관리 화면용(읽기 전용).
+   * 기종별 단수 **분포** — 마스터 화면용(읽기 전용).
    *
-   * 채택값과 그 근거(관측 최대 단·실적 행수)를 함께 돌려준다. 근거가 얇은 기종은
-   * 채택하지 않고 기본값으로 두므로, 화면이 그 사실을 그대로 보여 현업이 확정하게 한다.
+   * 정본은 계획이다. 기종 하나에 단수가 여러 개 나올 수 있으므로(호기별로 다르다)
+   * 최소~최대와 호기 수를 함께 돌려준다.
    */
   async fetchModelSteps(): Promise<Row[]> {
-    const ev = await this.outsrcRepo.fetchModelStepEvidence();
-    return ev.map((e) => ({
+    const spread = await this.outsrcRepo.fetchModelStepSpread();
+    return spread.map((e) => ({
       ...e,
-      Steps: boomStepsOf(e.ModelSeq),
-      IsAdopted: MODEL_BOOM_STEPS[e.ModelSeq] === undefined ? 0 : 1,
-      DefaultSteps: BOOM_STEP_DEFAULT,
+      IsUniform: e.MinStep === e.MaxStep ? 1 : 0,
     })) as unknown as Row[];
   }
 
@@ -242,13 +234,10 @@ export class OutsrcService {
    */
   async fetchStatus(status?: number): Promise<StatusRow[]> {
     const rows = await this.outsrcRepo.fetchStatusRows(status);
-    // 그 기종에 없는 단은 아예 내보내지 않는다 — 화면이 걸러야 할 일이 아니다.
-    const visible = rows.filter((r) =>
-      isProcVisibleForModel(r.ProcTypeProcNo, boomStepsOf(r.ModelSeq)),
-    );
+    // 단을 걸러내지 않는다 — 계획에 있는 행이 곧 그 호기가 해야 할 일이다.
     // 화면은 받은 순서대로 호기 블록을 만든다 — 좌측 표와 **같은 순서**여야
     // 두 화면을 오갈 때 같은 호기를 같은 자리에서 찾는다.
-    return visible.sort(compareByModelSerial);
+    return [...rows].sort(compareByModelSerial);
   }
 
   /**

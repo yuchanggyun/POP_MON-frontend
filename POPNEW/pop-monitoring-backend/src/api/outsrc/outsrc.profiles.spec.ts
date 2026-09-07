@@ -56,11 +56,11 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
     }
   });
 
-  it('슬롯 합계는 310 이다 (7·6·7·6·6·6·6·6·6·6 × 5)', () => {
+  it('슬롯 합계는 260 이다 (7·6·7·6·6·6·6·6·1·1 × 5) — 강호 2구역은 공정 1개다', () => {
     const total = OUTSRC_PROFILES.reduce((s, p) => s + p.slots, 0);
-    expect(total).toBe(310);
-    // 대역 용량 10 × 99 = 990 → 여유 680
-    expect(OUTSRC_PROFILES.length * SLOT_MAX_NO - total).toBe(680);
+    expect(total).toBe(260);
+    // 대역 용량 10 × 99 = 990 → 여유 730
+    expect(OUTSRC_PROFILES.length * SLOT_MAX_NO - total).toBe(730);
   });
 
   it('업체별 슬롯은 구역별 값의 합으로 자동 결정된다', () => {
@@ -81,7 +81,7 @@ describe('외주 프로필 상수 — 대역·매핑 불변식', () => {
         seen.set(empSeq, p.slug);
       }
     }
-    expect(seen.size).toBe(310);
+    expect(seen.size).toBe(260);
   });
 
   it('모든 슬롯 EmpSeq 가 안전 임계(500,000) 위에 있다 — 사내 사원과 섞이지 않는다', () => {

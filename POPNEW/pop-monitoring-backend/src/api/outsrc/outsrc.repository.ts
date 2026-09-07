@@ -249,6 +249,71 @@ export class OutsrcRepository {
   }
 
   /**
+   * 지시별 **단수** — 계획이 정본이다.
+   *
+   * ★ 단수는 기종 속성이 **아니다**. 같은 기종이라도 호기마다 다르다(실측: 35종 중
+   *   16종이 호기별로 갈린다 — CP42RZ 1~5단, CP38RZ 2~5단). 계획 전개가 호기별 단수를
+   *   그대로 담고 있으므로(전개 공정수 = 단수 × 7구역 + 검사 2), 계획에서 읽는다.
+   *
+   * 검사 공정(`ProcTypeProcNo` > 6)은 단이 아니므로 제외한다.
+   */
+  async fetchOrderBoomSteps(): Promise<Map<number, number>> {
+    const r = await this.mssql.request().query(`
+      SELECT P.VirtOrderSeq,
+             MAX(TRY_CAST(P.ProcTypeProcNo AS int)) AS Steps
+      FROM EVDM_TPDPOPVirtPlanProc P
+      WHERE P.CompanySeq = 1
+        AND TRY_CAST(P.ProcTypeProcNo AS int) BETWEEN 1 AND 6
+      GROUP BY P.VirtOrderSeq
+    `);
+    const out = new Map<number, number>();
+    for (const row of (r.recordset ?? []) as Record<string, unknown>[]) {
+      out.set(Number(row.VirtOrderSeq), Number(row.Steps));
+    }
+    return out;
+  }
+
+  /**
+   * 기종별 단수의 **분포** — 마스터 화면용. 계획에서 뽑는다.
+   *
+   * 기종 하나에 단수가 여러 개 나올 수 있다(호기별로 다르다). 그 사실을 감추지 않고
+   * 최소~최대로 보여 준다 — 하나로 뭉치면 「이 기종은 5단」이라는 거짓이 된다.
+   */
+  async fetchModelStepSpread(): Promise<
+    {
+      ModelSeq: number;
+      ModelName: string;
+      MinStep: number;
+      MaxStep: number;
+      Units: number;
+    }[]
+  > {
+    const r = await this.mssql.request().query(`
+      SELECT M.MinorSeq AS ModelSeq, ISNULL(M.MinorName,'') AS ModelName,
+             MIN(D.Steps) AS MinStep, MAX(D.Steps) AS MaxStep, COUNT(*) AS Units
+      FROM (
+        SELECT P.VirtOrderSeq, MAX(TRY_CAST(P.ProcTypeProcNo AS int)) AS Steps
+        FROM EVDM_TPDPOPVirtPlanProc P
+        WHERE P.CompanySeq = 1
+          AND TRY_CAST(P.ProcTypeProcNo AS int) BETWEEN 1 AND 6
+        GROUP BY P.VirtOrderSeq
+      ) D
+      JOIN EVDM_TPDPOPVirtWorkOrder O
+        ON O.CompanySeq = 1 AND O.VirtOrderSeq = D.VirtOrderSeq
+      JOIN _TDAUMinor M ON M.CompanySeq = 1 AND M.MinorSeq = O.ModelSeq
+      GROUP BY M.MinorSeq, M.MinorName
+      ORDER BY M.MinorName
+    `);
+    return (r.recordset ?? []).map((row: Record<string, unknown>) => ({
+      ModelSeq: Number(row.ModelSeq),
+      ModelName: String(row.ModelName ?? ''),
+      MinStep: Number(row.MinStep),
+      MaxStep: Number(row.MaxStep),
+      Units: Number(row.Units),
+    }));
+  }
+
+  /**
    * 기종별 단수의 **근거** — 마스터 화면이 「왜 이 값인가」를 보여 주기 위한 관측치.
    *
    * 실적이 붙은 공정의 `ProcTypeProcNo` 최댓값(단만, 검사 제외)과 실적 행수다.

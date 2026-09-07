@@ -33,22 +33,25 @@ export interface VirtOrderRow {
   ZoneDoneCnt?: number;
   /** 그 구역이 전부 끝났는가(1/0) — 좌측 표의 완료 체크 */
   ZoneDone?: number;
-  /** 그 기종의 붐 단수 — 화면에 보이는 단은 여기까지다 */
-  BoomSteps?: number;
+  /** 그 호기의 붐 단수 — **계획에서** 온다. 계획이 없으면 null */
+  BoomSteps?: number | null;
 }
 
-/** 기종별 단수 마스터 한 줄 — 채택값과 그 근거 */
+/**
+ * 기종별 단수 **분포** 한 줄.
+ *
+ * 단수는 기종 속성이 아니다 — 같은 기종이라도 호기마다 다르다. 하나로 뭉치면
+ * 「이 기종은 5단」이라는 거짓이 되므로 최소~최대로 본다.
+ */
 export interface ModelStepRow {
   ModelSeq: number;
   ModelName: string;
-  Steps: number;
-  /** 실적에서 관측된 최대 단(검사 제외). 0 이면 관측 없음 */
-  ObservedMaxStep: number;
-  WorkRows: number;
-  Orders: number;
-  /** 관측을 채택했는가(0 이면 기본값을 쓰는 중 = 현업 확정 대상) */
-  IsAdopted: number;
-  DefaultSteps: number;
+  MinStep: number;
+  MaxStep: number;
+  /** 이 기종의 호기(가상지시) 수 */
+  Units: number;
+  /** 호기마다 같은 단수인가(1/0) */
+  IsUniform: number;
 }
 
 export interface VirtProcRow {

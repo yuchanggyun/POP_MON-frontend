@@ -67,6 +67,9 @@ function build(overrides: {
     // 구역 신원 확인 — 기본은 「제관(97)이 제대로 등록돼 있다」
     fetchZoneNames: jest.fn().mockResolvedValue(new Map([[97, 'CP_붐제관_제관']])),
     fetchZoneProcs: jest.fn().mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 7)),
+    // 단수는 계획에서 온다 — 기종 표가 아니다
+    fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map([[10, 6]])),
+    fetchModelStepSpread: jest.fn().mockResolvedValue([]),
     ...overrides.outsrcRepo,
   };
   const config = {
@@ -633,6 +636,9 @@ describe('OutsrcService — 좌측 표의 구역 완료 표시', () => {
       },
       outsrcRepo: {
         fetchZoneProcs: jest.fn().mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 7)),
+    // 단수는 계획에서 온다 — 기종 표가 아니다
+    fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map([[10, 6]])),
+    fetchModelStepSpread: jest.fn().mockResolvedValue([]),
       },
     });
     const rows = await svc.fetchVirtOrders(CTX, {});
@@ -640,81 +646,52 @@ describe('OutsrcService — 좌측 표의 구역 완료 표시', () => {
   });
 });
 
-describe('OutsrcService — 기종별 단수 마스터', () => {
-  it('4단 기종은 5·6단을 세지 않는다 — 분모가 5(4단+검사)다', async () => {
+describe('OutsrcService — 단수는 계획에서 온다 (기종 표가 아니다)', () => {
+  it('BoomSteps 는 그 지시의 계획 단수다', async () => {
     const { svc } = build({
       virtRepo: {
-        fetchVirtOrders: jest
-          .fn()
-          .mockResolvedValue([{ VirtOrderSeq: 10, ModelSeq: MODEL_4DAN }]),
+        fetchVirtOrders: jest.fn().mockResolvedValue([{ VirtOrderSeq: 10 }]),
       },
       outsrcRepo: {
-        // 템플릿은 4단짜리 호기에도 6단 + 검사를 전개한다
-        fetchZoneProcs: jest
-          .fn()
-          .mockResolvedValue(zoneProcs(10, MODEL_4DAN, 7, 7, 5)),
+        fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map([[10, 4]])),
       },
     });
     const rows = await svc.fetchVirtOrders(CTX, {});
-    // 1~4단 + 검사 = 5. done 은 앞 5개 중 1~4단 4개 + 검사는 아직(5번째=5단은 제외)
-    expect(rows[0]).toMatchObject({ ZoneTotal: 5, BoomSteps: 4 });
+    expect(rows[0]).toMatchObject({ BoomSteps: 4 });
   });
 
-  it('🔴 4단 기종이 4단을 다 끝내면 100% 가 된다 (6단을 세면 영원히 안 된다)', async () => {
+  it('🔴 계획 행을 코드가 다시 자르지 않는다 — 분모는 계획 그대로다', async () => {
+    // 계획은 이미 호기별 단수만큼만 깔려 있다(4단 + 검사 = 5행).
+    // 여기서 또 자르면 있는 단을 감춘다 — 실제로 CP37ZXM 0007 의 5단이 그렇게 사라졌다.
     const { svc } = build({
       virtRepo: {
-        fetchVirtOrders: jest
-          .fn()
-          .mockResolvedValue([{ VirtOrderSeq: 10, ModelSeq: MODEL_4DAN }]),
+        fetchVirtOrders: jest.fn().mockResolvedValue([{ VirtOrderSeq: 10 }]),
       },
       outsrcRepo: {
-        fetchZoneProcs: jest.fn().mockResolvedValue([
-          ...[1, 2, 3, 4, 7].map((n) => ({
+        fetchZoneProcs: jest.fn().mockResolvedValue(
+          [1, 2, 3, 4, 7].map((n) => ({
             VirtOrderSeq: 10,
-            ModelSeq: MODEL_4DAN,
+            ModelSeq: 0,
             ProcTypeProcNo: n,
             HasWork: 1,
             EndYN: '1',
           })),
-          // 5·6단은 실적도 완료도 없다 — 그 기종에 없는 단이기 때문이다
-          ...[5, 6].map((n) => ({
-            VirtOrderSeq: 10,
-            ModelSeq: MODEL_4DAN,
-            ProcTypeProcNo: n,
-            HasWork: 0,
-            EndYN: null,
-          })),
-        ]),
+        ),
+        fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map([[10, 4]])),
       },
     });
     const rows = await svc.fetchVirtOrders(CTX, {});
     expect(rows[0]).toMatchObject({ ZoneTotal: 5, ZoneDoneCnt: 5, ZoneDone: 1 });
   });
 
-  it('모르는 기종은 기본 6단 — 감추지 않는다', async () => {
-    const { svc } = build({
-      virtRepo: {
-        fetchVirtOrders: jest
-          .fn()
-          .mockResolvedValue([{ VirtOrderSeq: 10, ModelSeq: 99999999 }]),
-      },
-      outsrcRepo: {
-        fetchZoneProcs: jest
-          .fn()
-          .mockResolvedValue(zoneProcs(10, 99999999, 7, 7, 7)),
-      },
-    });
-    const rows = await svc.fetchVirtOrders(CTX, {});
-    expect(rows[0]).toMatchObject({ BoomSteps: 6, ZoneTotal: 7 });
-  });
-
-  it('현황도 그 기종에 없는 단은 내보내지 않는다', async () => {
+  it('🔴 현황도 단을 걸러내지 않는다 — 계획에 있으면 보인다', async () => {
     const { svc } = build({
       outsrcRepo: {
         fetchStatusRows: jest.fn().mockResolvedValue(
           [1, 2, 3, 4, 5, 6, 7].map((n) => ({
             VirtOrderSeq: 10,
-            ModelSeq: MODEL_4DAN,
+            ModelName: 'A',
+            SerialNo: '1',
             ProcTypeProcNo: n,
             ProcLocSeq: 97,
           })),
@@ -722,33 +699,18 @@ describe('OutsrcService — 기종별 단수 마스터', () => {
       },
     });
     const rows = await svc.fetchStatus(1);
-    expect(rows.map((r) => r.ProcTypeProcNo)).toEqual([1, 2, 3, 4, 7]);
+    expect(rows.map((r) => r.ProcTypeProcNo)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
-  it('🔴 순번을 숫자로 읽지 못하면(null) 감추지 않는다 — 원본이 nvarchar 다', async () => {
+  it('단수를 모르는 지시는 null — 임의로 6 을 채우지 않는다', async () => {
     const { svc } = build({
-      outsrcRepo: {
-        fetchStatusRows: jest
-          .fn()
-          .mockResolvedValue([
-            { VirtOrderSeq: 10, ModelSeq: MODEL_4DAN, ProcTypeProcNo: null },
-          ]),
+      virtRepo: {
+        fetchVirtOrders: jest.fn().mockResolvedValue([{ VirtOrderSeq: 10 }]),
       },
+      outsrcRepo: { fetchOrderBoomSteps: jest.fn().mockResolvedValue(new Map()) },
     });
-    expect(await svc.fetchStatus(1)).toHaveLength(1);
-  });
-
-  it('🔴 검사 공정(7)은 단이 아니므로 어떤 기종에서도 살아남는다', async () => {
-    const { svc } = build({
-      outsrcRepo: {
-        fetchStatusRows: jest
-          .fn()
-          .mockResolvedValue([
-            { VirtOrderSeq: 10, ModelSeq: MODEL_4DAN, ProcTypeProcNo: 7 },
-          ]),
-      },
-    });
-    expect(await svc.fetchStatus(1)).toHaveLength(1);
+    const rows = await svc.fetchVirtOrders(CTX, {});
+    expect(rows[0]).toMatchObject({ BoomSteps: null });
   });
 });
 
