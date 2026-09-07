@@ -46,8 +46,9 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<VirtOrderRow | null>(null);
-  /** 기종 조회 조건 — 이미 받아 온 목록을 좁힌다(서버 왕복 없음) */
+  /** 조회 조건 — 이미 받아 온 목록을 좁힌다(서버 왕복 없음) */
   const [modelQ, setModelQ] = useState("");
+  const [serialQ, setSerialQ] = useState("");
 
   const [procs, setProcs] = useState<VirtProcRow[]>([]);
   const [procsLoading, setProcsLoading] = useState(false);
@@ -66,15 +67,21 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
   );
 
   /**
-   * 기종으로 좁힌 목록.
+   * 조회 조건으로 좁힌 목록 — 기종은 정확히, **호기는 부분일치**다.
+   * 현장은 「1042」 를 기억하지 `CP42RZ_붐제관 1042` 를 외우지 않는다.
    *
    * ★ 걸러도 **선택은 지우지 않는다** — 작업 중에 조건을 바꿨다고 고르던 지시를 잃으면
    *   가운데·오른쪽 표가 통째로 비어 그게 더 나쁘다.
    */
-  const shownOrders = useMemo(
-    () => (modelQ ? orders.filter((o) => o.ModelName === modelQ) : orders),
-    [orders, modelQ],
-  );
+  const shownOrders = useMemo(() => {
+    const sq = serialQ.trim();
+    if (!modelQ && !sq) return orders;
+    return orders.filter(
+      (o) =>
+        (!modelQ || o.ModelName === modelQ) &&
+        (!sq || String(o.SerialNo ?? "").includes(sq)),
+    );
+  }, [orders, modelQ, serialQ]);
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -173,9 +180,10 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
 
   const onChangeFactUnit = (next: number) => {
     setFactUnit(next);
-    // 사업부가 바뀌면 기종 목록 자체가 갈린다 — 조건을 남겨 두면 빈 표가 뜨고
+    // 사업부가 바뀌면 목록 자체가 갈린다 — 조건을 남겨 두면 빈 표가 뜨고
     // 그 원인이 화면에 보이지 않는다.
     setModelQ("");
+    setSerialQ("");
   };
 
   const onSelectOrder = (row: VirtOrderRow) => {
@@ -384,8 +392,28 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
                 </option>
               ))}
             </select>
+            <span className={TOOLBAR_LABEL}>호기</span>
+            <input
+              className={`${CTL} w-[130px]`}
+              value={serialQ}
+              onChange={(e) => setSerialQ(e.target.value)}
+              placeholder="부분일치 (예: 1042)"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setModelQ("");
+                setSerialQ("");
+              }}
+              disabled={!modelQ && !serialQ.trim()}
+              className={`${BTN_CLS} w-[76px]`}
+            >
+              초기화
+            </button>
             <span className={TOOLBAR_LABEL}>
-              {modelQ ? `${shownOrders.length} / ${orders.length}건` : `${orders.length}건`}
+              {modelQ || serialQ.trim()
+                ? `${shownOrders.length} / ${orders.length}건`
+                : `${orders.length}건`}
             </span>
             <button
               type="button"
