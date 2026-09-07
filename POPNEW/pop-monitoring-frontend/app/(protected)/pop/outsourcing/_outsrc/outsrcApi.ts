@@ -54,44 +54,62 @@ async function postJson<T>(path: string, body: Record<string, unknown>): Promise
   return readEnvelope<T>(res);
 }
 
-export const outsrcApi = {
-  /** 작업지시 목록. 사업부는 서버가 CP 로 고정한다. */
-  virtOrders: (p: { status?: number; fromDate?: string; toDate?: string } = {}) =>
-    getJson<VirtOrderRow[]>('/virt-orders', p),
+/**
+ * 모든 호출에 화면 `slug` 를 싣는다.
+ *
+ * 외주 단말 세션에서는 서버가 **무시한다**(세션이 정본). 사내 로그인 사용자가 같은 화면을
+ * 열었을 때 「어느 외주 화면인지」를 서버가 알 수 있게 하는 값이다 — 미들웨어가
+ * 로그인 사용자에게는 외주 세션을 발급하지 않기 때문이다.
+ */
+export function outsrcApiFor(slug: string) {
+  return {
+    /** 작업지시 목록. 사업부는 서버가 CP 로 고정한다. */
+    virtOrders: (p: { status?: number; fromDate?: string; toDate?: string } = {}) =>
+      getJson<VirtOrderRow[]>('/virt-orders', { ...p, slug }),
 
-  /** 지시의 공정 전개행 — 서버가 세션 구역만 남겨 돌려준다. */
-  virtProcs: (virtOrderSeq: number) =>
-    getJson<VirtProcRow[]>('/virt-procs', { virtOrderSeq }),
+    /** 지시의 공정 전개행 — 서버가 구역 범위로 걸러 돌려준다. */
+    virtProcs: (virtOrderSeq: number) =>
+      getJson<VirtProcRow[]>('/virt-procs', { virtOrderSeq, slug }),
 
-  /** 붐제관 7구역 진행현황 — 구역 집합은 서버 상수다(보내면 400). */
-  statusProcs: (status?: number) => getJson<StatusRow[]>('/status-procs', { status }),
+    /** 붐제관 7구역 진행현황 — 구역 집합은 서버 상수다. */
+    statusProcs: (status?: number) =>
+      getJson<StatusRow[]>('/status-procs', { status, slug }),
 
-  /** 실적행 투입 작업자 — 세션 구역 소속이 아니면 403. */
-  virtWorkers: (virtWorkSeq: number) =>
-    getJson<VirtWorkerRow[]>('/virt-workers', { virtWorkSeq }),
+    /** 실적행 투입 작업자 — 접근 가능 구역이 아니면 403. */
+    virtWorkers: (virtWorkSeq: number) =>
+      getJson<VirtWorkerRow[]>('/virt-workers', { virtWorkSeq, slug }),
 
-  /** 시작 — 작업자를 보내지 않는다. 서버가 업체 슬롯을 배정한다. */
-  start: (p: { virtOrderSeq: number; procTypeSeq: number; procSeq: number }) =>
-    postJson<{ virtWorkSeq?: number }>('/work-save', { action: 'start', ...p }),
+    /** 시작 — 작업자를 보내지 않는다. 서버가 업체 슬롯을 배정한다. */
+    start: (p: { virtOrderSeq: number; procTypeSeq: number; procSeq: number }) =>
+      postJson<{ virtWorkSeq?: number }>('/work-save', {
+        action: 'start',
+        ...p,
+        slug,
+      }),
 
-  /** 종료 */
-  end: (p: { virtOrderSeq: number; virtWorkSeq: number; actualQty?: number }) =>
-    postJson<{ virtWorkSeq?: number }>('/work-save', { action: 'end', ...p }),
+    /** 종료 */
+    end: (p: { virtOrderSeq: number; virtWorkSeq: number; actualQty?: number }) =>
+      postJson<{ virtWorkSeq?: number }>('/work-save', { action: 'end', ...p, slug }),
 
-  /** 중단 */
-  stop: (p: { virtOrderSeq: number; virtWorkSeq: number; stopType?: number }) =>
-    postJson<{ virtWorkSeq?: number }>('/work-save', { action: 'stop', ...p }),
+    /** 중단 */
+    stop: (p: { virtOrderSeq: number; virtWorkSeq: number; stopType?: number }) =>
+      postJson<{ virtWorkSeq?: number }>('/work-save', { action: 'stop', ...p, slug }),
 
-  /** 실적 삭제(물리) — 서버가 구역을 대조한다. */
-  remove: (p: { virtOrderSeq: number; virtWorkSeq: number }) =>
-    postJson<{ virtWorkSeq?: number }>('/work-save', { action: 'delete', ...p }),
+    /** 실적 삭제(물리) — 서버가 구역을 대조한다. */
+    remove: (p: { virtOrderSeq: number; virtWorkSeq: number }) =>
+      postJson<{ virtWorkSeq?: number }>('/work-save', {
+        action: 'delete',
+        ...p,
+        slug,
+      }),
 
-  /** 작업자행 수량 수정. 시간 수정 경로는 없다. */
-  saveQty: (p: {
-    virtWorkSeq: number;
-    workSerl: number;
-    empSeq: number;
-    empSerl: number;
-    actualQty?: number;
-  }) => postJson<unknown>('/worker-save', { action: 'qty', ...p }),
-};
+    /** 작업자행 수량 수정. 시간 수정 경로는 없다. */
+    saveQty: (p: {
+      virtWorkSeq: number;
+      workSerl: number;
+      empSeq: number;
+      empSerl: number;
+      actualQty?: number;
+    }) => postJson<unknown>('/worker-save', { action: 'qty', ...p, slug }),
+  };
+}

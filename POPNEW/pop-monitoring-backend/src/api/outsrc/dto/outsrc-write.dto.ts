@@ -1,4 +1,5 @@
 import { IsIn, IsInt, IsNumber, IsOptional } from 'class-validator';
+import { OUTSRC_SLUGS } from '../outsrc.profiles';
 
 /**
  * 외주 실적 쓰기 입력.
@@ -9,6 +10,8 @@ import { IsIn, IsInt, IsNumber, IsOptional } from 'class-validator';
  *   · `userSeq`  — 세션에서 주입한다. body 로 받으면 감사 기록이 위조 가능해진다.
  */
 export class OutsrcWorkSaveDto {
+  /** 사내 로그인 사용자용 화면 식별자. 외주 세션에서는 무시된다. */
+  @IsOptional() @IsIn(OUTSRC_SLUGS as unknown as string[]) slug?: string;
   @IsIn(['start', 'end', 'stop', 'delete'])
   action!: 'start' | 'end' | 'stop' | 'delete';
 
@@ -32,6 +35,8 @@ export class OutsrcWorkSaveDto {
  *   같은 이유로 `workingHourFr`/`workingHourTo` 필드도 두지 않는다.
  */
 export class OutsrcWorkerSaveDto {
+  /** 사내 로그인 사용자용 화면 식별자. 외주 세션에서는 무시된다. */
+  @IsOptional() @IsIn(OUTSRC_SLUGS as unknown as string[]) slug?: string;
   @IsIn(['qty']) action!: 'qty';
 
   @IsInt() virtWorkSeq!: number;

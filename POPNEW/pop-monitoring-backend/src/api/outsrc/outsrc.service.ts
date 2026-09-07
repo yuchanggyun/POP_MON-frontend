@@ -173,8 +173,12 @@ export class OutsrcService {
       empSeqs,
       userSeq,
     };
-    // 업체 귀속은 세션·서버 상수·서버 관측값에서만 온다(AE-5). 요청은 여기에 개입할 수 없다.
-    return this.virtRepo.saveWork(inner, this.vendorContext(ctx, entryIp));
+    // 업체 귀속은 **외주 단말 세션일 때만** 기록한다. 사내 로그인 입력분은
+    // `VendorKey IS NULL` 로 남는 것이 정상이다(§3.2 「귀속 미상 행」과 같은 상태).
+    return this.virtRepo.saveWork(
+      inner,
+      ctx.isVendor ? this.vendorContext(ctx, entryIp) : undefined,
+    );
   }
 
   /** 세션과 서버 상수로 업체 귀속 컨텍스트를 만든다. */

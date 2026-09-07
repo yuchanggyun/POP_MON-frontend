@@ -9,8 +9,9 @@
  *   ① 외주 세션은 `@AllowOutsrc()` 가 붙은 핸들러에서만 통과한다 (기본값 거부)
  *   ② kiosk 세션은 이 컨트롤러 어디에도 닿지 못한다 — `@AllowKiosk` 를 재사용하지 않았다
  *   ③ 복수 클레임(kiosk+outsrc)은 조용히 한쪽으로 판정되지 않고 401
- *   ④ 사내 로그인 세션도 401 — 구역이 없어 필터 축이 사라지기 때문이다.
- *      사내 관리자는 기존 `/pop/virt-work-entry` 를 쓴다.
+ *   ④ 사내 로그인 세션은 **화면 식별자(slug)를 보낼 때만** 통과한다 — 미들웨어가
+ *      로그인 사용자에게는 외주 세션을 발급하지 않으므로 구역을 알 방법이 그것뿐이다.
+ *      slug 가 없으면 401(어느 화면인지 모른다). 이 경로로 들어온 입력에는 업체 귀속을 남기지 않는다.
  *   ⑤ 요청은 구역·업체·사업부·작업자·사용자·시각을 **주장할 수 없다**(400)
  */
 import { Test } from '@nestjs/testing';
@@ -112,10 +113,8 @@ describe('outsrc API 인증 경계', () => {
       expect(service[method]).toHaveBeenCalled();
     });
 
-    it('🔴 로그인 세션 → 401 — 외주 API 는 외주 세션 전용이다', async () => {
-      // 가드는 로그인 세션을 통과시킨다(정상). 그러나 로그인 세션에는 구역이 없어
-      // 그대로 두면 필터 축이 사라져 전 구역이 열린다 — @OutsrcCtx 가 여기서 막는다.
-      // 사내 관리자는 기존 /pop/virt-work-entry 를 쓴다.
+    it('🔴 로그인 세션 + slug 없음 → 401 — 어느 화면인지 모르면 막는다', async () => {
+      // 로그인 세션에는 구역이 없다. slug 마저 없으면 필터 축이 사라지므로 거부한다.
       await request(app.getHttpServer())
         .get(url())
         .set('Cookie', loginCookie())
@@ -186,6 +185,44 @@ describe('outsrc API 인증 경계', () => {
         .send({})
         .expect(404);
     }
+  });
+
+  it('사내 로그인 + slug → 통과하고, 컨텍스트가 그 화면으로 잡힌다', async () => {
+    await request(app.getHttpServer())
+      .get(`${BASE}/virt-procs?virtOrderSeq=1&slug=dongyeon-shot`)
+      .set('Cookie', loginCookie())
+      .expect(200);
+    const [ctx] = service.fetchVirtProcs.mock.calls[0];
+    expect(ctx).toMatchObject({
+      slug: 'dongyeon-shot',
+      vendorKey: 'dongyeon',
+      procLocSeq: 103,
+      isVendor: false, // 사내 입력분 — 업체 귀속을 남기지 않는다
+    });
+  });
+
+  it('🔴 외주 세션이 다른 slug 를 보내도 세션이 이긴다 — 업체를 주장할 수 없다', async () => {
+    await request(app.getHttpServer())
+      .get(`${BASE}/virt-procs?virtOrderSeq=1&slug=dongyeon-shot`)
+      .set('Cookie', outsrcCookie())
+      .expect(200);
+    const [ctx] = service.fetchVirtProcs.mock.calls[0];
+    expect(ctx).toMatchObject({
+      slug: 'sunghyun-jegwan', // 세션 값
+      vendorKey: 'sunghyun',
+      procLocSeq: 97,
+      isVendor: true,
+    });
+  });
+
+  it('🔴 등재되지 않은 slug 는 401 — 임의 값으로 화면을 만들 수 없다', async () => {
+    // 파라미터 데코레이터가 DTO 검증보다 먼저 걸려 400 이 아니라 401 이 난다.
+    // 거부라는 결과는 같고, 인증 계층에서 막히는 쪽이 더 안전하다.
+    await request(app.getHttpServer())
+      .get(`${BASE}/virt-procs?virtOrderSeq=1&slug=unknown-zone`)
+      .set('Cookie', loginCookie())
+      .expect(401);
+    expect(service.fetchVirtProcs).not.toHaveBeenCalled();
   });
 
   it('🔴 현황 경로에 구역을 지정할 수 없다 → 400 — 구역 집합은 서버 상수다', async () => {

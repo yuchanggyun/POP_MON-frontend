@@ -13,7 +13,11 @@ const CTX: OutsrcContext = {
   slug: 'sunghyun-jegwan',
   vendorKey: 'sunghyun',
   procLocSeq: 97,
+  isVendor: true,
 };
+
+/** 사내 로그인 사용자가 같은 화면을 열었을 때 — 구역은 같고 귀속만 남기지 않는다 */
+const CTX_INTERNAL: OutsrcContext = { ...CTX, isVendor: false };
 const PROFILE = OUTSRC_PROFILES[0];
 
 function build(overrides: {
@@ -295,8 +299,18 @@ describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
   });
 
   it('🔴 쇼트하도 2사는 같은 구역이어도 다른 vendorKey 로 남는다', async () => {
-    const dong = { slug: 'dongyeon-shot', vendorKey: 'dongyeon', procLocSeq: 103 };
-    const reb = { slug: 'rebility-shot', vendorKey: 'rebility', procLocSeq: 103 };
+    const dong = {
+      slug: 'dongyeon-shot',
+      vendorKey: 'dongyeon',
+      procLocSeq: 103,
+      isVendor: true,
+    };
+    const reb = {
+      slug: 'rebility-shot',
+      vendorKey: 'rebility',
+      procLocSeq: 103,
+      isVendor: true,
+    };
     const a = build();
     await a.svc.workSave(dong, START, 603, '10.0.0.1');
     const b = build();
@@ -319,7 +333,7 @@ describe('OutsrcService — 업체 귀속 기록 (안 E)', () => {
     for (const p of OUTSRC_PROFILES) {
       const { svc, virtRepo } = build();
       await svc.workSave(
-        { slug: p.slug, vendorKey: p.vendorKey, procLocSeq: p.procLocSeq },
+        { slug: p.slug, vendorKey: p.vendorKey, procLocSeq: p.procLocSeq, isVendor: true },
         START,
         603,
       );
@@ -444,5 +458,45 @@ describe('OutsrcService — 구역 범위 기본값 (fail-closed)', () => {
     const svc = new OutsrcService(virtRepo as never, {} as never, config as never);
     const rows = await svc.fetchVirtProcs(CTX, { virtOrderSeq: 10 });
     expect(rows.map((r) => r.ProcSeq)).toEqual([1, 2]);
+  });
+});
+
+describe('OutsrcService — 사내 로그인 사용자가 같은 화면을 열었을 때', () => {
+  it('🔴 업체 귀속을 남기지 않는다 — 사내 입력분은 VendorKey NULL 이 정상이다', async () => {
+    const { svc, virtRepo } = build();
+    await svc.workSave(CTX_INTERNAL, START, 603, '10.0.0.5');
+    const [inner, vendorCtx] = virtRepo.saveWork.mock.calls[0];
+    expect(vendorCtx).toBeUndefined();
+    // 실적 자체는 정상 저장된다
+    expect(inner.empSeqs).toHaveLength(1);
+    expect(inner.userSeq).toBe(603);
+  });
+
+  it('구역 판정은 외주 세션과 동일하게 적용된다', async () => {
+    const { svc } = build({
+      zoneScope: 'own',
+      virtRepo: {
+        fetchVirtProcs: jest.fn().mockResolvedValue([
+          { ProcLocSeq: 97, ProcSeq: 1 },
+          { ProcLocSeq: 103, ProcSeq: 2 },
+        ]),
+      },
+    });
+    const rows = await svc.fetchVirtProcs(CTX_INTERNAL, { virtOrderSeq: 10 });
+    expect(rows.map((r) => r.ProcSeq)).toEqual([1]);
+  });
+
+  it('7구역 밖은 사내 사용자에게도 차단된다', async () => {
+    const { svc, virtRepo } = build({
+      outsrcRepo: { findWorkProcLocSeq: jest.fn().mockResolvedValue(55) },
+    });
+    await expect(
+      svc.workSave(
+        CTX_INTERNAL,
+        { action: 'delete', virtOrderSeq: 10, virtWorkSeq: 77 },
+        603,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(virtRepo.saveWork).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { OutsrcPageProfile } from '@/lib/auth/outsrcProfiles';
 import { OUTSRC_PAGES } from '@/lib/auth/outsrcProfiles';
-import { outsrcApi } from './outsrcApi';
+import { outsrcApiFor } from './outsrcApi';
 import { WORK_STATUS } from './types';
 import type { StatusRow } from './types';
 
@@ -39,6 +39,7 @@ export default function OutsrcStatusClient({
 }: {
   profile: OutsrcPageProfile;
 }) {
+  const outsrcApi = useMemo(() => outsrcApiFor(profile.slug), [profile.slug]);
   const [rows, setRows] = useState<StatusRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

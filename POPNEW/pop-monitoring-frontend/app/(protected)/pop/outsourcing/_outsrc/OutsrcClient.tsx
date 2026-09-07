@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { OutsrcPageProfile } from '@/lib/auth/outsrcProfiles';
 import { OUTSRC_PAGES } from '@/lib/auth/outsrcProfiles';
-import { outsrcApi } from './outsrcApi';
+import { outsrcApiFor } from './outsrcApi';
 import { WORK_STATUS, WORK_STATUS_LABEL } from './types';
 import { PROC_ACTION_LABEL, needsConfirm, procAction } from './procAction';
 import type { VirtOrderRow, VirtProcRow } from './types';
@@ -60,6 +60,8 @@ function statusTone(status: number | null): { bg: string; fg: string; label: str
 }
 
 export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }) {
+  // 사내 로그인 사용자는 외주 세션이 없으므로 화면 식별자를 서버에 함께 보낸다
+  const outsrcApi = useMemo(() => outsrcApiFor(profile.slug), [profile.slug]);
   const [orders, setOrders] = useState<VirtOrderRow[]>([]);
   const [orderSeq, setOrderSeq] = useState<number | null>(null);
   const [procs, setProcs] = useState<VirtProcRow[]>([]);
