@@ -353,11 +353,17 @@ export default function OutsrcStatusClient({
           </p>
         ) : (
           <table className="w-full table-fixed border-collapse whitespace-nowrap">
+            {/*
+              열 폭의 **유일한 정본**이다. `th` 에 minWidth 를 또 걸지 마라 —
+              table-fixed 에서 둘이 어긋나면 어느 쪽이 이겼는지 화면을 봐야 안다.
+              기종·호기는 읽고 지나가는 칸이라 좁히고, 그만큼 구역 칸에 준다.
+              구역 칸에는 상태 칩 + `계/시/종 YYYY-MM-DD` 3개가 한 줄로 들어간다.
+            */}
             <colgroup>
-              <col style={{ width: 250 }} />
-              <col style={{ width: 62 }} />
+              <col style={{ width: 180 }} />
+              <col style={{ width: 56 }} />
               {ZONE_COLUMNS.map((z) => (
-                <col key={z} style={{ width: 92 }} />
+                <col key={z} style={{ width: 300 }} />
               ))}
             </colgroup>
             <thead>
@@ -368,12 +374,11 @@ export default function OutsrcStatusClient({
                   <th
                     key={z}
                     className={TH}
-                    style={{
-                      minWidth: 268,
-                      ...(z === profile.procLocSeq
+                    style={
+                      z === profile.procLocSeq
                         ? { color: "#18202b", textDecoration: "underline" }
-                        : {}),
-                    }}
+                        : undefined
+                    }
                   >
                     {ZONE_LABEL[z] ?? z}
                   </th>
@@ -406,7 +411,11 @@ export default function OutsrcStatusClient({
                         className={`${TD_BASE} border-r px-3 text-left align-middle`}
                       >
                         <div className={TYPE.T6}>{b.serial ?? "호기 미지정"}</div>
-                        <div className={TYPE.T5} style={{ color: "#3a4553" }}>
+                        <div
+                          className={`${TYPE.T5} overflow-hidden text-ellipsis`}
+                          style={{ color: "#3a4553" }}
+                          title={b.model}
+                        >
                           {b.model}
                         </div>
                       </td>
