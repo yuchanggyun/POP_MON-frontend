@@ -31,8 +31,14 @@ export interface StatusRow {
   ProcName: string;
   ProcTypeSeq: number;
   TemplatProcNo: string;
-  /** 구역 안에서의 순번 — 1~6 이 곧 **단**, 그보다 크면 검사 공정이다 */
-  ProcTypeProcNo: number;
+  /**
+   * 구역 안에서의 순번 — 1~6 이 곧 **단**, 그보다 크면 검사 공정이다.
+   *
+   * ⚠ 원본 컬럼은 `nvarchar(50)` 이다(int 가 아니다). 문자열 그대로 두면
+   * `'7' > 6` 같은 암묵 변환에 기대게 되고 한 자리 수에서만 우연히 맞는다.
+   * SQL 에서 `TRY_CAST` 로 정수화하며, 숫자가 아니면 `null` — 그때는 **감추지 않는다**.
+   */
+  ProcTypeProcNo: number | null;
   WorkStatus: number | null;
   WorkingSTDate: string | null;
   WorkingENDDate: string | null;
@@ -44,7 +50,8 @@ export interface StatusRow {
 export interface ZoneProcState {
   VirtOrderSeq: number;
   ModelSeq: number;
-  ProcTypeProcNo: number;
+  /** 단 번호(1~6) 또는 검사(7↑). 숫자가 아니면 null — 감추지 않는다 */
+  ProcTypeProcNo: number | null;
   /** 실적행이 있으면 1 */
   HasWork: number;
   EndYN: string | null;
@@ -78,7 +85,8 @@ export class OutsrcRepository {
       SELECT O.VirtOrderSeq, O.VirtOrderNo,
              O.ModelSeq, ISNULL(M.MinorName, '') AS ModelName, O.SerialNo,
              P.ProcLocSeq, P.ProcSeq, ISNULL(BP.ProcName, '') AS ProcName,
-             P.ProcTypeSeq, P.TemplatProcNo, P.ProcTypeProcNo,
+             P.ProcTypeSeq, P.TemplatProcNo,
+             TRY_CAST(P.ProcTypeProcNo AS int) AS ProcTypeProcNo,
              W.WorkStatus, W.WorkingSTDate, W.WorkingENDDate, W.EndYN
       FROM EVDM_TPDPOPVirtPlanProc P
       JOIN EVDM_TPDPOPVirtWorkOrder O
@@ -183,7 +191,8 @@ export class OutsrcRepository {
     const req = this.mssql.request();
     req.input('ProcLocSeq', sql.Int, procLocSeq);
     const r = await req.query(`
-      SELECT P.VirtOrderSeq, O.ModelSeq, P.ProcTypeProcNo,
+      SELECT P.VirtOrderSeq, O.ModelSeq,
+             TRY_CAST(P.ProcTypeProcNo AS int) AS ProcTypeProcNo,
              CASE WHEN W.VirtWorkSeq IS NULL THEN 0 ELSE 1 END AS HasWork,
              W.EndYN
       FROM EVDM_TPDPOPVirtPlanProc P
@@ -201,7 +210,10 @@ export class OutsrcRepository {
     return (r.recordset ?? []).map((row: Record<string, unknown>) => ({
       VirtOrderSeq: Number(row.VirtOrderSeq),
       ModelSeq: Number(row.ModelSeq),
-      ProcTypeProcNo: Number(row.ProcTypeProcNo),
+      ProcTypeProcNo:
+        row.ProcTypeProcNo === null || row.ProcTypeProcNo === undefined
+          ? null
+          : Number(row.ProcTypeProcNo),
       HasWork: Number(row.HasWork),
       EndYN: (row.EndYN as string | null) ?? null,
     }));
@@ -224,7 +236,8 @@ export class OutsrcRepository {
       JOIN _TDAUMinor M ON M.CompanySeq = 1 AND M.MinorSeq = D.ModelSeq
       LEFT JOIN (
         SELECT O.ModelSeq,
-               MAX(CASE WHEN P.ProcTypeProcNo <= 6 THEN P.ProcTypeProcNo END) AS MaxStep,
+               MAX(CASE WHEN TRY_CAST(P.ProcTypeProcNo AS int) BETWEEN 1 AND 6
+                    THEN TRY_CAST(P.ProcTypeProcNo AS int) END) AS MaxStep,
                COUNT(*) AS WorkRows,
                COUNT(DISTINCT O.VirtOrderSeq) AS Orders
         FROM EVDM_TPDPOPVirtWorkOrder O

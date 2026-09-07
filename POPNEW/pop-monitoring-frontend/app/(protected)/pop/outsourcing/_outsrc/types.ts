@@ -120,8 +120,11 @@ export interface StatusRow {
   ProcName: string;
   ProcTypeSeq: number;
   TemplatProcNo: string;
-  /** 구역 안 순번 — 1~6 이 곧 **단**, 그보다 크면 검사 공정이다 */
-  ProcTypeProcNo: number;
+  /**
+   * 구역 안 순번 — 1~6 이 곧 **단**, 그보다 크면 검사 공정이다.
+   * 원본이 `nvarchar` 라 숫자가 아닐 수 있다 — 그때는 null 이고 「검사」로 모은다.
+   */
+  ProcTypeProcNo: number | null;
   WorkStatus: number | null;
   WorkingSTDate: string | null;
   WorkingENDDate: string | null;

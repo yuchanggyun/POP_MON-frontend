@@ -706,6 +706,19 @@ describe('OutsrcService — 기종별 단수 마스터', () => {
     expect(rows.map((r) => r.ProcTypeProcNo)).toEqual([1, 2, 3, 4, 7]);
   });
 
+  it('🔴 순번을 숫자로 읽지 못하면(null) 감추지 않는다 — 원본이 nvarchar 다', async () => {
+    const { svc } = build({
+      outsrcRepo: {
+        fetchStatusRows: jest
+          .fn()
+          .mockResolvedValue([
+            { VirtOrderSeq: 10, ModelSeq: MODEL_4DAN, ProcTypeProcNo: null },
+          ]),
+      },
+    });
+    expect(await svc.fetchStatus(1)).toHaveLength(1);
+  });
+
   it('🔴 검사 공정(7)은 단이 아니므로 어떤 기종에서도 살아남는다', async () => {
     const { svc } = build({
       outsrcRepo: {
