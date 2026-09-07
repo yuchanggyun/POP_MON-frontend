@@ -7,12 +7,25 @@
 import { useState } from "react";
 import type { VirtOrderRow, VirtProcRow, VirtWorkerRow, WorkerPairRow } from "../_lib/types";
 import { ERP_COLORS, procStatusCellColor } from "../../work-entry/_lib/colors";
+import {
+  BTN_BASE,
+  BTN_HOVER,
+  MODAL_BODY,
+  MODAL_FOOTER,
+  MODAL_HEADER,
+  MODAL_SHELL,
+  QTY_INPUT,
+  TD_BASE as TD_TOKEN,
+  TD_PICK,
+  TD_ROWNUM,
+  TEXT_EMPTY,
+  TH,
+  TYPE,
+} from "../../work-entry/_line/lineTheme";
 
-const HEADER_CLS =
-  "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1 py-1 text-center text-[12px] font-bold text-[#1b2430]";
-const ROWNUM_CLS =
-  "border border-[#c3c9d1] bg-[#eef0f3] px-1 text-center text-[11px] text-[#5b6470]";
-const TD_BASE = "border border-[#c3c9d1] px-1.5 py-2 text-center align-middle";
+const HEADER_CLS = TH;
+const ROWNUM_CLS = TD_ROWNUM;
+const TD_BASE = `${TD_TOKEN} py-2 text-center`;
 
 function cellStyle(bg: string, fg = "#000000") {
   return { backgroundColor: bg, color: fg };
@@ -104,7 +117,7 @@ export function VirtOrderGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={7} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={7} className={`px-2 py-4 text-center ${TEXT_EMPTY}`}>
                 발행된(OPEN) 가상지시가 없습니다
               </td>
             </tr>
@@ -177,7 +190,7 @@ export function VirtProcGrid({
                     min={0}
                     value={qtyValue}
                     onChange={(e) => onActualQtyChange(r, e.target.value)}
-                    className="h-full w-full min-w-[52px] bg-transparent px-1 py-2 text-center text-[13px] font-bold outline-none focus:bg-[#fffbe6]"
+                    className={`${QTY_INPUT} h-full w-full min-w-[52px] border-0 bg-transparent py-2 text-center font-bold`}
                     aria-label="실적수량"
                   />
                 </td>
@@ -195,7 +208,7 @@ export function VirtProcGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={8} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={8} className={`px-2 py-4 text-center ${TEXT_EMPTY}`}>
                 공정 없음 — 가상지시를 선택하세요
               </td>
             </tr>
@@ -248,7 +261,7 @@ export function VirtWorkerGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={7} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={7} className={`px-2 py-4 text-center ${TEXT_EMPTY}`}>
                 투입 작업자 없음
               </td>
             </tr>
@@ -291,11 +304,11 @@ export function WorkerStartDialog({
     });
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="flex h-[70vh] w-[340px] flex-col border border-[#8d949e] bg-[#f5f5f7] shadow-2xl">
-        <div className="shrink-0 border-b border-[#c9ced5] bg-[#2e4a6b] px-3 py-1.5 text-[13px] font-bold text-white">
-          작업자 선택 (시작)
+      <div className={`${MODAL_SHELL} h-[70vh] w-[340px]`}>
+        <div className={MODAL_HEADER}>
+          <span className={TYPE.T4}>작업자 선택 (시작)</span>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto p-2">
+        <div className={MODAL_BODY}>
           <table className="w-full border-collapse">
             <thead>
               <tr>
@@ -307,7 +320,7 @@ export function WorkerStartDialog({
               {flat.map((w) => (
                 <tr key={w.empSeq}>
                   <td
-                    className="w-[30px] cursor-pointer border border-[#c3c9d1] bg-white text-center"
+                    className={`${TD_PICK} w-[30px] text-center`}
                     onClick={() => toggle(w.empSeq)}
                   >
                     <input
@@ -318,7 +331,7 @@ export function WorkerStartDialog({
                     />
                   </td>
                   <td
-                    className="cursor-pointer border border-[#c3c9d1] bg-white px-2 py-1.5 text-[13px]"
+                    className={`${TD_PICK} px-2 py-1.5 text-[13px]`}
                     onClick={() => toggle(w.empSeq)}
                   >
                     {w.empName}
@@ -327,7 +340,7 @@ export function WorkerStartDialog({
               ))}
               {flat.length === 0 ? (
                 <tr>
-                  <td colSpan={2} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+                  <td colSpan={2} className={`px-2 py-4 text-center ${TEXT_EMPTY}`}>
                     작업자 없음
                   </td>
                 </tr>
@@ -335,19 +348,19 @@ export function WorkerStartDialog({
             </tbody>
           </table>
         </div>
-        <div className="flex shrink-0 justify-center gap-2 border-t border-[#d7dbe0] px-3 py-2.5">
+        <div className={MODAL_FOOTER}>
           <button
             type="button"
             disabled={busy}
             onClick={() => onConfirm([...selected])}
-            className="min-w-[84px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-4 py-1.5 text-[13px] font-bold hover:from-[#f2f6fb] hover:to-[#cfd6de] active:translate-y-px disabled:opacity-50"
+            className={`${BTN_BASE} ${BTN_HOVER} h-10 min-w-[84px] px-4 ${TYPE.T4}`}
           >
             확인
           </button>
           <button
             type="button"
             onClick={onCancel}
-            className="min-w-[84px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-4 py-1.5 text-[13px] font-bold hover:from-[#f2f6fb] hover:to-[#cfd6de] active:translate-y-px"
+            className={`${BTN_BASE} ${BTN_HOVER} h-10 min-w-[84px] px-4 ${TYPE.T4}`}
           >
             취소
           </button>

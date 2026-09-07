@@ -5,7 +5,7 @@
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background-color: #f5f5f5;
+    background-color: var(--ks-surface-2);
     width: 100%;
     margin: 0;
     padding: 0;
@@ -13,8 +13,8 @@
 
 /* ── 헤더 ─────────────────────────────────────────────────── */
 .header {
-    background-color: #4a5568;
-    border-bottom: 1px solid #e2e8f0;
+    background-color: var(--ks-ink);
+    border-bottom: 1px solid var(--ks-line);
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
 }
 
@@ -44,19 +44,19 @@
 .title {
     font-size: 1.55rem;
     font-weight: 600;
-    color: #ffffff;
+    color: var(--ks-ink-inverse);
     margin: 0;
 }
 
 .subtitle {
     font-size: 0.75rem;
-    color: #cbd5e0;
+    color: var(--ks-ink-muted);
     margin: 0.25rem 0 0 0;
 }
 
 .badge {
     font-size: 0.875rem;
-    background-color: #718096;
+    background-color: var(--ks-ink-muted);
     color: white;
     padding: 0.5rem 1rem;
     border-radius: 0.375rem;
@@ -65,7 +65,7 @@
 
 .updatedAt {
     font-size: 0.75rem;
-    color: #cbd5e0;
+    color: var(--ks-ink-muted);
     font-weight: 500;
     white-space: nowrap;
 }
@@ -90,30 +90,34 @@
 }
 
 .btnPrimary {
-    background-color: #4299e1;
+    background-color: var(--ks-info);
     color: white;
 }
 
 .btnPrimary:hover:not(:disabled) {
-    background-color: #3182ce;
+    /* KSDS 4.3 hover = 색 8% 오버레이. 채움색 토큰은 그대로 두고 오버레이만 얹는다
+       (원본은 base/hover 가 서로 다른 hex 였는데 둘 다 같은 토큰으로 흡수돼 피드백이 사라졌다) */
+    background-image: linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08));
 }
 
 .btnSecondary {
-    background-color: #718096;
+    background-color: var(--ks-ink-muted);
     color: white;
 }
 
 .btnSecondary:hover:not(:disabled) {
-    background-color: #4a5568;
+    background-color: var(--ks-ink);
 }
 
 .btnWarning {
-    background-color: #ed8936;
+    background-color: var(--ks-warn);
     color: white;
 }
 
 .btnWarning:hover:not(:disabled) {
-    background-color: #dd6b20;
+    /* KSDS 4.3 hover = 색 8% 오버레이. 채움색 토큰은 그대로 두고 오버레이만 얹는다
+       (원본은 base/hover 가 서로 다른 hex 였는데 둘 다 같은 토큰으로 흡수돼 피드백이 사라졌다) */
+    background-image: linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08));
 }
 
 /* ── 필터 바 ──────────────────────────────────────────────── */
@@ -124,7 +128,7 @@
     gap: 1.25rem;
     padding: 0.85rem 1.5rem;
     background-color: white;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--ks-line);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
@@ -137,16 +141,16 @@
 .filterLabel {
     font-size: 0.8rem;
     font-weight: 700;
-    color: #4a5568;
+    color: var(--ks-ink);
     white-space: nowrap;
 }
 
 .select {
     padding: 0.4rem 0.6rem;
-    border: 1px solid #cbd5e0;
+    border: 1px solid var(--ks-line-control);
     border-radius: 0.375rem;
     font-size: 0.8rem;
-    color: #2d3748;
+    color: var(--ks-ink);
     background-color: white;
     cursor: pointer;
     min-width: 120px;
@@ -164,7 +168,7 @@
     align-items: center;
     gap: 0.3rem;
     font-size: 0.8rem;
-    color: #2d3748;
+    color: var(--ks-ink);
     font-weight: 600;
     cursor: pointer;
     user-select: none;
@@ -174,7 +178,7 @@
     cursor: pointer;
     width: 15px;
     height: 15px;
-    accent-color: #4299e1;
+    accent-color: var(--ks-info);
 }
 
 /* ── 공정 흐름 요약 밴드 ──────────────────────────────────── */
@@ -188,7 +192,7 @@
 .flowCard {
     flex: 1;
     background-color: white;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--ks-line);
     border-radius: 0.5rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     padding: 0.9rem 1.1rem;
@@ -205,7 +209,7 @@
 .flowProcName {
     font-size: 1.05rem;
     font-weight: 800;
-    color: #2d3748;
+    color: var(--ks-ink);
     letter-spacing: 0.02em;
 }
 
@@ -214,8 +218,8 @@
     font-weight: 700;
     padding: 0.15rem 0.5rem;
     border-radius: 999px;
-    background-color: #e8eef4;
-    color: #2c5282;
+    background-color: var(--ks-bg);
+    color: var(--ks-info);
 }
 
 .flowMetrics {
@@ -232,40 +236,40 @@
 .flowMetricLabel {
     font-size: 0.72rem;
     font-weight: 600;
-    color: #718096;
+    color: var(--ks-ink-muted);
 }
 
 .flowMetricValue {
     font-size: 1.5rem;
     font-weight: 800;
-    color: #2d3748;
+    color: var(--ks-ink);
     line-height: 1.1;
 }
 
 .flowMetricValue.pendingVal {
-    color: #2c5282;
+    color: var(--ks-info);
 }
 
 .flowMetricValue.completeVal {
-    color: #22673f;
+    color: var(--ks-success);
 }
 
 /* 완성재고 카드 — 초록 틴트로 완성(finished) 표시. 진행공정 카드와 대비. */
 .flowCardComplete {
-    background-color: #eef8f1;
-    border-color: #9ae6b4;
+    background-color: var(--ks-success-soft);
+    border-color: var(--ks-success);
 }
 
 .flowCardComplete .flowTag {
-    background-color: #c6f6d5;
-    color: #22543d;
+    background-color: var(--ks-success-soft);
+    color: var(--ks-success);
 }
 
 .flowArrow {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #a0aec0;
+    color: var(--ks-ink-muted);
     padding: 0 0.4rem;
     flex-shrink: 0;
 }
@@ -283,7 +287,7 @@
     border-radius: 0.5rem;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
     overflow: hidden;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--ks-line);
 }
 
 /* 데이터 영역만 세로 스크롤 — 헤더행/좌측 라벨열은 sticky로 고정, 바디만 스크롤.
@@ -305,8 +309,8 @@
 }
 
 .headerRow {
-    background: #f7fafc;
-    color: #2d3748;
+    background: var(--ks-surface-2);
+    color: var(--ks-ink);
 }
 
 /* 헤더 1행(그룹) — 세로 sticky(top:0). 스크롤해도 상단 고정. */
@@ -316,13 +320,13 @@
     z-index: 20;
     height: 2.3rem;
     box-sizing: border-box;
-    background: #edf2f7;
-    color: #2d3748;
+    background: var(--ks-bg);
+    color: var(--ks-ink);
     padding: 0.6rem 0.5rem;
     font-size: 1.15rem;
     font-weight: 800;
-    border-right: 1px solid #cbd5e0;
-    border-bottom: 1px solid #cbd5e0;
+    border-right: 1px solid var(--ks-line-strong);
+    border-bottom: 1px solid var(--ks-line-strong);
     text-align: center;
     letter-spacing: 0.02em;
 }
@@ -335,29 +339,29 @@
     padding: 0.5rem 0.4rem;
     font-size: 1.1rem;
     font-weight: 700;
-    border-right: 1px solid #e2e8f0;
-    border-bottom: 2px solid #e2e8f0;
+    border-right: 1px solid var(--ks-line);
+    border-bottom: 2px solid var(--ks-line);
     text-align: center;
-    color: #5f6c7b;
+    color: var(--ks-ink-muted);
     white-space: nowrap;
-    background: #f7fafc;
+    background: var(--ks-surface-2);
 }
 
 .subRow th.subPending {
-    color: #2c5282;
+    color: var(--ks-info);
 }
 
 /* 완성재고 컬럼(연삭 오른쪽) — 완성(finished) 초록 틴트로 재공과 시각 구분. */
 .groupRow th.thComplete {
-    color: #22543d;
-    background: #e6f4ea;
-    border-left: 2px solid #9ae6b4;
+    color: var(--ks-success);
+    background: var(--ks-success-soft);
+    border-left: 2px solid var(--ks-success);
 }
 
 .subRow th.subComplete {
-    color: #276749;
-    background: #eef8f1;
-    border-left: 2px solid #9ae6b4;
+    color: var(--ks-success);
+    background: var(--ks-success-soft);
+    border-left: 2px solid var(--ks-success);
 }
 
 /* 좌상단 라벨 헤더(기종/파워셀품번/연삭품번) — rowSpan=2, 세로+가로 동시 sticky(코너 고정).
@@ -369,13 +373,13 @@
     position: sticky;
     top: 0;
     z-index: 30;
-    background: #f7fafc;
+    background: var(--ks-surface-2);
     padding: 0.5rem 0.6rem;
     font-size: 1.08rem;
     font-weight: 800;
-    color: #2d3748;
-    border-right: 1px solid #cbd5e0;
-    border-bottom: 2px solid #e2e8f0;
+    color: var(--ks-ink);
+    border-right: 1px solid var(--ks-line-strong);
+    border-bottom: 2px solid var(--ks-line);
     text-align: center;
     white-space: nowrap;
 }
@@ -391,8 +395,8 @@
     left: 96px;
     min-width: 116px;
     width: 116px;
-    color: #44337a;
-    background: #efeaf7;
+    color: var(--ks-proc-1);
+    background: var(--ks-proc-1-tint);
 }
 
 .thWan {
@@ -405,8 +409,8 @@
 .groupRow th.thPart {
     min-width: 78px;
     width: 78px;
-    color: #2b4c6f;
-    background: #eef2f8;
+    color: var(--ks-info);
+    background: var(--ks-bg);
 }
 
 /* ── 매트릭스 바디 ────────────────────────────────────────── */
@@ -418,9 +422,9 @@
     padding: 0.45rem 0.6rem;
     font-size: 0.85rem;
     font-weight: 700;
-    color: #2d3748;
-    border-right: 1px solid #cbd5e0;
-    border-bottom: 1px solid #e2e8f0;
+    color: var(--ks-ink);
+    border-right: 1px solid var(--ks-line-strong);
+    border-bottom: 1px solid var(--ks-line);
     text-align: center;
     background: white;
     white-space: nowrap;
@@ -431,7 +435,7 @@
     min-width: 96px;
     width: 96px;
     font-size: 0.98rem;
-    color: #1f4040;
+    color: var(--ks-ink);
     vertical-align: middle;
 }
 
@@ -440,7 +444,7 @@
     min-width: 150px;
     width: 150px;
     font-size: 0.92rem;
-    color: #2b4c6f;
+    color: var(--ks-info);
     font-weight: 700;
     vertical-align: middle;
     text-align: left;
@@ -451,9 +455,9 @@
     padding: 0.45rem 0.5rem;
     font-size: 0.92rem;
     font-weight: 700;
-    color: #2b4c6f;
-    border-right: 1px solid #cbd5e0;
-    border-bottom: 1px solid #e2e8f0;
+    color: var(--ks-info);
+    border-right: 1px solid var(--ks-line-strong);
+    border-bottom: 1px solid var(--ks-line);
     text-align: center;
     white-space: nowrap;
     min-width: 78px;
@@ -465,14 +469,14 @@
 .wanNoLabel {
     font-size: 0.92rem;
     font-weight: 700;
-    color: #2b4c6f;
+    color: var(--ks-info);
     line-height: 1.2;
 }
 
 .wanNameLabel {
     font-size: 0.76rem;
     font-weight: 600;
-    color: #718096;
+    color: var(--ks-ink-muted);
     line-height: 1.2;
     margin-top: 0.1rem;
     white-space: nowrap;
@@ -482,7 +486,7 @@
 }
 
 .wanRawFlag {
-    color: #dd6b20;
+    color: var(--ks-warn);
     font-weight: 700;
     cursor: help;
 }
@@ -490,11 +494,11 @@
 .rowOdd .tdModel,
 .rowOdd .tdPc,
 .rowOdd .tdWan {
-    background: #f7fafc;
+    background: var(--ks-surface-2);
 }
 
 .rowOdd {
-    background-color: #f7fafc;
+    background-color: var(--ks-surface-2);
 }
 
 .rowEven {
@@ -502,34 +506,34 @@
 }
 
 .dataRow:hover td {
-    background-color: #eef5fb;
+    background-color: var(--ks-info-soft);
 }
 
 .dataRow:hover .tdModel,
 .dataRow:hover .tdPc,
 .dataRow:hover .tdWan {
-    background-color: #eef5fb;
+    background-color: var(--ks-info-soft);
 }
 
 .cell {
     padding: 0.4rem 0.5rem;
     font-size: 1.45rem;
     font-weight: 700;
-    border-right: 1px solid #e2e8f0;
-    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid var(--ks-line);
+    border-bottom: 1px solid var(--ks-line);
     text-align: center;
-    color: #2d3748;
+    color: var(--ks-ink);
     cursor: default;
     transition: background-color 0.12s;
     min-width: 68px;
 }
 
 .cellPending {
-    color: #2c5282;
+    color: var(--ks-info);
 }
 
 .cellZero {
-    color: #cbd5e0;
+    color: var(--ks-ink-muted);
     font-weight: 500;
 }
 
@@ -539,14 +543,14 @@
     min-width: 116px;
     width: 116px;
     font-size: 0.9rem;
-    color: #553c9a;
-    background: #f5f0fb;
+    color: var(--ks-proc-1);
+    background: var(--ks-proc-1-tint);
     font-weight: 700;
     vertical-align: middle;
 }
 
 .rowOdd .tdPc {
-    background: #f2ecfa;
+    background: var(--ks-proc-1-tint);
 }
 
 /* 가공 셀 워크센터(업체)별 분해 라인 (Change 3): "워크센터명 : 수량" 다중 라인. */
@@ -564,12 +568,12 @@
     gap: 0.5rem;
     font-size: 0.8rem;
     font-weight: 600;
-    color: #2c5282;
+    color: var(--ks-info);
     line-height: 1.25;
 }
 
 .vendorName {
-    color: #4a5568;
+    color: var(--ks-ink);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -579,17 +583,17 @@
 .vendorQty {
     font-variant-numeric: tabular-nums;
     font-weight: 700;
-    color: #2c5282;
+    color: var(--ks-info);
     flex-shrink: 0;
 }
 
 .cellTotal {
     margin-top: 0.15rem;
     padding-top: 0.15rem;
-    border-top: 1px dashed #cbd5e0;
+    border-top: 1px dashed var(--ks-line-strong);
     font-size: 1.08rem;
     font-weight: 800;
-    color: #1a365d;
+    color: var(--ks-ink);
     text-align: right;
 }
 
@@ -598,7 +602,7 @@
     margin-top: 0.15rem;
     font-size: 0.72rem;
     font-weight: 600;
-    color: #718096;
+    color: var(--ks-ink-muted);
     font-variant-numeric: tabular-nums;
     text-align: right;
 }
@@ -619,28 +623,28 @@
     gap: 0.3rem;
     font-size: 1.45rem;
     font-weight: 600;
-    color: #718096;
+    color: var(--ks-ink-muted);
     line-height: 1.2;
 }
 
 /* 누적 라인 — 단독과 구분되도록 진한 청록/굵게. */
 .cellAmountCum {
-    color: #2b6cb0;
+    color: var(--ks-info);
     font-weight: 800;
-    border-top: 1px dashed #d6e4f0;
+    border-top: 1px dashed var(--ks-line);
     padding-top: 0.1rem;
 }
 
 .amountTag {
     font-size: 1.05rem;
     font-weight: 700;
-    color: #a0aec0;
+    color: var(--ks-ink-muted);
     flex-shrink: 0;
     letter-spacing: -0.02em;
 }
 
 .cellAmountCum .amountTag {
-    color: #4299e1;
+    color: var(--ks-info);
 }
 
 .amountVal {
@@ -671,87 +675,87 @@
     gap: 0.18rem;
     font-size: 0.95rem;
     font-weight: 700;
-    color: #718096;
+    color: var(--ks-ink-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
 .amtChipCum {
-    color: #2b6cb0;
+    color: var(--ks-info);
     font-weight: 800;
 }
 
 .amtTag {
     font-size: 0.68rem;
     font-weight: 700;
-    color: #a0aec0;
+    color: var(--ks-ink-muted);
     letter-spacing: -0.02em;
 }
 
 .amtChipCum .amtTag {
-    color: #4299e1;
+    color: var(--ks-info);
 }
 
 /* [칸 분할] 공정별 수량·단독·누적을 별도 칸으로 — 숫자 세로 정렬 가독성. */
 .tdQty {
     padding: 0.4rem 0.55rem;
-    border-right: 1px solid #edf2f7;
-    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid var(--ks-line);
+    border-bottom: 1px solid var(--ks-line);
     text-align: right;
     vertical-align: middle;
     min-width: 58px;
 }
 .tdAmt {
     padding: 0.4rem 0.55rem;
-    border-right: 1px solid #edf2f7;
-    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid var(--ks-line);
+    border-bottom: 1px solid var(--ks-line);
     text-align: right;
     vertical-align: middle;
     font-size: 1.3rem;
     font-weight: 700;
-    color: #718096;
+    color: var(--ks-ink-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 .tdAmtCum {
-    color: #2b6cb0;
+    color: var(--ks-info);
     font-weight: 800;
 }
 .tdAmt.cellComplete {
-    color: #22673f;
+    color: var(--ks-success);
     font-weight: 800;
 }
 .groupStart {
-    border-left: 2px solid #cbd5e0;
+    border-left: 2px solid var(--ks-line-strong);
 }
 .thProcGroup {
-    border-left: 2px solid #cbd5e0;
+    border-left: 2px solid var(--ks-line-strong);
 }
 .subAmtHead {
     font-size: 0.74rem;
-    color: #718096;
+    color: var(--ks-ink-muted);
 }
 .subGroupStart {
-    border-left: 2px solid #cbd5e0;
+    border-left: 2px solid var(--ks-line-strong);
 }
 /* 부가 수량 칸 — 기록만/미가격/불용. */
 .tdSub {
     padding: 0.4rem 0.55rem;
-    border-right: 1px solid #edf2f7;
-    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid var(--ks-line);
+    border-bottom: 1px solid var(--ks-line);
     text-align: right;
     vertical-align: middle;
     font-size: 1.3rem;
     font-weight: 700;
-    color: #a0aec0;
+    color: var(--ks-ink-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 .tdSub.tdSubAmber {
-    color: #b7791f;
+    color: var(--ks-warn);
 }
 .tdSub.tdDisused {
-    color: #c53030;
+    color: var(--ks-danger);
     font-weight: 800;
 }
 
@@ -759,27 +763,27 @@
 .flowMetricAmount {
     font-size: 1.32rem;
     font-weight: 800;
-    color: #4a5568;
+    color: var(--ks-ink);
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
 
 /* 밴드 누적금액 값 — 단독과 구분(진한 청록). */
 .flowMetricCum {
-    color: #2b6cb0;
+    color: var(--ks-info);
 }
 
 /* 완성재고 셀 — 완성(finished) 초록 틴트. 재공(파랑)과 대비. */
 .cellComplete {
-    background: #eef8f1;
-    color: #22673f;
+    background: var(--ks-success-soft);
+    color: var(--ks-success);
     font-weight: 800;
-    border-left: 2px solid #c6f6d5;
+    border-left: 2px solid var(--ks-success);
 }
 
 .cellComplete.cellZero {
-    background: #f4faf6;
-    color: #b6d8c2;
+    background: var(--ks-success-soft);
+    color: var(--ks-success);
     font-weight: 500;
 }
 
@@ -788,7 +792,7 @@
     margin-top: 0.15rem;
     font-size: 0.88rem;
     font-weight: 700;
-    color: #b7791f;
+    color: var(--ks-warn);
     text-align: right;
     line-height: 1.2;
 }
@@ -797,7 +801,7 @@
 .flowMetricUnpriced {
     font-size: 0.9rem;
     font-weight: 800;
-    color: #b7791f;
+    color: var(--ks-warn);
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
@@ -805,7 +809,7 @@
 /* 드릴다운 공정품번 아래 공정품명(작은 회색). */
 .traceItemName {
     font-size: 0.68rem;
-    color: #a0aec0;
+    color: var(--ks-ink-muted);
     line-height: 1.25;
 }
 
@@ -814,7 +818,7 @@
     margin-top: 0.15rem;
     font-size: 0.88rem;
     font-weight: 700;
-    color: #718096;
+    color: var(--ks-ink-muted);
     text-align: right;
     line-height: 1.2;
 }
@@ -824,9 +828,9 @@
     margin-top: 0.15rem;
     font-size: 0.9rem;
     font-weight: 800;
-    color: #2f855a;
-    background: #e6f4ea;
-    border: 1px solid #9ae6b4;
+    color: var(--ks-success);
+    background: var(--ks-success-soft);
+    border: 1px solid var(--ks-success);
     border-radius: 999px;
     padding: 0 0.4rem;
     display: inline-block;
@@ -836,7 +840,7 @@
 .flowMetricActual {
     font-size: 0.9rem;
     font-weight: 700;
-    color: #718096;
+    color: var(--ks-ink-muted);
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
@@ -847,9 +851,9 @@
     margin-left: 0.35rem;
     padding: 0 0.35rem;
     border-radius: 999px;
-    background-color: #fff5f5;
-    border: 1px solid #feb2b2;
-    color: #c53030;
+    background-color: var(--ks-danger-soft);
+    border: 1px solid var(--ks-danger);
+    color: var(--ks-danger);
     font-size: 0.62rem;
     font-weight: 700;
     vertical-align: middle;
@@ -861,9 +865,9 @@
     margin-left: 0.35rem;
     padding: 0 0.35rem;
     border-radius: 999px;
-    background-color: #edf2f7;
-    border: 1px solid #cbd5e0;
-    color: #4a5568;
+    background-color: var(--ks-bg);
+    border: 1px solid var(--ks-line-strong);
+    color: var(--ks-ink);
     font-size: 0.62rem;
     font-weight: 700;
     vertical-align: middle;
@@ -874,7 +878,7 @@
     margin-top: 0.15rem;
     font-size: 0.94rem;
     font-weight: 700;
-    color: #a0aec0;
+    color: var(--ks-ink-muted);
     text-align: right;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
@@ -884,7 +888,7 @@
 .flowMetricPaper {
     font-size: 0.9rem;
     font-weight: 800;
-    color: #a0aec0;
+    color: var(--ks-ink-muted);
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
@@ -895,9 +899,9 @@
     margin-left: 0.35rem;
     padding: 0 0.35rem;
     border-radius: 999px;
-    background-color: #fffaf0;
-    border: 1px solid #fbd38d;
-    color: #b7791f;
+    background-color: var(--ks-warn-soft);
+    border: 1px solid var(--ks-warn);
+    color: var(--ks-warn);
     font-size: 0.62rem;
     font-weight: 700;
     vertical-align: middle;
@@ -908,9 +912,9 @@
 }
 
 .clickable:hover {
-    outline: 2px solid #4299e1;
+    outline: 2px solid var(--ks-info);
     outline-offset: -2px;
-    background-color: #e6f0fa;
+    background-color: var(--ks-info-soft);
 }
 
 /* ── 상태(로딩/에러/빈결과) ───────────────────────────────── */
@@ -923,18 +927,18 @@
     background-color: white;
     border-radius: 0.5rem;
     box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--ks-line);
 }
 
 .loadingBox svg {
-    color: #4299e1;
+    color: var(--ks-info);
     width: 44px;
     height: 44px;
     margin-bottom: 1rem;
 }
 
 .loadingText {
-    color: #4a5568;
+    color: var(--ks-ink);
     font-weight: 500;
     font-size: 0.9rem;
     margin: 0;
@@ -947,8 +951,8 @@
 }
 
 .errorBox {
-    background: #fff5f5;
-    border-left: 4px solid #f56565;
+    background: var(--ks-danger-soft);
+    border-left: 4px solid var(--ks-danger);
     border-radius: 0.375rem;
     padding: 1rem;
     display: flex;
@@ -964,19 +968,19 @@
 }
 
 .errorContent svg {
-    color: #f56565;
+    color: var(--ks-danger);
     flex-shrink: 0;
 }
 
 .errorTitle {
-    color: #c53030;
+    color: var(--ks-danger);
     font-weight: 600;
     font-size: 0.875rem;
     margin: 0;
 }
 
 .errorMessage {
-    color: #e53e3e;
+    color: var(--ks-danger);
     font-size: 0.75rem;
     margin: 0.25rem 0 0 0;
 }
@@ -987,7 +991,7 @@
     gap: 0.5rem;
     margin-left: 1rem;
     padding: 0.5rem 1rem;
-    background-color: #f56565;
+    background-color: var(--ks-danger);
     color: white;
     border: none;
     border-radius: 0.375rem;
@@ -998,13 +1002,15 @@
 }
 
 .retryBtn:hover:not(:disabled) {
-    background-color: #e53e3e;
+    /* KSDS 4.3 hover = 색 8% 오버레이. 채움색 토큰은 그대로 두고 오버레이만 얹는다
+       (원본은 base/hover 가 서로 다른 hex 였는데 둘 다 같은 토큰으로 흡수돼 피드백이 사라졌다) */
+    background-image: linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08));
 }
 
 .noData {
     text-align: center;
     padding: 4rem 1rem;
-    color: #718096;
+    color: var(--ks-ink-muted);
 }
 
 .noDataContent {
@@ -1015,7 +1021,7 @@
 }
 
 .noDataContent svg {
-    color: #cbd5e0;
+    color: var(--ks-ink-muted);
     width: 44px;
     height: 44px;
 }
@@ -1023,13 +1029,13 @@
 .noDataTitle {
     font-size: 1.05rem;
     font-weight: 600;
-    color: #4a5568;
+    color: var(--ks-ink);
     margin: 0;
 }
 
 .noDataText {
     font-size: 0.85rem;
-    color: #a0aec0;
+    color: var(--ks-ink-muted);
     margin: 0.25rem 0 0 0;
 }
 
@@ -1044,7 +1050,7 @@
 .panel {
     width: min(720px, 92vw);
     height: 100%;
-    background-color: #ffffff;
+    background-color: var(--ks-surface);
     box-shadow: -4px 0 20px rgba(0, 0, 0, 0.18);
     display: flex;
     flex-direction: column;
@@ -1065,8 +1071,8 @@
 /* 드릴다운 팝오버 — 클릭한 셀 위/아래에 뜨는 플로팅 카드 (위치·크기는 인라인 style). */
 .popover {
     position: fixed;
-    background-color: #ffffff;
-    border: 1px solid #cbd5e0;
+    background-color: var(--ks-surface);
+    border: 1px solid var(--ks-line-strong);
     border-radius: 10px;
     box-shadow: 0 14px 44px rgba(0, 0, 0, 0.28);
     display: flex;
@@ -1082,7 +1088,7 @@
 }
 
 .panelHeader {
-    background-color: #4a5568;
+    background-color: var(--ks-ink);
     color: white;
     padding: 1rem 1.25rem;
     display: flex;
@@ -1098,7 +1104,7 @@
 
 .panelSubtitle {
     font-size: 0.78rem;
-    color: #cbd5e0;
+    color: var(--ks-ink-muted);
     margin: 0.3rem 0 0 0;
     display: flex;
     gap: 0.5rem;
@@ -1106,17 +1112,17 @@
 }
 
 .panelChip {
-    background-color: #718096;
+    background-color: var(--ks-ink-muted);
     padding: 0.1rem 0.5rem;
     border-radius: 999px;
     font-weight: 600;
 }
 
 .panelNote {
-    background-color: #fffaf0;
-    border: 1px solid #f6ad55;
+    background-color: var(--ks-warn-soft);
+    border: 1px solid var(--ks-warn);
     border-left-width: 4px;
-    color: #7b341e;
+    color: var(--ks-warn);
     font-size: 0.78rem;
     line-height: 1.4;
     padding: 0.6rem 0.85rem;
@@ -1127,7 +1133,7 @@
 .closeBtn {
     background: transparent;
     border: none;
-    color: #cbd5e0;
+    color: var(--ks-ink-muted);
     cursor: pointer;
     padding: 0.25rem;
     display: flex;
@@ -1151,7 +1157,7 @@
     display: flex;
     gap: 1.5rem;
     padding: 0.5rem 0 1rem;
-    border-bottom: 1px solid #edf2f7;
+    border-bottom: 1px solid var(--ks-line);
     margin-bottom: 0.75rem;
 }
 
@@ -1162,13 +1168,13 @@
 
 .panelStatLabel {
     font-size: 0.72rem;
-    color: #718096;
+    color: var(--ks-ink-muted);
     font-weight: 600;
 }
 
 .panelStatValue {
     font-size: 1.15rem;
-    color: #2d3748;
+    color: var(--ks-ink);
     font-weight: 800;
 }
 
@@ -1179,12 +1185,12 @@
 }
 
 .traceTable th {
-    background: #f7fafc;
-    color: #4a5568;
+    background: var(--ks-surface-2);
+    color: var(--ks-ink);
     padding: 0.5rem 0.5rem;
     text-align: right;
     font-weight: 700;
-    border-bottom: 2px solid #e2e8f0;
+    border-bottom: 2px solid var(--ks-line);
     white-space: nowrap;
     position: sticky;
     top: 0;
@@ -1196,8 +1202,8 @@
 
 .traceTable td {
     padding: 0.45rem 0.5rem;
-    border-bottom: 1px solid #edf2f7;
-    color: #2d3748;
+    border-bottom: 1px solid var(--ks-line);
+    color: var(--ks-ink);
     text-align: right;
     white-space: nowrap;
 }
@@ -1208,7 +1214,7 @@
 }
 
 .traceTable tr:hover td {
-    background-color: #f7fafc;
+    background-color: var(--ks-surface-2);
 }
 
 .traceNum {
@@ -1224,27 +1230,27 @@
     justify-content: center;
     gap: 0.75rem;
     padding: 4rem 1rem;
-    color: #718096;
+    color: var(--ks-ink-muted);
 }
 
 .panelLoading svg {
-    color: #4299e1;
+    color: var(--ks-info);
     width: 36px;
     height: 36px;
 }
 
 .panelEmpty svg {
-    color: #cbd5e0;
+    color: var(--ks-ink-muted);
     width: 40px;
     height: 40px;
 }
 
 .panelError {
-    background: #fff5f5;
-    border-left: 4px solid #f56565;
+    background: var(--ks-danger-soft);
+    border-left: 4px solid var(--ks-danger);
     border-radius: 0.375rem;
     padding: 0.85rem 1rem;
-    color: #c53030;
+    color: var(--ks-danger);
     font-size: 0.85rem;
     font-weight: 600;
 }

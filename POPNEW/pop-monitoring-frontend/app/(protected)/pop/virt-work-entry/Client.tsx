@@ -12,15 +12,28 @@ import { MessageDialog, type DialogState } from "../work-entry/_components/Messa
 import { virtApi, fetchFactUnits, fetchWorkerPairs } from "./_lib/api";
 import type { VirtOrderRow, VirtProcRow, VirtWorkerRow, FactUnitRow, WorkerPairRow } from "./_lib/types";
 import { VirtOrderGrid, VirtProcGrid, VirtWorkerGrid, WorkerStartDialog } from "./_components/EntryGrids";
+import {
+  BTN_BASE,
+  BTN_HOVER,
+  CTL,
+  HINT,
+  PAGE,
+  PAGE_TITLE_BAR,
+  TAB_BASE,
+  TAB_OFF,
+  TAB_ON,
+  TEXT_ERROR,
+  TOOLBAR,
+  TOOLBAR_LABEL,
+  TYPE,
+} from "../work-entry/_line/lineTheme";
 import { IssueDialog } from "./_components/IssueDialog";
 import { MappingTab } from "./_components/MappingTab";
 
 const DEFAULT_FACT_UNIT = 4; // ATT 우선 (설계 스펙 §0 결정1)
 
-const BTN_CLS =
-  "h-[44px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-4 text-[14px] font-bold text-[#1b2430] shadow-sm hover:from-[#f2f6fb] hover:to-[#cfd6de] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
-const TAB_CLS =
-  "border border-b-0 border-[#8d949e] px-4 py-1.5 text-[13px] font-bold";
+// 그라디언트 3색 -> 플랫(목업 컨트롤 계약). 14px 는 7단계 척도 밖이라 T4(15px)로 올린다(KSDS §7 G2).
+const BTN_CLS = `${BTN_BASE} ${BTN_HOVER} h-11 px-4 ${TYPE.T4} disabled:cursor-not-allowed`;
 
 type Tab = "entry" | "mapping";
 
@@ -291,12 +304,11 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
 
   return (
     <div
-      className="flex h-screen flex-col gap-1.5 overflow-hidden bg-[#e6e9ee] p-1.5"
-      style={{ fontFamily: "'돋움', Dotum, '굴림', Gulim, 'Malgun Gothic', sans-serif" }}
+      className={`${PAGE} flex h-screen flex-col gap-2 overflow-hidden p-2`}
     >
-      <div className="flex shrink-0 items-center gap-3 border border-[#b6bcc4] bg-[#2e4a6b] px-3 py-1.5">
-        <h1 className="text-[15px] font-bold text-white">가상 작업지시 실적등록</h1>
-        <span className="ml-auto text-[11px] text-[#c8d6e8]">{busy ? "저장 중…" : ""}</span>
+      <div className={PAGE_TITLE_BAR}>
+        <h1 className={`${TYPE.T5} m-0 whitespace-nowrap`}>가상 작업지시 실적등록</h1>
+        <span className={`${HINT} ml-auto`}>{busy ? "저장 중…" : ""}</span>
       </div>
 
       {/* 탭 */}
@@ -304,14 +316,14 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
         <button
           type="button"
           onClick={() => setTab("entry")}
-          className={`${TAB_CLS} ${tab === "entry" ? "bg-white text-[#12325e]" : "bg-[#dde3ea] text-[#5b6470]"}`}
+          className={`${TAB_BASE} ${tab === "entry" ? TAB_ON : TAB_OFF}`}
         >
           실적등록
         </button>
         <button
           type="button"
           onClick={() => setTab("mapping")}
-          className={`${TAB_CLS} ${tab === "mapping" ? "bg-white text-[#12325e]" : "bg-[#dde3ea] text-[#5b6470]"}`}
+          className={`${TAB_BASE} ${tab === "mapping" ? TAB_ON : TAB_OFF}`}
         >
           생산계획 매핑
         </button>
@@ -322,10 +334,10 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-1.5">
           {/* 툴바 */}
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border border-[#b6bcc4] bg-white px-2 py-1.5">
-            <span className="text-[13px] font-bold text-[#333c48]">사업부</span>
+          <div className={TOOLBAR}>
+            <span className={TOOLBAR_LABEL}>사업부</span>
             <select
-              className="h-[30px] border border-[#9aa3ae] bg-white px-1.5 text-[13px] outline-none"
+              className={CTL}
               value={factUnit}
               onChange={(e) => onChangeFactUnit(Number(e.target.value))}
             >
@@ -362,7 +374,7 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
           <div className="flex min-h-0 flex-1 gap-1.5">
             <GroupBox title="가상지시 목록" className="w-[420px] shrink-0">
               {ordersError ? (
-                <p className="p-3 text-[12px] text-[#c22]">가상지시 로딩 실패</p>
+                <p className={`p-3 ${TEXT_ERROR}`}>가상지시 로딩 실패</p>
               ) : (
                 <VirtOrderGrid
                   rows={orders}
@@ -375,7 +387,7 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
 
             <GroupBox title="공정 목록" className="min-h-0 min-w-0 flex-1">
               {procsError ? (
-                <p className="p-3 text-[12px] text-[#c22]">공정 로딩 실패</p>
+                <p className={`p-3 ${TEXT_ERROR}`}>공정 로딩 실패</p>
               ) : (
                 <VirtProcGrid
                   rows={procs}
@@ -390,7 +402,7 @@ export default function VirtWorkEntryClient({ userSeq }: { userSeq: number }) {
 
             <GroupBox title="투입 작업자" className="w-[360px] shrink-0">
               {workersError ? (
-                <p className="p-3 text-[12px] text-[#c22]">투입 작업자 로딩 실패</p>
+                <p className={`p-3 ${TEXT_ERROR}`}>투입 작업자 로딩 실패</p>
               ) : (
                 <VirtWorkerGrid rows={workers} loading={workersLoading} />
               )}

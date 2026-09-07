@@ -15,17 +15,37 @@ import { MessageDialog, type DialogState } from "../../work-entry/_components/Me
 import { virtApi } from "../_lib/api";
 import type { VirtOrderRow, MapCandidateRow } from "../_lib/types";
 import { VirtOrderGrid, formatYmd, formatQty } from "./EntryGrids";
+import {
+  BADGE_NEUTRAL,
+  BADGE_SUCCESS,
+  BTN_BASE,
+  BTN_HOVER,
+  CTL,
+  INPUT_DISABLED,
+  TD_BASE as TD_TOKEN,
+  TD_ROWNUM,
+  TEXT_AMBER,
+  TEXT_EMPTY,
+  TEXT_ERROR,
+  TEXT_INFO,
+  TEXT_SUB,
+  TH,
+  TOOLBAR,
+  TOOLBAR_LABEL,
+  TYPE,
+  zonePlanRowStyle,
+} from "../../work-entry/_line/lineTheme";
 
-const LABEL = "shrink-0 text-[13px] font-bold text-[#333c48]";
+const LABEL = `shrink-0 ${TOOLBAR_LABEL}`;
 const INPUT =
-  "h-[30px] border border-[#9aa3ae] bg-white px-1.5 text-[13px] outline-none disabled:bg-[#e8eaee]";
+  `${CTL} outline-none ${INPUT_DISABLED}`;
 const BTN_CLS =
-  "h-[36px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-4 text-[13px] font-bold text-[#1b2430] shadow-sm hover:from-[#f2f6fb] hover:to-[#cfd6de] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+  `${BTN_BASE} ${BTN_HOVER} h-10 px-4 ${TYPE.T4} disabled:cursor-not-allowed`;
 const HEADER_CLS =
-  "sticky top-0 z-10 border border-[#aab4c0] bg-[#dce7f3] px-1 py-1 text-center text-[12px] font-bold text-[#1b2430]";
+  TH;
 const ROWNUM_CLS =
-  "border border-[#c3c9d1] bg-[#eef0f3] px-1 text-center text-[11px] text-[#5b6470]";
-const TD_BASE = "border border-[#c3c9d1] px-1.5 py-2 text-center align-middle";
+  TD_ROWNUM;
+const TD_BASE = `${TD_TOKEN} py-2 text-center`;
 
 const YMD_RE = /^\d{8}$/;
 
@@ -66,15 +86,17 @@ function CandidateGrid({
           {rows.map((r, i) => {
             const selectable = r.FullMatch === 1;
             const selected = selectable && `${r.PoPProcSeq}-${r.ProdPlanSeq}` === selectedSeq;
-            const rowBg = selected ? "#ffe3a3" : i % 2 === 0 ? "#ffffff" : "#f7f9fb";
+            // 줄무늬는 쓰지 않는다 — 행 구분은 TD_BASE 의 border-b 가 한다(라인 5종과 동일).
+            // 선택 표시는 배경 치환이 아니라 왼쪽 인셋 바다(KSDS §4.2① · R4 Critical C-1).
             return (
               <tr
                 key={`${r.PoPProcSeq}-${r.ProdPlanSeq}`}
                 onClick={() => selectable && onSelect(r)}
                 className={selectable ? "cursor-pointer" : "cursor-not-allowed opacity-70"}
+                style={zonePlanRowStyle(selected)}
               >
                 <td className={ROWNUM_CLS}>{i + 1}</td>
-                <td className={`${TD_BASE} p-0`} style={{ backgroundColor: rowBg }}>
+                <td className={`${TD_BASE} p-0`}>
                   <input
                     type="radio"
                     readOnly
@@ -84,35 +106,35 @@ function CandidateGrid({
                     aria-label="후보 선택"
                   />
                 </td>
-                <td className={`${TD_BASE} text-left text-[13px] font-bold`} style={{ backgroundColor: rowBg }}>
+                <td className={`${TD_BASE} text-left text-[13px] font-bold`}>
                   {r.ProdPlanNo}
                 </td>
-                <td className={`${TD_BASE} text-[12px]`} style={{ backgroundColor: rowBg }}>
+                <td className={`${TD_BASE} text-[12px]`}>
                   {r.ItemName}
                 </td>
-                <td className={`${TD_BASE} text-[13px]`} style={{ backgroundColor: rowBg }}>
+                <td className={`${TD_BASE} text-[13px]`}>
                   {formatQty(r.ProdQty)}
                 </td>
-                <td className={`${TD_BASE} text-[11px]`} style={{ backgroundColor: rowBg }}>
+                <td className={`${TD_BASE} text-[11px]`}>
                   {formatYmd(r.SrtDate)}~{formatYmd(r.EndDate)}
                 </td>
-                <td className={`${TD_BASE} text-[12px]`} style={{ backgroundColor: rowBg }}>
+                <td className={`${TD_BASE} text-[12px]`}>
                   {r.ModelName ?? ""}
                 </td>
-                <td className={`${TD_BASE} text-[12px]`} style={{ backgroundColor: rowBg }}>
+                <td className={`${TD_BASE} text-[12px]`}>
                   {r.SerialNo ?? ""}
                 </td>
-                <td className={`${TD_BASE} text-left`} style={{ backgroundColor: rowBg }}>
+                <td className={`${TD_BASE} text-left`}>
                   {r.FullMatch === 1 ? (
-                    <span className="inline-block border border-[#3f9142] bg-[#e4f6e5] px-1.5 py-0.5 text-[11px] font-bold text-[#1f7a24]">
+                    <span className={BADGE_SUCCESS}>
                       전량매칭
                     </span>
                   ) : (
                     <div className="flex flex-col gap-0.5">
-                      <span className="inline-block w-fit border border-[#9aa3ae] bg-[#eceff2] px-1.5 py-0.5 text-[11px] font-bold text-[#5b6470]">
+                      <span className={BADGE_NEUTRAL}>
                         불일치
                       </span>
-                      <span className="whitespace-normal text-[10px] leading-tight text-[#8a93a0]">
+                      <span className={`whitespace-normal ${TYPE.T1} ${TEXT_SUB}`}>
                         {missingProcsText(r.MissingProcs)}
                       </span>
                     </div>
@@ -123,7 +145,7 @@ function CandidateGrid({
           })}
           {!loading && rows.length === 0 ? (
             <tr>
-              <td colSpan={9} className="px-2 py-4 text-center text-[12px] text-[#8a93a0]">
+              <td colSpan={9} className={`px-2 py-4 text-center ${TEXT_EMPTY}`}>
                 가상지시를 선택하고 조회하세요
               </td>
             </tr>
@@ -282,14 +304,14 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1.5">
       {/* 툴바 */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border border-[#b6bcc4] bg-white px-2 py-1.5">
-        <span className="text-[13px] text-[#5b6470]">
+      <div className={TOOLBAR}>
+        <span className={`text-[13px] ${TEXT_SUB}`}>
           {selectedOrder
             ? `선택: ${selectedOrder.VirtOrderNo} (이관 실적 ${selectedOrder.WorkCnt}건)`
             : "좌측에서 가상지시를 선택하세요"}
         </span>
         {selectedCandidate ? (
-          <span className="text-[13px] font-bold text-[#1e6ad4]">
+          <span className={`${TYPE.T3_BOLD} ${TEXT_INFO}`}>
             → {selectedCandidate.ProdPlanNo}
           </span>
         ) : null}
@@ -302,7 +324,7 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
       <div className="flex min-h-0 flex-1 gap-1.5">
         <GroupBox title="가상지시 목록" className="w-[420px] shrink-0">
           {ordersError ? (
-            <p className="p-3 text-[12px] text-[#c22]">가상지시 로딩 실패</p>
+            <p className={`p-3 ${TEXT_ERROR}`}>가상지시 로딩 실패</p>
           ) : (
             <VirtOrderGrid
               rows={orders}
@@ -315,7 +337,7 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5">
           {/* 필터 폼 */}
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border border-[#b6bcc4] bg-white px-2 py-1.5">
+          <div className={TOOLBAR}>
             <span className={LABEL}>기간</span>
             <input
               className={`${INPUT} w-[100px]`}
@@ -324,7 +346,7 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
             />
-            <span className="text-[13px] text-[#5b6470]">~</span>
+            <span className={`text-[13px] ${TEXT_SUB}`}>~</span>
             <input
               className={`${INPUT} w-[100px]`}
               placeholder="YYYYMMDD"
@@ -341,17 +363,17 @@ export function MappingTab({ factUnit, userSeq }: { factUnit: number; userSeq: n
             <button type="button" onClick={onSearchClick} className={`${BTN_CLS} w-[80px]`}>
               조회
             </button>
-            {filterError ? <span className="text-[12px] font-bold text-[#c0264b]">{filterError}</span> : null}
+            {filterError ? <span className={`${TEXT_ERROR} font-bold`}>{filterError}</span> : null}
           </div>
 
           <GroupBox title="실계획 후보 (전량매칭만 선택 가능)" className="min-h-0 flex-1">
             {candidatesTruncated ? (
-              <p className="px-3 pt-2 text-[12px] text-[#b45309]">
+              <p className={`px-3 pt-2 text-[12px] ${TEXT_AMBER}`}>
                 후보가 500건을 초과해 일부만 표시합니다 — 기간·계획번호로 좁혀주세요.
               </p>
             ) : null}
             {candidatesError ? (
-              <p className="p-3 text-[12px] text-[#c22]">실계획 후보 로딩 실패</p>
+              <p className={`p-3 ${TEXT_ERROR}`}>실계획 후보 로딩 실패</p>
             ) : (
               <CandidateGrid
                 rows={candidates}

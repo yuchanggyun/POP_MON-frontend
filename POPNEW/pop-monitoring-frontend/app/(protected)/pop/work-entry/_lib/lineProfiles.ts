@@ -12,6 +12,10 @@ export interface LineProfile {
   label: string;
   /** 타이틀 바·metadata.title */
   title: string;
+  /** 런처 카드의 라인코드 칩 (R3-Lines.dc.html) */
+  code: string;
+  /** 런처 카드의 라인명 — title 은 화면 제목이라 길다 (R3-Lines.dc.html) */
+  shortName: string;
   path: string;
   /**
    * 백엔드 POP_LINE_PROFILES.zoneSource와 동일한 값(그대로 복제, 부서 번호처럼 민감하지
@@ -25,9 +29,9 @@ export interface LineProfile {
 export const LINE_ORDER: readonly LineKey[] = ["fe", "cp-assy", "cp-fab", "rd", "at"];
 
 export const LINE_PROFILES: Record<LineKey, LineProfile> = {
-  fe: { key: "fe", factUnit: 3, label: "특장 · FE", title: "POP 공정실적등록(N) · FE", path: "/pop/work-entry/fe", zoneSource: "terminal" },
-  "cp-assy": { key: "cp-assy", factUnit: 2, label: "CPT · CP 조립", title: "POP 공정실적등록(N) · CP 조립", path: "/pop/work-entry/cp-assy", zoneSource: "terminal" },
-  "cp-fab": { key: "cp-fab", factUnit: 2, label: "CPT · CP 제관", title: "POP 공정실적등록(N) · CP 제관", path: "/pop/work-entry/cp-fab", zoneSource: "location" },
-  rd: { key: "rd", factUnit: 6, label: "RD · RD 조립", title: "POP 공정실적등록(N) · RD 조립", path: "/pop/work-entry/rd", zoneSource: "location" },
-  at: { key: "at", factUnit: 4, label: "ATT · AT", title: "POP 공정실적등록(N) · AT", path: "/pop/work-entry/at", zoneSource: "terminal" },
+  fe: { key: "fe", factUnit: 3, label: "특장 · FE", title: "POP 공정실적등록(N) · FE", code: "FE", shortName: "FE", path: "/pop/work-entry/fe", zoneSource: "terminal" },
+  "cp-assy": { key: "cp-assy", factUnit: 2, label: "CPT · CP 조립", title: "POP 공정실적등록(N) · CP 조립", code: "CPA", shortName: "CP 조립", path: "/pop/work-entry/cp-assy", zoneSource: "terminal" },
+  "cp-fab": { key: "cp-fab", factUnit: 2, label: "CPT · CP 제관", title: "POP 공정실적등록(N) · CP 제관", code: "CPF", shortName: "CP 제관", path: "/pop/work-entry/cp-fab", zoneSource: "location" },
+  rd: { key: "rd", factUnit: 6, label: "RD · RD 조립", title: "POP 공정실적등록(N) · RD 조립", code: "RD", shortName: "RD 조립", path: "/pop/work-entry/rd", zoneSource: "location" },
+  at: { key: "at", factUnit: 4, label: "ATT · AT", title: "POP 공정실적등록(N) · AT", code: "AT", shortName: "AT", path: "/pop/work-entry/at", zoneSource: "terminal" },
 };

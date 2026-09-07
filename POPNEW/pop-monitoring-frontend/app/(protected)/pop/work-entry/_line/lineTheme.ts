@@ -1,6 +1,10 @@
 // app/(protected)/pop/work-entry/_line/lineTheme.ts
-// 라인 전용 페이지(fe/cp-assy/cp-fab/rd/at) 디자인 토큰 — 목업 정본 그대로 옮긴다.
-// 근거(디자인 정본): scratchpad/design/R3-Line.dc.html(CP/FE/RD) · R3-AT.dc.html(AT) — 두 파일이 동일 토큰 공유.
+// POP 실적등록 계열 공용 디자인 토큰 — 목업 정본 그대로 옮긴다.
+// 소비자: 라인 전용 5종(fe/cp-assy/cp-fab/rd/at) · 라인 런처(lines) · 가상지시 실적등록(virt-work-entry).
+//   ※ 파일 위치는 _line/ 그대로 둔다 — 라인 5종이 `./lineTheme` 상대경로로 쓰고 있어, 옮기면
+//     운영 중인 5화면의 import 가 전부 바뀐다. 소비자가 늘었을 뿐 값은 같다.
+// 근거(디자인 정본): docs/design-system/mockups/R3-Line.dc.html(CP/FE/RD) · R3-AT.dc.html(AT)
+//   · R3-Lines.dc.html(런처) — 동일 토큰 공유. 상위 정본은 docs/design-system/DESIGN-SYSTEM.md(KSDS).
 //
 // 색·타이포·치수를 이 파일 한 곳에 모은다 — LineClient.tsx/lineGrids.tsx는 원칙적으로
 // 여기서 값을 가져다 쓰고, 페이지 곳곳에 원색 hex·px를 직접 흩어놓지 않는다.
@@ -29,7 +33,27 @@ export const WARN = "#b3261e";
 /** 데이터 로딩 실패 안내 문구 색(목업에는 없는 상태 — 기존 그리드 관례의 에러 빨강을 그대로 이식) */
 export const LOAD_ERROR = "#c0264b";
 /** 빈 목록 안내 문구 색 */
+// ⚠ 대비 3.11 로 WCAG 1.4.3 미달이다(KSDS §5.3 등재 · §8.3 #17). 교정값은 SUB(#5c6675)이지만
+//   여기서 바꾸면 운영 중인 라인 5종이 함께 바뀌므로 KSDS §8.4 의 P2 로 미뤄져 있다.
+//   ★ 신규 화면(런처·가상지시)은 이 상수를 쓰지 말고 SUB 를 쓴다.
 export const EMPTY_TEXT = "#8a93a0";
+
+/* ---------- 피드백 색 (KSDS §2.3.5 흡수표 — ks-tokens.css:48-51 값 그대로) ----------
+ * ⚠ 이름 주의: 위의 WARN(#b3261e)은 KSDS 의 `--ks-danger` 다. KSDS `--ks-warn`(#8a5a00, 앰버)와
+ *   다른 색이라 아래를 AMBER 로 둔다. WARN 을 재정의하면 라인 5종이 함께 바뀐다.
+ * 대비(흰 배경): INFO 6.45 · SUCCESS 5.35 · AMBER 5.93 — 전부 4.5:1 통과.
+ */
+/** 정보·링크 (흡수: #1e6ad4 · #1e5fb4 · --pmx-info) */
+export const INFO = "#1e5fa8";
+export const INFO_SOFT = "#eaf2fb";
+/** 성공·정상 (흡수: #3f9142 · #1f7a24 · #2E7D32 · #1F8A3B) */
+export const SUCCESS = "#1a7a4a";
+export const SUCCESS_SOFT = "#e7f4ed";
+/** 주의·경고 앰버 (흡수: #b45309 · #ffe3a3 · --pmx-amber) */
+export const AMBER = "#8a5a00";
+export const AMBER_SOFT = "#fdf3e7";
+/** 오류 배경 (흡수: #fdf1f3 · #f0c0c9) — 전경은 WARN */
+export const DANGER_SOFT = "#fbeeed";
 
 /* ---------- 선택 인셋 바 3종 (역할③ — ERP 상태색과 분리, colors.ts 절대값 재사용) ---------- */
 // 선택 인셋 바 — ERP 선택색(#FFC4A5/#FDC2A7)을 그대로 쓰면 흰/옅은 배경 대비가 1.42·1.41 로
@@ -78,6 +102,36 @@ export const SECTION_BAR = "inline-block h-[14px] w-1 shrink-0 rounded-[1px] bg-
 export const SECTION_TITLE = `inline-flex items-center gap-1 ${TYPE.T2_SECTION} text-[#18202b] whitespace-nowrap`;
 export const HINT = `${TYPE.T1} text-[#5c6675] whitespace-nowrap`;
 
+/* ---------- 라인 런처(/pop/work-entry/lines) — 정본 R3-Lines.dc.html ----------
+ * Tailwind 는 클래스 문자열을 정적 스캔한다. 여기 리터럴 hex 로 적힌 값만 CSS 가 생성되므로
+ * 소비처에서 `text-[${SUB}]` 같은 템플릿 리터럴을 만들지 마라 — 색이 조용히 사라진다.
+ */
+/** 페이지 바탕 */
+export const PAGE = "bg-[#eef2f7] text-[#18202b]";
+/** 페이지 타이틀 바 44px — 카드 상단 2px CI 액센트(역할①). CARD 와 flex 방향이 달라 별도로 둔다 */
+export const PAGE_TITLE_BAR =
+  "box-border flex h-11 shrink-0 flex-row items-center gap-3 rounded border border-[#78838f] border-t-2 border-t-[#008D62] bg-white px-3 shadow-[0_1px_2px_rgba(24,32,43,0.06)]";
+/** 라인 카드 — 96px 터치 타깃. 색이 아니라 크기와 텍스트로 구분한다(목업 주석) */
+export const LINE_CARD =
+  "box-border flex h-24 items-center gap-3 rounded border border-[#78838f] bg-white px-4 no-underline hover:bg-[#eef2f5] active:brightness-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18202b]";
+/** 라인코드 칩 54x34 */
+export const LINE_CODE =
+  "box-border inline-flex h-[34px] w-[54px] shrink-0 items-center justify-center rounded-[3px] border border-[#78838f] bg-white text-[15px] font-bold leading-none text-[#18202b]";
+/** 라인명 — T5(17px) */
+export const LINE_NAME =
+  "truncate text-[17px] font-bold leading-[1.25] tracking-[-0.01em] text-[#18202b]";
+/** 경로 — T1 보조 텍스트, 등폭 */
+export const LINE_PATH =
+  "truncate font-mono text-[11px] font-semibold leading-[1.4] text-[#5c6675]";
+/** 사업장 배지 28px — 배경은 HEADER_BG(#eef2f5) 재사용.
+ *  목업은 #f5f7fa 였으나 새 hex 를 늘리지 않고, 의미가 같은 기존 토큰을 쓴다
+ *  (CTL_LOCK 과 동일 배경 = "이 값은 라인에 고정돼 있다"). */
+export const LINE_FACT =
+  "box-border ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border border-[#78838f] bg-[#eef2f5] px-2 text-[11px] font-semibold whitespace-nowrap text-[#18202b]";
+/** 이동 CTA 원형 28px — 역할④ 주요 버튼 채움(카드마다 반복되지만 역할은 1개) */
+export const LINE_GO =
+  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#006546] text-white";
+
 export const TH =
   "sticky top-0 z-10 h-8 box-border border-b-2 border-[#78838f] bg-[#eef2f5] px-2 text-center text-[12px] font-bold leading-[1.2] text-[#46505e]";
 export const TD_BASE = "box-border border-b border-[#78838f] px-2 leading-[1.2] align-middle";
@@ -95,6 +149,79 @@ export const BTN_PRIMARY_FILTER =
 export const BTN_BASE =
   "box-border inline-flex items-center justify-center rounded border border-[#78838f] bg-white font-bold text-[#18202b] whitespace-nowrap disabled:opacity-50";
 export const BTN_PRIMARY_ACTION = "border-2 border-[#18202b]";
+
+/* ---------- 침강 표면 (KSDS --ks-surface-3) ---------- */
+/** 비활성 탭·disabled 입력 배경 */
+export const SURFACE_SUNK = "#e4e9f0";
+
+/* ---------- 가상지시 실적등록(/pop/virt-work-entry) 공유 ---------- */
+/** BTN_BASE 에 얹는 hover/누름 피드백. BTN_BASE 자체는 라인 5종이 쓰므로 건드리지 않는다 */
+export const BTN_HOVER = "hover:bg-[#eef2f5] active:translate-y-px disabled:hover:bg-white";
+/* ---------- 색 프리미티브 — 소비처가 hex 를 타이핑하지 않게 하는 최소 단위(KSDS §7 G1) ---------- */
+export const TEXT_INK = "text-[#18202b]";
+export const TEXT_SUB = "text-[#5c6675]";
+export const TEXT_INFO = "text-[#1e5fa8]";
+export const TEXT_SUCCESS = "text-[#1a7a4a]";
+export const TEXT_AMBER = "text-[#8a5a00]";
+export const BORDER_CLS = "border-[#78838f]";
+/** 상태 배지 — 성공/중립 */
+export const BADGE_SUCCESS =
+  "inline-block rounded-[3px] border border-[#1a7a4a] bg-[#e7f4ed] px-1.5 py-0.5 text-[11px] font-bold text-[#1a7a4a]";
+export const BADGE_NEUTRAL =
+  "inline-block w-fit rounded-[3px] border border-[#78838f] bg-[#eef2f5] px-1.5 py-0.5 text-[11px] font-bold text-[#5c6675]";
+
+/** 흰 목록/미리보기 패널 */
+export const PANEL = "overflow-auto rounded-[3px] border border-[#78838f] bg-white";
+/** 입력 disabled 배경(침강 표면) */
+export const INPUT_DISABLED = "disabled:bg-[#e4e9f0]";
+/** 오류 알림 박스 */
+export const ALERT_ERROR =
+  "whitespace-pre-line rounded-[3px] border border-[#b3261e] bg-[#fbeeed] p-2 text-[13px] font-bold text-[#b3261e]";
+
+/** 표 행번호 셀 — 헤더와 같은 바탕 */
+export const TD_ROWNUM =
+  "box-border border-b border-[#78838f] bg-[#eef2f5] px-2 text-center text-[11px] font-semibold leading-[1.4] text-[#5c6675]";
+/** 클릭 가능한 목록 셀 */
+export const TD_PICK = "box-border border-b border-[#78838f] bg-white cursor-pointer hover:bg-[#eef2f5]";
+
+/** 상단 툴바(사업부 콤보 등) */
+export const TOOLBAR =
+  "flex shrink-0 flex-wrap items-center gap-2 rounded border border-[#78838f] bg-white px-2 py-1.5";
+/** 툴바 라벨 */
+export const TOOLBAR_LABEL = "text-[13px] font-bold leading-[1.2] text-[#18202b]";
+/** 로딩 실패 등 오류 문구 */
+export const TEXT_ERROR = "text-[12px] leading-[1.4] text-[#b3261e]";
+/** 빈 목록 문구 — EMPTY_TEXT(3.11 미달) 대신 SUB 를 쓴다 */
+export const TEXT_EMPTY = "text-[12px] leading-[1.4] text-[#5c6675]";
+
+/** 탭 — 선택 탭이 아래 패널과 이어지도록 border-b 를 없앤다 */
+export const TAB_BASE =
+  "box-border border border-b-0 border-[#78838f] rounded-t px-4 py-1.5 text-[13px] font-bold";
+export const TAB_ON = "bg-white text-[#12325e]";
+export const TAB_OFF = "bg-[#e4e9f0] text-[#5c6675] hover:bg-[#eef2f5]";
+
+/** 모달 셸 — 다이얼로그는 흰 표면(KSDS --ks-surface) + 상단 2px CI(역할①) */
+export const MODAL_SHELL =
+  "box-border flex flex-col rounded border border-[#78838f] border-t-2 border-t-[#008D62] bg-white shadow-[0_8px_24px_rgba(24,32,43,0.18)]";
+/** 모달 헤더 44px — 남색 채움 대신 흰 바탕 + 밑줄. 제목은 TYPE.T4 */
+export const MODAL_HEADER =
+  "flex h-11 shrink-0 items-center gap-2 box-border border-b border-[#78838f] px-3";
+/** 모달 본문 — 흰 컨트롤이 올라앉는 컨테이너라 페이지와 같은 바탕 */
+export const MODAL_BODY = "min-h-0 flex-1 overflow-auto bg-[#eef2f7] p-3";
+/** 모달 푸터 */
+export const MODAL_FOOTER =
+  "flex shrink-0 items-center justify-center gap-2 border-t border-[#78838f] bg-white px-3 py-2";
+/** 모달 닫기(X) 28px */
+export const MODAL_CLOSE =
+  "ml-auto box-border inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[#78838f] bg-white text-[13px] font-bold text-[#18202b] hover:bg-[#eef2f5]";
+/**
+ * 목록(비표) 행 선택 — 표의 zonePlanRowStyle 과 같은 규약을 클래스로 제공한다.
+ * ⛔ ERP 선택색(#FFC4A5)을 배경으로 쓰면 대비 1.42 로 선택 행이 식별되지 않는다(R4 Critical C-1).
+ *    색조는 유지하고 명도만 낮춘 #7a3c0c 인셋 바(7.83)로 표시한다 — 배경 치환 금지(KSDS §4.2①).
+ */
+export const LIST_ROW_SELECTED =
+  "bg-[#FFF4EC] font-bold shadow-[inset_4px_0_0_#7a3c0c]";
+export const LIST_ROW = "bg-white hover:bg-[#eef2f5]";
 
 export const CHIP_BASE =
   "inline-flex items-center justify-center h-[22px] px-2 rounded-full text-[13px] font-bold text-black whitespace-nowrap border border-[#46505e]";

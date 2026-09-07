@@ -10,17 +10,38 @@
 
 import { useEffect, useState } from "react";
 import { virtApi } from "../_lib/api";
+import {
+  ALERT_ERROR,
+  BORDER_CLS,
+  BTN_BASE,
+  BTN_HOVER,
+  CTL,
+  INPUT_DISABLED,
+  LIST_ROW,
+  LIST_ROW_SELECTED,
+  MODAL_BODY,
+  MODAL_CLOSE,
+  MODAL_FOOTER,
+  MODAL_HEADER,
+  MODAL_SHELL,
+  TD_BASE as TD_TOKEN,
+  PANEL,
+  TEXT_EMPTY,
+  TEXT_INFO,
+  TEXT_INK,
+  TEXT_SUB,
+  TH,
+  TOOLBAR_LABEL,
+  TYPE,
+} from "../../work-entry/_line/lineTheme";
 
-const LABEL = "shrink-0 text-[13px] font-bold text-[#333c48]";
-const INPUT =
-  "h-[30px] border border-[#9aa3ae] bg-white px-1.5 text-[13px] outline-none disabled:bg-[#e8eaee]";
-const BTN =
-  "border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] px-3 py-1.5 text-[13px] font-bold text-[#1b2430] hover:from-[#f2f6fb] hover:to-[#cfd6de] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
-const SEARCH_ROW_CLS =
-  "cursor-pointer border border-[#c3c9d1] px-2 py-1 text-[12px] hover:bg-[#eef4fb]";
-const TH_CLS =
-  "sticky top-0 border border-[#aab4c0] bg-[#dce7f3] px-1.5 py-1 text-[12px] font-bold";
-const TD_CLS = "border border-[#c3c9d1] px-1.5 py-1 text-center text-[12px]";
+const LABEL = `shrink-0 ${TOOLBAR_LABEL}`;
+const INPUT = `${CTL} outline-none ${INPUT_DISABLED}`;
+const BTN = `${BTN_BASE} ${BTN_HOVER} h-10 px-3 ${TYPE.T4} disabled:cursor-not-allowed`;
+/** 검색 목록 행 — 선택 표시는 배경 치환이 아니라 인셋 바다(R4 Critical C-1) */
+const SEARCH_ROW_CLS = `cursor-pointer border-b ${BORDER_CLS} px-2 py-2 text-[12px]`;
+const TH_CLS = TH;
+const TD_CLS = `${TD_TOKEN} py-1 text-center text-[12px]`;
 
 interface ModelOption {
   ModelSeq: number;
@@ -248,42 +269,37 @@ export function IssueDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="flex max-h-[88vh] w-[760px] flex-col border border-[#8d949e] bg-[#f5f5f7] shadow-2xl">
-        <div className="flex shrink-0 items-center border-b border-[#c9ced5] bg-[#2e4a6b] px-3 py-1.5">
-          <h3 className="text-[14px] font-bold text-white">가상지시 발행</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="ml-auto h-[24px] w-[30px] border border-[#8d949e] bg-gradient-to-b from-white to-[#dfe3e8] text-[12px] font-bold hover:to-[#cfd6de]"
-          >
+      <div className={`${MODAL_SHELL} max-h-[88vh] w-[760px]`}>
+        <div className={MODAL_HEADER}>
+          <h3 className={TYPE.T4}>가상지시 발행</h3>
+          <button type="button" onClick={onClose} aria-label="닫기" className={MODAL_CLOSE}>
             ✕
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-auto p-3">
+        <div className={MODAL_BODY}>
           <div className="flex flex-col gap-3">
             {/* ① 기종 */}
             <section>
-              <p className="mb-1 text-[13px] font-bold text-[#333c48]">① 기종 선택</p>
+              <p className={`mb-1 ${TYPE.T3_BOLD} ${TEXT_INK}`}>① 기종 선택</p>
               <input
                 className={`${INPUT} w-full`}
                 placeholder="기종명 검색"
                 value={modelKeyword}
                 onChange={(e) => setModelKeyword(e.target.value)}
               />
-              <div className="mt-1 max-h-[110px] overflow-auto border border-[#b6bcc4] bg-white">
+              <div className={`mt-1 max-h-[110px] ${PANEL}`}>
                 {modelsLoading ? (
-                  <p className="p-2 text-[12px] text-[#8a93a0]">검색 중…</p>
+                  <p className={`p-2 ${TEXT_EMPTY}`}>검색 중…</p>
                 ) : models.length === 0 ? (
-                  <p className="p-2 text-[12px] text-[#8a93a0]">검색 결과 없음</p>
+                  <p className={`p-2 ${TEXT_EMPTY}`}>검색 결과 없음</p>
                 ) : (
                   models.map((m) => (
                     <div
                       key={m.ModelSeq}
                       onClick={() => onSelectModel(m)}
                       className={`${SEARCH_ROW_CLS} ${
-                        selectedModel?.ModelSeq === m.ModelSeq ? "bg-[#ffc4a5] font-bold" : "bg-white"
+                        selectedModel?.ModelSeq === m.ModelSeq ? LIST_ROW_SELECTED : LIST_ROW
                       }`}
                     >
                       {m.ModelName}
@@ -292,24 +308,24 @@ export function IssueDialog({
                 )}
               </div>
               {selectedModel ? (
-                <p className="mt-1 text-[12px] text-[#1e6ad4]">선택됨: {selectedModel.ModelName}</p>
+                <p className={`mt-1 text-[12px] ${TEXT_INFO}`}>선택됨: {selectedModel.ModelName}</p>
               ) : null}
             </section>
 
             {/* ② 템플릿 */}
             <section>
-              <p className="mb-1 text-[13px] font-bold text-[#333c48]">② 템플릿 선택</p>
+              <p className={`mb-1 ${TYPE.T3_BOLD} ${TEXT_INK}`}>② 템플릿 선택</p>
               <input
                 className={`${INPUT} w-full`}
                 placeholder="템플릿명 검색"
                 value={templateKeyword}
                 onChange={(e) => setTemplateKeyword(e.target.value)}
               />
-              <div className="mt-1 max-h-[130px] overflow-auto border border-[#b6bcc4] bg-white">
+              <div className={`mt-1 max-h-[130px] ${PANEL}`}>
                 {templatesLoading ? (
-                  <p className="p-2 text-[12px] text-[#8a93a0]">검색 중…</p>
+                  <p className={`p-2 ${TEXT_EMPTY}`}>검색 중…</p>
                 ) : sortedTemplates.length === 0 ? (
-                  <p className="p-2 text-[12px] text-[#8a93a0]">검색 결과 없음</p>
+                  <p className={`p-2 ${TEXT_EMPTY}`}>검색 결과 없음</p>
                 ) : (
                   sortedTemplates.map((t) => (
                     <div
@@ -317,12 +333,12 @@ export function IssueDialog({
                       onClick={() => setSelectedTemplate(t)}
                       className={`${SEARCH_ROW_CLS} flex justify-between ${
                         selectedTemplate?.TemplateSeq === t.TemplateSeq
-                          ? "bg-[#ffc4a5] font-bold"
-                          : "bg-white"
+                          ? LIST_ROW_SELECTED
+                          : LIST_ROW
                       }`}
                     >
                       <span>{t.TemplateName}</span>
-                      <span className="text-[11px] text-[#8a93a0]">{t.ItemClassName}</span>
+                      <span className={`text-[11px] ${TEXT_SUB}`}>{t.ItemClassName}</span>
                     </div>
                   ))
                 )}
@@ -331,8 +347,8 @@ export function IssueDialog({
 
             {/* ③ 공정 전개 미리보기 */}
             <section>
-              <p className="mb-1 text-[13px] font-bold text-[#333c48]">③ 공정 전개 미리보기</p>
-              <div className="max-h-[180px] overflow-auto border border-[#b6bcc4] bg-white">
+              <p className={`mb-1 ${TYPE.T3_BOLD} ${TEXT_INK}`}>③ 공정 전개 미리보기</p>
+              <div className={`max-h-[180px] ${PANEL}`}>
                 <table className="w-full border-collapse whitespace-nowrap">
                   <thead>
                     <tr>
@@ -345,13 +361,13 @@ export function IssueDialog({
                   <tbody>
                     {procsLoading ? (
                       <tr>
-                        <td colSpan={4} className="p-3 text-center text-[12px] text-[#8a93a0]">
+                        <td colSpan={4} className={`p-3 text-center ${TEXT_EMPTY}`}>
                           로딩 중…
                         </td>
                       </tr>
                     ) : procs.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="p-3 text-center text-[12px] text-[#8a93a0]">
+                        <td colSpan={4} className={`p-3 text-center ${TEXT_EMPTY}`}>
                           {selectedTemplate ? "공정 없음" : "템플릿을 선택하세요"}
                         </td>
                       </tr>
@@ -372,7 +388,7 @@ export function IssueDialog({
 
             {/* ④ 호기/수량/기간/비고 (전부 선택 입력) */}
             <section className="flex flex-col gap-2">
-              <p className="mb-0.5 text-[13px] font-bold text-[#333c48]">
+              <p className={`mb-0.5 ${TYPE.T3_BOLD} ${TEXT_INK}`}>
                 ④ 호기·수량·예정기간·비고 (선택)
               </p>
               <div className="flex flex-wrap items-center gap-2">
@@ -420,14 +436,14 @@ export function IssueDialog({
             </section>
 
             {errorMsg ? (
-              <p className="whitespace-pre-line border border-[#f0c0c9] bg-[#fdf1f3] p-2 text-[13px] font-bold text-[#c0264b]">
+              <p className={ALERT_ERROR}>
                 {errorMsg}
               </p>
             ) : null}
           </div>
         </div>
 
-        <div className="flex shrink-0 justify-center gap-2 border-t border-[#d7dbe0] px-3 py-2.5">
+        <div className={MODAL_FOOTER}>
           <button type="button" className={`${BTN} min-w-[100px]`} disabled={!canIssue} onClick={onIssueClick}>
             {issuing ? "발행 중…" : "발행"}
           </button>

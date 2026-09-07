@@ -9,6 +9,12 @@ import {
   CI,
   SELECT_ZONE_PLAN,
   SELECT_PROC,
+  SELECT_ZONE_PLAN_BG,
+  INFO, INFO_SOFT, SUCCESS, SUCCESS_SOFT, AMBER, AMBER_SOFT, DANGER_SOFT, WARN,
+  LIST_ROW_SELECTED,
+  CARD, CARD_HEADER, LINE_CARD, LINE_CODE, LINE_FACT, LINE_GO,
+  PAGE, PAGE_TITLE_BAR, MODAL_SHELL, MODAL_HEADER, MODAL_BODY, MODAL_FOOTER,
+  TOOLBAR, BADGE_SUCCESS, BADGE_NEUTRAL, PANEL, ALERT_ERROR,
 } from "./lineTheme";
 import { ERP_COLORS } from "../_lib/colors";
 
@@ -101,5 +107,48 @@ describe("procStatusColorLine (SS3 공정 — SP가 이미 중단/공정이상�
     expect(procStatusColorLine(2000278001, "작업중")).toEqual({ bg: ERP_COLORS.working });
     expect(procStatusColorLine(2000278004, "완료")).toEqual({ bg: ERP_COLORS.done });
     expect(procStatusColorLine(null, null)).toEqual({ bg: ERP_COLORS.notStarted });
+  });
+});
+
+describe("KSDS 피드백 토큰 (§2.3.5 흡수표)", () => {
+  it("KSDS ks-tokens.css:48-51 값과 정확히 일치한다", () => {
+    expect(INFO).toBe("#1e5fa8");
+    expect(INFO_SOFT).toBe("#eaf2fb");
+    expect(SUCCESS).toBe("#1a7a4a");
+    expect(SUCCESS_SOFT).toBe("#e7f4ed");
+    expect(AMBER).toBe("#8a5a00");
+    expect(AMBER_SOFT).toBe("#fdf3e7");
+    expect(DANGER_SOFT).toBe("#fbeeed");
+  });
+
+  it("AMBER 와 WARN 은 다른 색이다 — WARN 은 KSDS 의 danger", () => {
+    // KSDS --ks-warn(#8a5a00, 앰버) ≠ --ks-danger(#b3261e). 섞으면 라인 5종이 바뀐다.
+    expect(AMBER).not.toBe(WARN);
+    expect(WARN).toBe("#b3261e");
+  });
+});
+
+describe("R4 Critical C-1 — 선택 표시는 배경 치환이 아니라 인셋 바", () => {
+  it("LIST_ROW_SELECTED 는 ERP 원본 선택색(#FFC4A5, 대비 1.42)을 쓰지 않는다", () => {
+    expect(LIST_ROW_SELECTED.toLowerCase()).not.toContain("ffc4a5");
+    expect(LIST_ROW_SELECTED.toLowerCase()).not.toContain("fdc2a7");
+  });
+
+  it("LIST_ROW_SELECTED 는 교정색 #7a3c0c 인셋 바를 쓴다(대비 7.83)", () => {
+    expect(LIST_ROW_SELECTED).toContain("shadow-[inset_4px_0_0_#7a3c0c]");
+    expect(LIST_ROW_SELECTED).toContain(SELECT_ZONE_PLAN_BG.replace("#", ""));
+  });
+});
+
+describe("Tailwind 정적 스캔 제약 (KSDS §2.2 구현 함정)", () => {
+  it("클래스 상수는 템플릿 보간 자리(${)를 남기지 않는다", () => {
+    // `text-[${SUB}]` 형태는 Tailwind 가 못 읽어 색이 조용히 사라진다.
+    for (const [name, cls] of Object.entries({
+      CARD, CARD_HEADER, LINE_CARD, LINE_CODE, LINE_FACT, LINE_GO,
+      PAGE, PAGE_TITLE_BAR, MODAL_SHELL, MODAL_HEADER, MODAL_BODY, MODAL_FOOTER,
+      TOOLBAR, BADGE_SUCCESS, BADGE_NEUTRAL, PANEL, ALERT_ERROR, LIST_ROW_SELECTED,
+    })) {
+      expect(`${name}: ${cls}`).not.toContain("${");
+    }
   });
 });
