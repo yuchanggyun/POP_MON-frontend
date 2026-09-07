@@ -10,7 +10,9 @@ import {
   CARD_ACCENT,
   CARD_HEADER,
   CHIP_BASE,
+  CTL,
   EMPTY_TEXT,
+  FIELD_LABEL,
   HINT,
   LOAD_ERROR,
   PAGE_BG,
@@ -78,10 +80,17 @@ type CellState = {
   endDate: string | null;
 };
 
-/** `YYYYMMDD` → `MM/DD`. 셀이 좁아 연도는 접는다(같은 표 안에서 연도가 섞이는 일은 드물다) */
-function md(v: string | null | undefined): string {
+/**
+ * `YYYYMMDD` → `YYYY-MM-DD`.
+ *
+ * 연도를 접지 않는다 — 이 표의 실적은 2024-05 부터 2026 까지 걸쳐 있어
+ * `05/22` 만 보면 어느 해인지 알 수 없다(실측: 계획 20240522~20261204).
+ */
+function ymd(v: string | null | undefined): string {
   const t = (v ?? "").trim();
-  return t.length === 8 ? `${t.slice(4, 6)}/${t.slice(6, 8)}` : "";
+  return t.length === 8
+    ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`
+    : "";
 }
 
 /**
@@ -128,11 +137,11 @@ type OrderBlock = {
  */
 function DateLine({ cell }: { cell: CellState }) {
   const parts: string[] = [];
-  const plan = md(cell.planSrt);
+  const plan = ymd(cell.planSrt);
   if (plan) parts.push(`계 ${plan}`);
-  const st = md(cell.stDate);
+  const st = ymd(cell.stDate);
   if (st) parts.push(`시 ${st}`);
-  const en = md(cell.endDate);
+  const en = ymd(cell.endDate);
   if (en) parts.push(`종 ${en}`);
   if (parts.length === 0) return null;
   return (
@@ -152,6 +161,9 @@ export default function OutsrcStatusClient({
 }) {
   const outsrcApi = useMemo(() => outsrcApiFor(profile.slug), [profile.slug]);
   const [rows, setRows] = useState<StatusRow[]>([]);
+  /** 조회 조건 — 서버 왕복 없이 이미 받은 행을 좁힌다(한 번 받으면 340호기가 전부 있다) */
+  const [modelQ, setModelQ] = useState("");
+  const [serialQ, setSerialQ] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -175,6 +187,26 @@ export default function OutsrcStatusClient({
     };
   }, [outsrcApi]);
 
+  /** 조회 조건에 쓸 기종 목록 — 받은 데이터에서 뽑는다(따로 마스터를 부르지 않는다) */
+  const modelOptions = useMemo(
+    () => [...new Set(rows.map((r) => r.ModelName).filter(Boolean))].sort(),
+    [rows],
+  );
+
+  /**
+   * 조회 조건 적용 — 기종은 정확히, 호기는 **부분일치**다.
+   * 현장은 「1042」 를 기억하지 `CP42RZ1-1042` 를 외우지 않는다.
+   */
+  const shown = useMemo(() => {
+    const sq = serialQ.trim();
+    if (!modelQ && !sq) return rows;
+    return rows.filter(
+      (r) =>
+        (!modelQ || r.ModelName === modelQ) &&
+        (!sq || (r.SerialNo ?? "").includes(sq)),
+    );
+  }, [rows, modelQ, serialQ]);
+
   /** 호기 × 단 블록 */
   const blocks = useMemo<OrderBlock[]>(() => {
     const byOrder = new Map<
@@ -185,7 +217,7 @@ export default function OutsrcStatusClient({
         steps: Map<number, Map<number, CellState>>;
       }
     >();
-    for (const r of rows) {
+    for (const r of shown) {
       const o =
         byOrder.get(r.VirtOrderSeq) ?? {
           model: r.ModelName,
@@ -213,7 +245,12 @@ export default function OutsrcStatusClient({
         .sort((a, b) => a[0] - b[0])
         .map(([step, zones]) => ({ step, zones })),
     }));
-  }, [rows]);
+  }, [shown]);
+
+  const totalOrders = useMemo(
+    () => new Set(rows.map((r) => r.VirtOrderSeq)).size,
+    [rows],
+  );
 
   return (
     <div
@@ -254,6 +291,51 @@ export default function OutsrcStatusClient({
         </div>
       ) : null}
 
+      <div className={`${CARD} shrink-0`}>
+        <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+          <span className={FIELD_LABEL}>기종</span>
+          <select
+            className={`${CTL} w-[180px]`}
+            value={modelQ}
+            onChange={(e) => setModelQ(e.target.value)}
+          >
+            <option value="">전체</option>
+            {modelOptions.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+
+          <span className={`${FIELD_LABEL} ml-2`}>호기</span>
+          <input
+            className={`${CTL} w-[140px]`}
+            value={serialQ}
+            onChange={(e) => setSerialQ(e.target.value)}
+            placeholder="부분일치 (예: 1042)"
+            inputMode="numeric"
+          />
+
+          <button
+            type="button"
+            className={`${BTN_BASE} ${TYPE.T4} h-10 px-3`}
+            onClick={() => {
+              setModelQ("");
+              setSerialQ("");
+            }}
+            disabled={!modelQ && !serialQ.trim()}
+          >
+            초기화
+          </button>
+
+          <span className={`${HINT} ml-auto`}>
+            {modelQ || serialQ.trim()
+              ? `${blocks.length} / ${totalOrders} 호기`
+              : `${totalOrders} 호기`}
+          </span>
+        </div>
+      </div>
+
       <div className={`${CARD} min-h-0 flex-1 overflow-auto`}>
         {loading ? (
           <p
@@ -287,7 +369,7 @@ export default function OutsrcStatusClient({
                     key={z}
                     className={TH}
                     style={{
-                      minWidth: 178,
+                      minWidth: 268,
                       ...(z === profile.procLocSeq
                         ? { color: "#18202b", textDecoration: "underline" }
                         : {}),
@@ -299,6 +381,20 @@ export default function OutsrcStatusClient({
               </tr>
             </thead>
             <tbody>
+              {/* 조건이 아무것도 못 찾았을 때 빈 표만 남으면 고장으로 보인다 */}
+              {!loading && blocks.length === 0 && (
+                <tr>
+                  <td
+                    className={`${TD_C} text-center`}
+                    colSpan={ZONE_COLUMNS.length + 2}
+                    style={{ color: EMPTY_TEXT }}
+                  >
+                    {rows.length === 0
+                      ? "진행 중인 작업지시가 없습니다."
+                      : "조회 조건에 맞는 호기가 없습니다."}
+                  </td>
+                </tr>
+              )}
               {blocks.map((b) =>
                 b.steps.map((s, i) => (
                   <tr key={`${b.seq}-${s.step}`}>
