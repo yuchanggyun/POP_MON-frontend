@@ -1,12 +1,26 @@
 import Link from 'next/link';
 import { OUTSRC_PAGES } from '@/lib/auth/outsrcProfiles';
+import {
+  BTN_BASE,
+  BTN_PRIMARY_FILTER,
+  CARD,
+  CARD_ACCENT,
+  CARD_HEADER,
+  HINT,
+  PAGE_BG,
+  SECTION_BAR,
+  SECTION_TITLE,
+  TYPE,
+} from '../work-entry/_line/lineTheme';
 
 export const metadata = { title: 'CP 붐제관 외주 페이지' };
 
 /**
  * 외주 페이지 목록 — 단말 최초 설정용.
  *
- * 로그인 없이 열린다. 여기서 자기 업체 링크를 열면 그 구역 세션이 자동 발급된다.
+ * ★ 실적 입력·현황 화면과 **같은 디자인 정본**(`_line/lineTheme`)을 쓴다.
+ *
+ * 로그인 없이 열린다. 여기서 자기 업체 링크를 열면 그 구역 상태가 자동으로 준비된다.
  * 성현테크(제관·로봇용접)·가람테크(교정마킹·가공)는 자기 두 링크를 나란히 본다.
  */
 export default function OutsourcingIndexPage() {
@@ -17,126 +31,49 @@ export default function OutsourcingIndexPage() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        background: '#eef1f5',
-        padding: '28px 24px 48px',
-        boxSizing: 'border-box',
-      }}
+    <div
+      className="min-h-screen p-1.5"
+      style={{ backgroundColor: PAGE_BG }}
     >
-      <header style={{ maxWidth: 1080, margin: '0 auto 24px' }}>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 26,
-            fontWeight: 800,
-            color: '#16202c',
-            letterSpacing: '-0.01em',
-          }}
-        >
-          CP 붐제관 외주 페이지
-        </h1>
-        <p style={{ margin: '8px 0 0', fontSize: 15, color: '#5a6472', lineHeight: 1.6 }}>
-          업체별 작업구역 링크입니다. 현장 단말에서 자기 구역 링크를 열어 두고 쓰십시오.
-          <br />
-          링크를 열면 그 구역 전용 상태가 자동으로 설정됩니다 — 별도 로그인은 없습니다.
-        </p>
-      </header>
+      <div className={`${CARD} ${CARD_ACCENT} mb-1.5`}>
+        <div className={`${CARD_HEADER} flex flex-wrap items-center gap-3`}>
+          <span className={SECTION_BAR} />
+          <h1 className={SECTION_TITLE}>CP 붐제관 외주 페이지</h1>
+          <span className={HINT}>
+            자기 구역 링크를 현장 단말에 띄워 두십시오 — 별도 로그인은 없습니다
+          </span>
+        </div>
+      </div>
 
-      <div
-        style={{
-          maxWidth: 1080,
-          margin: '0 auto',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-          gap: 16,
-        }}
-      >
+      <div className="grid gap-1.5 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]">
         {[...byVendor.entries()].map(([vendorName, pages]) => (
-          <section
-            key={vendorName}
-            style={{
-              background: '#ffffff',
-              border: '1px solid #d3d9e0',
-              borderRadius: 10,
-              padding: '18px 18px 14px',
-              boxShadow: '0 1px 3px rgba(16,24,40,0.06)',
-            }}
-          >
-            <h2
-              style={{
-                margin: '0 0 4px',
-                fontSize: 19,
-                fontWeight: 800,
-                color: '#16202c',
-              }}
-            >
-              {vendorName}
-            </h2>
-            <p style={{ margin: '0 0 14px', fontSize: 13, color: '#7b8593' }}>
-              담당 구역 {pages.length}곳
-            </p>
+          <section key={vendorName} className={CARD}>
+            <div className={`${CARD_HEADER} flex items-center gap-2`}>
+              <span className={SECTION_BAR} />
+              <h2 className={SECTION_TITLE}>{vendorName}</h2>
+              <span className={HINT}>담당 구역 {pages.length}곳</span>
+            </div>
 
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }}>
+            <ul className="flex flex-col gap-2 p-2">
               {pages.map((p) => (
                 <li
                   key={p.slug}
-                  style={{
-                    border: '1px solid #e2e7ed',
-                    borderRadius: 8,
-                    padding: '12px 14px',
-                    background: '#fafbfc',
-                  }}
+                  className="box-border rounded border border-[#78838f] bg-[#f8fafb] p-2"
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'baseline',
-                      gap: 8,
-                      marginBottom: 10,
-                    }}
-                  >
-                    <span style={{ fontSize: 17, fontWeight: 700, color: '#1b2430' }}>
-                      {p.procName}
-                    </span>
-                    <span style={{ fontSize: 12, color: '#8a94a2' }}>
-                      구역 {p.procLocSeq}
-                    </span>
+                  <div className="mb-2 flex items-baseline gap-2">
+                    <span className={TYPE.T4}>{p.procName}</span>
+                    <span className={HINT}>구역 {p.procLocSeq}</span>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div className="flex gap-2">
                     <Link
                       href={`/pop/outsourcing/${p.slug}`}
-                      style={{
-                        flex: 2,
-                        display: 'block',
-                        textAlign: 'center',
-                        padding: '12px 10px',
-                        borderRadius: 6,
-                        background: '#1f5fa8',
-                        color: '#ffffff',
-                        fontSize: 15,
-                        fontWeight: 700,
-                        textDecoration: 'none',
-                      }}
+                      className={`${BTN_PRIMARY_FILTER} flex-[2] justify-center`}
                     >
                       실적 입력
                     </Link>
                     <Link
                       href={`/pop/outsourcing/${p.slug}/status`}
-                      style={{
-                        flex: 1,
-                        display: 'block',
-                        textAlign: 'center',
-                        padding: '12px 10px',
-                        borderRadius: 6,
-                        background: '#ffffff',
-                        border: '1px solid #b9c2cc',
-                        color: '#2c3742',
-                        fontSize: 15,
-                        fontWeight: 700,
-                        textDecoration: 'none',
-                      }}
+                      className={`${BTN_BASE} ${TYPE.T4} h-10 flex-1`}
                     >
                       진행현황
                     </Link>
@@ -147,6 +84,6 @@ export default function OutsourcingIndexPage() {
           </section>
         ))}
       </div>
-    </main>
+    </div>
   );
 }

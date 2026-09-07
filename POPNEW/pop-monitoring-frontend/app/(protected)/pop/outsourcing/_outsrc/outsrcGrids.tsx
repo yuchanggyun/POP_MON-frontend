@@ -1,0 +1,287 @@
+// 외주 화면 표 2종 — 작업지시 / 공정
+//
+// ★ 디자인 정본은 라인 전용 페이지와 **같은 것**을 쓴다(`../../work-entry/_line/lineTheme`).
+//   현장 작업자가 이미 라인 화면에 익숙하므로, 외주만 다른 모양이면 그 자체가 오조작 원인이다.
+//   색·타이포·표 규칙(TH/TD·칩·선택 인셋 바·열 폭 드래그)을 전부 그대로 계승한다.
+//
+// 표 내부 부품(useColWidths·ResizeHandle·Th·EmptyRow)은 `lineGrids.tsx` 안에 갇혀 있어
+//   (export 되지 않았다) 여기에 사본을 둔다. **스타일 상수는 사본을 만들지 않는다** —
+//   그쪽이 바뀌면 이 화면도 함께 바뀌어야 하기 때문이다.
+"use client";
+
+import { useRef, useState } from "react";
+import {
+  TH,
+  TD_BASE,
+  CHIP_BASE,
+  RESIZE_HANDLE,
+  EMPTY_TEXT,
+  zonePlanRowStyle,
+  procRowStyle,
+  chipStyle,
+} from "../../work-entry/_line/lineTheme";
+import { WORK_STATUS, WORK_STATUS_LABEL } from "./types";
+import type { VirtOrderRow, VirtProcRow } from "./types";
+import { OUTSRC_PAGES } from "@/lib/auth/outsrcProfiles";
+
+/* ---------- 내부 공용 부품 (lineGrids.tsx 사본) ---------- */
+
+function useColWidths(initial: number[]) {
+  const [widths, setWidths] = useState<number[]>(initial);
+  const resize = (idx: number, dx: number) =>
+    setWidths((prev) => prev.map((w, i) => (i === idx ? Math.max(28, w + dx) : w)));
+  return { widths, resize };
+}
+
+function ResizeHandle({ onResize }: { onResize: (dx: number) => void }) {
+  const lastX = useRef(0);
+  return (
+    <span
+      aria-hidden
+      role="presentation"
+      className={RESIZE_HANDLE}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        lastX.current = e.clientX;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons !== 1) return;
+        const dx = e.clientX - lastX.current;
+        if (dx !== 0) {
+          onResize(dx);
+          lastX.current = e.clientX;
+        }
+      }}
+    />
+  );
+}
+
+function Th({
+  children,
+  isLast,
+  onResize,
+}: {
+  children?: React.ReactNode;
+  isLast: boolean;
+  onResize?: (dx: number) => void;
+}) {
+  return (
+    <th className={`${TH} relative`}>
+      {children}
+      {!isLast && onResize ? <ResizeHandle onResize={onResize} /> : null}
+    </th>
+  );
+}
+
+function EmptyRow({ colSpan, text }: { colSpan: number; text: string }) {
+  return (
+    <tr>
+      <td
+        colSpan={colSpan}
+        className="px-2 py-6 text-center text-[12px] font-semibold"
+        style={{ color: EMPTY_TEXT }}
+      >
+        {text}
+      </td>
+    </tr>
+  );
+}
+
+const TD_P = `h-10 ${TD_BASE} text-[13px]`;
+const TD_C = `${TD_P} text-center`;
+
+/** 구역 번호 → 공정명. 전 구역이 섞여 내려오므로 행마다 어디인지 보여야 한다. */
+const ZONE_NAME: Record<number, string> = Object.fromEntries(
+  OUTSRC_PAGES.map((p) => [p.procLocSeq, p.procName]),
+);
+
+/** 날짜 8자리 → YYYY-MM-DD (빈값은 빈 문자열) */
+function fmtYmd(v: string | null | undefined): string {
+  const s = (v ?? "").trim();
+  if (s.length !== 8) return "";
+  return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+}
+
+/** 시각 4자리 → HH:MM */
+function fmtHm(v: string | null | undefined): string {
+  const s = (v ?? "").trim();
+  if (s.length < 4) return "";
+  return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+}
+
+function fmtDateTime(d: string | null, t: string | null): string {
+  const day = fmtYmd(d);
+  if (!day) return "";
+  const hm = fmtHm(t);
+  return hm ? `${day} ${hm}` : day;
+}
+
+/** 진행상태 칩 — 색은 ERP 정본 6색 안에서 고른다 */
+function statusChip(status: number | null): { label: string; bg: string } | null {
+  if (status === null || status === undefined) return null;
+  if (status === WORK_STATUS.RUNNING) return { label: "작업중", bg: "#BDD7EE" };
+  if (status === WORK_STATUS.DONE) return { label: "작업완료", bg: "#C6E0B4" };
+  if (status === WORK_STATUS.STOPPED) return { label: "작업중단", bg: "#FECC4B" };
+  if (status === WORK_STATUS.AUTO_END) return { label: "자동종료", bg: "#D9D9D9" };
+  if (status === WORK_STATUS.IDLE) return { label: "비가동", bg: "#D9D9D9" };
+  return { label: WORK_STATUS_LABEL[status] ?? String(status), bg: "#D9D9D9" };
+}
+
+/* ---------- 좌: 작업지시 ---------- */
+
+export function OrderGridOutsrc({
+  rows,
+  selectedSeq,
+  onSelect,
+  loading,
+}: {
+  rows: VirtOrderRow[];
+  selectedSeq: number | null;
+  onSelect: (row: VirtOrderRow) => void;
+  loading: boolean;
+}) {
+  const { widths, resize } = useColWidths([120, 96, 76, 56]);
+  const lastIdx = widths.length - 1;
+
+  return (
+    <div className="h-full overflow-auto">
+      <table className="w-full table-fixed border-collapse whitespace-nowrap">
+        <colgroup>
+          {widths.map((w, i) => (
+            <col key={i} style={{ width: w }} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr>
+            <Th isLast={lastIdx === 0} onResize={(dx) => resize(0, dx)}>
+              작업지시번호
+            </Th>
+            <Th isLast={lastIdx === 1} onResize={(dx) => resize(1, dx)}>
+              기종
+            </Th>
+            <Th isLast={lastIdx === 2} onResize={(dx) => resize(2, dx)}>
+              호기
+            </Th>
+            <Th isLast>실적</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const selected = r.VirtOrderSeq === selectedSeq;
+            return (
+              <tr
+                key={r.VirtOrderSeq}
+                onClick={() => onSelect(r)}
+                className="cursor-pointer"
+                style={zonePlanRowStyle(selected)}
+              >
+                <td className={`${TD_C} font-bold`}>{r.VirtOrderNo}</td>
+                <td className={`${TD_C} font-bold`}>{r.ModelName ?? ""}</td>
+                <td className={`${TD_C} font-bold`}>{r.SerialNo ?? ""}</td>
+                <td className={TD_C}>{r.WorkCnt ?? 0}</td>
+              </tr>
+            );
+          })}
+          {!loading && rows.length === 0 ? (
+            <EmptyRow colSpan={4} text="작업지시 없음 — 사내 관리자가 발행하면 나타납니다" />
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/* ---------- 우: 공정 ---------- */
+
+export function ProcGridOutsrc({
+  rows,
+  selectedSerl,
+  onSelect,
+  ownZone,
+  loading,
+}: {
+  rows: VirtProcRow[];
+  selectedSerl: number | null;
+  onSelect: (row: VirtProcRow) => void;
+  /** 이 화면의 기본 구역 — 다른 구역 행은 구역명을 굵게 보여 구분한다 */
+  ownZone: number;
+  loading: boolean;
+}) {
+  const { widths, resize } = useColWidths([72, 84, 150, 104, 116, 116, 76]);
+  const lastIdx = widths.length - 1;
+
+  return (
+    <div className="h-full overflow-auto">
+      <table className="w-full table-fixed border-collapse whitespace-nowrap">
+        <colgroup>
+          {widths.map((w, i) => (
+            <col key={i} style={{ width: w }} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr>
+            <Th isLast={lastIdx === 0} onResize={(dx) => resize(0, dx)}>
+              진행상태
+            </Th>
+            <Th isLast={lastIdx === 1} onResize={(dx) => resize(1, dx)}>
+              작업구역
+            </Th>
+            <Th isLast={lastIdx === 2} onResize={(dx) => resize(2, dx)}>
+              공정
+            </Th>
+            <Th isLast={lastIdx === 3} onResize={(dx) => resize(3, dx)}>
+              수순
+            </Th>
+            <Th isLast={lastIdx === 4} onResize={(dx) => resize(4, dx)}>
+              최초시작일자
+            </Th>
+            <Th isLast={lastIdx === 5} onResize={(dx) => resize(5, dx)}>
+              최종종료일자
+            </Th>
+            <Th isLast>투입</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const selected = r.VirtProcSerl === selectedSerl;
+            const chip = statusChip(r.WorkStatus);
+            const other = r.ProcLocSeq !== ownZone;
+            return (
+              <tr
+                key={r.VirtProcSerl}
+                onClick={() => onSelect(r)}
+                className="cursor-pointer"
+                style={procRowStyle(selected)}
+              >
+                <td className={TD_C}>
+                  {chip ? (
+                    <span className={CHIP_BASE} style={chipStyle(chip.bg)}>
+                      {chip.label}
+                    </span>
+                  ) : null}
+                </td>
+                <td className={`${TD_C} ${other ? "font-bold" : ""}`}>
+                  {ZONE_NAME[r.ProcLocSeq] ?? r.ProcLocSeq}
+                </td>
+                <td className={`${TD_P} text-left font-bold`}>{r.ProcName}</td>
+                <td className={TD_C}>{r.TemplatProcNo}</td>
+                <td className={TD_C}>
+                  {fmtDateTime(r.WorkingSTDate, r.WorkingSTTime)}
+                </td>
+                <td className={TD_C}>
+                  {fmtDateTime(r.WorkingENDDate, r.WorkingENDTime)}
+                </td>
+                <td className={TD_C}>{r.ToTWorkerCNT ?? ""}</td>
+              </tr>
+            );
+          })}
+          {!loading && rows.length === 0 ? (
+            <EmptyRow colSpan={7} text="공정 없음 — 작업지시를 선택하세요" />
+          ) : null}
+        </tbody>
+      </table>
+    </div>
+  );
+}
