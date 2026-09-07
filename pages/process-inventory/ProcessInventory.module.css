@@ -50,7 +50,9 @@
 
 .subtitle {
     font-size: 0.75rem;
-    color: var(--ks-ink-muted);
+    /* on-dark: 어두운 헤더(--ks-ink) 위라 밝은 램프를 쓴다.
+       --ks-ink-muted 는 밝은 표면용이라 여기선 2.82 로 미달한다(KSDS §7 G9). */
+    color: var(--ks-line-strong);
     margin: 0.25rem 0 0 0;
 }
 
@@ -65,7 +67,9 @@
 
 .updatedAt {
     font-size: 0.75rem;
-    color: var(--ks-ink-muted);
+    /* on-dark: 어두운 헤더(--ks-ink) 위라 밝은 램프를 쓴다.
+       --ks-ink-muted 는 밝은 표면용이라 여기선 2.82 로 미달한다(KSDS §7 G9). */
+    color: var(--ks-line-strong);
     font-weight: 500;
     white-space: nowrap;
 }
@@ -1113,7 +1117,9 @@
 
 .panelSubtitle {
     font-size: 0.78rem;
-    color: var(--ks-ink-muted);
+    /* on-dark: 어두운 헤더(--ks-ink) 위라 밝은 램프를 쓴다.
+       --ks-ink-muted 는 밝은 표면용이라 여기선 2.82 로 미달한다(KSDS §7 G9). */
+    color: var(--ks-line-strong);
     margin: 0.3rem 0 0 0;
     display: flex;
     gap: 0.5rem;
@@ -1122,6 +1128,9 @@
 
 .panelChip {
     background-color: var(--ks-ink-muted);
+    /* 글자색을 상속하면 부모(.panelSubtitle)와 같은 토큰이 되어 대비 1.00 으로 사라진다.
+       회색 채움 칩은 흰 글자를 명시한다(5.81) — .badge/.btnSecondary 와 같은 규약. */
+    color: var(--ks-ink-inverse);
     padding: 0.1rem 0.5rem;
     border-radius: 999px;
     font-weight: 600;
@@ -1142,7 +1151,9 @@
 .closeBtn {
     background: transparent;
     border: none;
-    color: var(--ks-ink-muted);
+    /* on-dark: 어두운 헤더(--ks-ink) 위라 밝은 램프를 쓴다.
+       --ks-ink-muted 는 밝은 표면용이라 여기선 2.82 로 미달한다(KSDS §7 G9). */
+    color: var(--ks-line-strong);
     cursor: pointer;
     padding: 0.25rem;
     display: flex;
