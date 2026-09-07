@@ -45,11 +45,8 @@ const ZONE_LABEL: Record<number, string> = Object.fromEntries(
 );
 
 const TD_C = `h-9 ${TD_BASE} text-center text-[13px]`;
-/**
- * 구역 셀 — 높이를 고정하지 않는다. 상태 칩 아래에 계획·시작·종료 3줄이 붙으므로
- * `h-9` 로 묶으면 날짜가 셀 밖으로 삐져나간다. 행 높이는 내용이 정한다.
- */
-const TD_Z = `${TD_BASE} text-center text-[13px]`;
+/** 구역 셀 — 상태 칩과 날짜가 한 줄에 들어가므로 행 높이는 다시 한 줄이다 */
+const TD_Z = `h-9 ${TD_BASE} text-center text-[13px]`;
 
 /** 단이 아닌 공정(비파괴 등)을 모으는 자리 — 표의 맨 아래 「검사」 행이다 */
 const NO_STEP = 9999;
@@ -123,31 +120,27 @@ type OrderBlock = {
 };
 
 /**
- * 셀의 날짜 3줄 — **계획 / 시작 / 종료**.
+ * 셀의 날짜 — **한 줄**로 편다. 칸이 넓어 쌓을 이유가 없고,
+ * 쌓으면 행이 4줄 높이가 되어 한 화면에 들어오는 호기 수가 줄어든다.
  *
  * 계획은 계획행에 늘 있으므로 실적이 없어도 보인다(계획 대비 지연을 그 자리에서 읽는다).
- * 시작·종료는 실적행이 있어야 나오며, 없는 줄은 아예 그리지 않는다 —
- * 빈 줄을 채우면 표가 두 배로 길어지고 읽을 것이 늘지 않는다.
+ * 시작·종료는 실적행이 있어야 나오며, 없는 항목은 아예 쓰지 않는다.
  */
-function DateLines({ cell }: { cell: CellState }) {
-  const rows: [string, string][] = [];
+function DateLine({ cell }: { cell: CellState }) {
+  const parts: string[] = [];
   const plan = md(cell.planSrt);
-  if (plan) rows.push(["계", plan]);
+  if (plan) parts.push(`계 ${plan}`);
   const st = md(cell.stDate);
-  if (st) rows.push(["시", st]);
+  if (st) parts.push(`시 ${st}`);
   const en = md(cell.endDate);
-  if (en) rows.push(["종", en]);
-  if (rows.length === 0) return null;
+  if (en) parts.push(`종 ${en}`);
+  if (parts.length === 0) return null;
   return (
     <span
-      className="flex flex-col items-center leading-[1.15] tabular-nums"
-      style={{ fontSize: 10, color: EMPTY_TEXT }}
+      className="whitespace-nowrap tabular-nums"
+      style={{ fontSize: 11, color: EMPTY_TEXT }}
     >
-      {rows.map(([k, v]) => (
-        <span key={k}>
-          {k} {v}
-        </span>
-      ))}
+      {parts.join(" · ")}
     </span>
   );
 }
@@ -294,7 +287,7 @@ export default function OutsrcStatusClient({
                     key={z}
                     className={TH}
                     style={{
-                      minWidth: 84,
+                      minWidth: 178,
                       ...(z === profile.procLocSeq
                         ? { color: "#18202b", textDecoration: "underline" }
                         : {}),
@@ -333,7 +326,7 @@ export default function OutsrcStatusClient({
                           {!st ? (
                             <span style={{ color: EMPTY_TEXT }}>—</span>
                           ) : (
-                            <div className="flex flex-col items-center gap-0.5 py-0.5">
+                            <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
                               {cell ? (
                                 <span
                                   className={CHIP_BASE}
@@ -344,7 +337,7 @@ export default function OutsrcStatusClient({
                               ) : (
                                 <span style={{ color: EMPTY_TEXT }}>대기</span>
                               )}
-                              <DateLines cell={st} />
+                              <DateLine cell={st} />
                             </div>
                           )}
                         </td>
