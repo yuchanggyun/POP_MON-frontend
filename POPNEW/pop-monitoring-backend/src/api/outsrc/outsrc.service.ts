@@ -105,23 +105,34 @@ export class OutsrcService {
       this.outsrcRepo.fetchZoneProcs(ctx.procLocSeq),
     ]);
     const stat = OutsrcService.zoneStat(zoneStat);
-    // 좌측 표의 진행률·완료 체크에 쓸 값을 덧붙인다.
-    // 분모는 **그 기종의 단수까지**다 — 4단짜리 호기에 5·6단을 세면 영원히 100% 가 안 된다.
+    // ★ **이 구역에 계획공정이 있는 지시만** 남긴다.
+    //
+    //   목록 조회는 사업부·상태로만 걸러 오므로, 강호산업처럼 **별도 템플릿**으로 구성된
+    //   구역이 생기면 서로의 지시가 상대 페이지에 섞여 보인다. 그 구역 공정이 아예 없는
+    //   지시는 그 페이지에서 할 일이 없다 — 템플릿을 묻지 않고 계획행 유무로 가른다.
+    //
+    //   실측(ERP-DB-MAIN/EVDM · 2026-09-07 23:2x · READ-ONLY): 지금은 TS75 지시 363건이
+    //   7구역 전부에 계획행을 갖고 있어 **빠지는 지시가 0건**이다 — 현재 화면은 그대로다.
     //
     // 정렬은 **기종 → 호기**다. 공용 repository 의 ORDER BY(지시번호 역순)는 발행 순서라
     // 같은 기종이 표 여기저기에 흩어진다 — 현장은 기종·호기로 찾는다.
-    return [...orders].sort(compareByModelSerial).map((o) => {
-      const st = stat.get(Number(o.VirtOrderSeq));
-      const total = st?.total ?? 0;
-      return {
-        ...o,
-        BoomSteps: boomStepsOf(Number(o.ModelSeq)),
-        ZoneTotal: total,
-        ZoneWithWork: st?.withWork ?? 0,
-        ZoneDoneCnt: st?.done ?? 0,
-        ZoneDone: total > 0 && (st?.done ?? 0) === total ? 1 : 0,
-      };
-    });
+    //
+    // 진행률 분모는 **그 기종의 단수까지**다 — 4단짜리 호기에 5·6단을 세면 영원히 100% 가 안 된다.
+    return [...orders]
+      .filter((o) => stat.has(Number(o.VirtOrderSeq)))
+      .sort(compareByModelSerial)
+      .map((o) => {
+        const st = stat.get(Number(o.VirtOrderSeq));
+        const total = st?.total ?? 0;
+        return {
+          ...o,
+          BoomSteps: boomStepsOf(Number(o.ModelSeq)),
+          ZoneTotal: total,
+          ZoneWithWork: st?.withWork ?? 0,
+          ZoneDoneCnt: st?.done ?? 0,
+          ZoneDone: total > 0 && (st?.done ?? 0) === total ? 1 : 0,
+        };
+      });
   }
 
   /** 구역 신원 확인 결과 캐시 — 한 번 확인하면 재기동 전까지 다시 묻지 않는다 */

@@ -216,19 +216,32 @@ export default function OutsrcStatusClient({
     );
   }, [rows, modelQ, serialQ]);
 
-  /** 호기 × 단 블록 */
+  /**
+   * 호기 × 단 블록.
+   *
+   * ★ 묶는 키가 **지시번호가 아니라 (기종, 호기)** 다. 강호산업(절단·절단가공)은
+   *   별도 템플릿으로 구성되므로 같은 호기가 지시를 둘 갖게 된다 — 지시로 묶으면
+   *   한 호기가 표에서 두 줄로 갈라져, 「이 호기가 어디까지 왔나」를 한 줄로 읽는다는
+   *   이 표의 전제가 무너진다.
+   *
+   *   실측(ERP-DB-MAIN/EVDM · 2026-09-07 · READ-ONLY): 지금은 (기종,호기) 중복이
+   *   **0건**이라 화면은 그대로다.
+   */
   const blocks = useMemo<OrderBlock[]>(() => {
-    const byOrder = new Map<
-      number,
+    const byUnit = new Map<
+      string,
       {
+        seq: number;
         model: string;
         serial: string | null;
         steps: Map<number, Map<number, CellState>>;
       }
     >();
     for (const r of shown) {
+      const key = `${r.ModelName}|${r.SerialNo ?? ""}`;
       const o =
-        byOrder.get(r.VirtOrderSeq) ?? {
+        byUnit.get(key) ?? {
+          seq: r.VirtOrderSeq,
           model: r.ModelName,
           serial: r.SerialNo,
           steps: new Map<number, Map<number, CellState>>(),
@@ -244,10 +257,10 @@ export default function OutsrcStatusClient({
         endDate: r.WorkingENDDate,
       });
       o.steps.set(step, zones);
-      byOrder.set(r.VirtOrderSeq, o);
+      byUnit.set(key, o);
     }
-    return [...byOrder.entries()].map(([seq, o]) => ({
-      seq,
+    return [...byUnit.values()].map((o) => ({
+      seq: o.seq,
       model: o.model,
       serial: o.serial,
       steps: [...o.steps.entries()]

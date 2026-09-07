@@ -611,15 +611,32 @@ describe('OutsrcService — 좌측 표의 구역 완료 표시', () => {
     expect(rows[1]).toMatchObject({ ZoneDone: 0, ZoneTotal: 7, ZoneDoneCnt: 2 });
   });
 
-  it('🔴 전개 공정이 없는 지시는 완료로 보지 않는다 (0/0 을 완료로 오인 금지)', async () => {
+  it('🔴 이 구역에 계획공정이 없는 지시는 목록에서 빠진다 — 0/0 을 완료로 오인할 여지도 없다', async () => {
     const { svc } = build({
       virtRepo: {
         fetchVirtOrders: jest.fn().mockResolvedValue([{ VirtOrderSeq: 99 }]),
       },
       outsrcRepo: { fetchZoneProcs: jest.fn().mockResolvedValue([]) },
     });
+    expect(await svc.fetchVirtOrders(CTX, {})).toEqual([]);
+  });
+
+  it('🔴 남의 템플릿 지시가 섞여 와도 이 구역 계획이 있는 것만 남는다', async () => {
+    // 강호산업은 별도 템플릿으로 구성된다 — 목록 조회는 사업부·상태로만 걸러 오므로
+    // 필터가 없으면 서로의 지시가 상대 페이지에 뜬다.
+    const { svc } = build({
+      virtRepo: {
+        fetchVirtOrders: jest.fn().mockResolvedValue([
+          { VirtOrderSeq: 10, ModelName: 'A', SerialNo: '0001' },
+          { VirtOrderSeq: 77, ModelName: 'A', SerialNo: '0002' }, // 절단 전용 지시
+        ]),
+      },
+      outsrcRepo: {
+        fetchZoneProcs: jest.fn().mockResolvedValue(zoneProcs(10, MODEL_6DAN, 7, 7, 7)),
+      },
+    });
     const rows = await svc.fetchVirtOrders(CTX, {});
-    expect(rows[0]).toMatchObject({ ZoneDone: 0, ZoneTotal: 0 });
+    expect(rows.map((r) => r.VirtOrderSeq)).toEqual([10]);
   });
 });
 
