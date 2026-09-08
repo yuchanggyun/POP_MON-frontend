@@ -883,4 +883,22 @@ describe('OutsrcService — 프레임제관(초평) family 구역 집합 (2026-0
       ).allowedZones(ctx),
     ).toEqual(OUTSRC_ZONES.frame);
   });
+
+  it('🔴 미등재 slug 는 빈 구역 집합이 되고, fetchStatusRows 는 쿼리 실행 없이 빈 배열을 돌려준다', async () => {
+    const fetchStatusRows = jest.fn().mockResolvedValue([]);
+    const { svc: s } = build({
+      outsrcRepo: { fetchStatusRows },
+    });
+    const ctx: OutsrcContext = {
+      slug: 'unknown-x',
+      vendorKey: 'unknown' as never,
+      procLocSeq: 999,
+      zones: [999],
+      isVendor: true,
+    };
+    const rows = await s.fetchStatus(ctx, 1);
+    expect(rows).toEqual([]);
+    // 빈 배열로 호출돼야 한다 — IN () SQL 문법 오류가 발생하지 않는다
+    expect(fetchStatusRows).toHaveBeenCalledWith(1, []);
+  });
 });

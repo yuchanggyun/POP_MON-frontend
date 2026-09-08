@@ -278,10 +278,18 @@ describe('프레임제관 8구역 (2026-09-08 추가, 초평공장)', () => {
     expect(OUTSRC_ZONES.frame).toEqual([
       106, 107, 108, 109, 110, 111, 112, 113,
     ]);
-    for (const p of OUTSRC_PROFILES)
-      expect(OUTSRC_ZONES[p.family]).toContain(p.procLocSeq);
+    // 프로필의 모든 구역이 해당 family 에 포함된다 — 강호 2구역·프레임 8구역 전수 커버
+    for (const p of OUTSRC_PROFILES) {
+      for (const z of p.zones) {
+        expect(OUTSRC_ZONES[p.family]).toContain(z.procLocSeq);
+      }
+    }
     expect(familyZones('daekyung-fr-final')).toBe(OUTSRC_ZONES.frame);
     expect(familyZones('daekyung-line')).toBe(OUTSRC_ZONES.boom);
+    // 두 family 의 구역 집합이 서로 겹치지 않는다
+    expect(OUTSRC_ZONES.boom.filter((z) => OUTSRC_ZONES.frame.includes(z))).toEqual(
+      [],
+    );
   });
 
   it('붐 프로필의 등록명은 CP_붐제관_, 프레임은 CP_프레임제관_', () => {

@@ -84,6 +84,8 @@ export class OutsrcRepository {
     status?: number,
     zones: readonly number[] = OUTSRC_ZONES.boom,
   ): Promise<StatusRow[]> {
+    // 구역 집합이 비어 있으면 쿼리하지 않는다 — IN () SQL 문법 오류 차단
+    if (zones.length === 0) return [];
     const req = this.mssql.request();
     req.input('Status', sql.Int, status ?? 1); // 기본 OPEN
     const zoneList = zones.join(',');
@@ -197,6 +199,8 @@ export class OutsrcRepository {
   async fetchZoneNames(
     zones: readonly number[] = [...OUTSRC_ZONES.boom, ...OUTSRC_ZONES.frame],
   ): Promise<Map<number, string>> {
+    // 구역 집합이 비어 있으면 쿼리하지 않는다 — IN () SQL 문법 오류 차단
+    if (zones.length === 0) return new Map();
     const r = await this.mssql.request().query(`
       SELECT ProcLocSeq, ISNULL(ProcLocName, '') AS ProcLocName
       FROM EVDM_TPDPOPLocation
