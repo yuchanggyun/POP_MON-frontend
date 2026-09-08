@@ -163,9 +163,20 @@ export interface BuildCtx {
 
 const cellKey = (zone: number, step: number | null) => `${zone}|${step ?? 'S'}`;
 
+/** rawState의 순위 (높을수록 우선) */
+function rawStateRank(state: RawState): number {
+  switch (state) {
+    case 'done': return 4;
+    case 'running': return 3;
+    case 'stopped': return 2;
+    case 'none': return 1;
+  }
+}
+
 /**
  * 행 → 호기·셀. 대기일수는 **선행 구역 같은 단의 완료일** 기준(사용자 결정 2026-09-08).
  * 첫 구역은 계획 시작일 기준. 선행 미완 = `blocked`(일수 없음). 선행이 EndYN 만 세워 완료일이 없으면 계획일 폴백.
+ * 같은 (구역,단) 중복 행은 rawState 순위가 높은 것으로 결정적으로 접는다.
  */
 export function buildBoard(rows: BoomRawRow[], ctx: BuildCtx): BoomBoard {
   const byOrder = new Map<number, BoomRawRow[]>();
@@ -196,11 +207,29 @@ export function buildBoard(rows: BoomRawRow[], ctx: BuildCtx): BoomBoard {
       remark: head.Remark,
     });
 
-    const present = new Set(list.map((r) => r.ProcLocSeq));
+    // 중복 (구역,단) 행은 done 우선으로 접고 dropped 로 센다 — 감추지 않는다
     const raw = new Map<string, BoomRawRow>();
-    for (const r of list) raw.set(cellKey(r.ProcLocSeq, isSet ? null : r.ProcTypeProcNo), r);
-
     for (const r of list) {
+      const key = cellKey(r.ProcLocSeq, isSet ? null : r.ProcTypeProcNo);
+      const existing = raw.get(key);
+      if (existing) {
+        const existingRank = rawStateRank(rawState(existing));
+        const currentRank = rawStateRank(rawState(r));
+        if (currentRank > existingRank) {
+          raw.set(key, r);
+          dropped += 1;
+        } else {
+          dropped += 1;
+        }
+      } else {
+        raw.set(key, r);
+      }
+    }
+
+    const present = new Set(list.map((r) => r.ProcLocSeq));
+    const collapsedList = Array.from(raw.values());
+
+    for (const r of collapsedList) {
       const step = isSet ? null : r.ProcTypeProcNo;
       const rs = rawState(r);
       const base: Omit<BoomCell, 'state' | 'waitDays' | 'waitBasis' | 'planFuture'> = {

@@ -136,4 +136,17 @@ describe('buildBoard — 호기·셀 조립', () => {
     expect(b.cells.map((c) => c.step)).toEqual([null, null]);
     expect(b.cells.find((c) => c.zone === 105)).toMatchObject({ state: 'waiting', waitDays: 3, waitBasis: 'prev' });
   });
+
+  it('같은 (구역,단) 중복 행은 done 우선으로 접고 dropped 로 센다 — 행 순서 무관', () => {
+    const done = row({ ProcLocSeq: 97, ProcTypeProcNo: 1, WorkStatus: WORK_STATUS.DONE, WorkingENDDate: '20260903' });
+    const none = row({ ProcLocSeq: 97, ProcTypeProcNo: 1 });
+    const next = row({ ProcLocSeq: 98, ProcTypeProcNo: 1 });
+    for (const rows of [[none, done, next], [done, none, next]]) {
+      const b = buildBoard(rows, CTX);
+      expect(b.cells.filter((c) => c.zone === 97)).toHaveLength(1);
+      expect(b.cells.find((c) => c.zone === 97)?.state).toBe('done');
+      expect(b.cells.find((c) => c.zone === 98)).toMatchObject({ state: 'waiting', waitDays: 5, waitBasis: 'prev' });
+      expect(b.dropped).toBe(1);
+    }
+  });
 });
