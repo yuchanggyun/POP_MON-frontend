@@ -26,7 +26,7 @@ const outsrc = (slug: string): SessionPayload => {
 };
 
 describe('외주 경로 인식', () => {
-  it('등재된 slug 8종을 전부 인식한다', () => {
+  it('등재된 slug 17종을 전부 인식한다', () => {
     for (const p of OUTSRC_PAGES) {
       expect(outsrcSlugFromPath(`/pop/outsourcing/${p.slug}`)).toBe(p.slug);
       expect(outsrcSlugFromPath(`/pop/outsourcing/${p.slug}/status`)).toBe(p.slug);
@@ -148,5 +148,14 @@ describe('외주 세션 페이로드', () => {
   it('kiosk 클레임을 함께 갖지 않는다 — 클레임은 정확히 1개', () => {
     const p = outsrcPayload('garam-mc');
     expect(p).not.toHaveProperty('kiosk');
+  });
+
+  it('프레임 slug 도 세션을 발급하고 family=frame 프로필로 해석된다', () => {
+    expect(decideAccess('/pop/outsourcing/daekyung-fr-final', null)).toEqual({
+      action: 'issue-outsrc', slug: 'daekyung-fr-final',
+    });
+    const p = outsrcPayload('daekyung-fr-final');
+    expect(p).toMatchObject({ outsrc: { slug: 'daekyung-fr-final', vendorKey: 'daekyung', procLocSeq: 113 } });
+    expect(OUTSRC_PAGES.find((x) => x.slug === 'daekyung-fr-final')).toMatchObject({ family: 'frame', plant: '초평' });
   });
 });

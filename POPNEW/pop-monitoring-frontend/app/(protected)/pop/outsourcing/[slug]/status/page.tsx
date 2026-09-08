@@ -20,7 +20,11 @@ export async function generateMetadata({
   const { slug } = await params;
   const p = outsrcPage(slug);
   return {
-    title: t(p ? `${p.vendorName} · 붐제관 진행현황` : '붐제관 진행현황'),
+    title: t(
+      p
+        ? `${p.vendorName} · ${p.family === 'frame' ? '프레임제관' : '붐제관'} 진행현황`
+        : '붐제관 진행현황',
+    ),
   };
 }
 

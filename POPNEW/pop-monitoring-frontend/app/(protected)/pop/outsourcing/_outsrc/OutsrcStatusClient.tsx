@@ -24,6 +24,7 @@ import {
   chipStyle,
 } from "../../work-entry/_line/lineTheme";
 import { outsrcApiFor } from "./outsrcApi";
+import { ZONE_COLUMNS_BY_FAMILY, stepLabel, stepNoFor } from "./statusRows";
 import { t } from "./terms";
 import { WORK_STATUS } from "./types";
 import type { StatusRow } from "./types";
@@ -41,16 +42,15 @@ import type { StatusRow } from "./types";
  */
 
 /**
- * 구역 열 순서 — **공정 흐름 순**이다(번호 순이 아니다).
- *
+ * 구역 열 순서·단 규칙은 family(붐/프레임) 별로 갈린다 — `./statusRows.ts` 참조.
  * 절단·절단가공(104·105)은 나중에 추가됐지만 흐름상 제관보다 **앞**이라 맨 왼쪽에 둔다.
  * 한 행을 왼쪽에서 오른쪽으로 훑으면 그 단이 어디까지 왔는지 읽히는 것이 이 표의 전부이므로,
  * 번호 순으로 두면 표가 거짓말을 한다.
  *
- * ⚠ 흐름의 정본은 TS75 템플릿의 `EVDM_TPDPOPTemplateItem.ProcNo` 다.
- *   등록이 끝나면 `outsrc_kangho/verify_zones.py` 가 이 순서와 대조한다.
+ * ⚠ 흐름의 정본은 각 템플릿의 `EVDM_TPDPOPTemplateItem.ProcNo` 다.
+ *   등록이 끝나면 `outsrc_kangho/verify_zones.py`(붐)·`outsrc_frame/verify_zones.py`(프레임)가
+ *   이 순서와 대조한다.
  */
-const ZONE_COLUMNS = [104, 105, 97, 98, 99, 100, 101, 102, 103];
 
 const ZONE_LABEL: Record<number, string> = Object.fromEntries(
   OUTSRC_PAGES.map((p) => [p.procLocSeq, p.procName]),
@@ -59,25 +59,6 @@ const ZONE_LABEL: Record<number, string> = Object.fromEntries(
 const TD_C = `h-9 ${TD_BASE} text-center text-[13px]`;
 /** 구역 셀 — 상태 칩과 날짜가 한 줄에 들어가므로 행 높이는 다시 한 줄이다 */
 const TD_Z = `h-9 ${TD_BASE} text-center text-[13px]`;
-
-/** 단이 아닌 공정(비파괴 등)을 모으는 자리 — 표의 맨 아래 「검사」 행이다 */
-const NO_STEP = 9999;
-
-/** 단 번호의 상한. 이보다 큰 순번은 단이 아니라 검사 공정이다 */
-const MAX_STEP = 6;
-
-/**
- * 그 공정이 몇 단인가 — `ProcTypeProcNo` 가 곧 단이다.
- *
- * 예전에는 공정명에서 `(\d+)단` 을 정규식으로 뽑았다. 이름 표기가 바뀌면 조용히
- * 「검사」 행으로 굴러떨어지므로 계획행의 순번을 쓴다.
- * 기종에 없는 단은 서버가 이미 걸러 보내지 않는다.
- */
-function stepNo(procNo: number | null | undefined): number {
-  if (procNo === null || procNo === undefined) return NO_STEP;
-  return procNo > MAX_STEP ? NO_STEP : procNo;
-}
-
 
 type CellState = {
   status: number | null;
@@ -170,6 +151,7 @@ export default function OutsrcStatusClient({
   profile: OutsrcPageProfile;
 }) {
   const outsrcApi = useMemo(() => outsrcApiFor(profile.slug), [profile.slug]);
+  const zoneColumns = ZONE_COLUMNS_BY_FAMILY[profile.family];
   const [rows, setRows] = useState<StatusRow[]>([]);
   /** 조회 조건 — 서버 왕복 없이 이미 받은 행을 좁힌다(한 번 받으면 340호기가 전부 있다) */
   const [modelQ, setModelQ] = useState("");
@@ -247,7 +229,7 @@ export default function OutsrcStatusClient({
           serial: r.SerialNo,
           steps: new Map<number, Map<number, CellState>>(),
         };
-      const step = stepNo(r.ProcTypeProcNo);
+      const step = stepNoFor(profile.family, r.ProcTypeProcNo);
       const zones = o.steps.get(step) ?? new Map<number, CellState>();
       zones.set(r.ProcLocSeq, {
         status: r.WorkStatus,
@@ -268,7 +250,7 @@ export default function OutsrcStatusClient({
         .sort((a, b) => a[0] - b[0])
         .map(([step, zones]) => ({ step, zones })),
     }));
-  }, [shown]);
+  }, [shown, profile.family]);
 
   /**
    * **단 구분이 없는 구역** — 그 구역 전체에서 순번이 1 하나뿐인 곳.
@@ -300,17 +282,21 @@ export default function OutsrcStatusClient({
         <div className={`${CARD_HEADER} flex flex-wrap items-center gap-3`}>
           <span className={SECTION_BAR} />
           <h1 className={SECTION_TITLE}>
-            {t("CP 붐제관 전체 공정진행현황")} · {profile.vendorName} · {profile.procName}
+            {t(profile.family === "frame" ? "CP 프레임제관(초평공장) 전체 공정진행현황" : "CP 붐제관 전체 공정진행현황")} · {profile.vendorName} · {profile.procName}
           </h1>
           <span className={HINT}>
-            읽기 전용 · 한 행 = 한 단(段) · {t("계=계획 시작 / 시=실적 시작 / 종=실적 종료")}
+            읽기 전용 · {profile.family === "frame" ? "한 행 = 한 호기" : "한 행 = 한 단(段)"} · {t("계=계획 시작 / 시=실적 시작 / 종=실적 종료")}
           </span>
-          <Link
-            href={`/pop/outsourcing/${profile.slug}/steps`}
-            className={`${BTN_BASE} ${TYPE.T4} ml-auto h-9 px-3`}
-          >
-            기종별 단수
-          </Link>
+          {profile.family === "boom" ? (
+            <Link
+              href={`/pop/outsourcing/${profile.slug}/steps`}
+              className={`${BTN_BASE} ${TYPE.T4} ml-auto h-9 px-3`}
+            >
+              기종별 단수
+            </Link>
+          ) : (
+            <span className="ml-auto" />
+          )}
           <Link
             href={`/pop/outsourcing/${profile.slug}`}
             className={`${BTN_BASE} ${TYPE.T4} h-9 px-3`}
@@ -401,7 +387,7 @@ export default function OutsrcStatusClient({
             <colgroup>
               <col style={{ width: 180 }} />
               <col style={{ width: 56 }} />
-              {ZONE_COLUMNS.map((z) => (
+              {zoneColumns.map((z) => (
                 <col key={z} style={{ width: 300 }} />
               ))}
             </colgroup>
@@ -409,7 +395,7 @@ export default function OutsrcStatusClient({
               <tr>
                 <th className={`${TH} text-left`}>기종 · 호기</th>
                 <th className={TH}>단</th>
-                {ZONE_COLUMNS.map((z) => (
+                {zoneColumns.map((z) => (
                   <th
                     key={z}
                     className={TH}
@@ -433,7 +419,7 @@ export default function OutsrcStatusClient({
                 <tr>
                   <td
                     className={`${TD_C} text-center`}
-                    colSpan={ZONE_COLUMNS.length + 2}
+                    colSpan={zoneColumns.length + 2}
                     style={{ color: EMPTY_TEXT }}
                   >
                     {rows.length === 0
@@ -463,9 +449,9 @@ export default function OutsrcStatusClient({
                       </td>
                     ) : null}
                     <td className={`${TD_C} font-bold`}>
-                      {s.step === NO_STEP ? "검사" : `${s.step}단`}
+                      {stepLabel(profile.family, s.step)}
                     </td>
-                    {ZONE_COLUMNS.map((z) => {
+                    {zoneColumns.map((z) => {
                       // 단이 없는 구역은 블록에 한 번만 — 어느 단 행에 있든 끌어온다
                       const stepless = stepLessZones.has(z);
                       if (stepless && i !== 0) return null;
