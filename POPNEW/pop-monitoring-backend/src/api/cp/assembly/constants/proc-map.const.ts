@@ -126,6 +126,56 @@ export const PROC_MAP = [
     icon: '⏸️',
     keywords: ['비가동', 'Idle'],
   },
+
+  // ── DR(드릴)사업부 — POP 수순공정 317~323 (2026-09-05 운영 등록) ──────────────
+  // ★ 키워드를 `DR_TH_` 접두까지 붙인 **완전형**으로 쓴다.
+  //   matchKeyword 는 부분문자열이고 findProcMapEntry 는 최장 키워드가 이긴다.
+  //   접두를 빼면 CP 의 '메인'(mainAssembly)이 'DR_TH_메인공정'을 가로챈다 — 추가 전
+  //   실측으로 확인했다(2026-09-08: DR_TH_메인공정 → mainAssembly 로 오매칭).
+  //   2026-09-08 운영에서 '붐'이 CP_BP_붐탑재를 삼킨 것과 같은 유형의 사고다.
+  //   회귀 감시: transformers/proc-map.dr.spec.ts
+  {
+    processName: 'drWorkDeviceAssembly',
+    title: '작업장치조립',
+    icon: '🧰',
+    keywords: ['DR_TH_작업장치조립'],
+  },
+  {
+    processName: 'drLowerProcess',
+    title: '하부공정',
+    icon: '🔩',
+    keywords: ['DR_TH_하부공정'],
+  },
+  {
+    processName: 'drMainProcess',
+    title: '메인공정',
+    icon: '🏭',
+    keywords: ['DR_TH_메인공정'],
+  },
+  {
+    processName: 'drElectricProcess',
+    title: '전장공정',
+    icon: '⚡',
+    keywords: ['DR_TH_전장공정'],
+  },
+  {
+    processName: 'drUpperProcess',
+    title: '상부공정',
+    icon: '🔨',
+    keywords: ['DR_TH_상부공정'],
+  },
+  {
+    processName: 'drShipProcess',
+    title: '출하공정',
+    icon: '🚚',
+    keywords: ['DR_TH_출하공정'],
+  },
+  {
+    processName: 'drEquipInspection',
+    title: '장비검수',
+    icon: '✅',
+    keywords: ['DR_TH_장비검수'],
+  },
 ] as const;
 
 export type ProcMapEntry = (typeof PROC_MAP)[number];
