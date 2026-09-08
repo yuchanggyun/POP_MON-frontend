@@ -327,12 +327,21 @@ const cmpText = (a: string, b: string) => a.localeCompare(b, 'ko', { numeric: tr
  * 필터는 카드를 놓을지만 정한다; 카드 안 칩은 호기의 전 단을 그린다(trimBoard 가 셀을 보존).
  */
 export function placeUnits(page: BoomPage, board: BoomBoard, dateYmd: string): BoomPlacement[] {
-  const unitOf = new Map(board.units.map((u) => [u.orderSeq, u]));
+  // 단일 패스로 (orderSeq, zone) 인덱스 구축
+  const byUnitZone = new Map<string, BoomCell[]>();
+  for (const c of board.cells) {
+    const key = `${c.orderSeq}|${c.zone}`;
+    const list = byUnitZone.get(key) ?? [];
+    list.push(c);
+    byUnitZone.set(key, list);
+  }
+
   const out: BoomPlacement[] = [];
   for (const zone of BOOM_FLOW) {
     const ranked: { orderSeq: number; key: [number, number]; model: string; serial: string }[] = [];
     for (const u of board.units) {
-      const cs = cellsOf(board, u.orderSeq, zone);
+      const key = `${u.orderSeq}|${zone}`;
+      const cs = byUnitZone.get(key) ?? [];
       if (cs.length === 0 || !inPage(page, cs, dateYmd)) continue;
       ranked.push({ orderSeq: u.orderSeq, key: rankKey(cs), model: u.model, serial: u.serial });
     }
@@ -340,7 +349,7 @@ export function placeUnits(page: BoomPage, board: BoomBoard, dateYmd: string): B
       a.key[0] - b.key[0] || a.key[1] - b.key[1] || cmpText(a.model, b.model) || cmpText(a.serial, b.serial),
     );
     for (const r of ranked) {
-      if (unitOf.has(r.orderSeq)) out.push({ zone, orderSeq: r.orderSeq });
+      out.push({ zone, orderSeq: r.orderSeq });
     }
   }
   return out;
@@ -363,6 +372,7 @@ export interface SetMember { model: string; no: number }
  * `tools/cp_boom_register/cut_rules.parse_members_token` 을 그대로 옮겼다(정본 파서와 규칙 동일).
  */
 export function parseMembersToken(remark: string | null | undefined): SetMember[] {
+  const MAX_RANGE = 200;
   const m = /\[호기=([^\]]+)\]/.exec(remark ?? '');
   if (!m) return [];
   const out: SetMember[] = [];
@@ -371,6 +381,8 @@ export function parseMembersToken(remark: string | null | undefined): SetMember[
     if (!mm) continue;
     const a = Number(mm[2]);
     const b = Number(mm[3] ?? mm[2]);
+    // 범위가 너무 크거나 역순이면 건너뜀
+    if (b < a || b - a + 1 > MAX_RANGE) continue;
     for (let n = a; n <= b; n += 1) out.push({ model: mm[1].toUpperCase(), no: n });
   }
   return out;

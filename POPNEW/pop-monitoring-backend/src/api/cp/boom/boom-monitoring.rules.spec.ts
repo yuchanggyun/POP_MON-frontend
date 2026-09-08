@@ -210,6 +210,10 @@ describe('세트 토큰', () => {
     expect(parseMembersToken('토큰 없음')).toEqual([]);
     expect(parseMembersToken('[호기=61RZ#abc]')).toEqual([]);
   });
+  it('범위 상한 초과·역순은 건너뜀', () => {
+    expect(parseMembersToken('[호기=61RZ#1~99999999]')).toEqual([]);
+    expect(parseMembersToken('[호기=61RZ#0090~0086]')).toEqual([]);
+  });
   it('호기 매칭 — 기종 = CP{시트기종}_붐제관, 호기 4자리 패딩 무시', () => {
     const members = parseMembersToken('[호기=61RZ#0086~0087]');
     expect(setMatchesUnit(members, { model: 'CP61RZ_붐제관', serial: '0086' })).toBe(true);
