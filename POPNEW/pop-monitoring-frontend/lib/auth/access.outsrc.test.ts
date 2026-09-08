@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { decideAccess, outsrcPayload, outsrcSlugFromPath } from './access';
 import type { SessionPayload } from './session';
-import { OUTSRC_PAGES } from './outsrcProfiles';
+import { OUTSRC_PAGES, OUTSRC_SLUGS } from './outsrcProfiles';
 
 /**
  * 외주 페이지 접근 판정.
@@ -27,6 +27,8 @@ const outsrc = (slug: string): SessionPayload => {
 
 describe('외주 경로 인식', () => {
   it('등재된 slug 17종을 전부 인식한다', () => {
+    expect(OUTSRC_PAGES).toHaveLength(17);
+    expect([...OUTSRC_SLUGS]).toEqual(OUTSRC_PAGES.map((p) => p.slug));
     for (const p of OUTSRC_PAGES) {
       expect(outsrcSlugFromPath(`/pop/outsourcing/${p.slug}`)).toBe(p.slug);
       expect(outsrcSlugFromPath(`/pop/outsourcing/${p.slug}/status`)).toBe(p.slug);
@@ -34,7 +36,7 @@ describe('외주 경로 인식', () => {
   });
 
   it('🔴 업체 키(vendorKey)만으로는 매치되지 않는다 — 구역 없는 세션 발급 차단', () => {
-    // slug 는 8종(업체×구역), vendorKey 는 6종(업체). 정규식을 vendorKey 로 쓰면
+    // slug 는 17종(업체×구역), vendorKey 는 7종(업체). 정규식을 vendorKey 로 쓰면
     // /pop/outsourcing/sunghyun 이 매치돼 구역이 정해지지 않은 세션이 나간다.
     for (const key of ['sunghyun', 'dawoo', 'garam', 'daekyung', 'dongyeon', 'rebility']) {
       expect(outsrcSlugFromPath(`/pop/outsourcing/${key}`)).toBeNull();

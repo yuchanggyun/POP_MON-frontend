@@ -282,7 +282,12 @@ export default function OutsrcStatusClient({
         <div className={`${CARD_HEADER} flex flex-wrap items-center gap-3`}>
           <span className={SECTION_BAR} />
           <h1 className={SECTION_TITLE}>
-            {t(profile.family === "frame" ? "CP 프레임제관(초평공장) 전체 공정진행현황" : "CP 붐제관 전체 공정진행현황")} · {profile.vendorName} · {profile.procName}
+            {t(
+              profile.family === "frame"
+                ? `CP 프레임제관(${profile.plant}공장) 전체 공정진행현황`
+                : "CP 붐제관 전체 공정진행현황",
+            )}{" "}
+            · {profile.vendorName} · {profile.procName}
           </h1>
           <span className={HINT}>
             읽기 전용 · {profile.family === "frame" ? "한 행 = 한 호기" : "한 행 = 한 단(段)"} · {t("계=계획 시작 / 시=실적 시작 / 종=실적 종료")}
@@ -394,7 +399,7 @@ export default function OutsrcStatusClient({
             <thead>
               <tr>
                 <th className={`${TH} text-left`}>기종 · 호기</th>
-                <th className={TH}>단</th>
+                <th className={TH}>{profile.family === "frame" ? "구분" : "단"}</th>
                 {zoneColumns.map((z) => (
                   <th
                     key={z}
@@ -406,7 +411,7 @@ export default function OutsrcStatusClient({
                     }
                   >
                     {ZONE_LABEL[z] ?? z}
-                    {stepLessZones.has(z) ? (
+                    {stepLessZones.has(z) && profile.family !== "frame" ? (
                       <div className="text-[10px] font-normal opacity-70">단 구분 없음</div>
                     ) : null}
                   </th>

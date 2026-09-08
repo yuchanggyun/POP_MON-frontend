@@ -232,7 +232,10 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
         <div className={`${CARD_HEADER} flex flex-wrap items-center gap-3`}>
           <span className={SECTION_BAR} />
           <h1 className={SECTION_TITLE}>
-            {t("CP 붐제관 외주")} · {profile.vendorName} · {profile.procName}
+            {profile.family === "frame"
+              ? t(`CP 프레임제관(${profile.plant}공장) 외주`)
+              : t("CP 붐제관 외주")}{" "}
+            · {profile.vendorName} · {profile.procName}
           </h1>
           <Link
             href={`/pop/outsourcing/${profile.slug}/status`}

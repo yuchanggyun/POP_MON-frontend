@@ -8,7 +8,7 @@ import OutsrcStepsClient from '../../_outsrc/OutsrcStepsClient';
  * 슬러그 아래에 두면 세션·권한 경로가 실적입력·진행현황과 같아진다.
  */
 export function generateStaticParams() {
-  return OUTSRC_PAGES.map((p) => ({ slug: p.slug }));
+  return OUTSRC_PAGES.filter((p) => p.family === 'boom').map((p) => ({ slug: p.slug }));
 }
 
 export const metadata = { title: 'CP 붐제관 기종별 단수 마스터' };
@@ -20,6 +20,6 @@ export default async function Page({
 }) {
   const { slug } = await params;
   const profile = outsrcPage(slug);
-  if (!profile) notFound();
+  if (!profile || profile.family === 'frame') notFound();
   return <OutsrcStepsClient profile={profile} />;
 }

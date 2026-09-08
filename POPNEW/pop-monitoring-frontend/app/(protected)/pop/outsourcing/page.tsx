@@ -14,7 +14,7 @@ import {
 } from '../work-entry/_line/lineTheme';
 import { t } from './_outsrc/terms';
 
-export const metadata = { title: t('CP 붐제관 외주 페이지') };
+export const metadata = { title: t('CP 제관 외주 페이지(붐·프레임)') };
 
 /**
  * 외주 페이지 목록 — 단말 최초 설정용.
@@ -39,7 +39,7 @@ export default function OutsourcingIndexPage() {
       <div className={`${CARD} ${CARD_ACCENT} mb-1.5`}>
         <div className={`${CARD_HEADER} flex flex-wrap items-center gap-3`}>
           <span className={SECTION_BAR} />
-          <h1 className={SECTION_TITLE}>{t('CP 붐제관 외주 페이지')}</h1>
+          <h1 className={SECTION_TITLE}>{t('CP 제관 외주 페이지(붐·프레임)')}</h1>
           <span className={HINT}>
             자기 구역 링크를 현장 단말에 띄워 두십시오 — 별도 로그인은 없습니다
           </span>
