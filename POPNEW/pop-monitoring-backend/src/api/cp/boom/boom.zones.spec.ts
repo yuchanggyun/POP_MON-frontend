@@ -1,4 +1,5 @@
 import { BOOM_FLOW, boomZoneMetas, prevZoneOf } from './boom.zones';
+import { OUTSRC_ZONES } from '../../outsrc/outsrc.profiles';
 
 describe('붐제관 구역 상수', () => {
   it('흐름 순 9구역 — 절단·절단가공이 제관보다 앞', () => {
@@ -25,5 +26,9 @@ describe('붐제관 구역 상수', () => {
     expect(prevZoneOf(104, setOnly)).toBeNull();
     expect(prevZoneOf(105, setOnly)).toBe(104);
     expect(prevZoneOf(999, boomOnly)).toBeNull(); // 흐름 밖
+  });
+
+  it('구역 집합 — OUTSRC_ZONES.boom 과 어긋나지 않는다(드리프트 가드)', () => {
+    expect(new Set(BOOM_FLOW)).toEqual(new Set(OUTSRC_ZONES.boom));
   });
 });
