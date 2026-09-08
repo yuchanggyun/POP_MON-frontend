@@ -113,5 +113,156 @@ export function isStepRow(r: BoomRawRow): boolean {
   return r.ProcTypeProcNo !== null && r.ProcTypeProcNo >= 1 && r.ProcTypeProcNo <= MAX_STEP;
 }
 
+export interface BoomUnit {
+  orderSeq: number;
+  orderNo: string;
+  model: string;
+  serial: string;
+  isSet: boolean;
+  /** 계획 단수 = MAX(단). 세트는 null */
+  steps: number | null;
+  planSrt: string | null;
+  planEnd: string | null;
+  remark: string | null;
+}
+
+export interface BoomCell {
+  orderSeq: number;
+  zone: number;
+  step: number | null;
+  state: BoomCellState;
+  planSrt: string | null;
+  planEnd: string | null;
+  actSt: string | null;
+  actEnd: string | null;
+  workerCnt: number | null;
+  /** 완료: ToTWorkTime(HH:MM)→분 · 작업중: 경과분 · 없으면 null */
+  workMin: number | null;
+  waitDays: number | null;
+  waitBasis: 'prev' | 'plan' | null;
+  /** 계획 시작일이 기준일보다 미래(「예정」 표기) */
+  planFuture: boolean;
+  /** 실적 종료일 = 기준일 */
+  doneToday: boolean;
+}
+
+export interface BoomBoard {
+  units: BoomUnit[];
+  cells: BoomCell[];
+  /** 검사·붐조립·비숫자 순번으로 제외된 행 수 — 감추지 않고 응답에 싣는다 */
+  dropped: number;
+}
+
+export interface BuildCtx {
+  asOf: Date;
+  /** 서버 오늘(Asia/Seoul) YYYYMMDD */
+  todayYmd: string;
+  /** 기준일 — realtime/status 는 todayYmd, daily 는 선택일 */
+  dateYmd: string;
+}
+
+const cellKey = (zone: number, step: number | null) => `${zone}|${step ?? 'S'}`;
+
+/**
+ * 행 → 호기·셀. 대기일수는 **선행 구역 같은 단의 완료일** 기준(사용자 결정 2026-09-08).
+ * 첫 구역은 계획 시작일 기준. 선행 미완 = `blocked`(일수 없음). 선행이 EndYN 만 세워 완료일이 없으면 계획일 폴백.
+ */
+export function buildBoard(rows: BoomRawRow[], ctx: BuildCtx): BoomBoard {
+  const byOrder = new Map<number, BoomRawRow[]>();
+  let dropped = 0;
+  for (const r of rows) {
+    if (!isStepRow(r)) { dropped += 1; continue; }
+    const list = byOrder.get(r.VirtOrderSeq) ?? [];
+    list.push(r);
+    byOrder.set(r.VirtOrderSeq, list);
+  }
+
+  const units: BoomUnit[] = [];
+  const cells: BoomCell[] = [];
+
+  for (const [orderSeq, list] of byOrder) {
+    const head = list[0];
+    const isSet = head.TemplateSeq === TEMPLATE_CUT_SET;
+    const stepNos = isSet ? [] : list.map((r) => r.ProcTypeProcNo ?? 0);
+    units.push({
+      orderSeq,
+      orderNo: head.VirtOrderNo,
+      model: (head.ModelName ?? '').trim(),
+      serial: (head.SerialNo ?? '').trim(),
+      isSet,
+      steps: isSet ? null : Math.max(0, ...stepNos) || null,
+      planSrt: head.OrderPlanSrt,
+      planEnd: head.OrderPlanEnd,
+      remark: head.Remark,
+    });
+
+    const present = new Set(list.map((r) => r.ProcLocSeq));
+    const raw = new Map<string, BoomRawRow>();
+    for (const r of list) raw.set(cellKey(r.ProcLocSeq, isSet ? null : r.ProcTypeProcNo), r);
+
+    for (const r of list) {
+      const step = isSet ? null : r.ProcTypeProcNo;
+      const rs = rawState(r);
+      const base: Omit<BoomCell, 'state' | 'waitDays' | 'waitBasis' | 'planFuture'> = {
+        orderSeq,
+        zone: r.ProcLocSeq,
+        step,
+        planSrt: r.PlanSrtDate,
+        planEnd: r.PlanEndDate,
+        actSt: r.WorkingSTDate,
+        actEnd: r.WorkingENDDate,
+        workerCnt: r.ToTWorkerCNT,
+        workMin:
+          rs === 'running'
+            ? elapsedMinutes(ctx.asOf, r.WorkingSTDate, r.WorkingSTTime)
+            : hhmmToMinutes(r.ToTWorkTime),
+        doneToday: rs === 'done' && r.WorkingENDDate === ctx.dateYmd,
+      };
+
+      if (rs !== 'none') {
+        cells.push({ ...base, state: rs, waitDays: null, waitBasis: null, planFuture: false });
+        continue;
+      }
+
+      const prevZone = prevZoneOf(r.ProcLocSeq, present);
+      const prev = prevZone === null ? undefined : raw.get(cellKey(prevZone, step));
+      const planWait = (): BoomCell => {
+        const p = r.PlanSrtDate;
+        const diff = p && /^\d{8}$/.test(p) ? ymdDiffDays(p, ctx.dateYmd) : null;
+        return {
+          ...base,
+          state: 'waiting',
+          waitDays: diff === null ? null : Math.max(0, diff),
+          waitBasis: 'plan',
+          planFuture: diff !== null && diff < 0,
+        };
+      };
+
+      if (prevZone === null || prev === undefined) {
+        cells.push(planWait()); // 첫 구역(또는 선행 계획행 자체가 없음)
+        continue;
+      }
+      if (rawState(prev) !== 'done') {
+        cells.push({ ...base, state: 'blocked', waitDays: null, waitBasis: null, planFuture: false });
+        continue;
+      }
+      const end = prev.WorkingENDDate;
+      if (end && /^\d{8}$/.test(end)) {
+        cells.push({
+          ...base,
+          state: 'waiting',
+          waitDays: Math.max(0, ymdDiffDays(end, ctx.dateYmd)),
+          waitBasis: 'prev',
+          planFuture: false,
+        });
+      } else {
+        cells.push(planWait()); // 선행이 EndYN 만 세워 완료일이 없다
+      }
+    }
+  }
+
+  return { units, cells, dropped };
+}
+
 // (Task 3·4 에서 이 아래에 buildBoard / placements / 세트 토큰 함수를 더한다)
 export { prevZoneOf };

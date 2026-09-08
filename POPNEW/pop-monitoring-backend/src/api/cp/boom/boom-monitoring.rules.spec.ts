@@ -1,5 +1,5 @@
 import {
-  hhmmToMinutes, ymdDiffDays, elapsedMinutes, rawState, isStepRow, WORK_STATUS,
+  hhmmToMinutes, ymdDiffDays, elapsedMinutes, rawState, isStepRow, WORK_STATUS, buildBoard,
   type BoomRawRow,
 } from './boom-monitoring.rules';
 
@@ -63,5 +63,77 @@ describe('단 행 판정', () => {
     expect(isStepRow(row({ ProcTypeProcNo: 1, ProcTypeSeq: 280 }))).toBe(false);
     expect(isStepRow(row({ TemplateSeq: 76, ProcLocSeq: 104, ProcTypeProcNo: 1 }))).toBe(true);
     expect(isStepRow(row({ ProcLocSeq: 999, ProcTypeProcNo: 1 }))).toBe(false); // 흐름 밖 구역
+  });
+});
+
+const CTX = { asOf: new Date('2026-09-08T10:00:00+09:00'), todayYmd: '20260908', dateYmd: '20260908' };
+
+describe('buildBoard — 호기·셀 조립', () => {
+  it('계획 단수는 그 지시의 최대 단, 검사·붐조립 행은 dropped 로 센다', () => {
+    const rows = [
+      row({ ProcTypeProcNo: 1 }), row({ ProcTypeProcNo: 2 }), row({ ProcTypeProcNo: 3 }),
+      row({ ProcTypeProcNo: 7, ProcName: '비파괴' }),
+      row({ ProcTypeProcNo: 1, ProcTypeSeq: 280, ProcLocSeq: 97 }),
+    ];
+    const b = buildBoard(rows, CTX);
+    expect(b.units).toHaveLength(1);
+    expect(b.units[0]).toMatchObject({ orderSeq: 1, model: 'CP61RZ_붐제관', serial: '0086', isSet: false, steps: 3 });
+    expect(b.cells).toHaveLength(3);
+    expect(b.dropped).toBe(2);
+  });
+
+  it('첫 구역(제관)의 대기는 계획 시작일 기준, 미래면 0일 예정', () => {
+    const b = buildBoard([row({ PlanSrtDate: '20260901' }), row({ ProcTypeProcNo: 2, PlanSrtDate: '20260910' })], CTX);
+    const c1 = b.cells.find((c) => c.step === 1)!;
+    expect(c1).toMatchObject({ state: 'waiting', waitDays: 7, waitBasis: 'plan' });
+    const c2 = b.cells.find((c) => c.step === 2)!;
+    expect(c2).toMatchObject({ state: 'waiting', waitDays: 0, waitBasis: 'plan', planFuture: true });
+  });
+
+  it('선행 구역 그 단이 완료면 완료일 기준 대기, 미완이면 blocked', () => {
+    const rows = [
+      row({ ProcLocSeq: 97, ProcTypeProcNo: 1, WorkStatus: WORK_STATUS.DONE, WorkingSTDate: '20260901', WorkingENDDate: '20260903' }),
+      row({ ProcLocSeq: 98, ProcTypeProcNo: 1 }),
+      row({ ProcLocSeq: 97, ProcTypeProcNo: 2 }),
+      row({ ProcLocSeq: 98, ProcTypeProcNo: 2 }),
+    ];
+    const b = buildBoard(rows, CTX);
+    const w = b.cells.find((c) => c.zone === 98 && c.step === 1)!;
+    expect(w).toMatchObject({ state: 'waiting', waitDays: 5, waitBasis: 'prev' });
+    const bl = b.cells.find((c) => c.zone === 98 && c.step === 2)!;
+    expect(bl).toMatchObject({ state: 'blocked', waitDays: null, waitBasis: null });
+  });
+
+  it('선행이 EndYN 만 세워 완료일이 없으면 계획 시작일로 폴백', () => {
+    const rows = [
+      row({ ProcLocSeq: 97, ProcTypeProcNo: 1, EndYN: '1', WorkStatus: WORK_STATUS.RUNNING }),
+      row({ ProcLocSeq: 98, ProcTypeProcNo: 1, PlanSrtDate: '20260906' }),
+    ];
+    const c = buildBoard(rows, CTX).cells.find((x) => x.zone === 98)!;
+    expect(c).toMatchObject({ state: 'waiting', waitDays: 2, waitBasis: 'plan' });
+  });
+
+  it('작업중 셀 — 인원·경과분·doneToday, 완료 셀 — workMin 은 HH:MM 에서', () => {
+    const rows = [
+      row({ ProcTypeProcNo: 1, WorkStatus: WORK_STATUS.RUNNING, WorkingSTDate: '20260908', WorkingSTTime: '0900', ToTWorkerCNT: 2 }),
+      row({ ProcTypeProcNo: 2, WorkStatus: WORK_STATUS.DONE, WorkingSTDate: '20260908', WorkingENDDate: '20260908', ToTWorkTime: '02:30' }),
+      row({ ProcTypeProcNo: 3, WorkStatus: WORK_STATUS.DONE, WorkingENDDate: '20260901', ToTWorkTime: null }),
+    ];
+    const b = buildBoard(rows, CTX);
+    expect(b.cells.find((c) => c.step === 1)).toMatchObject({ state: 'running', workerCnt: 2, workMin: 60, doneToday: false });
+    expect(b.cells.find((c) => c.step === 2)).toMatchObject({ state: 'done', workMin: 150, doneToday: true, actSt: '20260908', actEnd: '20260908' });
+    expect(b.cells.find((c) => c.step === 3)).toMatchObject({ state: 'done', workMin: null, doneToday: false });
+  });
+
+  it('세트 지시 — step null, 절단가공은 절단 완료일 기준', () => {
+    const rows = [
+      row({ VirtOrderSeq: 9, TemplateSeq: 76, SerialNo: 'K0086~0087', ProcLocSeq: 104, ProcTypeSeq: 332, ProcTypeProcNo: 1,
+        WorkStatus: WORK_STATUS.DONE, WorkingENDDate: '20260905' }),
+      row({ VirtOrderSeq: 9, TemplateSeq: 76, SerialNo: 'K0086~0087', ProcLocSeq: 105, ProcTypeSeq: 333, ProcTypeProcNo: 1 }),
+    ];
+    const b = buildBoard(rows, CTX);
+    expect(b.units[0]).toMatchObject({ isSet: true, steps: null, serial: 'K0086~0087' });
+    expect(b.cells.map((c) => c.step)).toEqual([null, null]);
+    expect(b.cells.find((c) => c.zone === 105)).toMatchObject({ state: 'waiting', waitDays: 3, waitBasis: 'prev' });
   });
 });
