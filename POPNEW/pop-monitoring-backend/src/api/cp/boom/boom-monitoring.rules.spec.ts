@@ -1,5 +1,6 @@
 import {
   hhmmToMinutes, ymdDiffDays, elapsedMinutes, rawState, isStepRow, WORK_STATUS, buildBoard,
+  placeUnits, trimBoard, parseMembersToken, setMatchesUnit,
   type BoomRawRow,
 } from './boom-monitoring.rules';
 
@@ -148,5 +149,73 @@ describe('buildBoard — 호기·셀 조립', () => {
       expect(b.cells.find((c) => c.zone === 98)).toMatchObject({ state: 'waiting', waitDays: 5, waitBasis: 'prev' });
       expect(b.dropped).toBe(1);
     }
+  });
+});
+
+describe('페이지 배치·정렬', () => {
+  const unit = (seq: number, model: string, serial: string) =>
+    row({ VirtOrderSeq: seq, ModelName: model, SerialNo: serial });
+  const rows = [
+    // 호기 A: 제관 1단 작업중(오늘), 2단 대기
+    unit(1, 'CP61RZ_붐제관', '0086'), // step1 제관 (덮어씀 아래)
+  ];
+  rows[0] = row({ VirtOrderSeq: 1, ProcLocSeq: 97, ProcTypeProcNo: 1, WorkStatus: WORK_STATUS.RUNNING, WorkingSTDate: '20260908', WorkingSTTime: '0900' });
+  rows.push(row({ VirtOrderSeq: 1, ProcLocSeq: 97, ProcTypeProcNo: 2 }));
+  // 호기 B: 제관 1단 어제 완료, 로봇용접 1단 대기(선행 완료일 기준 1일)
+  rows.push(row({ VirtOrderSeq: 2, SerialNo: '0087', ProcLocSeq: 97, ProcTypeProcNo: 1, WorkStatus: WORK_STATUS.DONE, WorkingSTDate: '20260907', WorkingENDDate: '20260907' }));
+  rows.push(row({ VirtOrderSeq: 2, SerialNo: '0087', ProcLocSeq: 98, ProcTypeProcNo: 1 }));
+  // 호기 C: 제관 1단 전부 완료(오늘 완료)
+  rows.push(row({ VirtOrderSeq: 3, SerialNo: '0088', ProcLocSeq: 97, ProcTypeProcNo: 1, WorkStatus: WORK_STATUS.DONE, WorkingSTDate: '20260908', WorkingENDDate: '20260908' }));
+  const board = buildBoard(rows, CTX);
+
+  it('realtime — 작업중·중단 또는 오늘 완료가 있는 구역에만, 작업중이 먼저', () => {
+    const p = placeUnits('realtime', board, '20260908');
+    expect(p).toEqual([{ zone: 97, orderSeq: 1 }, { zone: 97, orderSeq: 3 }]);
+  });
+
+  it('daily — 그날 착수·완료된 단이 있는 구역', () => {
+    expect(placeUnits('daily', board, '20260907')).toEqual([{ zone: 97, orderSeq: 2 }]);
+    expect(placeUnits('daily', board, '20260908')).toEqual([{ zone: 97, orderSeq: 1 }, { zone: 97, orderSeq: 3 }]);
+  });
+
+  it('status — 미완료 단이 남은 구역, 작업중 > 대기(긴 순) 정렬', () => {
+    const p = placeUnits('status', board, '20260908');
+    expect(p).toEqual([{ zone: 97, orderSeq: 1 }, { zone: 98, orderSeq: 2 }]);
+  });
+
+  it('trimBoard — 배치된 호기의 셀은 전 구역·전 단을 남기고, 안 놓인 호기는 뺀다', () => {
+    const t = trimBoard(board, [{ zone: 98, orderSeq: 2 }]);
+    expect(t.units.map((u) => u.orderSeq)).toEqual([2]);
+    expect(t.cells.map((c) => c.zone).sort()).toEqual([97, 98]);
+    expect(t.dropped).toBe(board.dropped);
+  });
+
+  it('status 정렬 — 대기일수 긴 호기가 먼저, 동률은 기종→호기', () => {
+    const r2 = [
+      row({ VirtOrderSeq: 5, SerialNo: '0002', PlanSrtDate: '20260901' }),
+      row({ VirtOrderSeq: 4, SerialNo: '0001', PlanSrtDate: '20260906' }),
+      row({ VirtOrderSeq: 6, SerialNo: '0003', PlanSrtDate: '20260901' }),
+    ];
+    const p = placeUnits('status', buildBoard(r2, CTX), '20260908');
+    expect(p.map((x) => x.orderSeq)).toEqual([5, 6, 4]);
+  });
+});
+
+describe('세트 토큰', () => {
+  it('[호기=…] 범위·복수 기종·대소문자, 없으면 빈 배열', () => {
+    expect(parseMembersToken('CP제관 절단세트(강호산업) [호기=61rz#0086~0088,42CXN#0124] [원문=x]')).toEqual([
+      { model: '61RZ', no: 86 }, { model: '61RZ', no: 87 }, { model: '61RZ', no: 88 }, { model: '42CXN', no: 124 },
+    ]);
+    expect(parseMembersToken(null)).toEqual([]);
+    expect(parseMembersToken('토큰 없음')).toEqual([]);
+    expect(parseMembersToken('[호기=61RZ#abc]')).toEqual([]);
+  });
+  it('호기 매칭 — 기종 = CP{시트기종}_붐제관, 호기 4자리 패딩 무시', () => {
+    const members = parseMembersToken('[호기=61RZ#0086~0087]');
+    expect(setMatchesUnit(members, { model: 'CP61RZ_붐제관', serial: '0086' })).toBe(true);
+    expect(setMatchesUnit(members, { model: 'CP61RZ_붐제관', serial: '86' })).toBe(true);
+    expect(setMatchesUnit(members, { model: 'CP61RZ_붐제관', serial: '0088' })).toBe(false);
+    expect(setMatchesUnit(members, { model: 'CP61RZ1_붐제관', serial: '0086' })).toBe(false);
+    expect(setMatchesUnit(members, { model: 'CP61RZ_붐제관', serial: 'K0086' })).toBe(false);
   });
 });

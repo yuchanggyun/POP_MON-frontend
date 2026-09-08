@@ -293,5 +293,101 @@ export function buildBoard(rows: BoomRawRow[], ctx: BuildCtx): BoomBoard {
   return { units, cells, dropped };
 }
 
-// (Task 3·4 에서 이 아래에 buildBoard / placements / 세트 토큰 함수를 더한다)
+export type BoomPage = 'realtime' | 'daily' | 'status';
+export interface BoomPlacement { zone: number; orderSeq: number }
+
+const STATE_RANK: Record<BoomCellState, number> = { running: 0, stopped: 1, waiting: 2, blocked: 3, done: 4 };
+
+function cellsOf(board: BoomBoard, orderSeq: number, zone: number): BoomCell[] {
+  return board.cells.filter((c) => c.orderSeq === orderSeq && c.zone === zone);
+}
+
+function inPage(page: BoomPage, cs: BoomCell[], dateYmd: string): boolean {
+  switch (page) {
+    case 'realtime':
+      return cs.some((c) => c.state === 'running' || c.state === 'stopped' || c.doneToday);
+    case 'daily':
+      return cs.some((c) => c.actSt === dateYmd || c.actEnd === dateYmd);
+    case 'status':
+      return cs.some((c) => c.state !== 'done');
+  }
+}
+
+/** 블록 안 순위: running > stopped > waiting(대기일수 큰 순) > blocked > 전부 done. 동률은 기종 → 호기 */
+function rankKey(cs: BoomCell[]): [number, number] {
+  const best = Math.min(...cs.map((c) => STATE_RANK[c.state]));
+  const wait = Math.max(0, ...cs.filter((c) => c.state === 'waiting').map((c) => c.waitDays ?? 0));
+  return [best, -wait];
+}
+
+const cmpText = (a: string, b: string) => a.localeCompare(b, 'ko', { numeric: true });
+
+/**
+ * 페이지별 배치 — 어느 블록(구역)에 어느 호기를 놓는가. 배치 안 순서가 곧 화면 순서다.
+ * 필터는 카드를 놓을지만 정한다; 카드 안 칩은 호기의 전 단을 그린다(trimBoard 가 셀을 보존).
+ */
+export function placeUnits(page: BoomPage, board: BoomBoard, dateYmd: string): BoomPlacement[] {
+  const unitOf = new Map(board.units.map((u) => [u.orderSeq, u]));
+  const out: BoomPlacement[] = [];
+  for (const zone of BOOM_FLOW) {
+    const ranked: { orderSeq: number; key: [number, number]; model: string; serial: string }[] = [];
+    for (const u of board.units) {
+      const cs = cellsOf(board, u.orderSeq, zone);
+      if (cs.length === 0 || !inPage(page, cs, dateYmd)) continue;
+      ranked.push({ orderSeq: u.orderSeq, key: rankKey(cs), model: u.model, serial: u.serial });
+    }
+    ranked.sort((a, b) =>
+      a.key[0] - b.key[0] || a.key[1] - b.key[1] || cmpText(a.model, b.model) || cmpText(a.serial, b.serial),
+    );
+    for (const r of ranked) {
+      if (unitOf.has(r.orderSeq)) out.push({ zone, orderSeq: r.orderSeq });
+    }
+  }
+  return out;
+}
+
+/** 어느 블록에든 놓인 호기만 남긴다 — 그 호기의 셀은 전 구역·전 단 보존 */
+export function trimBoard(board: BoomBoard, placements: BoomPlacement[]): BoomBoard {
+  const keep = new Set(placements.map((p) => p.orderSeq));
+  return {
+    units: board.units.filter((u) => keep.has(u.orderSeq)),
+    cells: board.cells.filter((c) => keep.has(c.orderSeq)),
+    dropped: board.dropped,
+  };
+}
+
+export interface SetMember { model: string; no: number }
+
+/**
+ * 세트 Remark 토큰 `[호기=61RZ#0086~0089,42CXN#0124]` → 구성 호기.
+ * `tools/cp_boom_register/cut_rules.parse_members_token` 을 그대로 옮겼다(정본 파서와 규칙 동일).
+ */
+export function parseMembersToken(remark: string | null | undefined): SetMember[] {
+  const m = /\[호기=([^\]]+)\]/.exec(remark ?? '');
+  if (!m) return [];
+  const out: SetMember[] = [];
+  for (const part of m[1].split(',')) {
+    const mm = /^\s*([A-Za-z0-9]+)#(\d+)(?:~(\d+))?\s*$/.exec(part);
+    if (!mm) continue;
+    const a = Number(mm[2]);
+    const b = Number(mm[3] ?? mm[2]);
+    for (let n = a; n <= b; n += 1) out.push({ model: mm[1].toUpperCase(), no: n });
+  }
+  return out;
+}
+
+/** 호기 지시의 SerialNo(순수 숫자, 4자리 패딩) → 정수. 세트(`K…`)·비숫자는 null */
+export function unitSerialNo(serial: string | null | undefined): number | null {
+  const s = (serial ?? '').trim();
+  return /^\d+$/.test(s) ? Number(s) : null;
+}
+
+/** 이 호기가 세트 구성원인가 — 기종 규칙 `CP{시트기종}_붐제관`(origin_rule 정본) */
+export function setMatchesUnit(members: SetMember[], unit: { model: string; serial: string }): boolean {
+  const no = unitSerialNo(unit.serial);
+  if (no === null) return false;
+  const model = unit.model.trim().toUpperCase();
+  return members.some((mb) => `CP${mb.model}_붐제관`.toUpperCase() === model && mb.no === no);
+}
+
 export { prevZoneOf };
