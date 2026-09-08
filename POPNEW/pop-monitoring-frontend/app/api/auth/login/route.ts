@@ -33,7 +33,10 @@ export async function POST(req: NextRequest) {
   const rlUser = loginUserLimiter(userId);
   if (!rlUser.ok) return NextResponse.json({ error: `잠시 후 다시 시도(${rlUser.retryAfter}s)` }, { status: 429 });
 
-  const base = process.env.NEXT_PUBLIC_API_URL;
+  // 서버사이드 fetch 라 **절대 URL** 이어야 한다.
+  // `NEXT_PUBLIC_API_URL` 은 동일출처 프록시 전환(2026-09-08)으로 빈 문자열이 됐으므로
+  // 서버 전용 `BACKEND_ORIGIN` 을 먼저 본다. 구 배포 호환으로 옛 값도 폴백에 남긴다.
+  const base = process.env.BACKEND_ORIGIN || process.env.NEXT_PUBLIC_API_URL;
   if (!base) return NextResponse.json({ error: '서버 설정 오류' }, { status: 500 });
 
   let verify: { ok: boolean; reason: string; user: SessionPayload | null };

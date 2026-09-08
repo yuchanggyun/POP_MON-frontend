@@ -46,7 +46,10 @@ export async function getPermittedMenu(): Promise<PermittedMenu & { userName: st
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const session = await verifySession(token);
   if (!session) return { routes: new Set(), secu: new Map(), userName: '' };
-  const base = process.env.NEXT_PUBLIC_API_URL ?? '';
+  // 서버 컴포넌트에서 호출된다 — 상대 URL 이면 fetch 가 던진다.
+  // 동일출처 프록시 전환(2026-09-08) 이후 `NEXT_PUBLIC_API_URL` 은 빈 문자열이므로
+  // 서버 전용 `BACKEND_ORIGIN` 을 먼저 본다.
+  const base = process.env.BACKEND_ORIGIN || process.env.NEXT_PUBLIC_API_URL || '';
   const companySeq = 1; // K-Studio 표준 기본값
   try {
     const r = await fetch(`${base}/api/svc/menu?userSeq=${session.userSeq}&companySeq=${companySeq}`, {

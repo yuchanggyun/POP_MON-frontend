@@ -58,6 +58,12 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // _next 정적/이미지, favicon, /api/auth/* 는 게이팅 제외. 나머지 전부(=/, /monit/*, /pop/* ...) 게이팅.
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/auth).*)'],
+  // _next 정적/이미지, favicon, **/api/* 전체**는 게이팅 제외. 나머지(=/, /monit/*, /pop/* ...) 게이팅.
+  //
+  // ★ `api/auth` → `api/` 로 확대 (2026-09-08). next.config.ts 의 rewrite 로 `/api/*` 가
+  //   백엔드 프록시 경로가 됐다. 그대로 두면 미들웨어가 API 호출까지 판정해서,
+  //   `decideAccess` 가 `/api/outsrc/...` 를 페이지 경로로 못 알아보고 **전부 `/login` 으로 307** 시킨다
+  //   (외주·단말 세션은 `isRealLogin` 이 false 라 무로그인 화면이 통째로 죽는다).
+  //   API 인증은 백엔드 `PopSessionGuard` 가 담당한다 — 미들웨어의 역할은 페이지 게이팅이다.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/).*)'],
 };
