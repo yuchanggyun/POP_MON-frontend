@@ -243,12 +243,14 @@ export default function OutsrcClient({ profile }: { profile: OutsrcPageProfile }
           >
             진행현황
           </Link>
-          <Link
-            href={`/pop/outsourcing/${profile.slug}/steps`}
-            className={`${BTN_BASE} ${TYPE.T4} h-9 px-3`}
-          >
-            기종별 단수
-          </Link>
+          {profile.family === "boom" ? (
+            <Link
+              href={`/pop/outsourcing/${profile.slug}/steps`}
+              className={`${BTN_BASE} ${TYPE.T4} h-9 px-3`}
+            >
+              기종별 단수
+            </Link>
+          ) : null}
         </div>
         {selectedOrder ? (
           <div className="px-2 pb-1.5">
