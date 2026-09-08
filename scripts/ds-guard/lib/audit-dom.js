@@ -15,6 +15,22 @@
  * ⚠ 반드시 **배포본**(.193)에서 돌린다. 로컬 dev 는 CSS 가 다를 수 있다.
  */
 (function ksdsAuditDom() {
+  /**
+   * ⛔ 가드 1 — 하이드레이션 전에 재면 "미달 0"이 나온다. 그것은 통과가 아니라 **미검사**다.
+   *   실측(2026-09-08): Next.js dev 의 `<style data-next-hide-fouc>body{display:none}</style>` 가
+   *   남아 있는 동안 전 요소의 rect 가 0×0 이라 checked=0 · failed=0 이 나왔다.
+   *   이 가드가 없으면 스캔은 **깨진 페이지를 합격 처리한다.**
+   */
+  if (document.querySelector('[data-next-hide-fouc]')) {
+    return { ERROR: 'FOUC_STILL_PRESENT', hint: '하이드레이션 미완 — 탭을 전면에 두고 다시 실행하라(숨은 탭은 타이머가 지연된다)' };
+  }
+
+  /**
+   * ⛔ 가드 2 — <style>/<script>/<noscript> 는 소스 텍스트를 텍스트 노드로 갖는다.
+   *   후보에서 빼지 않으면 "텍스트를 가진 요소" 집계가 오염된다(실측 41개 중 4개가 이것이었다).
+   */
+  const SKIP = new Set(['STYLE', 'SCRIPT', 'NOSCRIPT', 'TITLE', 'TEMPLATE', 'HEAD', 'META', 'LINK']);
+
   const L = (c) => {
     const f = (v) => {
       v /= 255;
@@ -97,6 +113,7 @@
   let checked = 0;
 
   for (const el of document.querySelectorAll('*')) {
+    if (SKIP.has(el.tagName)) continue;
     // ★ 직접 텍스트 노드를 가진 요소만. 자식 있는 컨테이너를 빼면 .panelSubtitle 류를 놓친다.
     const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
     if (!own.length) continue;
@@ -123,6 +140,15 @@
     };
     if (bg.hasImage) { indeterminate.push({ ...rec, why: 'background-image 있음 — 색만으로 판정 불가' }); continue; }
     if (r < need) failures.push(rec);
+  }
+
+  /**
+   * ⛔ 가드 3 — 아무것도 검사하지 못했으면 그것은 실패다.
+   *   "미달 0" 과 "검사 0" 은 절대 같은 결과로 보고하면 안 된다.
+   *   참고 실측: 정상 화면은 19(빈 상태) ~ 3,849(데이터 있는 화면) 건이 잡힌다.
+   */
+  if (checked === 0) {
+    return { ERROR: 'NOTHING_CHECKED', hint: '텍스트를 가진 가시 요소가 0개 — 렌더 실패이거나 뷰포트가 0×0 이다' };
   }
 
   failures.sort((a, b) => a.ratio - b.ratio);

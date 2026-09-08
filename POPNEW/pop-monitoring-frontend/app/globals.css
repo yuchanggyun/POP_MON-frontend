@@ -1,4 +1,11 @@
 @import "tailwindcss";
+/* KSDS 토큰 — 정본은 `frontend/styles/ks-tokens.css` 이고 이 파일은 **바이트 동일 사본**이다.
+   ⚠ 왜 import 가 아니라 사본인가: `POPNEW/deploy/linux/popnew-deploy.sh:79` 가
+      `git archive <sha> POPNEW` 로 **POPNEW 서브트리만** 추출한다. `frontend/styles/` 는
+      배포 빌드 시점에 존재하지 않으므로 `../../../styles/…` 를 import 하면 운영 빌드가 깨진다.
+   🔒 두 파일이 어긋나면 게이트가 막는다: `node scripts/ds-guard/tokens-sync.mjs` (설계서 §7 G5)
+   ⚠ @import 는 반드시 다른 규칙보다 앞에 와야 한다(E-23 — qa_site 가 이걸 어겨 폰트가 죽었다). */
+@import "./ks-tokens.css";
 
 :root {
   --background: #f6f8fb;
@@ -9,6 +16,85 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-pretendard);
+}
+
+/* ── KSDS 소비 배선 (2026-09-08 신설 · 추가형) ─────────────────────────────
+   `ks-` 네임스페이스로만 유틸리티를 만든다 → `bg-ks-surface` `text-ks-ink` `border-ks-line-control` …
+   ⛔ 기존 `--color-*` 12개(page/surface/surface-2/line/line-strong/ink/ink-muted/ink-faint/
+      brand/brand-strong/background/foreground)는 **한 줄도 건드리지 않는다.**
+      그것을 KSDS 값으로 바꾸면 HED 31파일이 즉시 시각 변경된다(설계서 §6 P1 ⓔ) —
+      그것은 이 커밋의 범위가 아니다. 이 블록의 렌더 변화는 **0** 이다(새 이름만 추가).
+   `inline` 인 이유: 값이 `var(--ks-*)` 참조라서. `inline` 이 없으면 밀도 프로필
+      (`[data-density]`)의 재정의가 유틸리티에 전달되지 않는다(Tailwind v4 문서 "Referencing other variables"). */
+@theme inline {
+  /* 표면 */
+  --color-ks-bg: var(--ks-bg);
+  --color-ks-surface: var(--ks-surface);
+  --color-ks-surface-2: var(--ks-surface-2);
+  --color-ks-surface-3: var(--ks-surface-3);
+  /* 텍스트 */
+  --color-ks-ink: var(--ks-ink);
+  --color-ks-ink-muted: var(--ks-ink-muted);
+  --color-ks-ink-faint: var(--ks-ink-faint);
+  --color-ks-ink-inverse: var(--ks-ink-inverse);
+  /* 테두리 — 격자선과 컨트롤 경계는 다른 토큰이다(§2.3.3). 뭉치지 마라 */
+  --color-ks-line: var(--ks-line);
+  --color-ks-line-strong: var(--ks-line-strong);
+  --color-ks-line-control: var(--ks-line-control);
+  /* CI */
+  --color-ks-ci: var(--ks-ci);
+  --color-ks-ci-ink: var(--ks-ci-ink);
+  --color-ks-ci-hi: var(--ks-ci-hi);
+  --color-ks-ci-soft: var(--ks-ci-soft);
+  --color-ks-ci-accent: var(--ks-ci-accent);
+  --color-ks-ci-accent-soft: var(--ks-ci-accent-soft);
+  --color-ks-ci-black: var(--ks-ci-black);
+  --color-ks-on-ci: var(--ks-on-ci);
+  /* 피드백 — UI가 말하는 색. 데이터 상태색(--erp-*)과 절대 섞지 마라(§2.3.5) */
+  --color-ks-danger: var(--ks-danger);
+  --color-ks-danger-soft: var(--ks-danger-soft);
+  --color-ks-warn: var(--ks-warn);
+  --color-ks-warn-soft: var(--ks-warn-soft);
+  --color-ks-info: var(--ks-info);
+  --color-ks-info-soft: var(--ks-info-soft);
+  --color-ks-success: var(--ks-success);
+  --color-ks-success-soft: var(--ks-success-soft);
+  /* 공정 팔레트 12색 (accent=텍스트 / tint=배경) */
+  --color-ks-proc-1: var(--ks-proc-1);   --color-ks-proc-1-tint: var(--ks-proc-1-tint);
+  --color-ks-proc-2: var(--ks-proc-2);   --color-ks-proc-2-tint: var(--ks-proc-2-tint);
+  --color-ks-proc-3: var(--ks-proc-3);   --color-ks-proc-3-tint: var(--ks-proc-3-tint);
+  --color-ks-proc-4: var(--ks-proc-4);   --color-ks-proc-4-tint: var(--ks-proc-4-tint);
+  --color-ks-proc-5: var(--ks-proc-5);   --color-ks-proc-5-tint: var(--ks-proc-5-tint);
+  --color-ks-proc-6: var(--ks-proc-6);   --color-ks-proc-6-tint: var(--ks-proc-6-tint);
+  --color-ks-proc-7: var(--ks-proc-7);   --color-ks-proc-7-tint: var(--ks-proc-7-tint);
+  --color-ks-proc-8: var(--ks-proc-8);   --color-ks-proc-8-tint: var(--ks-proc-8-tint);
+  --color-ks-proc-9: var(--ks-proc-9);   --color-ks-proc-9-tint: var(--ks-proc-9-tint);
+  --color-ks-proc-10: var(--ks-proc-10); --color-ks-proc-10-tint: var(--ks-proc-10-tint);
+  --color-ks-proc-11: var(--ks-proc-11); --color-ks-proc-11-tint: var(--ks-proc-11-tint);
+  --color-ks-proc-12: var(--ks-proc-12); --color-ks-proc-12-tint: var(--ks-proc-12-tint);
+  /* ERP 원화면 재현 레이어 — 배경 hex 동결(§2.3.7). 값을 바꾸지 마라 */
+  --color-erp-working: var(--erp-working);
+  --color-erp-error: var(--erp-error);
+  --color-erp-partial: var(--erp-partial);
+  --color-erp-done: var(--erp-done);
+  --color-erp-not-started: var(--erp-not-started);
+  --color-erp-cell: var(--erp-cell);
+  --color-erp-zebra: var(--erp-zebra);
+  --color-erp-titlebar: var(--erp-titlebar);
+  --color-erp-summary: var(--erp-summary);
+  --color-erp-grid-head-bg: var(--erp-grid-head-bg);
+  --color-erp-grid-head-ink: var(--erp-grid-head-ink);
+  --color-erp-grid-head-line: var(--erp-grid-head-line);
+  --color-erp-select-bar: var(--erp-select-bar);
+  --color-erp-select-zone-bg: var(--erp-select-zone-bg);
+  --color-erp-select-proc-bg: var(--erp-select-proc-bg);
+  /* 그림자·반경 — 유틸리티 shadow-ks-1 / rounded-ks-panel */
+  --shadow-ks-1: var(--ks-shadow-1);
+  --shadow-ks-2: var(--ks-shadow-2);
+  --shadow-ks-3: var(--ks-shadow-3);
+  --radius-ks-control: var(--ks-radius-control);
+  --radius-ks-card: var(--ks-radius-card);
+  --radius-ks-panel: var(--ks-radius-panel);
 }
 
 /* HED 모니터링 라이트 팔레트 (시맨틱 토큰 — 다크 하드코딩 대체용, 추가형) */
