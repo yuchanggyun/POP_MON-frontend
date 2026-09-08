@@ -2,8 +2,8 @@
 "use client";
 
 import { useMemo } from "react";
-import TopBar from "../../cp/_components/TopBar";
-import type { GridStats } from "../../cp/_lib/types";
+import TopBar from "../../_shared/_components/TopBar";
+import type { GridStats } from "../../_shared/_lib/types";
 import { useAtMonitQuery } from "../_hooks/useAtMonitQuery";
 import { buildWaitingView } from "../_lib/waiting";
 import { formatTime } from "../_lib/utils";

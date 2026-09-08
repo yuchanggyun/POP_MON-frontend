@@ -2,14 +2,14 @@
 "use client";
 
 import { useMemo } from "react";
-import { useCpGridQuery } from "../../_hooks/useCpGridQuery";
-import { calculateStatsForKeys, formatTime } from "../../_lib/utils";
-import TopBar from "../../_components/TopBar";
-import MonitoringGridLayout from "../../_components/monitoring/MonitoringGridLayout";
-import { LAYOUT_PROCESS_KEYS } from "../../_config/monitoringLayout";
+import { useMonitGridQuery } from "../../../_shared/_hooks/useMonitGridQuery";
+import { calculateStatsForKeys, formatTime } from "../../../_shared/_lib/utils";
+import TopBar from "../../../_shared/_components/TopBar";
+import MonitoringGridLayout from "../../../_shared/_components/monitoring/MonitoringGridLayout";
+import { LAYOUT_CONFIG, LAYOUT_PROCESS_KEYS } from "../../_config/monitoringLayout";
 
 export default function RealtimeGridClient() {
-  const { rows, loading, status, error, lastUpdated, refetch } = useCpGridQuery({
+  const { rows, loading, status, error, lastUpdated, refetch } = useMonitGridQuery({
     source: "monitoring",
   });
 
@@ -30,7 +30,7 @@ export default function RealtimeGridClient() {
         title="실시간 공정 모니터링"
         subtitle="CP 조립 라인"
       />
-      <MonitoringGridLayout rows={rows} loading={loading} />
+      <MonitoringGridLayout rows={rows} loading={loading} layout={LAYOUT_CONFIG} />
     </div>
   );
 }

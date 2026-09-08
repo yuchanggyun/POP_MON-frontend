@@ -1,4 +1,4 @@
-// app/(protected)/monit/cp/_components/UnitDetailModal.tsx
+// app/(protected)/monit/_shared/_components/UnitDetailModal.tsx
 "use client";
 
 import { useEffect } from "react";

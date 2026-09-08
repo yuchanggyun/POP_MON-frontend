@@ -1,6 +1,6 @@
 // app/(protected)/monit/fe/jegwan/_lib/utils.ts
 
-import type { GridStats } from "../../../cp/_lib/types";
+import type { GridStats } from "../../../_shared/_lib/types";
 import type { JegwanSummary } from "./types";
 import { STANDARD_WORK_HOURS } from "./constants";
 

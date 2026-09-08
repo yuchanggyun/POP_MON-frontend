@@ -2,10 +2,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useCpGridQuery } from "../../../_hooks/useCpGridQuery";
-import { calculateStatsForKeys, formatTime } from "../../../_lib/utils";
-import TopBar from "../../../_components/TopBar";
-import MonitoringGridLayout from "../../../_components/monitoring/MonitoringGridLayout";
+import { useMonitGridQuery } from "../../../../_shared/_hooks/useMonitGridQuery";
+import { calculateStatsForKeys, formatTime } from "../../../../_shared/_lib/utils";
+import TopBar from "../../../../_shared/_components/TopBar";
+import MonitoringGridLayout from "../../../../_shared/_components/monitoring/MonitoringGridLayout";
 import {
   DAILY_LAYOUT_CONFIG,
   DAILY_LAYOUT_PROCESS_KEYS,
@@ -23,7 +23,7 @@ const getTodayString = (): string => {
 export default function DailyGridWaitingClient() {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayString());
 
-  const { rows, loading, status, error, lastUpdated, refetch } = useCpGridQuery({
+  const { rows, loading, status, error, lastUpdated, refetch } = useMonitGridQuery({
     source: "monitoring",
     window: "daily",
     date: selectedDate,

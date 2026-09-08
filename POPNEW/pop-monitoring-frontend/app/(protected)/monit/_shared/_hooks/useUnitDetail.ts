@@ -1,4 +1,4 @@
-// app/(protected)/monit/cp/_hooks/useUnitDetail.ts
+// app/(protected)/monit/_shared/_hooks/useUnitDetail.ts
 "use client";
 
 import { useQuery } from "@tanstack/react-query";

@@ -2,8 +2,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import TopBar from "../../cp/_components/TopBar";
-import type { GridStats } from "../../cp/_lib/types";
+import TopBar from "../../_shared/_components/TopBar";
+import type { GridStats } from "../../_shared/_lib/types";
 import ViewSwitcher from "../_components/ViewSwitcher";
 import PlanProgressRow from "../_components/PlanProgressRow";
 import { useAtMonitQuery } from "../_hooks/useAtMonitQuery";

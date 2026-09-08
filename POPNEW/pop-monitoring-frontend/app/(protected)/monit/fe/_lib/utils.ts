@@ -1,6 +1,6 @@
 // app/(protected)/monit/fe/_lib/utils.ts
 
-import type { GridStats } from "../../cp/_lib/types";
+import type { GridStats } from "../../_shared/_lib/types";
 import type { FeCard } from "./types";
 import { IDLE_NAME, STANDARD_WORK_HOURS } from "./constants";
 

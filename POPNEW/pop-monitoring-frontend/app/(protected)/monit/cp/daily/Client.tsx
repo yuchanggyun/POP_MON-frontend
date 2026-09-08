@@ -2,13 +2,14 @@
 "use client";
 
 import { useMemo } from "react";
-import { useCpGridQuery } from "../_hooks/useCpGridQuery";
-import { calculateStats, formatTime } from "../_lib/utils";
-import TopBar from "../_components/TopBar";
+import { useMonitGridQuery } from "../../_shared/_hooks/useMonitGridQuery";
+import { formatTime } from "../../_shared/_lib/utils";
+import { calculateStats } from "../_lib/utils";
+import TopBar from "../../_shared/_components/TopBar";
 import GridTable from "./_components/GridTable";
 
 export default function DailyClient() {
-  const { rows, loading, status, error, lastUpdated, refetch } = useCpGridQuery({
+  const { rows, loading, status, error, lastUpdated, refetch } = useMonitGridQuery({
     source: "monitoring",
     window: "daily",
     shape: "daily-grid",

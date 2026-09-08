@@ -2,9 +2,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import TopBar from "../cp/_components/TopBar";
-import UnitDetailModal from "../cp/_components/UnitDetailModal";
-import type { UnitDetailCell } from "../cp/_hooks/useUnitDetail";
+import TopBar from "../_shared/_components/TopBar";
+import UnitDetailModal from "../_shared/_components/UnitDetailModal";
+import type { UnitDetailCell } from "../_shared/_hooks/useUnitDetail";
 import type { FeCard } from "./_lib/types";
 import { FACT_UNIT } from "./_lib/constants";
 import { useFeTodayQuery } from "./_hooks/useFeTodayQuery";

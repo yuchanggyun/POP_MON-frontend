@@ -2,12 +2,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import TopBar from "../../cp/_components/TopBar";
-import UnitDetailModal from "../../cp/_components/UnitDetailModal";
+import TopBar from "../../_shared/_components/TopBar";
+import UnitDetailModal from "../../_shared/_components/UnitDetailModal";
 import type {
   UnitDetailCell,
   UnitKey,
-} from "../../cp/_hooks/useUnitDetail";
+} from "../../_shared/_hooks/useUnitDetail";
 import type { AtCard } from "../_lib/types";
 import { FACT_UNIT } from "../_lib/constants";
 import { useAtMonitQuery } from "../_hooks/useAtMonitQuery";

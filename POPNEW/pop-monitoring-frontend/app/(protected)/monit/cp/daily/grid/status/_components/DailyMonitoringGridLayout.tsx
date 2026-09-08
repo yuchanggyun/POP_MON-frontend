@@ -1,9 +1,9 @@
 // app/(protected)/monit/cp/daily/grid/status/_components/DailyMonitoringGridLayout.tsx
 "use client";
 
-import type { ProcData, ProcRow, ProcStatus } from "../../../../_lib/types";
+import type { ProcData, ProcRow, ProcStatus } from "../../../../../_shared/_lib/types";
 import type { LayoutSection } from "../../../../_config/monitoringLayout";
-import ProcessSection from "../../../../_components/monitoring/ProcessSection";
+import ProcessSection from "../../../../../_shared/_components/monitoring/ProcessSection";
 
 export default function DailyMonitoringGridLayout({
                                                     rows,

@@ -1,13 +1,16 @@
-// app/(protected)/monit/cp/_components/monitoring/MonitoringGridLayout.tsx
+// app/(protected)/monit/_shared/_components/monitoring/MonitoringGridLayout.tsx
+//
+// 사업부 공용 그리드. `layout` 은 필수다 — 예전엔 CP LAYOUT_CONFIG 가 기본값이었으나
+// _shared 로 옮기며 제거했다(사업부별 config 를 호출부가 명시한다).
 
 import type { ProcData, ProcRow, ProcStatus } from "../../_lib/types";
-import { LAYOUT_CONFIG, type LayoutSection } from "../../_config/monitoringLayout";
+import type { LayoutSection } from "../../_config/layoutTypes";
 import ProcessSection from "./ProcessSection";
 
 export default function MonitoringGridLayout({
   rows,
   loading,
-  layout = LAYOUT_CONFIG,
+  layout,
   rowMinHeight = 200,
   headerTint,
   headerAccent,
@@ -15,12 +18,13 @@ export default function MonitoringGridLayout({
   cellVariant,
   overflowBehavior,
   leftGridCols = 7,
+  leftGridRows = 5,
   gridSplit = [79, 21],
   onCellClick,
 }: {
   rows: ProcRow[];
   loading: boolean;
-  layout?: LayoutSection[];
+  layout: LayoutSection[];
   rowMinHeight?: number;
   headerTint?: string;
   headerAccent?: string;
@@ -34,6 +38,8 @@ export default function MonitoringGridLayout({
     | "minimal-compact";
   overflowBehavior?: "double-rows-minimal-compact";
   leftGridCols?: number;
+  /** 좌측 그리드 행 수. CP=5(기본), DR 7단 파이프라인=1. */
+  leftGridRows?: number;
   gridSplit?: [number, number];
   onCellClick?: (cell: ProcData, section: LayoutSection) => void;
 }) {
@@ -72,7 +78,7 @@ export default function MonitoringGridLayout({
         <div
           className="grid gap-3"
           style={{
-            gridTemplateRows: `repeat(5, minmax(${rowMinHeight}px, 1fr))`,
+            gridTemplateRows: `repeat(${leftGridRows}, minmax(${rowMinHeight}px, 1fr))`,
             gridTemplateColumns: `repeat(${leftGridCols}, 1fr)`,
           }}
         >

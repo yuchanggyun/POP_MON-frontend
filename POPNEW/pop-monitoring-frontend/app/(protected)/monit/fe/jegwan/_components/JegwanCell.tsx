@@ -1,6 +1,6 @@
 // app/(protected)/monit/fe/jegwan/_components/JegwanCell.tsx
 
-import { accentTextColor } from "../../../cp/_components/GridCell";
+import { accentTextColor } from "../../../_shared/_components/GridCell";
 import type { JegwanCard } from "../_lib/types";
 import { STATUS_FALLBACK, STATUS_STYLES } from "../_lib/constants";
 

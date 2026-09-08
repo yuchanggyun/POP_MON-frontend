@@ -1,4 +1,4 @@
-// app/(protected)/monit/cp/_components/TopBar.tsx
+// app/(protected)/monit/_shared/_components/TopBar.tsx
 "use client";
 
 import type { GridStats, GridStatus } from "../_lib/types";

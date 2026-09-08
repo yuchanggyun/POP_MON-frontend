@@ -1,6 +1,6 @@
 // app/(protected)/monit/at/_lib/utils.ts
 
-import type { GridStats } from "../../cp/_lib/types";
+import type { GridStats } from "../../_shared/_lib/types";
 import type { AtCard } from "./types";
 import { STANDARD_WORK_HOURS } from "./constants";
 

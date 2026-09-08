@@ -1,4 +1,4 @@
-﻿// app/(protected)/monit/cp/_hooks/useCpGridQuery.ts
+﻿// app/(protected)/monit/_shared/_hooks/useMonitGridQuery.ts
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
@@ -11,12 +11,15 @@ import {
   type CpGridShape,
   type CpGridSource,
   type CpGridWindow,
-} from "../_lib/cpGridApi";
+} from "../_lib/monitGridApi";
 import { useCpGridStore } from "@/store/cp-grid.store";
 
+/** 사업부 기본값 = CP(2). DR=6 · FE=3 · AT=4 는 호출부가 넘긴다. */
 const DEFAULT_FACT_UNIT = 2 as const;
 
-type CpGridQueryOptions = {
+type MonitGridQueryOptions = {
+  /** 생산사업장(_TDAFactUnit.FactUnit). 미지정 시 CP(2). */
+  factUnit?: number;
   source?: CpGridSource;
   window?: CpGridWindow;
   date?: string | Date;
@@ -24,7 +27,8 @@ type CpGridQueryOptions = {
   endpoint?: CpGridEndpoint;
 };
 
-export function useCpGridQuery(options: CpGridQueryOptions = {}) {
+export function useMonitGridQuery(options: MonitGridQueryOptions = {}) {
+  const factUnit = options.factUnit ?? DEFAULT_FACT_UNIT;
   const source = options.source ?? "legacy";
   const gridWindow =
     source === "monitoring" ? options.window ?? "realtime" : undefined;
@@ -41,8 +45,8 @@ export function useCpGridQuery(options: CpGridQueryOptions = {}) {
 
   const query = useQuery({
     queryKey: [
-      "cpGrid",
-      DEFAULT_FACT_UNIT,
+      "monitGrid",
+      factUnit,
       source,
       gridWindow,
       gridDate,
@@ -50,7 +54,7 @@ export function useCpGridQuery(options: CpGridQueryOptions = {}) {
       gridEndpoint,
     ],
     queryFn: () =>
-      fetchCpGrid(DEFAULT_FACT_UNIT, {
+      fetchCpGrid(factUnit, {
         source,
         window: gridWindow,
         date: gridDate,

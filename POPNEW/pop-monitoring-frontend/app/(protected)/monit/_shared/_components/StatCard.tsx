@@ -1,4 +1,4 @@
-// app/(protected)/monit/cp/_components/StatCard.tsx
+// app/(protected)/monit/_shared/_components/StatCard.tsx
 
 export type StatCardIcon = "process" | "workers" | "standard" | "hours";
 

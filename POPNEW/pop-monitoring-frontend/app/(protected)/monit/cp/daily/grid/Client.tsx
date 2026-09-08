@@ -2,12 +2,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ProcData } from "../../_lib/types";
-import { useCpGridQuery } from "../../_hooks/useCpGridQuery";
-import { calculateStatsForKeys, formatTime } from "../../_lib/utils";
-import TopBar from "../../_components/TopBar";
-import MonitoringGridLayout from "../../_components/monitoring/MonitoringGridLayout";
-import UnitDetailModal from "../../_components/UnitDetailModal";
+import type { ProcData } from "../../../_shared/_lib/types";
+import { useMonitGridQuery } from "../../../_shared/_hooks/useMonitGridQuery";
+import { calculateStatsForKeys, formatTime } from "../../../_shared/_lib/utils";
+import TopBar from "../../../_shared/_components/TopBar";
+import MonitoringGridLayout from "../../../_shared/_components/monitoring/MonitoringGridLayout";
+import UnitDetailModal from "../../../_shared/_components/UnitDetailModal";
 import {
   DAILY_GRID_SPLIT,
   DAILY_LAYOUT_CONFIG,
@@ -30,7 +30,7 @@ export default function DailyGridClient() {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayString());
   const [selected, setSelected] = useState<SelectedCell | null>(null);
 
-  const { rows, loading, status, error, lastUpdated, refetch } = useCpGridQuery({
+  const { rows, loading, status, error, lastUpdated, refetch } = useMonitGridQuery({
     source: "monitoring",
     window: "daily",
     date: selectedDate,

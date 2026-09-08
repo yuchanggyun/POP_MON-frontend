@@ -1,6 +1,6 @@
 // app/(protected)/monit/fe/jegwan/_components/ZoneSection.tsx
 
-import { accentTextColor } from "../../../cp/_components/GridCell";
+import { accentTextColor } from "../../../_shared/_components/GridCell";
 import type { JegwanCard, JegwanZoneDef } from "../_lib/types";
 import { EXTRA_ZONE_ACCENT, EXTRA_ZONE_TINT } from "../_lib/constants";
 import JegwanCell from "./JegwanCell";

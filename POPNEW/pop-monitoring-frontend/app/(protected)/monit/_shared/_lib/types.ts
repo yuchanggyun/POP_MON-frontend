@@ -1,4 +1,4 @@
-﻿// app/(protected)/monit/cp/_lib/types.ts
+﻿// app/(protected)/monit/_shared/_lib/types.ts
 
 export type ProcStatus = "in_progress" | "waiting" | "wip" | "error" | "completed";
 

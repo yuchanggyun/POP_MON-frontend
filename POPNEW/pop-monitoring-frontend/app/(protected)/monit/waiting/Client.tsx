@@ -2,8 +2,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import TopBar from "../cp/_components/TopBar";
-import type { GridStats } from "../cp/_lib/types";
+import TopBar from "../_shared/_components/TopBar";
+import type { GridStats } from "../_shared/_lib/types";
 import { fetchWaiting } from "./_lib/waitingApi";
 import { BU_OPTIONS, type DivisionFilter, type WaitingData } from "./_lib/types";
 import { buildView, computeColumnSpans } from "./_lib/view";

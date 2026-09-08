@@ -1,23 +1,9 @@
 ﻿// app/(protected)/monit/cp/_config/monitoringLayout.ts
 
-export type LayoutSection = {
-  key: string;
-  title: string;
-  rows: number; // 이 섹션이 차지하는 행의 개수
-  cols: number; // 이 섹션이 차지하는 열의 개수
-  gridRow: string; // CSS Grid의 grid-row 값 (예: "1 / 3")
-  gridColumn: string; // CSS Grid의 grid-column 값 (예: "1 / 7")
-  procKeys: string[]; // driveUnitAssembly, mainAssembly 등의 키
-  accent: string;
-  tint: string;
-  variant?: "normal" | "compact" | "minimal"; // GridCell 레이아웃 variant
-  zone?: "left" | "right";
-  // 셀에 공정명을 함께 표시한다. 여러 공정을 한 섹션에 묶는 '기타공정'처럼
-  // 모델/시리얼만으로는 어느 공정인지 알 수 없는 섹션에 켠다.
-  showProcessName?: boolean;
-  // 섹션 칸수(rows × cols)를 넘겨도 잘라내지 않고 행을 늘려 전부 표시한다.
-  showAll?: boolean;
-};
+import type { LayoutSection } from "../../_shared/_config/layoutTypes";
+
+// statusLayout.ts / DailyMonitoringGridLayout.tsx 가 이 경로에서 타입을 가져오므로 재export 한다.
+export type { LayoutSection };
 
 export const LAYOUT_CONFIG: LayoutSection[] = [
   {

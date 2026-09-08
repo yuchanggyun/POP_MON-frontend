@@ -1,7 +1,7 @@
-// app/(protected)/monit/cp/_components/monitoring/ProcessSection.tsx
+// app/(protected)/monit/_shared/_components/monitoring/ProcessSection.tsx
 
 import type { ProcData, ProcRow, ProcStatus } from "../../_lib/types";
-import type { LayoutSection } from "../../_config/monitoringLayout";
+import type { LayoutSection } from "../../_config/layoutTypes";
 import GridCell, { accentTextColor } from "../GridCell";
 import { isProcData } from "../../_lib/utils";
 

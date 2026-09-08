@@ -1,9 +1,9 @@
 ﻿// app/(protected)/monit/cp/daily/_components/GridTable.tsx
 
-import type { ProcRow } from "../../_lib/types";
+import type { ProcRow } from "../../../_shared/_lib/types";
 import { PROCESS_DEFS } from "../../_lib/constants";
-import { isProcData, isLineId } from "../../_lib/utils";
-import GridCell from "../../_components/GridCell";
+import { isProcData, isLineId } from "../../../_shared/_lib/utils";
+import GridCell from "../../../_shared/_components/GridCell";
 
 export default function GridTable({
   rows,

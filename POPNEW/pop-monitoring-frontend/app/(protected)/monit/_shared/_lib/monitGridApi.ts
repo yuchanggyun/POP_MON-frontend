@@ -1,4 +1,4 @@
-// app/(protected)/monit/cp/_lib/cpGridApi.ts
+// app/(protected)/monit/_shared/_lib/monitGridApi.ts
 
 import type { ProcData, ProcRow } from "./types";
 

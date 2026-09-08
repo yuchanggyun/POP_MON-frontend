@@ -1,4 +1,4 @@
-// app/(protected)/monit/cp/_components/GridCell.tsx
+// app/(protected)/monit/_shared/_components/GridCell.tsx
 
 import type { ProcData, ProcStatus, ProcessDef } from "../_lib/types";
 

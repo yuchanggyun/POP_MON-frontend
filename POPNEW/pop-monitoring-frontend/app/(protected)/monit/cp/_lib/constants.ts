@@ -1,6 +1,6 @@
 ﻿// app/(protected)/monit/cp/_lib/constants.ts
 
-import type { ProcessDef } from "./types";
+import type { ProcessDef } from "../../_shared/_lib/types";
 
 export const PROCESS_DEFS: ProcessDef[] = [
   { key: "PROC_1", title: "드라이브유닛조립", accent: "#3A7CA5", tint: "#E2F0F7" },
@@ -13,4 +13,3 @@ export const PROCESS_DEFS: ProcessDef[] = [
 ];
 
 export const REFRESH_MS = 10_000;
-export const STANDARD_WORK_HOURS = 8.5;

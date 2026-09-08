@@ -3,7 +3,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import type { GridStatus } from "../../cp/_lib/types";
+import type { GridStatus } from "../../_shared/_lib/types";
 import type { FeTodayRow } from "../_lib/types";
 import { fetchFeTodayGrid } from "../_lib/feTodayApi";
 import { FACT_UNIT, REFRESH_MS } from "../_lib/constants";
