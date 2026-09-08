@@ -296,9 +296,10 @@ export default function VirtPlanLinkClient() {
       className="flex h-screen flex-col gap-1.5 overflow-hidden bg-[#e6e9ee] p-1.5"
       style={{ fontFamily: "'돋움', Dotum, '굴림', Gulim, 'Malgun Gothic', sans-serif" }}
     >
-      <div className="flex shrink-0 items-center gap-3 border border-[#b6bcc4] bg-[#2e4a6b] px-3 py-1.5">
-        <h1 className="text-[15px] font-bold text-white">가상지시 계획연결(관리자)</h1>
-        <span className="ml-auto text-[11px] text-[#c8d6e8]">{busy ? "처리 중…" : ""}</span>
+      <div className="flex shrink-0 items-center gap-3 rounded border border-[#78838f] border-t-2 border-t-[#008D62] bg-white px-3 py-1.5">
+        <h1 className="text-[15px] font-bold leading-[1.2] text-[#18202b]">가상지시 계획연결(관리자)</h1>
+        {/* 헤더가 밝아졌으므로 on-dark 보조색(#c8d6e8, 흰 배경 대비 1.6)을 SUB 로 바꾼다 */}
+        <span className="ml-auto text-[11px] font-semibold text-[#5c6675]">{busy ? "처리 중…" : ""}</span>
       </div>
 
       {/* 툴바 */}
@@ -335,7 +336,7 @@ export default function VirtPlanLinkClient() {
 
         <GroupBox title="생성 파라미터" className="w-[340px] shrink-0">
           {!selectedOrder ? (
-            <p className="p-3 text-[12px] text-[#8a93a0]">좌측에서 가상지시를 선택하세요</p>
+            <p className="p-3 text-[12px] text-[#5c6675]">좌측에서 가상지시를 선택하세요</p>
           ) : previewError ? (
             <p className="p-3 text-[12px] text-[#c22]">미리보기 로딩 실패</p>
           ) : (
@@ -353,7 +354,7 @@ export default function VirtPlanLinkClient() {
                 {itemDropdownOpen && (itemOptions.length > 0 || itemSearchLoading) ? (
                   <ul className="absolute top-[54px] z-20 max-h-[220px] w-full overflow-auto border border-[#9aa3ae] bg-white shadow-lg">
                     {itemSearchLoading ? (
-                      <li className="px-2 py-1.5 text-[12px] text-[#8a93a0]">검색 중…</li>
+                      <li className="px-2 py-1.5 text-[12px] text-[#5c6675]">검색 중…</li>
                     ) : (
                       itemOptions.map((o) => (
                         <li
@@ -419,9 +420,9 @@ export default function VirtPlanLinkClient() {
 
         <GroupBox title="실행 미리보기" className="min-h-0 min-w-0 flex-1">
           {!selectedOrder ? (
-            <p className="p-3 text-[12px] text-[#8a93a0]">좌측에서 가상지시를 선택하세요</p>
+            <p className="p-3 text-[12px] text-[#5c6675]">좌측에서 가상지시를 선택하세요</p>
           ) : previewLoading ? (
-            <p className="p-3 text-[12px] text-[#8a93a0]">미리보기 조회 중…</p>
+            <p className="p-3 text-[12px] text-[#5c6675]">미리보기 조회 중…</p>
           ) : previewError || !preview ? (
             <p className="p-3 text-[12px] text-[#c22]">미리보기 로딩 실패</p>
           ) : (

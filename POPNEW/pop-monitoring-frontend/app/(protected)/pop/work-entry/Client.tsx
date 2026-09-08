@@ -431,14 +431,17 @@ export default function PopWorkEntryClient() {
       }}
     >
       {/* 상단 타이틀 바 */}
-      <div className="flex shrink-0 items-center gap-3 border border-[#b6bcc4] bg-[#2e4a6b] px-3 py-1.5">
-        <h1 className="text-[15px] font-bold text-white">
+      <div className="flex shrink-0 items-center gap-3 rounded border border-[#78838f] border-t-2 border-t-[#008D62] bg-white px-3 py-1.5">
+        <h1 className="text-[15px] font-bold leading-[1.2] text-[#18202b]">
           {line ? line.title : t("POP 공정실적등록(N)_evdm")}
         </h1>
-        <span className="rounded-sm bg-[#5cb85c] px-2 py-0.5 text-[11px] font-bold text-white">
+        {/* 배지 채움색 #5cb85c 는 흰 글자 대비 2.48 로 미달이었다(KSDS §2.3.5 흡수표).
+            --ks-success(#1a7a4a)로 올리면 5.35 로 통과한다. */}
+        <span className="rounded-sm bg-[#1a7a4a] px-2 py-0.5 text-[11px] font-bold text-white">
           실적등록 활성
         </span>
-        <span className="ml-auto text-[11px] text-[#c8d6e8]">
+        {/* 헤더가 밝아졌으므로 on-dark 보조색(#c8d6e8, 흰 배경 대비 1.6)을 SUB 로 바꾼다 */}
+        <span className="ml-auto text-[11px] font-semibold text-[#5c6675]">
           {busy ? "저장 중… · " : ""}
           {isHidden ? "자동갱신 일시정지" : t("생산계획 5초 자동갱신")}
           {plansQ.isFetching ? " · 갱신중…" : ""}

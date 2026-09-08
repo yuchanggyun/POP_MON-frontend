@@ -203,7 +203,7 @@ export function SearchSelect({
               );
             })}
             {filtered.length === 0 ? (
-              <p className="px-1.5 py-2 text-[12px] text-[#8a93a0]">
+              <p className="px-1.5 py-2 text-[12px] text-[#5c6675]">
                 검색 결과 없음
               </p>
             ) : null}

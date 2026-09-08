@@ -153,7 +153,7 @@ export default function PivotGrid({
             <tr>
               <td
                 colSpan={2 + (showProdPlanNo ? 1 : 0) + columns.length}
-                className="px-2 py-6 text-center text-[12px] text-[#8a93a0]"
+                className="px-2 py-6 text-center text-[12px] text-[#5c6675]"
               >
                 {queried
                   ? "조회 결과가 없습니다."

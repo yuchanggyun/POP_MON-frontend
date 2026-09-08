@@ -139,7 +139,7 @@ export function EntryGrid({
         })}
         {!isLoading && rows.length === 0 ? (
           <tr>
-            <td colSpan={8} className="p-3 text-center text-[12px] text-[#8a93a0]">
+            <td colSpan={8} className="p-3 text-center text-[12px] text-[#5c6675]">
               생산계획 행을 선택하면 실적입력이 조회됩니다
             </td>
           </tr>

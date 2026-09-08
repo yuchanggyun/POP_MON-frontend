@@ -117,7 +117,7 @@ export function ProcFlowCrossTab({
           <tr>
             <td
               colSpan={4 + data.columns.length}
-              className="p-4 text-center text-[12px] text-[#8a93a0]"
+              className="p-4 text-center text-[12px] text-[#5c6675]"
             >
               데이터 없음
             </td>

@@ -33,10 +33,10 @@ export const WARN = "#b3261e";
 /** 데이터 로딩 실패 안내 문구 색(목업에는 없는 상태 — 기존 그리드 관례의 에러 빨강을 그대로 이식) */
 export const LOAD_ERROR = "#c0264b";
 /** 빈 목록 안내 문구 색 */
-// ⚠ 대비 3.11 로 WCAG 1.4.3 미달이다(KSDS §5.3 등재 · §8.3 #17). 교정값은 SUB(#5c6675)이지만
-//   여기서 바꾸면 운영 중인 라인 5종이 함께 바뀌므로 KSDS §8.4 의 P2 로 미뤄져 있다.
-//   ★ 신규 화면(런처·가상지시)은 이 상수를 쓰지 말고 SUB 를 쓴다.
-export const EMPTY_TEXT = "#8a93a0";
+// [2026-09-08] 구값 #8a93a0 은 흰 배경 대비 3.11 로 WCAG 1.4.3(4.5:1) 미달이었다.
+// KSDS §8.3 #17 이 지정한 교정값 SUB(#5c6675, 5.81)로 올린다 — 사용자 승인.
+// 소비처: 라인 5종(lineGrids) + 외주 페이지 3파일(outsrc). 글자가 조금 진해질 뿐 배치는 그대로다.
+export const EMPTY_TEXT = SUB;
 
 /* ---------- 피드백 색 (KSDS §2.3.5 흡수표 — ks-tokens.css:48-51 값 그대로) ----------
  * ⚠ 이름 주의: 위의 WARN(#b3261e)은 KSDS 의 `--ks-danger` 다. KSDS `--ks-warn`(#8a5a00, 앰버)와
@@ -191,7 +191,7 @@ export const TOOLBAR =
 export const TOOLBAR_LABEL = "text-[13px] font-bold leading-[1.2] text-[#18202b]";
 /** 로딩 실패 등 오류 문구 */
 export const TEXT_ERROR = "text-[12px] leading-[1.4] text-[#b3261e]";
-/** 빈 목록 문구 — EMPTY_TEXT(3.11 미달) 대신 SUB 를 쓴다 */
+/** 빈 목록 문구 (클래스형). EMPTY_TEXT 와 같은 값이다 */
 export const TEXT_EMPTY = "text-[12px] leading-[1.4] text-[#5c6675]";
 
 /** 탭 — 선택 탭이 아래 패널과 이어지도록 border-b 를 없앤다 */

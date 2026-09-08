@@ -185,7 +185,7 @@ export function SummaryGrid({
             <tr>
               <td
                 colSpan={5 + columns.length}
-                className="px-2 py-6 text-center text-[12px] text-[#8a93a0]"
+                className="px-2 py-6 text-center text-[12px] text-[#5c6675]"
               >
                 {queried ? "조회 결과가 없습니다." : "조회 조건을 선택하고 [조회]를 누르세요."}
               </td>

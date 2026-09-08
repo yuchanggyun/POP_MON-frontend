@@ -73,7 +73,7 @@ export function PlanGrid({
         })}
         {!isLoading && rows.length === 0 ? (
           <tr>
-            <td colSpan={5} className="p-3 text-center text-[12px] text-[#8a93a0]">
+            <td colSpan={5} className="p-3 text-center text-[12px] text-[#5c6675]">
               데이터 없음
             </td>
           </tr>
