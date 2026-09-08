@@ -5,7 +5,7 @@
  * 상태 정의는 집계 뷰 `EVDM_VPDCPJegwanVirtProc` 및 외주 현황(`OutsrcStatusClient`)과 같다:
  *   완료 = `EndYN='1'` 또는 작업완료/자동종료 · 작업중 = 001 · 중단 = 002/005 · 실적 없음 = 대기.
  */
-import { BOOM_FLOW, prevZoneOf } from './boom.zones';
+import { BOOM_FLOW, BOOM_ZONE_SET, prevZoneOf } from './boom.zones';
 
 export const WORK_STATUS = {
   RUNNING: 2000278001,
@@ -68,12 +68,21 @@ export function ymdDiffDays(from: string, to: string): number {
   return Math.round((ymdToUtc(to) - ymdToUtc(from)) / 86_400_000);
 }
 
-/** 시작 일시(`YYYYMMDD`,`HHMM`)부터 `asOf` 까지 경과 분. 날짜가 없으면 null, 시각이 없으면 00:00 */
+/** 시작 일시(`YYYYMMDD`,`HHMM`)부터 `asOf` 까지 경과 분. 날짜가 없으면 null, 시각이 없으면 00:00. 비정형은 null(추정하지 않는다) */
 export function elapsedMinutes(asOf: Date, ymd: string | null, hm: string | null): number | null {
-  if (!ymd || !/^\d{8}$/.test(ymd)) return null;
-  const hhmm = hm && /^\d{4}$/.test(hm) ? hm : '0000';
+  const ymdTrim = ymd?.trim() ?? '';
+  const hmTrim = hm?.trim() ?? '';
+  if (!ymdTrim || !/^\d{8}$/.test(ymdTrim)) return null;
+
+  let hhmm = '0000';
+  if (hmTrim) {
+    const match = /^\d{4}(\d{2})?$/.test(hmTrim);
+    if (!match) return null; // 비정형은 추정하지 않는다
+    hhmm = hmTrim.slice(0, 4); // 6자리면 첫 4자 (HHMM)
+  }
+
   const start = Date.UTC(
-    Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)),
+    Number(ymdTrim.slice(0, 4)), Number(ymdTrim.slice(4, 6)) - 1, Number(ymdTrim.slice(6, 8)),
     Number(hhmm.slice(0, 2)) - 9, Number(hhmm.slice(2, 4)), // KST → UTC
   );
   return Math.max(0, Math.round((asOf.getTime() - start) / 60_000));
@@ -99,7 +108,7 @@ export function rawState(r: BoomRawRow): RawState {
 /** 화면에 올릴 행인가 — 호기 지시는 단(1~6)만, 세트 지시는 전부(단 축 없음). 붐조립·검사·비숫자 제외 */
 export function isStepRow(r: BoomRawRow): boolean {
   if (EXCLUDE_PROCTYPE.has(r.ProcTypeSeq)) return false;
-  if (!BOOM_FLOW.includes(r.ProcLocSeq)) return false;
+  if (!BOOM_ZONE_SET.has(r.ProcLocSeq)) return false;
   if (r.TemplateSeq === TEMPLATE_CUT_SET) return true;
   return r.ProcTypeProcNo !== null && r.ProcTypeProcNo >= 1 && r.ProcTypeProcNo <= MAX_STEP;
 }

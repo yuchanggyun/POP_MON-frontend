@@ -33,6 +33,10 @@ describe('파서', () => {
     expect(elapsedMinutes(asOf, '20260907', '2300')).toBe(690);
     expect(elapsedMinutes(asOf, null, '0900')).toBeNull();
     expect(elapsedMinutes(asOf, '20260908', null)).toBe(630); // 시각 없으면 그날 00:00 기준
+    expect(elapsedMinutes(asOf, ' 20260908 ', ' 0900 ')).toBe(90); // 공백 trim 필요
+    expect(elapsedMinutes(asOf, '20260908', '900')).toBeNull(); // 비정형 3자리 — 추정 금지
+    expect(elapsedMinutes(asOf, '20260908', '090000')).toBe(90); // 6자리면 첫 4자 (HHMM)
+    expect(elapsedMinutes(asOf, '20260908', '')).toBe(630); // 빈 문자열 = 00:00
   });
 });
 
@@ -58,5 +62,6 @@ describe('단 행 판정', () => {
     expect(isStepRow(row({ ProcTypeProcNo: null, ProcTypeProcNoRaw: 'A' }))).toBe(false);
     expect(isStepRow(row({ ProcTypeProcNo: 1, ProcTypeSeq: 280 }))).toBe(false);
     expect(isStepRow(row({ TemplateSeq: 76, ProcLocSeq: 104, ProcTypeProcNo: 1 }))).toBe(true);
+    expect(isStepRow(row({ ProcLocSeq: 999, ProcTypeProcNo: 1 }))).toBe(false); // 흐름 밖 구역
   });
 });
