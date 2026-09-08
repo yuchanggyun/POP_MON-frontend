@@ -10,11 +10,14 @@ import {
   MonitoringUnitDetailQueryWithDefaults,
   MonitoringUnitListQueryDto,
   MonitoringUnitListQueryWithDefaults,
+  MonitoringUnitResolveQueryDto,
+  MonitoringUnitResolveQueryWithDefaults,
 } from './dto/request';
 import {
   MonitoringOverviewResponseDto,
   MonitoringUnitDetailResponseDto,
   MonitoringUnitListResponseDto,
+  MonitoringUnitResolveResponseDto,
 } from './dto/response';
 import {
   transformProcColumns,
@@ -130,6 +133,18 @@ export class MonitoringService {
     }
 
     return tracks[0];
+  }
+
+  /**
+   * Units - 표시 텍스트(모델명+호기) → 상세조회 키 역해석
+   * `units` 목록으로 해석되지 않는 카드(이미 입고·출고된 계획)를 위한 경로.
+   */
+  async findUnitKey(
+    query: MonitoringUnitResolveQueryDto,
+  ): Promise<MonitoringUnitResolveResponseDto | null> {
+    const normalizedQuery: MonitoringUnitResolveQueryWithDefaults =
+      this.applyDefaults(query);
+    return this.repository.findUnitKey(normalizedQuery);
   }
 
   private buildResponse(

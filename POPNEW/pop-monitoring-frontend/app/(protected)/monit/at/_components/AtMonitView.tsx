@@ -1,8 +1,15 @@
 // app/(protected)/monit/at/_components/AtMonitView.tsx
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import TopBar from "../../cp/_components/TopBar";
+import UnitDetailModal from "../../cp/_components/UnitDetailModal";
+import type {
+  UnitDetailCell,
+  UnitKey,
+} from "../../cp/_hooks/useUnitDetail";
+import type { AtCard } from "../_lib/types";
+import { FACT_UNIT } from "../_lib/constants";
 import { useAtMonitQuery } from "../_hooks/useAtMonitQuery";
 import { mergeAtData } from "../_lib/merge";
 import { calculateAtStats, formatTime } from "../_lib/utils";
@@ -33,7 +40,42 @@ const MODE_EMPTY: Record<AtMonitViewMode, string> = {
   live: "현재 작업중인 공정이 없습니다",
 };
 
+/**
+ * AT 카드 → 모달 입력.
+ * AT 라인은 호기가 없어(카드 첫 줄 = `모델 / 품번 / 품명`) 시리얼 자리에 품번을 쓴다.
+ * 작업인원/시간은 표시용 문자열("2" 또는 "-")이라 숫자 변환 실패 시 0으로 둔다.
+ */
+const toDetailCell = (card: AtCard): UnitDetailCell => ({
+  model: card.model,
+  serialNo: card.unitKey?.serialNo ?? "",
+  processName: card.rawProcName || card.procName,
+  startTime: card.startTime,
+  workerCount: Number(card.workers) || 0,
+  inputHours: Number(card.hours) || 0,
+  workers: card.workerNames,
+});
+
+type SelectedCard = {
+  cell: UnitDetailCell;
+  unitKey: UnitKey;
+  subtitle: string;
+  accent: string;
+};
+
 export default function AtMonitView({ mode }: { mode: AtMonitViewMode }) {
+  const [selected, setSelected] = useState<SelectedCard | null>(null);
+
+  // proc-status 에 매칭되지 않은 카드는 조회 키가 없어 클릭 대상에서 뺀다
+  const openCard = (card: AtCard, accent: string) => {
+    if (!card.unitKey) return;
+    setSelected({
+      cell: toDetailCell(card),
+      unitKey: card.unitKey,
+      subtitle: [card.itemNo, card.itemName].filter(Boolean).join(" · "),
+      accent,
+    });
+  };
+
   const {
     dailyRows,
     liveRows,
@@ -101,6 +143,9 @@ export default function AtMonitView({ mode }: { mode: AtMonitViewMode }) {
                   tint={ctx.tint}
                   accentDark={ctx.accentDark}
                   highlightStart={highlightStart}
+                  onClick={
+                    card.unitKey ? () => openCard(card, def.accent) : undefined
+                  }
                 />
               )}
             />
@@ -121,6 +166,11 @@ export default function AtMonitView({ mode }: { mode: AtMonitViewMode }) {
                 tint={ctx.tint}
                 accentDark={ctx.accentDark}
                 highlightStart={highlightStart}
+                onClick={
+                  card.unitKey
+                    ? () => openCard(card, UNMATCHED_ACCENT)
+                    : undefined
+                }
               />
             )}
           />
@@ -132,6 +182,17 @@ export default function AtMonitView({ mode }: { mode: AtMonitViewMode }) {
           </div>
         )}
       </main>
+
+      {selected && (
+        <UnitDetailModal
+          cell={selected.cell}
+          accent={selected.accent}
+          factUnit={FACT_UNIT}
+          unitKey={selected.unitKey}
+          subtitle={selected.subtitle}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }

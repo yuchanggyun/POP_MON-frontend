@@ -38,9 +38,11 @@ function StatBlock({
 export default function JegwanCell({
   card,
   accent,
+  onClick,
 }: {
   card: JegwanCard;
   accent: string;
+  onClick?: () => void;
 }) {
   const st = STATUS_STYLES[card.workStatus] ?? STATUS_FALLBACK;
   const workerText = card.workers
@@ -48,9 +50,33 @@ export default function JegwanCell({
     .filter(Boolean)
     .join(", ");
 
+  const interactive = !!onClick;
+
   return (
     <div
-      className={`flex min-w-0 flex-col gap-1.5 rounded-xl border px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ${st.cellClassName}`}
+      className={`flex min-w-0 flex-col gap-1.5 rounded-xl border px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ${st.cellClassName} ${
+        interactive
+          ? "cursor-pointer transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_18px_rgba(15,23,42,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 focus-visible:ring-offset-1"
+          : ""
+      }`}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={
+        interactive
+          ? `${card.modelName} ${card.serialNo} 상세 보기`
+          : undefined
+      }
+      onClick={onClick}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
     >
       <div className="flex min-w-0 items-center gap-2 leading-[1.15]">
         <span className="overflow-hidden text-[19px] font-black tracking-[-0.02em] whitespace-nowrap text-ellipsis text-slate-900">

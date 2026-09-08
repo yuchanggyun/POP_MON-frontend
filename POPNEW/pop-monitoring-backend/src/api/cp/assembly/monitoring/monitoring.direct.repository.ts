@@ -7,11 +7,13 @@ import {
   MonitoringRealtimeQueryDto,
   MonitoringUnitDetailQueryWithDefaults,
   MonitoringUnitListQueryWithDefaults,
+  MonitoringUnitResolveQueryWithDefaults,
 } from './dto/request';
 import { MonitoringProcColumnRowDbDto } from './dto/internal/proc-column-row.db.dto';
 import { MonitoringUnitProcessStatusDbDto } from './dto/internal/unit-process-status.db.dto';
 import { MonitoringUnitDetailDbDto } from './dto/internal/unit-detail.db.dto';
 import { MonitoringUnitListResponseDto } from './dto/response/unit-list.response.dto';
+import { MonitoringUnitResolveResponseDto } from './dto/response/unit-resolve.response.dto';
 
 @Injectable()
 export class MonitoringDirectRepository extends MonitoringRepository {
@@ -54,6 +56,13 @@ export class MonitoringDirectRepository extends MonitoringRepository {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     _req: MonitoringUnitDetailQueryWithDefaults,
   ): Promise<MonitoringUnitDetailDbDto[]> {
+    throw new NotImplementedException('Direct query not implemented');
+  }
+
+  findUnitKey(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    _req: MonitoringUnitResolveQueryWithDefaults,
+  ): Promise<MonitoringUnitResolveResponseDto | null> {
     throw new NotImplementedException('Direct query not implemented');
   }
 }

@@ -103,4 +103,28 @@ describe('buildUnitDetailTracks', () => {
       durationText: '30분',
     });
   });
+
+  // 실측(ERP-DB-MAIN, 2026-09-08): 소요시간이 비어 있는 스텝의 Work 문자열은
+  // '미완 / 시간 분 (...)' 형태라 durationText 가 숫자 없는 '시간 분' 으로 남아
+  // 화면에 '· 시간 분' 이라는 빈 꼬리표가 붙었다. 숫자가 없으면 표기하지 않는다.
+  it('drops a duration label that carries no number', () => {
+    const [track] = buildUnitDetailTracks([
+      {
+        ProdPlanSeq: 1,
+        ProdPlanNo: 'P1',
+        ModelSeq: 10,
+        ModelName: 'M',
+        SerialNo: 'S',
+        RowBlock: 1,
+        Proc1: 'CP_BP_붐탑재',
+        Work1: '미완 / 시간 분 (20260907)',
+        Proc2: 'CP_BP_메인조립',
+        Work2: '완료 / 12시간 50분 (20260907)',
+      } as never,
+    ]);
+
+    expect(track.steps[0].durationText).toBeNull();
+    expect(track.steps[0].durationMinutes).toBeNull();
+    expect(track.steps[1].durationText).toBe('12시간 50분');
+  });
 });

@@ -9,10 +9,12 @@ export default function ZoneSection({
   zone,
   cards,
   skeleton,
+  onCardClick,
 }: {
   zone: JegwanZoneDef;
   cards: JegwanCard[];
   skeleton?: boolean;
+  onCardClick?: (card: JegwanCard, accent: string) => void;
 }) {
   const hasCards = cards.length > 0;
   const accent = zone.accent ?? EXTRA_ZONE_ACCENT;
@@ -61,7 +63,14 @@ export default function ZoneSection({
 
       <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-y-auto">
         {cards.map((card) => (
-          <JegwanCell key={card.workSeq} card={card} accent={accent} />
+          <JegwanCell
+            key={card.workSeq}
+            card={card}
+            accent={accent}
+            onClick={
+              onCardClick ? () => onCardClick(card, accent) : undefined
+            }
+          />
         ))}
         {skeleton && !hasCards && (
           <div className="h-[118px] animate-pulse rounded-xl bg-[#EEF2F6]" />

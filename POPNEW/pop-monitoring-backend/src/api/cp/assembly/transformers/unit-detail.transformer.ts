@@ -32,7 +32,11 @@ const extractDurationText = (work: string): string | null => {
   const afterSlash = work.split('/')[1] ?? work;
   const beforeParen = afterSlash.split('(')[0] ?? '';
   const trimmed = beforeParen.replace(/\s+/g, ' ').trim();
-  return trimmed ? trimmed : null;
+  if (!trimmed) return null;
+  // 소요시간이 비어 있으면 원문이 '시간 분' 처럼 단위만 남는다.
+  // 그대로 내려보내면 화면에 '· 시간 분' 이라는 빈 꼬리표가 찍힌다.
+  if (!/\d/.test(trimmed)) return null;
+  return trimmed;
 };
 
 const parseDurationMinutes = (durationText: string | null): number | null => {

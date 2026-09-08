@@ -7,6 +7,7 @@ import {
   MonitoringOverviewResponseDto,
   MonitoringUnitDetailResponseDto,
   MonitoringUnitListResponseDto,
+  MonitoringUnitResolveResponseDto,
 } from './dto/response';
 import {
   MonitoringDailyQueryDto,
@@ -14,6 +15,7 @@ import {
   MonitoringRealtimeQueryDto,
   MonitoringUnitDetailQueryDto,
   MonitoringUnitListQueryDto,
+  MonitoringUnitResolveQueryDto,
 } from './dto/request';
 
 @ApiTags('CP Assembly Monitoring')
@@ -138,6 +140,27 @@ export class MonitoringController {
     @Query() query: MonitoringUnitListQueryDto,
   ): Promise<MonitoringUnitListResponseDto[]> {
     return this.monitoringService.findUnitList(query);
+  }
+
+  /**
+   * GET /api/cp/assembly/monitoring/units/resolve
+   * 표시 텍스트(모델명 + 호기) → 상세조회 키 역해석
+   *
+   * Query params:
+   * - modelName: 모델명 (필수)
+   * - serialNo: 호기 (필수, 호기 없는 라인은 빈 문자열)
+   * - factUnit: 공장단위 (선택, 기본값: 2)
+   */
+  @Get('units/resolve')
+  @ApiOperation({ summary: '모델명+호기로 상세조회 키 역해석' })
+  @ApiOkStandard(MonitoringUnitResolveResponseDto, {
+    description: 'Unit key (null when not found)',
+    nullable: true,
+  })
+  async findUnitKey(
+    @Query() query: MonitoringUnitResolveQueryDto,
+  ): Promise<MonitoringUnitResolveResponseDto | null> {
+    return this.monitoringService.findUnitKey(query);
   }
 
   /**

@@ -48,20 +48,44 @@ export default function AtWorkCard({
   tint,
   accentDark,
   highlightStart,
+  onClick,
 }: {
   card: AtCard;
   tint: string;
   accentDark: string;
   /** 실시간 뷰: 시작시간 강조 뱃지 렌더링 */
   highlightStart?: boolean;
+  onClick?: () => void;
 }) {
   const quantity = card.quantity;
   const startTime = card.startTime ? formatStartTime(card.startTime) : "";
 
+  const interactive = !!onClick;
+
   return (
     <div
-      className="flex min-w-0 flex-col gap-1.5 rounded-xl px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_18px_rgba(15,23,42,0.10)]"
+      className={`flex min-w-0 flex-col gap-1.5 rounded-xl px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_18px_rgba(15,23,42,0.10)] ${
+        interactive
+          ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 focus-visible:ring-offset-1"
+          : ""
+      }`}
       style={{ background: tint, border: "1px solid rgba(15,23,42,0.12)" }}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={
+        interactive ? `${card.model} ${card.itemNo} 상세 보기` : undefined
+      }
+      onClick={onClick}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
     >
       {/* 모델 (대형) + 품번 */}
       <div className="flex min-w-0 items-baseline gap-2 leading-[1.15]">

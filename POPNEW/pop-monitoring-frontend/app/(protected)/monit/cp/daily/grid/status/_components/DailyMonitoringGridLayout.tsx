@@ -1,7 +1,7 @@
 // app/(protected)/monit/cp/daily/grid/status/_components/DailyMonitoringGridLayout.tsx
 "use client";
 
-import type { ProcRow, ProcStatus } from "../../../../_lib/types";
+import type { ProcData, ProcRow, ProcStatus } from "../../../../_lib/types";
 import type { LayoutSection } from "../../../../_config/monitoringLayout";
 import ProcessSection from "../../../../_components/monitoring/ProcessSection";
 
@@ -15,6 +15,7 @@ export default function DailyMonitoringGridLayout({
                                                     filterStatuses,
                                                     cellVariant,
                                                     overflowBehavior,
+                                                    onCellClick,
                                                   }: {
   rows: ProcRow[];
   loading: boolean;
@@ -25,6 +26,7 @@ export default function DailyMonitoringGridLayout({
   filterStatuses?: ProcStatus[];
   cellVariant?: "normal" | "compact" | "minimal" | "waiting" | "minimal-compact";
   overflowBehavior?: "double-rows-minimal-compact";
+  onCellClick?: (cell: ProcData, section: LayoutSection) => void;
 }) {
   const leftSections = layout.filter((section) => section.zone !== "right");
   const rightSections = layout.filter((section) => section.zone === "right");
@@ -77,6 +79,7 @@ export default function DailyMonitoringGridLayout({
                 filterStatuses={filterStatuses}
                 cellVariant={cellVariant}
                 overflowBehavior={overflowBehavior}
+                onCellClick={onCellClick}
               />
             </div>
           ))}
@@ -105,6 +108,7 @@ export default function DailyMonitoringGridLayout({
                   filterStatuses={filterStatuses}
                   cellVariant={cellVariant}
                   overflowBehavior={overflowBehavior}
+                  onCellClick={onCellClick}
                 />
               </div>
             ))}

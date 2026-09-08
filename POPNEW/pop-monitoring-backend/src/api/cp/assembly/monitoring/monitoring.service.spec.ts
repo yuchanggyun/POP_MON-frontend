@@ -5,6 +5,7 @@ import type { MonitoringProcessesQueryDto } from './dto/request/processes.query.
 import type { MonitoringRealtimeQueryDto } from './dto/request/realtime.query.dto';
 import type { MonitoringUnitDetailQueryDto } from './dto/request/unit-detail.query.dto';
 import type { MonitoringUnitListQueryDto } from './dto/request/unit-list.query.dto';
+import type { MonitoringUnitResolveQueryDto } from './dto/request/unit-resolve.query.dto';
 import type { PinoLogger } from 'nestjs-pino';
 
 describe('MonitoringService', () => {
@@ -17,6 +18,7 @@ describe('MonitoringService', () => {
   let findWaitingProcesses: jest.Mock;
   let findUnitList: jest.Mock;
   let findUnitDetail: jest.Mock;
+  let findUnitKey: jest.Mock;
   let warn: jest.Mock;
 
   beforeEach(() => {
@@ -26,6 +28,7 @@ describe('MonitoringService', () => {
     findWaitingProcesses = jest.fn();
     findUnitList = jest.fn();
     findUnitDetail = jest.fn();
+    findUnitKey = jest.fn();
     warn = jest.fn();
 
     repository = {
@@ -35,6 +38,7 @@ describe('MonitoringService', () => {
       findWaitingProcesses,
       findUnitList,
       findUnitDetail,
+      findUnitKey,
     } as unknown as jest.Mocked<MonitoringRepository>;
 
     logger = {
@@ -231,5 +235,45 @@ describe('MonitoringService', () => {
 
     expect(warn).toHaveBeenCalled();
     expect(result?.prodPlanSeq).toBe(1);
+  });
+
+  it('findUnitKey applies default factUnit and passes the display key through', async () => {
+    findUnitKey.mockResolvedValue({
+      prodPlanSeq: 584271,
+      prodPlanNo: 'CP202609100024',
+      modelSeq: 20015204,
+      modelName: 'LP15000HPN',
+      serialNo: '0020',
+      factUnit: 2,
+    });
+
+    const result = await service.findUnitKey({
+      modelName: 'LP15000HPN',
+      serialNo: '0020',
+    } as MonitoringUnitResolveQueryDto);
+
+    expect(findUnitKey).toHaveBeenCalledWith({
+      modelName: 'LP15000HPN',
+      serialNo: '0020',
+      factUnit: 2,
+    });
+    expect(result?.prodPlanSeq).toBe(584271);
+  });
+
+  it('findUnitKey keeps an explicit factUnit (FE=3 / AT=4)', async () => {
+    findUnitKey.mockResolvedValue(null);
+
+    const result = await service.findUnitKey({
+      factUnit: 3,
+      modelName: 'EAP28',
+      serialNo: '2025001',
+    } as MonitoringUnitResolveQueryDto);
+
+    expect(findUnitKey).toHaveBeenCalledWith({
+      factUnit: 3,
+      modelName: 'EAP28',
+      serialNo: '2025001',
+    });
+    expect(result).toBeNull();
   });
 });

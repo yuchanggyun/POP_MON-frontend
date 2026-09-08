@@ -132,11 +132,14 @@ export default function GridCell({
   cell,
   proc,
   variant = "normal",
+  showProcessName = false,
   onClick,
 }: {
   cell: ProcData | null;
   proc: ProcessDef;
   variant?: GridCellVariant;
+  // 여러 공정을 한 섹션에 묶는 '기타공정' 등에서 셀마다 어느 공정인지 밝힌다.
+  showProcessName?: boolean;
   onClick?: () => void;
 }) {
   const hasData = !!cell;
@@ -155,6 +158,18 @@ export default function GridCell({
   const statusClassName =
     hasData && cell?.status ? STATUS_CLASSNAMES[cell.status] ?? "" : "";
   const interactive = hasData && !!onClick;
+
+  // 공정명 라인 — 잘라내지 않고 최대 2줄로 접어 전체를 보여준다.
+  const ProcessNameLine = ({ fontSize }: { fontSize: string }) =>
+    showProcessName && cell?.processName ? (
+      <div
+        className="font-semibold text-slate-600 break-all line-clamp-2 leading-tight"
+        style={{ fontSize }}
+        title={cell.processName}
+      >
+        {cell.processName}
+      </div>
+    ) : null;
 
   const renderContent = () => {
     if (!hasData) {
@@ -244,6 +259,7 @@ export default function GridCell({
             >
               {cell.serialNo}
             </div>
+            <ProcessNameLine fontSize="clamp(10px, 8cqi, 13px)" />
             {cell.status && (
               <div className="flex items-center gap-2">
                 <StatusBadge status={cell.status} />
@@ -275,6 +291,7 @@ export default function GridCell({
             >
               {cell.serialNo}
             </div>
+            <ProcessNameLine fontSize="clamp(10px, 8cqi, 13px)" />
             {/* 좁은 카드에서도 값이 잘리지 않도록 라벨 없이 숫자+단위만 컴팩트 표시(인원 명 · 시간 h) */}
             <div
               className="mt-0.5 flex items-center gap-1 min-w-0 whitespace-nowrap font-semibold tabular-nums text-slate-600"
@@ -333,6 +350,7 @@ export default function GridCell({
                 {cell.serialNo}
               </span>
             </div>
+            <ProcessNameLine fontSize="clamp(9px, 7cqi, 12px)" />
             {cell.status && (
               <div className="flex items-center gap-1">
                 <StatusBadge status={cell.status} size="xs" />

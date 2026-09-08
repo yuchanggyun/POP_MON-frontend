@@ -10,11 +10,13 @@ import {
   MonitoringRealtimeQueryDto,
   MonitoringUnitDetailQueryWithDefaults,
   MonitoringUnitListQueryWithDefaults,
+  MonitoringUnitResolveQueryWithDefaults,
 } from './dto/request';
 import { MonitoringProcColumnRowDbDto } from './dto/internal/proc-column-row.db.dto';
 import { MonitoringUnitProcessStatusDbDto } from './dto/internal/unit-process-status.db.dto';
 import { MonitoringUnitDetailDbDto } from './dto/internal/unit-detail.db.dto';
 import { MonitoringUnitListResponseDto } from './dto/response/unit-list.response.dto';
+import { MonitoringUnitResolveResponseDto } from './dto/response/unit-resolve.response.dto';
 import { PinoLogger } from 'nestjs-pino';
 import { toSafeString } from 'src/common/utils/safe-parse.util';
 
@@ -478,5 +480,78 @@ export class MonitoringProcRepository extends MonitoringRepository {
     );
 
     return rows;
+  }
+
+  /**
+   * 표시 텍스트(모델명 + 호기) → 상세조회 키 역해석.
+   *
+   * SP를 거치지 않는 읽기 전용 파라미터화 SELECT. `units` 목록 SP가 적용하는
+   * 제외조건(#GoodInPlan 생산입고 완료 / DvDate 출고 완료 / MinorName 제외목록)이
+   * 없으므로, 이미 입고·출고된 계획의 카드도 해석된다.
+   *
+   * 같은 (모델, 호기)에 계획이 여럿이면 최신 계획을 고른다 — 목록 경로의
+   * "최근 작업일 우선" 타이브레이크와 같은 취지.
+   * 실측 2026-09-08(ERP-DB-MAIN/EVDM, READ-ONLY): CP LP15000HPN/0020 의 해석 결과가
+   * `units` 목록 경로와 동일(ProdPlanSeq 584271) — 기존 화면 회귀 없음.
+   */
+  async findUnitKey(
+    req: MonitoringUnitResolveQueryWithDefaults,
+  ): Promise<MonitoringUnitResolveResponseDto | null> {
+    this.logger.debug(
+      {
+        event: 'db.query.call',
+        operation: 'cp_unit_resolve',
+        factUnit: req.factUnit,
+        modelName: req.modelName,
+        serialNo: req.serialNo,
+      },
+      'resolve unit key',
+    );
+
+    const request = this.mssql.request();
+    request.input('FactUnit', sql.Int, req.factUnit);
+    request.input('ModelName', sql.NVarChar(100), req.modelName);
+    request.input('SerialNo', sql.NVarChar(400), req.serialNo);
+
+    const result = await request.query(`
+      SELECT TOP 1
+             POP.ProdPlanSeq, PP.ProdPlanNo, POP.ModelSeq,
+             MD.MinorName AS ModelName, POP.SerialNo, PP.FactUnit
+        FROM EVDM_TPDPOPDailyProdPlan POP WITH (NOLOCK)
+        JOIN _TPDMPSDailyProdPlan PP WITH (NOLOCK)
+          ON POP.CompanySeq = PP.CompanySeq AND POP.ProdPlanSeq = PP.ProdPlanSeq
+        JOIN _TDAUMinor MD WITH (NOLOCK)
+          ON POP.CompanySeq = MD.CompanySeq AND POP.ModelSeq = MD.MinorSeq
+       WHERE POP.CompanySeq = 1
+         AND PP.FactUnit    = @FactUnit
+         AND MD.MinorName   = @ModelName
+         AND POP.SerialNo   = @SerialNo
+       GROUP BY POP.ProdPlanSeq, PP.ProdPlanNo, POP.ModelSeq,
+                MD.MinorName, POP.SerialNo, PP.FactUnit, PP.SrtDate
+       ORDER BY PP.SrtDate DESC, POP.ProdPlanSeq DESC
+    `);
+
+    const rows = (result.recordset ?? []) as Array<Record<string, unknown>>;
+
+    this.logger.debug(
+      {
+        event: 'db.query.result',
+        operation: 'cp_unit_resolve',
+        rowCount: rows.length,
+      },
+      'resolve result',
+    );
+
+    if (rows.length === 0) return null;
+
+    const row = rows[0];
+    return {
+      prodPlanSeq: Number(row.ProdPlanSeq),
+      prodPlanNo: toSafeString(row.ProdPlanNo),
+      modelSeq: Number(row.ModelSeq),
+      modelName: toSafeString(row.ModelName),
+      serialNo: toSafeString(row.SerialNo),
+      factUnit: Number(row.FactUnit),
+    };
   }
 }

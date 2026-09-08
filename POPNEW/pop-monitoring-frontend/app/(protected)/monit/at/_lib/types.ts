@@ -164,6 +164,18 @@ export type AtCardQuantity = {
   prodPlanNo: string;
 };
 
+/**
+ * 공정 이력 상세 조회 키.
+ * AT 카드 첫 줄은 `모델 / 품번 / 품명` 이라 호기(시리얼)가 없다 — 실측 2026-09-08:
+ * AT 호기 21대의 SerialNo 가 전부 '0000' 이고 EH22 는 중복. 따라서 모델+시리얼로는
+ * 특정할 수 없어, proc-status 가 들고 있는 계획 키를 카드에 실어 나른다.
+ */
+export type AtUnitKey = {
+  prodPlanSeq: number;
+  modelSeq: number;
+  serialNo: string;
+};
+
 /** 병합 완료 카드 (위치 배치 + 수량) */
 export type AtCard = AtParsedCard & {
   isLive: boolean;
@@ -175,6 +187,8 @@ export type AtCard = AtParsedCard & {
   todayStart: string;
   /** 금일 마지막 세션 종료 'HH:mm' — 진행중 세션 존재/미매칭 시 '' */
   todayEnd: string;
+  /** 상세 이력 조회 키 — proc-status 미매칭 시 null (클릭 비활성) */
+  unitKey: AtUnitKey | null;
 };
 
 export type AtSectionVM = {

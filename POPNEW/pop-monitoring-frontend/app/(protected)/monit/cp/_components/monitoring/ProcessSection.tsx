@@ -63,9 +63,16 @@ export default function ProcessSection({
 
   const collectedData = collectCellData();
   const baseCellCount = section.rows * section.cols;
+  // showAll: 칸수를 넘겨도 잘라내지 않는다. 넘치는 만큼 행을 늘려 전부 표시한다.
+  // (기존 동작은 초과분을 조용히 버려서 헤더의 "N건"과 실제 표시 개수가 어긋났다)
+  const requiredRows = Math.ceil(collectedData.length / section.cols);
   const shouldExpand =
     overflowBehavior === "double-rows-minimal-compact" && collectedData.length > baseCellCount;
-  const displayRows = shouldExpand ? section.rows * 2 : section.rows;
+  const displayRows = section.showAll
+    ? Math.max(section.rows, requiredRows)
+    : shouldExpand
+    ? section.rows * 2
+    : section.rows;
   const displayCellCount = displayRows * section.cols;
   const resolvedVariant =
     shouldExpand ? "minimal-compact" : cellVariant ?? section.variant ?? "normal";
@@ -125,6 +132,7 @@ export default function ProcessSection({
             cell={cell}
             proc={procDef}
             variant={resolvedVariant}
+            showProcessName={section.showProcessName}
             onClick={cell && onCellClick ? () => onCellClick(cell, section) : undefined}
           />
         ))}

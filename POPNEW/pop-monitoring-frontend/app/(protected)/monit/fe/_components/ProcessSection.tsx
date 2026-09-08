@@ -14,6 +14,7 @@ export default function ProcessSection({
   variant,
   gridArea,
   skeleton,
+  onCardClick,
 }: {
   title: string;
   cards: FeCard[];
@@ -24,6 +25,7 @@ export default function ProcessSection({
   variant: FeSectionVariant;
   gridArea: string;
   skeleton?: boolean;
+  onCardClick?: (card: FeCard) => void;
 }) {
   const accentDark = darkenAccent(accent);
   const slotCount = Math.max(cards.length, cols * minRows);
@@ -72,6 +74,7 @@ export default function ProcessSection({
             accentDark={accentDark}
             variant={variant}
             skeleton={skeleton && !card}
+            onClick={card && onCardClick ? () => onCardClick(card) : undefined}
           />
         ))}
       </div>

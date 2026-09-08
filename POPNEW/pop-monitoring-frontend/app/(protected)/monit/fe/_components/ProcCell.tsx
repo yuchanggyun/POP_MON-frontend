@@ -41,12 +41,14 @@ export default function ProcCell({
   accentDark,
   variant,
   skeleton,
+  onClick,
 }: {
   card: FeCard | null;
   tint: string;
   accentDark: string;
   variant: FeSectionVariant;
   skeleton?: boolean;
+  onClick?: () => void;
 }) {
   const minHeight = variant === "compact" ? 118 : 142;
 
@@ -76,14 +78,36 @@ export default function ProcCell({
   const serialSize = variant === "compact" ? 13 : 16;
   const statSize = variant === "compact" ? 16 : 20;
 
+  const interactive = !!onClick;
+
   return (
     <div
-      className="flex min-w-0 flex-col gap-1.5 rounded-xl px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_18px_rgba(15,23,42,0.10)]"
+      className={`flex min-w-0 flex-col gap-1.5 rounded-xl px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_18px_rgba(15,23,42,0.10)] ${
+        interactive
+          ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 focus-visible:ring-offset-1"
+          : ""
+      }`}
       style={{
         minHeight,
         background: tint,
         border: "1px solid rgba(15,23,42,0.12)",
       }}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={
+        interactive ? `${card.model} ${card.serial} 상세 보기` : undefined
+      }
+      onClick={onClick}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
     >
       <div className="flex min-w-0 items-baseline gap-2 leading-[1.15]">
         <span

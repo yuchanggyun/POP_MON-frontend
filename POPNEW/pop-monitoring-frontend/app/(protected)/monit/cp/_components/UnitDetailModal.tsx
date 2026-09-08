@@ -2,8 +2,12 @@
 "use client";
 
 import { useEffect } from "react";
-import type { ProcData } from "../_lib/types";
-import { useUnitDetail, type UnitStep } from "../_hooks/useUnitDetail";
+import {
+  useUnitDetail,
+  type UnitDetailCell,
+  type UnitKey,
+  type UnitStep,
+} from "../_hooks/useUnitDetail";
 import { StatusBadge, accentTextColor } from "./GridCell";
 
 function StepStatusIcon({ status }: { status: UnitStep["status"] }) {
@@ -54,13 +58,25 @@ function InfoItem({ label, value }: { label: string; value: string }) {
 export default function UnitDetailModal({
   cell,
   accent,
+  factUnit,
+  unitKey,
+  subtitle,
   onClose,
 }: {
-  cell: ProcData;
+  cell: UnitDetailCell;
   accent?: string;
+  /** CP=2(기본) / FE=3 / AT=4 */
+  factUnit?: number;
+  /** 카드가 이미 아는 상세조회 키 (AT). 있으면 목록·역해석을 건너뛴다. */
+  unitKey?: UnitKey | null;
+  /** 호기가 없는 라인(AT)에서 시리얼 자리에 대신 보여줄 텍스트 (품번/품명 등) */
+  subtitle?: string;
   onClose: () => void;
 }) {
-  const { steps, isLoading, isError, notFound } = useUnitDetail(cell);
+  const { steps, isLoading, isError, notFound } = useUnitDetail(cell, {
+    factUnit,
+    unitKey,
+  });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -81,7 +97,7 @@ export default function UnitDetailModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label={`${cell.model} ${cell.serialNo} 상세 정보`}
+        aria-label={`${cell.model} ${subtitle ?? cell.serialNo} 상세 정보`}
       >
         {/* 헤더 */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5">
@@ -90,8 +106,12 @@ export default function UnitDetailModal({
               <span className="truncate text-[24px] leading-tight font-black tracking-tight text-slate-900">
                 {cell.model}
               </span>
-              <span className="shrink-0 text-[16px] font-extrabold tabular-nums text-slate-600">
-                {cell.serialNo}
+              <span
+                className={`min-w-0 truncate text-[16px] font-extrabold text-slate-600 ${
+                  subtitle ? "" : "shrink-0 tabular-nums"
+                }`}
+              >
+                {subtitle ?? cell.serialNo}
               </span>
             </div>
             <div

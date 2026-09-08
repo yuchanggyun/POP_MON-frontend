@@ -3,6 +3,9 @@
 
 import { useMemo, useState } from "react";
 import TopBar from "../../cp/_components/TopBar";
+import UnitDetailModal from "../../cp/_components/UnitDetailModal";
+import type { UnitDetailCell } from "../../cp/_hooks/useUnitDetail";
+import { FACT_UNIT } from "../_lib/constants";
 import { useJegwanDailyQuery } from "./_hooks/useJegwanDailyQuery";
 import { toDashDate, toGridStats } from "./_lib/utils";
 import { formatTime } from "../_lib/utils";
@@ -12,9 +15,32 @@ import ZoneSection from "./_components/ZoneSection";
 
 const EMPTY_SUMMARY = { activeZones: 0, units: 0, workers: 0, totalHours: 0 };
 
+/**
+ * 제관 카드 → 모달 입력. 제관 daily-work 는 시작시각을 내리지 않으므로 startTime 은 빈 값.
+ * 모델·호기가 구조화 필드로 오므로 파싱이 필요 없다.
+ */
+const toDetailCell = (card: JegwanCard): UnitDetailCell => ({
+  model: card.modelName,
+  serialNo: card.serialNo,
+  processName: card.procName,
+  startTime: "",
+  workerCount: card.workerCount,
+  inputHours: card.totalHours,
+  workers: card.workers.map((w) => w.name),
+});
+
+type SelectedCard = { cell: UnitDetailCell; accent: string };
+
 export default function FeJegwanDailyClient() {
   // '' = 자동(금일, 0건 시 최근 실적일 폴백) / 'YYYY-MM-DD' = 명시 조회
   const [pickedDate, setPickedDate] = useState("");
+  const [selected, setSelected] = useState<SelectedCard | null>(null);
+
+  // 모델·호기가 없는 카드는 조회할 이력이 없어 클릭 대상에서 뺀다
+  const openCard = (card: JegwanCard, accent: string) => {
+    if (!card.modelName || !card.serialNo) return;
+    setSelected({ cell: toDetailCell(card), accent });
+  };
 
   const { data, loading, status, error, lastUpdated, refetch } =
     useJegwanDailyQuery(pickedDate || null);
@@ -89,6 +115,7 @@ export default function FeJegwanDailyClient() {
             zone={zone}
             cards={cardsByZone.get(zone.name) ?? []}
             skeleton={showSkeleton && !zone.labelOnly}
+            onCardClick={openCard}
           />
         ))}
 
@@ -97,6 +124,7 @@ export default function FeJegwanDailyClient() {
             key={name}
             zone={{ name, area: `4 / ${1 + idx * 4} / 5 / ${5 + idx * 4}` }}
             cards={cardsByZone.get(name) ?? []}
+            onCardClick={openCard}
           />
         ))}
 
@@ -106,6 +134,15 @@ export default function FeJegwanDailyClient() {
           </div>
         )}
       </main>
+
+      {selected && (
+        <UnitDetailModal
+          cell={selected.cell}
+          accent={selected.accent}
+          factUnit={FACT_UNIT}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }

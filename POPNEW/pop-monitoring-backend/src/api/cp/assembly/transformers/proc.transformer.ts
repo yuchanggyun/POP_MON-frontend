@@ -58,6 +58,12 @@ function initEmptyResult(): { merged: MonitoringProcRowsByProcessDto } {
 
 /**
  * Date를 "2026-01-08 13:00" 형식으로 변환
+ *
+ * ★ UTC 게터를 쓴다. mssql(tedious)은 기본 `useUTC: true`라 DB의 DATETIME
+ *   (타임존이 없는 벽시계 값)을 `Date.UTC(...)`로 만들어 준다. 로컬 게터로 읽으면
+ *   프로세스 TZ만큼 밀린다 — 운영(.193, KST)에서 정확히 +9시간 어긋났다.
+ *   실측 2026-09-08: DB `20260908 08:37` → 화면 `2026-09-08 17:37`.
+ *   UTC 게터로 읽으면 DB에 적힌 벽시계 값이 그대로 복원된다.
  */
 function formatDateTime(date: Date | string | null | undefined): string {
   if (!date) return '';
@@ -65,11 +71,11 @@ function formatDateTime(date: Date | string | null | undefined): string {
   const d = new Date(date);
   if (isNaN(d.getTime())) return '';
 
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const hour = String(d.getHours()).padStart(2, '0');
-  const minute = String(d.getMinutes()).padStart(2, '0');
+  const year = d.getUTCFullYear();
+  const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const hour = String(d.getUTCHours()).padStart(2, '0');
+  const minute = String(d.getUTCMinutes()).padStart(2, '0');
 
   return `${year}-${month}-${day} ${hour}:${minute}`;
 }
@@ -83,15 +89,22 @@ function formatDateTime(date: Date | string | null | undefined): string {
 export function findProcMapEntry(processName: string): ProcMapEntry | null {
   if (!processName) return null;
 
+  // keywords는 부분문자열로 매칭되므로 짧은 키워드가 긴 공정명을 선점할 수 있다.
+  // (예: '붐'(붐조립)이 'CP_BP_붐탑재'를 가로채 붐탑재 집계가 통째로 사라졌다 — 운영 실측 2026-09-08)
+  // 가장 구체적인(= 정규화 길이가 가장 긴) 키워드가 이기도록 전수 비교한다.
+  let best: { entry: ProcMapEntry; score: number } | null = null;
+
   for (const entry of PROC_MAP) {
     for (const keyword of entry.keywords) {
-      if (matchKeyword(processName, keyword)) {
-        return entry;
+      if (!matchKeyword(processName, keyword)) continue;
+      const score = keyword.replace(/\s+/g, '').length;
+      if (!best || score > best.score) {
+        best = { entry, score };
       }
     }
   }
 
-  return null;
+  return best?.entry ?? null;
 }
 
 /**

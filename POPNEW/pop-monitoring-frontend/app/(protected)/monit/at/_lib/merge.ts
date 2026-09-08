@@ -127,6 +127,7 @@ export function mergeAtData(
       procLocSeq: null,
       todayStart: "",
       todayEnd: "",
+      unitKey: null,
     });
   });
 
@@ -141,6 +142,7 @@ export function mergeAtData(
       procLocSeq: null,
       todayStart: "",
       todayEnd: "",
+      unitKey: null,
     });
   });
 
@@ -193,6 +195,11 @@ export function mergeAtData(
         statusName: procRow.workStatusName,
         procError: procRow.procError,
         prodPlanNo: procRow.prodPlanNo,
+      },
+      unitKey: {
+        prodPlanSeq: procRow.prodPlanSeq,
+        modelSeq: procRow.modelSeq,
+        serialNo: procRow.serialNo,
       },
     };
   });
