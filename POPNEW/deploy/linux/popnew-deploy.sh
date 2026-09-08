@@ -84,7 +84,14 @@ build_release() {  # $1 = sha, $2 = ref, $3 = release dir ; runs in a subshell w
     for k in POPNEW_SESSION_SECRET MSSQL_HOST MSSQL_PORT MSSQL_DB MSSQL_USER MSSQL_PASSWORD; do
       grep -qE "^$k=.+" "$SHARED/backend.env" || die "shared/backend.env: $k is missing or empty"
     done
-    for k in NEXT_PUBLIC_API_URL POPNEW_SESSION_SECRET; do
+    # NEXT_PUBLIC_API_URL 은 동일출처 프록시 전환(81107f5) 이후 의도적으로 빈 값이다.
+    # 키를 지우면 코드 3곳의 `?? 'http://localhost:3003'` 폴백이 살아나 브라우저가 자기
+    # localhost 를 부르므로, 키 존재만 요구하고 값이 비어 있어도 통과시킨다.
+    grep -qE "^NEXT_PUBLIC_API_URL=" "$SHARED/frontend.env.local" \
+      || die "shared/frontend.env.local: NEXT_PUBLIC_API_URL 키가 없다 (빈 값은 정상)"
+    # BACKEND_ORIGIN 은 서버사이드 fetch(로그인 검증·svc 메뉴)와 next.config rewrite 대상이라
+    # 비면 로그인 500·메뉴 throw 가 난다 — 값이 반드시 있어야 한다.
+    for k in POPNEW_SESSION_SECRET BACKEND_ORIGIN; do
       grep -qE "^$k=.+" "$SHARED/frontend.env.local" || die "shared/frontend.env.local: $k is missing or empty"
     done
     # the two apps mirror the same HMAC secret; a mismatch makes every authenticated request fail
