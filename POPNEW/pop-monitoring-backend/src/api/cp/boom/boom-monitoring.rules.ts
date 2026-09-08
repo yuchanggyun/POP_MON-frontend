@@ -298,10 +298,6 @@ export interface BoomPlacement { zone: number; orderSeq: number }
 
 const STATE_RANK: Record<BoomCellState, number> = { running: 0, stopped: 1, waiting: 2, blocked: 3, done: 4 };
 
-function cellsOf(board: BoomBoard, orderSeq: number, zone: number): BoomCell[] {
-  return board.cells.filter((c) => c.orderSeq === orderSeq && c.zone === zone);
-}
-
 function inPage(page: BoomPage, cs: BoomCell[], dateYmd: string): boolean {
   switch (page) {
     case 'realtime':
